@@ -410,3 +410,44 @@ end
 -- Whether a known player is Not on a quest of PR.PartyQuests (c): the party is on it, and they neither have it nor
 -- finished it long ago
 function PR.PartyNotOn(c, guid) return c.usual and not c.sections[guid] and not c.done[guid] end
+-- The folded Quests row's three numbers for a known player of PR.PartyQuests (p) (Holger, 13 Dec 2026, party-collapse):
+-- the quests in their log (ready or open) that another known player has in theirs too (common), that no other known
+-- player has in theirs (own), and those another known player has in theirs that they neither have nor turned in, lately
+-- or long ago (missing; Holger: a turned-in quest never counts as missing). A quest the ticked filters hide counts in
+-- none: it goes into hidden under the number it would have been in. Each list holds quest IDs by level, then ID; one
+-- reused table; nil for a player who isn't known (offline, no AllSet, their quest list not here)
+local counts = { common = {}, own = {}, missing = {}, hidden = { common = {}, own = {}, missing = {} } }
+PR.QUEST_COUNTS = { "common", "own", "missing" }
+local function InLog(c, guid) local s = c.sections[guid]; return s == "ready" or s == "open" end
+local countsOf
+local function ByLevelId(a, b)
+    local x, y = countsOf[a].level or 0, countsOf[b].level or 0
+    if x ~= y then return x < y end
+    return a < b
+end
+function PR.PartyQuestCounts(p, guid)
+    if not (p and p.known[guid]) then return nil end
+    for _, k in ipairs(PR.QUEST_COUNTS) do
+        local l, h = counts[k], counts.hidden[k]
+        for i = #l, 1, -1 do l[i] = nil end
+        for i = #h, 1, -1 do h[i] = nil end
+    end
+    for id, c in pairs(p.quests) do
+        local others = false
+        for g in pairs(p.known) do
+            if g ~= guid and InLog(c, g) then others = true; break end
+        end
+        local kind
+        if InLog(c, guid) then kind = others and "common" or "own"
+        elseif others and c.sections[guid] ~= "turnedIn" and not c.done[guid] then kind = "missing" end
+        if kind then
+            local l = c.hidden and counts.hidden[kind] or counts[kind]
+            l[#l + 1] = id
+        end
+    end
+    countsOf = p.quests
+    for _, k in ipairs(PR.QUEST_COUNTS) do table.sort(counts[k], ByLevelId) end
+    return counts
+end
+-- Whether a known player has quest c of PR.PartyQuests in their log (ready or open)
+PR.PartyInLog = InLog

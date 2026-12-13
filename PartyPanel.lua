@@ -178,6 +178,7 @@ local function Funnel(parent)
 end
 local BANDS = {
     { id = "head", head = true, gapAfter = INSET_IN },        -- header A (Header.lua)
+    { id = "basics", cat = "Basics" },
     { id = "system", key = "System" }, { id = "talents", key = "Talents" },
     { id = "bags", key = "Bags" },
     { id = "consumables", cat = "Consumables" },
@@ -192,8 +193,53 @@ local BANDS = {
     { id = "equip", key = "Durability & Fit" }, { id = "doll", doll = true },
 }
 local BAND = {}
+-- The categories that fold (Holger, 13 Dec 2026, party-collapse/ in the project files, mockup round 4): a click on a
+-- category's name (an arrow before it) folds it into one row on its line, or opens it; each folded or open for every
+-- column, saved (partyFolded), every one open at first. Folded, each column shows the category's values as lamps
+-- (FOLD.lamps), or the Quests' three numbers; the rows below glide up.
+-- FOLD: the folding's places, sizes, words and functions in one table (the file is at Lua's 200 locals)
+local FOLD = { ids = { "basics", "consumables", "quests", "equipment" }, known = {} }
+for _, id in ipairs(FOLD.ids) do FOLD.known[id] = true end
+PR.SettingFrom("partyFolded", { known = function(name) return FOLD.known[name] == true end })
+-- The lamps of a folded category, in their order, by the row key each stands for (Others: the class reagent and pet
+-- food, one lamp, Holger's round 4)
+FOLD.lamps = {
+    basics = { "AddOns", "Framerate", "Network", "Unspent talent points", "Spells to learn", "Weapon skills", "Bags" },
+    consumables = { "Buff food", "Drinks", "Healing potions", "Mana potions", "Others" },
+    equipment = { "Durability", "Fit" },
+}
+FOLD.arrow = 9                           -- the fold arrow before a category's name, square
+FOLD.arrowGap = 4                        -- between the arrow and the name
+FOLD.arrowRows = { 9, 7, 5, 3, 1 }       -- the triangle, row by row (down: open) or column by column (right: folded)
+-- The arrow, drawn in rows of one unit (no game art): pointing down while open, right while folded
+function FOLD.Arrow(parent)
+    local a = CreateFrame("Frame", nil, parent)
+    a:SetSize(FOLD.arrow, FOLD.arrow)
+    a.down, a.right = {}, {}
+    for i, n in ipairs(FOLD.arrowRows) do
+        local d = a:CreateTexture(nil, "ARTWORK")
+        d:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        d:SetSize(n, 1)
+        d:SetPoint("TOP", a, "TOP", 0, -(i + 1))
+        a.down[i] = d
+        local r = a:CreateTexture(nil, "ARTWORK")
+        r:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        r:SetSize(1, n)
+        r:SetPoint("LEFT", a, "LEFT", i + 1, 0)
+        r:Hide()
+        a.right[i] = r
+    end
+    return a
+end
+local folded = {}              -- [category] = true while folded (the setting partyFolded, read on every redraw)
+-- Whether a band's rows are folded away
+function FOLD.Off(band)
+    local b = BAND[band]
+    return b ~= nil and b.inFold ~= nil and folded[b.inFold] == true
+end
 for i, b in ipairs(BANDS) do
     BAND[b.id] = b
+    if b.cat then b.fold = b.id; FOLD.inCat = b.id elseif not b.head then b.inFold = FOLD.inCat end
     b.frame = CreateFrame("Frame", nil, f.cellLayer)
     b.frame:SetSize(1, 1)
     if b.key then
@@ -202,20 +248,35 @@ for i, b in ipairs(BANDS) do
         else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, -GRID.drop) end   -- on its band's middle by its letters
         b.label:SetText(b.key)
     elseif b.cat then
+        b.arrow = FOLD.Arrow(b.frame)
+        b.arrow:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)
         b.label = Text(b.frame, "GameFontHighlight")
-        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, -GRID.drop)
+        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X + FOLD.arrow + FOLD.arrowGap, -GRID.drop)
         b.label:SetText(b.cat)
+        -- the arrow and the name take the click: the category folds or opens; the name gold under the pointer
+        b.toggle = CreateFrame("Button", nil, b.frame)
+        b.toggle:SetPoint("LEFT", b.frame, "LEFT", KEY_X - 2, 0)
+        b.toggle:SetSize(FOLD.arrow + FOLD.arrowGap + math.ceil(b.label:GetStringWidth() or 60) + 4, 2 * GRID.unit - 4)
+        b.toggle.band = b
+        PR.Mouse(b.toggle, {
+            click = function(self) FOLD.Toggle(self.band.id) end,
+            enter = function(self) self.band.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end,  -- snap: the pointer's light
+            leave = function(self) self.band.label:SetTextColor(1, 1, 1) end,                   -- snap: the pointer's light
+            -- "press": the click sweep leaves it alone (its folding has a step of its own)
+            does = "press", tip = function() return false end,
+            state = function(self) return folded[self.band.id] == true end,
+            name = function(self) return self.band.cat .. " category" end })
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
         b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
         b.line:SetHeight(1)
         b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
-        b.lineGap = 8
+        b.lineGap = 8 + FOLD.arrow + FOLD.arrowGap          -- the arrow before the name too
         if b.id == "quests" then
             -- the quest filter's funnel right after the word, its middle on the word's middle; the line after it
             b.funnel = Funnel(b.frame)
             b.funnel:SetPoint("LEFT", b.label, "RIGHT", FUNNEL_GAP, 0)
             b.line:SetPoint("LEFT", b.funnel, "RIGHT", FUNNEL_GAP, 0)
-            b.lineGap = 2 * FUNNEL_GAP + FUNNEL
+            b.lineGap = 2 * FUNNEL_GAP + FUNNEL + FOLD.arrow + FOLD.arrowGap
         end
     end
     b.index = i
@@ -228,27 +289,19 @@ f.grid = GRID              -- the grid, for the tests (every cell on it)
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
 ---------------------------------------------------------------------------
--- A cell showing short words (PR.ShortText): its row's key, the details panel's words, and the click's hint for a cell
--- that opens a window (Unspent talent points: the talent window)
-local function ShortTooltip(self)
-    local T = GameTooltip
-    T:SetText(self.key or "", 1, 1, 1)
-    T:AddLine(self.full, STATE_GREY[1], STATE_GREY[2], STATE_GREY[3], true)
-    if self.hint then
-        local hint = self.hint(self.guid)
-        T:AddLine(hint, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
-    end
-end
+-- Every cell's hover is the details panel's for its value (Holger, 13 Dec 2026: "always the bigger hovers. cleaner,
+-- simpler"; a narrow cell's short hover, its key and full words, went), a lamp's the hover of the value it stands for;
+-- an Others bar's is the Others tooltip, a folded quest number's its own (QuestCountTooltip, below)
 local function TipFill(self)
     local T = GameTooltip
-    if self.full then ShortTooltip(self)
+    if self.qcount then FOLD.Tooltip(self)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
     T:Show()
     PR.FitTooltip()
 end
 local function TipEnter(self)
-    if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.full)) then return end
+    if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.qcount)) then return end
     -- beside the cell, left of it where the screen has no room right of it (the header's one overlay too, Holger's
     -- pick C, 11 Dec 2026)
     PR.TooltipBeside(self, TipFill)
@@ -262,15 +315,16 @@ local function Click(self, button)
     if GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == self then TipEnter(self) end
 end
 local function HasTip(self)
-    return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.full ~= nil)
+    return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.qcount ~= nil)
 end
 -- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
 -- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
 -- whole: a cell showing short words gives the words it stands for (c.full: "2 unspent" for "2"), so its column's rows
 -- read as the details panel's in another cell's tooltip (the readiness hover)
+-- A cell folded away (c.folded, hidden) is still the column's row as drawn
 local function DrawnCell(c, whole)
-    if not (c.key and c:IsShown()) then return nil end
+    if not (c.key and (c:IsShown() or c.folded)) then return nil end
     local d = { key = c.key }
     if c.bar and c.bar:IsShown() then
         d.text, d.tail = c.bar.text:GetText() or "", c.bar.tailPart
@@ -284,13 +338,13 @@ local function DrawnCell(c, whole)
     return d
 end
 local function Agree(self)
-    local kind = self.full and "short" or self.tip ~= nil and PR.DetailsTipKind(self.tip)
+    local kind = self.qcount and "questcount" or self.tip ~= nil and PR.DetailsTipKind(self.tip)
     local col = self.col
     if not (kind and col) then return nil end
     local rows = {}
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c, true) end
     -- one check per player and tooltip: every column's rows have their own
-    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip), full = self.full }
+    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip or self.qcount) }
     if self == col.hd.hover then            -- the header's one hover: the header as drawn, its phrase the score's row
         local head = col.hd.Drawn()
         ctx.head, ctx.named = head, true
@@ -300,8 +354,10 @@ local function Agree(self)
         ctx.name = (col.name or "a player") .. "'s header"
     elseif self.slot then
         ctx.fill, ctx.fillColor = self.barFill, self.barColor
+    elseif self.qcount then                 -- a folded quest number: its title says what it counts and the number drawn
+        ctx.label, ctx.count = self.label, tonumber(self.text:GetText() or "")
     else
-        ctx.row = DrawnCell(self)
+        ctx.row = DrawnCell(self.src or self, true)   -- a lamp: the value it stands for, in the details panel's words
     end
     return ctx
 end
@@ -338,6 +394,56 @@ local function WordCell(parent)
     w.text:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
     w:Hide()
     return w
+end
+-- A lamp of a folded category (Holger, 13 Dec 2026, variant C): a cell in its value's bar grade colour (dark grey with
+-- no grade), a black edge round it, a light along its top and a shade along its foot; colour only, no marks. Its hover
+-- and click are its value's (the cell it stands for, l.src)
+FOLD.h, FOLD.gap = 16, 3                 -- a lamp's height; between two lamps (whole units, the spare to the first)
+FOLD.top = (2 * GRID.unit - FOLD.h) / 2  -- a lamp's and a quest number's top on its category's line
+FOLD.none = { 0.23, 0.21, 0.20 }         -- a value with no grade (no trainer visit, not yet, checking)
+function FOLD.Lamp(key, parent)
+    local c = Cell(key .. " lamp", GRID.third, FOLD.h, parent)
+    c.edge = c:CreateTexture(nil, "BACKGROUND")
+    c.edge:SetColorTexture(0, 0, 0, 1)
+    c.edge:SetPoint("TOPLEFT", c, "TOPLEFT", -1, 1)
+    c.edge:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 1, -1)
+    c.fill = c:CreateTexture(nil, "ARTWORK")
+    c.fill:SetAllPoints()
+    c.fill:SetColorTexture(FOLD.none[1], FOLD.none[2], FOLD.none[3], 1)
+    c.shine = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.shine:SetColorTexture(1, 1, 1, 0.22)
+    c.shine:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    c.shine:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, 0)
+    c.shine:SetHeight(1)
+    c.shade = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.shade:SetColorTexture(0, 0, 0, 0.35)
+    c.shade:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+    c.shade:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+    c.shade:SetHeight(1)
+    c.lamp = key
+    c:SetAlpha(0)
+    c:EnableMouse(false)
+    c:Hide()
+    return c
+end
+-- A number of the folded Quests row: white on a dark plate (grey for 0), its own hover (QuestCountTooltip)
+FOLD.edge, FOLD.ground = { 0.29, 0.25, 0.21 }, { 0.04, 0.04, 0.04 }
+function FOLD.Number(kind, parent)
+    local c = Cell(kind .. " quests", GRID.third, FOLD.h, parent)
+    c.edge = c:CreateTexture(nil, "BACKGROUND")
+    c.edge:SetAllPoints()
+    c.edge:SetColorTexture(FOLD.edge[1], FOLD.edge[2], FOLD.edge[3], 1)
+    c.ground = c:CreateTexture(nil, "BACKGROUND", nil, 1)
+    c.ground:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+    c.ground:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+    c.ground:SetColorTexture(FOLD.ground[1], FOLD.ground[2], FOLD.ground[3], 1)
+    c.text = Text(c, "GameFontHighlightSmall", GRID.third, "CENTER")
+    c.text:SetPoint("LEFT", c, "LEFT", 0, -GRID.drop)
+    c.qcount = kind
+    c:SetAlpha(0)
+    c:EnableMouse(false)
+    c:Hide()
+    return c
 end
 -- A bar cell's words where its bar would be ("Checking...", "Unknown"), made the first time they are needed
 -- A cell with an icon before its bar (Food & Drinks, Potions, Others, Durability & Fit) starts its words where its bar
@@ -486,15 +592,18 @@ local function NewColumn()
     col.head = { col.hd.hover }
     local third = GRID.third
     col.addons = Mark(BarCell("AddOns bar", third, cf))
+    col.addons.band = "system"
     col.fps = Mark(TextCell("Framerate", third, nil, nil, cf))
     col.ms = Mark(TextCell("Network", third, nil, nil, cf))
+    col.fps.band, col.ms.band = "system", "system"
     col.unspent = Mark(TextCell("Unspent talent points", third, nil, nil, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
-    col.unspent.hint = function(g) return PR.TalentWindowShows(f, g) and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT end
     col.spells = Mark(TextCell("Spells to learn", third, nil, nil, cf))
     col.weapons = Mark(BarCell("Weapon skills bar", third, cf))
+    col.unspent.band, col.spells.band, col.weapons.band = "talents", "talents", "talents"
     col.bags = Mark(BarCell("Bags bar", GRID.box, cf))
+    col.bags.band = "bags"
     col.bags.click = function(g) PR.ToggleBagWindow("", f, g) end
     col.bags.selected = function(g) return PR.BagWindowShows("", f, g) end
     col.food = {}
@@ -503,11 +612,13 @@ local function NewColumn()
         c.icon = c:CreateTexture(nil, "ARTWORK")
         c.icon:SetSize(GRID.icon, GRID.icon)
         c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
+        c.band = k <= 2 and "food" or "potions"
         col.food[k] = c
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
     -- "None needed" for a player with neither (a class AllSet tracks no reagent for, or below its level)
     col.otherNone = WordCell(cf)
+    col.otherNone.band = "others"
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
     -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
     col.equip = {}
@@ -517,14 +628,39 @@ local function NewColumn()
         c.icon:SetSize(GRID.icon, GRID.icon)
         c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
         c.icon:SetTexture(EQUIP_ICON[k])
+        c.band = "equip"
         col.equip[k] = c
     end
     col.doll = Doll(col)
+    col.doll.band = "doll"
+    -- the cell each lamp stands for (Others: the worst of the Others drawn, DrawColumn)
+    col.src = { AddOns = col.addons, Framerate = col.fps, Network = col.ms, ["Unspent talent points"] = col.unspent,
+                ["Spells to learn"] = col.spells, ["Weapon skills"] = col.weapons, Bags = col.bags,
+                ["Buff food"] = col.food[1], Drinks = col.food[2], ["Healing potions"] = col.food[3],
+                ["Mana potions"] = col.food[4], Durability = col.equip[1], Fit = col.equip[2] }
+    col.lamps, col.lit = {}, {}
+    for cat, keys in pairs(FOLD.lamps) do
+        col.lit[cat] = {}
+        for _, key in ipairs(keys) do
+            local l = Mark(FOLD.Lamp(key, cf))
+            l.cat, l.column = cat, col
+            col.lamps[#col.lamps + 1] = l
+            col.lamps[key] = l
+        end
+    end
+    col.nums = {}
+    for k, kind in ipairs(PR.QUEST_COUNTS) do
+        local n = Mark(FOLD.Number(kind, cf))
+        n.cat, n.k, n.column = "quests", k, col
+        col.nums[k] = n
+    end
+    col.numWord = WordCell(cf)          -- the folded Quests row's "Checking..." across the three
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..." or "None"
     for _, sec in ipairs(SECTIONS) do
         col.status[sec] = WordCell(cf)
+        col.status[sec].band = sec
     end
     -- the quest lines, keyed by quest ID: a quest that changes section keeps its line
     col.questLines = Motion.List(f, "", function() return QuestLine(col) end, ReleaseLine, "enter", "leave")
@@ -539,10 +675,25 @@ local function Key(col, name)
     return k
 end
 
+-- A lamp or a quest number at its place as drawn: its column's x plus its own, below its category's line (it grows out
+-- of the cell it stands for when its category folds, and back into it when it opens)
+function FOLD.ApplyPlace(l)
+    l:ClearAllPoints()
+    l:SetPoint("TOPLEFT", BAND[l.cat].frame, "TOPLEFT", (l.column.drawX or 0) + (l.dx or 0), -(l.dy or 0))
+end
+function FOLD.ApplyX(l, v) l.dx = v; FOLD.ApplyPlace(l) end
+function FOLD.ApplyY(l, v) l.dy = v; FOLD.ApplyPlace(l) end
+function FOLD.ApplyW(l, v) l:SetWidth(v) end
+function FOLD.ApplyH(l, v) l:SetHeight(v) end
+function FOLD.ApplyRed(l, v) l.r = v; l.fill:SetColorTexture(l.r, l.g or 0, l.b or 0, 1) end
+function FOLD.ApplyGreen(l, v) l.g = v; l.fill:SetColorTexture(l.r or 0, l.g, l.b or 0, 1) end
+function FOLD.ApplyBlue(l, v) l.b = v; l.fill:SetColorTexture(l.r or 0, l.g or 0, l.b, 1) end
+
 -- A widget at x (the column's left edge as drawn) plus dx in a band
 -- dy: its top below the band's top; nil: centred on the band (every row's cells and keys, so the text sits in the middle
 -- of its row whatever the tallest cell of the row is); drop: words, GRID.drop lower, on their letters
 local function ApplyAt(c, band, x, dx, dy, drop)
+    c.dx = dx                                -- its place in the column (a lamp grows out of it)
     c:ClearAllPoints()
     if dy then c:SetPoint("TOPLEFT", BAND[band].frame, "TOPLEFT", x + dx, -dy)
     else c:SetPoint("LEFT", BAND[band].frame, "LEFT", x + dx, drop and -GRID.drop or 0) end
@@ -576,6 +727,9 @@ local function ApplyColumnX(col, x)
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
+    for _, l in ipairs(col.lamps) do FOLD.ApplyPlace(l) end
+    for _, n in ipairs(col.nums) do FOLD.ApplyPlace(n) end
+    ApplyAt(col.numWord, "quests", x, 0, nil, true)
 end
 
 -- A column in its place (the i-th column): it glides there when its place changes; true when it changed
@@ -595,6 +749,7 @@ OtherCell = function(col)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(GRID.icon, GRID.icon)
     c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
+    c.band = "others"
     return c
 end
 ReleaseOther = function(c)
@@ -731,15 +886,32 @@ local function ApplyWordAlpha(r, a) r:SetAlpha(a); r:SetShown(a > 0) end
 -- A word in place of a cell's values (Holger's pick A, 9 Dec 2026: "None" under an empty quest section, "None needed"
 -- under Others, a quest section's "Checking..."): it fades in where it shows (dimmed when fine), and when what it stood
 -- for comes it fades out, then hides; one hidden already stays hidden
-local function Word(w, key, text, c, fine)
+-- off: its row folded away (it fades out, then hides; back when its category opens)
+local function Word(w, key, text, c, fine, off)
     if text then
-        w:Show()
+        if not off then w:Show() end
         Say(w.text, key, text, "text", c)
-        Motion.To(f, key, "alpha", Alpha(fine), "fade", ApplyWordAlpha, w)
+        Motion.To(f, key, "alpha", off and 0 or Alpha(fine), "fade", ApplyWordAlpha, w)
     else
         Motion.To(f, key, "alpha", 0, w:IsShown() and "fade" or "snap", ApplyWordAlpha, w)
     end
 end
+-- A cell at its alpha (its dimming), or folded away: it fades out, takes no mouse, and hides once out (c.folded: still
+-- its column's row as drawn); back, it shows and fades in. noMouse: a frame that takes none (the paper doll)
+-- (hidden only at the end of a fade out: one coming in starts from 0 too)
+function FOLD.ApplyAlpha(r, a) r:SetAlpha(a); if a <= 0 and r.fadingOut then r:Hide() end end
+function FOLD.Alpha(r, k, a)
+    r.fadingOut = a <= 0
+    Motion.To(f, k, "alpha", a, "fade", FOLD.ApplyAlpha, r)
+end
+local function Show(c, k, a, noMouse)
+    local off = FOLD.Off(c.band)
+    c.folded = off or nil
+    if not noMouse then c:EnableMouse(not off) end
+    if not off then c:Show() end
+    FOLD.Alpha(c, k, off and 0 or a)
+end
+function FOLD.Gone(c) c.folded, c.painted = nil, nil; c:Hide() end
 -- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
 -- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
 -- would wrap, the full ones kept for the cell's hover. Spells to learn without a grade (some to learn, none new: the
@@ -752,19 +924,19 @@ local function Words1(c, r)
     return short or r.text or "", r.tcolor or ((short or UNGRADED_GREY[r.key]) and STATE_GREY) or WHITE
 end
 local function PaintText(col, c, r, guid)
-    if not r then c:Hide(); return 0 end
+    if not r then FOLD.Gone(c); return 0 end
     local k = Key(col, r.key)
     local text, color = Words1(c, r)
     Say(c.text, k, text, PR.TextMotion(r.key, r.tip), color)
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
     CenterWords(c, c.text, H(c.text))
-    Fade(c, k, Alpha(Green(r.tcolor)))
-    c:Show()
+    c.painted, c.grade = true, r.tcolor
+    Show(c, k, Alpha(Green(r.tcolor)))
     return H(c.text)
 end
 local function PaintBarCell(col, c, r, guid, wide)
-    if not r then c:Hide(); return 0 end
+    if not r then FOLD.Gone(c); return 0 end
     local k = Key(col, r.key)
     c.full = nil
     if r.part then
@@ -772,9 +944,9 @@ local function PaintBarCell(col, c, r, guid, wide)
         PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k, r.emptyColor)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
-        Fade(c, k, Alpha(Green(r.color)))
         c.tip, c.guid, c.key = r.tip, guid, r.key
-        c:Show()
+        c.painted, c.grade = true, r.color
+        Show(c, k, Alpha(Green(r.color)))
         return PR.BAR_H
     end
     -- no bar: the row's words where the bar would be ("Checking...", "Unknown")
@@ -786,9 +958,9 @@ local function PaintBarCell(col, c, r, guid, wide)
     words:Show()
     c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
     CenterWords(c, words, H(words))
-    Fade(c, k, Alpha(Green(r.tcolor)))
     c.tip, c.guid, c.key = r.tip, guid, r.key
-    c:Show()
+    c.painted, c.grade = true, r.tcolor
+    Show(c, k, Alpha(Green(r.tcolor)))
     return H(words)
 end
 
@@ -909,6 +1081,76 @@ end
 local function ApplySlotFill(c, h) c.fill:SetHeight(h) end
 local function ApplyHammer(c, a) c.hammer:SetAlpha(a) end
 
+-- The folded rows (Holger, 13 Dec 2026, party-collapse round 4). A lamp's colour: its value's grade as a bar's colour
+-- (the cell's own colour is the grades'), dark grey with none
+FOLD.grades = { "bad", "warn", "good" }
+function FOLD.Grade(c)
+    for _, g in ipairs(FOLD.grades) do
+        if c ~= nil and (c == PR.GRADE_BAR[g] or c == PR.GRADE_TEXT[g]) then return g end
+    end
+    return nil
+end
+FOLD.rank = { bad = 1, warn = 2, good = 3 }
+-- Each category's lamps of a column: one per value its open rows show (no Drinks or Mana potions without mana, no Others
+-- without a class reagent or pet food), standing for that cell (its hover, its click); Others for the worst of its
+-- cells. Their places and alphas: PlaceLamps (Layout), which knows where the cells are
+function FOLD.Lamps(col, content, guid)
+    for cat, keys in pairs(FOLD.lamps) do
+        local lit = col.lit[cat]
+        for k = #lit, 1, -1 do lit[k] = nil end
+        if content then
+            for _, key in ipairs(keys) do
+                local src = col.src[key]
+                if key == "Others" then
+                    src = nil
+                    for _, c in ipairs(col.others) do
+                        local g = FOLD.Grade(c.grade)
+                        if not src or (FOLD.rank[g] or 4) < (FOLD.rank[FOLD.Grade(src.grade)] or 4) then src = c end
+                    end
+                end
+                if src and src.painted then
+                    local l = col.lamps[key]
+                    lit[#lit + 1] = l
+                    l.src, l.guid, l.key, l.tip = src, guid, src.key, src.tip
+                    l.other, l.otherText, l.otherColor = src.other, src.otherText, src.otherColor
+                    l.click, l.selected = src.click, src.selected
+                    l.grade = FOLD.Grade(src.grade)
+                    local c = l.grade and PR.GRADE_BAR[l.grade] or FOLD.none
+                    local lk = Key(col, key .. " lamp")
+                    Motion.To(f, lk, "red", c[1], "color", FOLD.ApplyRed, l)
+                    Motion.To(f, lk, "green", c[2], "color", FOLD.ApplyGreen, l)
+                    Motion.To(f, lk, "blue", c[3], "color", FOLD.ApplyBlue, l)
+                end
+            end
+        end
+    end
+    for _, l in ipairs(col.lamps) do
+        local on = false
+        for _, x in ipairs(col.lit[l.cat]) do if x == l then on = true end end
+        if not on then l.src, l.guid, l.tip, l.other, l.click, l.selected = nil, nil, nil, nil, nil, nil end
+    end
+end
+-- The Quests' three numbers of a column (PR.PartyQuestCounts): white, 0 grey, never dimmed; "Checking..." across the
+-- three while the quest list is on its way (why)
+FOLD.label = { common = "In common", own = "Only theirs", missing = "Missing" }
+PR.PARTY_FOLD_ROWS = { "Lamp", "Quest count" }   -- their kinds of motion (PR.ROW_MOTION)
+function FOLD.Numbers(col, listed, why, guid)
+    local counts = listed and party and PR.PartyQuestCounts(party, guid) or nil
+    for k, n in ipairs(col.nums) do
+        local kind = PR.QUEST_COUNTS[k]
+        if counts then
+            local v = #counts[kind]
+            Say(n.text, Key(col, kind .. " quests"), tostring(v), PR.TextMotion(PR.PARTY_FOLD_ROWS[2]), v > 0 and WHITE or STATE_GREY)
+            n.guid, n.label = guid, FOLD.label[kind]
+        else
+            n.guid = nil
+        end
+    end
+    col.counted = counts ~= nil
+    local word = col.guid and not col.stateText and not counts and (why or "Unknown") or nil
+    Word(col.numWord, Key(col, "quest count status"), word, STATE_GREY, false, not folded.quests)
+end
+
 -- One column, drawn from what Snapshot copied; returns the heights its cells need in each band
 local need = {}
 local function DrawColumn(col, now)
@@ -922,7 +1164,7 @@ local function DrawColumn(col, now)
     Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), CELL_W))
 
     local content = not col.stateText
-    local function Shown(c) if content then return true end; c:Hide(); return false end
+    local function Shown(c) if content then return true end; FOLD.Gone(c); return false end
     -- System
     if Shown(col.addons) then Need("system", PaintBarCell(col, col.addons, Row(col, "AddOns"), guid)) end
     if Shown(col.fps) then Need("system", PaintText(col, col.fps, Row(col, "Framerate"), guid)) end
@@ -979,7 +1221,7 @@ local function DrawColumn(col, now)
     end
     col.otherList:End()
     local noOthers = content and nOther == 0
-    Word(col.otherNone, Key(col, "Others none"), noOthers and NONE_NEEDED or nil, STATE_GREY, true)
+    Word(col.otherNone, Key(col, "Others none"), noOthers and NONE_NEEDED or nil, STATE_GREY, true, FOLD.Off("others"))
     if noOthers then Need("others", H(col.otherNone.text)) end
     -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
@@ -1059,10 +1301,12 @@ local function DrawColumn(col, now)
                 c:Hide()
             end
         end
-        d:Show()
+        -- folded away: the doll fades out and its slots take no mouse
+        Show(d, Key(col, "doll"), 1, true)
+        for _, c in pairs(d.slots) do c:EnableMouse(not d.folded) end
         Need("doll", DOLL_H + 4)
     else
-        d:Hide()
+        FOLD.Gone(d)
         d.figure:Hide()
     end
 
@@ -1096,7 +1340,7 @@ local function DrawColumn(col, now)
             local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
             q.dy = y + QUEST_Y                                      -- its place in its section (Layout: the band's)
-            q:Show()
+            if not FOLD.Off(sec) then q:Show() end                       -- folded: QuestAlphas fades it out
             -- a quest that moved to another section while the panel was open: lit
             if not first and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
             y = y + h
@@ -1111,7 +1355,7 @@ local function DrawColumn(col, now)
         elseif content and n == 0 and f.notOnShown then
             word, wc, fine = NOT_ON_NONE, STATE_GREY, true
         end
-        Word(status, Key(col, sec .. " status"), word, wc, fine)
+        Word(status, Key(col, sec .. " status"), word, wc, fine, FOLD.Off(sec))
         if word then y = Steps(H(status.text)) * GRID.unit end
         Need(sec, y)
     end
@@ -1132,6 +1376,9 @@ local function DrawColumn(col, now)
         end
         col.drewQuests = true
     end
+    -- The folded rows: each category's lamps (the values shown, in their order), the Quests' three numbers
+    FOLD.Lamps(col, content, guid)
+    FOLD.Numbers(col, content and not why, why, guid)
     col.need = col.need or {}
     for band in pairs(col.need) do col.need[band] = 0 end
     for band, h in pairs(need) do col.need[band] = h end
@@ -1202,6 +1449,63 @@ local function AlignHeads()
     end
 end
 
+-- A lamp's places (Holger's variant C): the column's 160 units shared by its n lamps, FOLD.gap apart, whole units, the
+-- spare units to the first lamps; FOLD.h high, in the middle of the category's line
+function FOLD.Place(i, n)
+    local room = GRID.box - (n - 1) * FOLD.gap
+    local base = math.floor(room / n)
+    local spare = room - base * n
+    local x = (i - 1) * (base + FOLD.gap) + math.min(i - 1, spare)
+    return x, base + (i <= spare and 1 or 0)
+end
+-- One lamp (or quest number) to a place below its category's line: x, y, w, h, and its alpha
+function FOLD.To(l, k, x, y, w, h, a)
+    Motion.To(f, k, "x", x, "layout", FOLD.ApplyX, l)
+    Motion.To(f, k, "y", y, "layout", FOLD.ApplyY, l)
+    Motion.To(f, k, "w", w, "layout", FOLD.ApplyW, l)
+    Motion.To(f, k, "h", h, "layout", FOLD.ApplyH, l)
+    FOLD.Alpha(l, k, a)
+end
+-- Where a column's lamps and numbers go: folded, on their category's line, lit (a green lamp dimmed as its cell, the
+-- numbers never) and taking the mouse; open, back into the cell each stands for (the first quest line's place for the
+-- numbers), faded out, taking none. Once faded out they hide. Called by Layout, which knows where the rows are
+function FOLD.PlaceLamps(col)
+    local live = col.content and not col.leaving
+    for cat, lit in pairs(col.lit) do
+        local shut, top = folded[cat] == true, bandTop[cat]
+        for i, l in ipairs(lit) do
+            local k = Key(col, l.lamp .. " lamp")
+            local on = shut and live
+            l:EnableMouse(on)
+            if on then
+                l:Show()
+                local x, w = FOLD.Place(i, #lit)
+                FOLD.To(l, k, x, FOLD.top, w, FOLD.h, Alpha(l.grade == "good"))
+            else
+                local src = l.src
+                local b = BAND[src.band]
+                local sh = src:GetHeight()
+                FOLD.To(l, k, (src.dx or 0), bandTop[src.band] - top + math.floor(((b.height or 0) - sh) / 2),
+                       src:GetWidth(), sh, 0)
+            end
+        end
+    end
+    for _, l in ipairs(col.lamps) do
+        if not l.src then
+            l:EnableMouse(false)
+            FOLD.Alpha(l, Key(col, l.lamp .. " lamp"), 0)
+        end
+    end
+    local shut = folded.quests == true and live and col.counted
+    for k, n in ipairs(col.nums) do
+        n:EnableMouse(shut)
+        if shut then n:Show() end
+        local key = Key(col, n.qcount .. " quests")
+        if shut then FOLD.To(n, key, GRID.thirds[k], FOLD.top, GRID.third, FOLD.h, 1)
+        else FOLD.To(n, key, 0, bandTop.turnedIn - bandTop.quests + QUEST_Y, CELL_W, LINE_H, 0) end
+    end
+end
+
 local function Layout()
     local y = 0
     for _, b in ipairs(BANDS) do
@@ -1219,10 +1523,18 @@ local function Layout()
         elseif b.cat then h = 2 * U
         elseif b.doll then h = math.ceil(h / U) * U
         elseif b.head then h = math.max(h, 1) end
-        -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades
-        if b.id == "noton" then
-            if not f.notOnShown then h = 0 end
-            Motion.To(f, b.motionKey, "alpha", f.notOnShown and 1 or 0, "fade", ApplyWordAlpha, b.label)
+        -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades. A
+        -- folded category's rows close the same way (their cells fade out, DrawColumn)
+        if b.inFold then
+            local shown = not folded[b.inFold] and (b.id ~= "noton" or f.notOnShown)
+            if not shown then h = 0 end
+            if b.label then Motion.To(f, b.motionKey, "alpha", shown and 1 or 0, "fade", ApplyWordAlpha, b.label) end
+        end
+        -- a folded category's line goes (its lamps are on it), its arrow points right
+        if b.fold then
+            local shut = folded[b.fold] == true
+            Motion.To(f, b.motionKey .. " line", "alpha", shut and 0 or 1, "fade", ApplyAlpha, b.line)
+            for i = 1, #FOLD.arrowRows do b.arrow.down[i]:SetShown(not shut); b.arrow.right[i]:SetShown(shut) end
         end
         bandTop[b.id] = y
         Motion.To(f, b.motionKey, "y", y, "layout", ApplyBandY, b)
@@ -1242,6 +1554,7 @@ local function Layout()
                 Motion.To(f, q.motionKey, "y", bandTop[sec] + q.dy, "layout", ApplyQuestY, q)
             end
         end
+        FOLD.PlaceLamps(columns[i])
     end
 end
 
@@ -1259,7 +1572,10 @@ local function QuestAlphas()
                     local c = party and party.quests[q.quest]
                     q.fine = c and c.fine or false
                     local lit = selected ~= nil and selected == q.quest
-                    Fade(q, q.motionKey, (pointed == q.quest or lit) and 1 or Alpha(q.fine))
+                    -- Quests folded: every line fades out and takes no mouse (it hides once out)
+                    local off = FOLD.Off(sec)
+                    q:EnableMouse(not off)
+                    FOLD.Alpha(q, q.motionKey, off and 0 or ((pointed == q.quest or lit) and 1 or Alpha(q.fine)))
                     if pointed ~= nil and pointed == q.quest then q.pointLight:Show() else q.pointLight:Hide() end
                     q.selLight:SetShown(lit)
                     q.selEdge:SetShown(lit)
@@ -1311,8 +1627,21 @@ local function EachCell(col, fn)
     for _, c in pairs(col.otherList.items) do fn(c) end
     for _, q in pairs(col.questLines.items) do fn(q) end
     for _, c in pairs(col.doll.slots) do fn(c) end
+    for _, c in ipairs(col.lamps) do fn(c) end
+    for _, c in ipairs(col.nums) do fn(c) end
 end
 local function NoMouse(c) c.guid = nil end
+-- A click on a category's name: it folds, or opens, for every column; saved (partyFolded), the panel drawn again
+function FOLD.Toggle(id)
+    local saved, out = PR.Setting("partyFolded"), {}
+    for _, k in ipairs(FOLD.ids) do
+        local on = type(saved) == "table" and saved[k] == true
+        if k == id then on = not on end
+        if on then out[k] = true end
+    end
+    PR.SetSetting("partyFolded", next(out) and out or nil)
+    f.Refresh()
+end
 -- A column whose player left: it empties (fades out, takes no mouse) in its place, then is released and the others
 -- close up
 local function LeaveColumn(col)
@@ -1331,6 +1660,11 @@ local function ReleaseColumn(col)
     end
     for _, c in ipairs(col.food) do c:Hide() end
     for _, c in ipairs(col.equip) do c:Hide() end
+    for _, c in ipairs(col.lamps) do c:Hide(); c:EnableMouse(false); c.src, c.guid = nil, nil end
+    for _, c in ipairs(col.nums) do c:Hide(); c:EnableMouse(false); c.guid = nil end
+    col.numWord:Hide()
+    for _, lit in pairs(col.lit) do for k = #lit, 1, -1 do lit[k] = nil end end
+    col.counted = nil
     col.questLines:Clear()
     col.notOnStamp = nil
     col.otherList:Clear()
@@ -1356,6 +1690,8 @@ local function Redraw(force)
     if tabsAt ~= panel[1] or settingsAt ~= panel[2] or requiredAt ~= panel[3] or count ~= panel[4] then force = true end
     panel[1], panel[2], panel[3], panel[4] = tabsAt, settingsAt, requiredAt, count
     dimOn = PR.Setting("dimFine") and true or false
+    local saved = PR.Setting("partyFolded")
+    for _, id in ipairs(FOLD.ids) do folded[id] = type(saved) == "table" and saved[id] == true or false end
     local changed = false
     for i = 1, #guids do guids[i] = nil end
     for i = #columns, 1, -1 do columns[i] = nil end
@@ -1818,6 +2154,91 @@ PR.Mouse(f.funnel, { click = function(self)
 f:HookScript("OnHide", function() menu:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
+---------------------------------------------------------------------------
+-- A folded quest number's hover (Holger, 13 Dec 2026, party-collapse round 4): "Missing: 2"; each quest by level in its
+-- difficulty's colour for the hovered player's level, under it, indented, the players who have it in their log, by
+-- first name in column order, an empty line between quests; at most FOLD.max, then "And N more"; then in grey what
+-- the number counts, whose level the colours are for, and what isn't counted (players offline, without AllSet or whose
+-- quest list isn't here; quests the filters hide). What counts is the rules' (PR.PartyQuestCounts, Checks.lua)
+---------------------------------------------------------------------------
+FOLD.max = 10
+FOLD.says = {
+    common = "Quests in %s's log that someone else in the party has in theirs too.",
+    own = "Quests in %s's log that nobody else in the party has.",
+    missing = "Quests someone else in the party has in their log that %s doesn't have and hasn't turned in.",
+}
+function FOLD.FirstName(guid)
+    local n = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "a player"
+    return n:match("^(%S+)") or n
+end
+-- Why a player of the panel isn't counted
+function FOLD.NotCounted(guid)
+    local state = PR.State(guid)
+    if state == "offline" then
+        local text = PR.OfflineText(guid) or "Offline"
+        return text:sub(1, 1):lower() .. text:sub(2)
+    end
+    if state == "missing" then return "no AllSet" end
+    if state == "checking" then return "checking" end
+    return "quest list on its way"
+end
+function FOLD.Tooltip(self)
+    local T = GameTooltip
+    local guid, kind = self.guid, self.qcount
+    local counts = party and PR.PartyQuestCounts(party, guid)
+    local list = counts and counts[kind] or {}
+    local grey = STATE_GREY
+    T:SetText(("%s: %d"):format(FOLD.label[kind], #list), 1, 1, 1)
+    T:AddLine(" ")
+    if #list == 0 then T:AddLine(NONE, grey[1], grey[2], grey[3]) end
+    local level = PR.Get(guid, "game.level")
+    local names = {}
+    for i = 1, math.min(#list, FOLD.max) do
+        local id = list[i]
+        local c = party.quests[id]
+        if i > 1 then T:AddLine(" ") end
+        local qc = PR.QUEST_COLOR[PR.QuestDifficulty(c.level, level) or ""] or WHITE
+        T:AddLine(LineText({ level = c.level, title = TitleOf(id, c) }), qc[1], qc[2], qc[3])   -- on one line: it sets the width
+        for k = #names, 1, -1 do names[k] = nil end
+        for _, g in ipairs(guids) do
+            if party.known[g] and PR.PartyInLog(c, g) then names[#names + 1] = FOLD.FirstName(g) end
+        end
+        T:AddLine("    " .. table.concat(names, ", "), 1, 1, 1, true)
+    end
+    if #list > FOLD.max then T:AddLine(("And %d more"):format(#list - FOLD.max), grey[1], grey[2], grey[3]) end
+    T:AddLine(" ")
+    -- what it counts, whose colours, what isn't counted
+    local name = FOLD.FirstName(guid)
+    local says = FOLD.says[kind]:format(name) .. (" Colours for %s's level %s."):format(name, tostring(level or "?"))
+    local who, others = {}, false
+    for _, g in ipairs(guids) do
+        if g ~= guid then
+            if party.known[g] then others = true else who[#who + 1] = ("%s (%s)"):format(FOLD.FirstName(g), FOLD.NotCounted(g)) end
+        end
+    end
+    local hidden = counts and counts.hidden[kind] or {}
+    local hid
+    if #hidden > 0 then
+        local why, seen = {}, {}
+        for _, id in ipairs(hidden) do
+            local r = Reason(party.quests[id])
+            if r ~= "" and not seen[r] then seen[r] = true; why[#why + 1] = r end
+        end
+        table.sort(why)
+        hid = ("%s the quest filter hides%s"):format(Quests(#hidden),
+                                                      #why > 0 and (" (" .. table.concat(why, ", ") .. ")") or "")
+    end
+    if not others then
+        says = says .. " Nobody else in the party to compare with"
+               .. (#who > 0 and (": " .. table.concat(who, ", ")) or "") .. "."
+        if hid then says = says .. " Not counted: " .. hid .. "." end
+    else
+        if hid then who[#who + 1] = hid end
+        if #who > 0 then says = says .. " Not counted: " .. table.concat(who, ", ") .. "." end
+    end
+    T:AddLine(says, grey[1], grey[2], grey[3], true)
+end
+
 function PR.ShowPartyPanel(anchor)
     PR.Call("RefreshSelf")
     f:ClearAllPoints()

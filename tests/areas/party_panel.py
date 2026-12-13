@@ -125,6 +125,16 @@ PICTURE = """function()
         for _, sec in ipairs({ "turnedIn", "ready", "open" }) do
             for _, q in ipairs(col.lines[sec]) do Put(g .. " quest " .. q.quest, q) end
         end
+        -- the folded rows: each lamp with its colour, the quest numbers
+        for _, l in ipairs(col.lamps) do
+            Put(g .. " lamp " .. l.lamp, l)
+            out[#out + 1] = table.concat({ g .. " lamp colour " .. l.lamp, tostring(l.r), tostring(l.g), tostring(l.b) }, ";")
+        end
+        for _, n in ipairs(col.nums) do Put(g .. " quests " .. n.qcount, n) end
+        PutWord(g .. " quest count status", col.numWord)
+    end
+    for _, b in ipairs(f.bands) do
+        if b.label then out[#out + 1] = "band " .. b.id .. ";" .. tostring(b.label.shown) .. ";" .. tostring(b.height) end
     end
     out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h)
     table.sort(out)
@@ -1052,6 +1062,16 @@ def keyed_session(motion):
         seen.append(keys(kw, LEAD))
         kw.members.insert(3, dax); roster_update(kw); play(kw, LEAD, 2)
         seen.append(keys(kw, LEAD))
+    # Basics, Consumables and Quests fold (Holger, 13 Dec 2026), Borin's bags change while folded, Consumables opens
+    pf = kg.AllSetPartyPanel
+    for b in pf.bands.values():
+        if b.toggle and b.id != "equipment":
+            b.toggle.sc.OnClick(b.toggle, "LeftButton")
+    play(kw, LEAD, 2)
+    gb_.BAGS[0].free = gb_.BAGS[0].free + 2; kw.fire(BORIN, "BAG_UPDATE_DELAYED")
+    play(kw, LEAD, 2)
+    next(b for b in pf.bands.values() if b.id == "consumables").toggle.sc.OnClick(
+        next(b for b in pf.bands.values() if b.id == "consumables").toggle, "LeftButton")
     play(kw, LEAD, 5)
     return picture(kw, LEAD), seen, kw
 
@@ -1411,19 +1431,20 @@ check(cells_ and all(c["h"] <= 12 for c in cells_),
       "short words: every System and Talents cell on one line: %r" % [(c["text"], c["h"]) for c in cells_ if c["h"] > 12])
 check(all(c["full"] is None for c in cells_ if c["text"] not in ("Not yet", "No visit", "Unknown")),
       "short words: a cell with its own words keeps no full words: %r" % [c for c in cells_ if c["full"]])
-# its hover: the row's key, the full words, the talent window's click hint
+# its hover: the details panel's (Holger, 13 Dec 2026: "always the bigger hovers"), the talent window's click hint
+# with it; Spells to learn with no trainer visit has none, as in the details panel
 bcol_ = next(col for col in sg.AllSetPartyPanel.columns.values() if col.guid == bguid)
 un_ = bcol_.unspent
 un_.sc.OnEnter(un_)
 t_ = tip(sw, LEAD)
-check(sg.GameTooltip.IsShown(sg.GameTooltip) and t_[:2] == ["Unspent talent points", "None before level 10"]
-      and t_[2] == sg.PR.TALENTS_CLICK_TEXT,
-      "short words: the hover says the key, the details panel's words, then the click's hint: %r" % t_)
+check(sg.GameTooltip.IsShown(sg.GameTooltip) and t_[0] == "Talent trees" and t_[-1] == sg.PR.TALENTS_CLICK_TEXT,
+      "short words: the hover is the details panel's, its click hint last: %r" % t_)
 un_.sc.OnLeave(un_)
+sg.GameTooltip.Hide(sg.GameTooltip)
 sp_ = bcol_.spells
 sp_.sc.OnEnter(sp_)
-t_ = tip(sw, LEAD)
-check(t_ == ["Spells to learn", "No trainer visit seen"], "short words: Spells to learn's hover: %r" % t_)
+check(not sg.GameTooltip.IsShown(sg.GameTooltip), "short words: Spells to learn with no trainer visit: no hover, "
+      "as in the details panel: %r" % tip(sw, LEAD))
 sp_.sc.OnLeave(sp_)
 # the details panel keeps its words
 sw.open(LEAD, BORIN)
@@ -1751,7 +1772,8 @@ ALIGN = """function()
             end
         end
     end
-    local q = f.bands[9]
+    local q
+    for _, b in ipairs(f.bands) do if b.id == "quests" then q = b end end
     local fn = q.funnel
     if not (fn.point == "LEFT" and fn.rel == q.label and fn.relPoint == "RIGHT" and fn.y == 0) then bad[#bad + 1] = "funnel" end
     for _, it in ipairs(f.menu.items) do

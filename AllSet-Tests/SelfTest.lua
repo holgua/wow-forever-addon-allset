@@ -440,7 +440,6 @@ local function DollSlot(f) return f.track ~= nil and f.dark ~= nil and f.arrow ~
 local function KindOf(f, spec)
     if DollSlot(f) then return "Equipment slot" end
     if f.allsetPanel and f == f.allsetPanel.sub3Hover then return "Readiness" end      -- named by its phrase
-    if f.full then return "Short words" end      -- the party panel's short words, one kind whichever row (9 Dec 2026)
     local ok, n = pcall(spec.name or function() return "" end, f)
     n = Plain(ok and n or "")
     n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
@@ -1740,6 +1739,109 @@ Step({ name = "Party panel quest filter",
     end,
     after = function()
         if Windows.partyPanel.menu then Windows.partyPanel.menu:Hide() end
+        Windows.HidePartyPanel()
+    end })
+
+-- The party panel's categories folded (Holger, 13 Dec 2026, party-collapse): a click on each category's name folds it;
+-- each column's lamps sit on their category's line inside the column, apart, in its middle; the Quests' three numbers
+-- the same; a screenshot of the folded panel, one of a lamp's hover (its value's, as the open cell's: `agree`) and one
+-- of a quest number's (its title says the number drawn, it lists that many quests); then every category back as it was
+local function FoldFaults(f)
+    local out, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
+    local lamps, nums = 0, 0
+    for _, col in ipairs(f.columns) do
+        if col.guid and col.content then
+            local hx = Rect(col.hd.frame)            -- the column's content box: its header's left, 160 wide
+            local cx = hx and { hx[1], 0, hx[1] + (f.grid and f.grid.box or 160) * s, 0 }
+            for cat, lit in pairs(col.lit) do
+                local band
+                for _, b in ipairs(f.bands) do if b.id == cat then band = b end end
+                local br = band and Rect(band.frame)
+                local last
+                for _, l in ipairs(lit) do
+                    local r = l:IsVisible() and Rect(l)
+                    if r and br then
+                        lamps = lamps + 1
+                        if math.abs((r[2] + r[4]) / 2 - (br[2] + br[4]) / 2) / s > 1 then
+                            out[#out + 1] = ("%s's %s lamp off its category's middle"):format(col.name or "?", l.lamp)
+                        end
+                        if cx and (r[1] < cx[1] - 0.5 or r[3] > cx[3] + 0.5) then
+                            out[#out + 1] = ("%s's %s lamp outside the column"):format(col.name or "?", l.lamp)
+                        end
+                        if last and r[1] < last[3] + 2 * s then
+                            out[#out + 1] = ("%s's %s lamp on the one before it"):format(col.name or "?", l.lamp)
+                        end
+                        last = r
+                    end
+                end
+            end
+            for _, n in ipairs(col.nums) do if n:IsVisible() then nums = nums + 1 end end
+        end
+    end
+    return out, lamps, nums
+end
+Step({ name = "Party panel folded",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+    end,
+    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Party panel folded: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        run.folds = {}
+        for _, b in ipairs(f.bands) do
+            local spec = b.toggle and Places.mouseListed[b.toggle]
+            if spec and not spec.state(b.toggle) then
+                b.toggle:GetScript("OnClick")(b.toggle, "LeftButton")
+                run.folds[#run.folds + 1] = b.toggle
+            end
+        end
+        run.foldAt = GetTime()
+        Queue({ name = "Party panel folded settled",
+            ready = function() return GetTime() - run.foldAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                local off, lamps, nums = FoldFaults(f)
+                Report(#off == 0 and lamps > 0, #off == 0 and lamps > 0
+                       and ("Party panel folded: %d lamps and %d quest numbers on their categories' lines, inside their "
+                            .. "columns, apart"):format(lamps, nums)
+                       or ("Party panel folded: %s"):format(#off > 0 and List(off) or "no lamp shown"))
+                CheckFrame("Party panel folded", f)
+                Screen("Party panel, folded", f)
+                -- a lamp's hover, then a quest number's: each in a screenshot with the panel
+                local lamp, num
+                for _, col in ipairs(f.columns) do
+                    for _, l in ipairs(col.lamps) do if not lamp and l:IsVisible() and l.tip ~= nil then lamp = l end end
+                    for _, n in ipairs(col.nums) do
+                        if not num and n:IsVisible() and (tonumber(n.text:GetText() or "") or 0) > 0 then num = n end
+                    end
+                end
+                for _, it in ipairs({ { lamp, "Party panel, a lamp's hover", "lamp" },
+                                      { num, "Party panel, a quest number's hover", "quest number" } }) do
+                    local c, name, what = it[1], it[2], it[3]
+                    Queue({ name = name, check = function()
+                        if not (c and Visible(c)) then return Skip(("%s: no %s shown"):format(name, what)) end
+                        GameTooltip:Hide()
+                        c:GetScript("OnEnter")(c)
+                        if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == c) then
+                            return Report(false, ("%s: no tooltip"):format(name))
+                        end
+                        local faults, spec = {}, Places.mouseListed[c]
+                        local n = spec and spec.agree and Tests.TooltipAgreeFaults(spec.agree(c), name, faults) or 0
+                        Report(#faults == 0, #faults == 0 and ("%s: %s"):format(name, n > 0
+                                   and "it says what the panel draws" or "shown")
+                               or List(faults))
+                        Screen(name, f, { GameTooltip }, { tip = true, place = c })
+                    end, after = function()
+                        if c and c:GetScript("OnLeave") then c:GetScript("OnLeave")(c) end
+                        GameTooltip:Hide()
+                    end })
+                end
+            end })
+    end,
+    after = function()
+        for _, t in ipairs(run.folds or {}) do t:GetScript("OnClick")(t, "LeftButton") end
+        run.folds = nil
         Windows.HidePartyPanel()
     end })
 

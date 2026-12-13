@@ -62,6 +62,9 @@
   "party-panel-filter-more": {
     "skip": "another state of the quest filter's menu"
   },
+  "party-panel-folded": {
+    "skip": "another state of the party panel a card shows"
+  },
   "party-panel-no-dim": {
     "skip": "another state of a screen a card shows"
   },
@@ -110,6 +113,9 @@
   "solo-party-panel": {
     "skip": "another state of a screen a card shows"
   },
+  "tooltip-addon-menu": {
+    "skip": "a small tooltip of the game's add-on menu; the gallery shows AllSet's own windows"
+  },
   "tooltip-addons": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
@@ -152,9 +158,6 @@
   "tooltip-mail-unread": {
     "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
   },
-  "tooltip-addon-menu": {
-    "skip": "a small tooltip of the game's add-on menu; the gallery shows AllSet's own windows"
-  },
   "tooltip-minimap-button": {
     "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
   },
@@ -164,7 +167,13 @@
   "tooltip-party-header": {
     "skip": "a tooltip inside the party panel; the Readiness card shows its Score and reasons"
   },
+  "tooltip-party-lamp": {
+    "skip": "a tooltip inside the party panel, the details panel's AddOns hover"
+  },
   "tooltip-party-others": {
+    "skip": "a tooltip inside the party panel"
+  },
+  "tooltip-party-quest-count": {
     "skip": "a tooltip inside the party panel"
   },
   "tooltip-quest-log": {

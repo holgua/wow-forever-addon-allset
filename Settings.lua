@@ -176,6 +176,8 @@ PR.SETTINGS = {
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
     { key = "dimFine", part = "window", kind = "bool", default = false },  -- "Highlight problems": off at first
+    { key = "partyFolded", part = "window", kind = "names" },          -- the party panel's folded categories (known:
+                                                                       -- PartyPanel.lua); none folded at first
     { key = "questFilters", part = "settings", kind = "switches" },    -- the party panel's quest filters, each on or
                                                                        -- off (known and default: Checks.lua)
     { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);
