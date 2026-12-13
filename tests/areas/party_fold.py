@@ -283,3 +283,65 @@ check(lamp.grade != "good" and after != before,
       "motion: Borin's bags fill, his Bags lamp turns %s: %r -> %r" % (lamp.grade, before, after))
 check(after != mid or mid != before, "motion: the colour moves (Motion.lua), it doesn't jump")
 click("basics"); land()
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens it below the
+# button; "Highlight problems" ticks dimFine; "Expand all" and "Collapse all" open or fold every category (the saved
+# partyFolded, moving as a category's own click); the one that would change nothing is grey and does nothing; the menu
+# stays open after a click, closes on View again and with the panel
+# ---------------------------------------------------------------------------------------------------------------------
+VM = F.viewMenu
+check(not VM.IsShown(VM), "view: the menu starts closed")
+F.view.sc.OnClick(F.view, "LeftButton")
+check(VM.IsShown(VM), "view: a click on View opens its menu")
+words = [VM.dim.label.GetText(VM.dim.label), VM.expand.label.GetText(VM.expand.label),
+         VM.collapse.label.GetText(VM.collapse.label)]
+check(words == ["Highlight problems", "Expand all", "Collapse all"], "view: its three lines %r" % words)
+check(VM.sep.IsShown(VM.sep), "view: a line between Highlight problems and the commands")
+
+def grey(b):
+    r = b.label.r                 # the mock's text colour (GetTextColor's red)
+    return r is not None and abs(r - 1) > 0.01
+
+
+def folded_all():
+    s = P.Setting("partyFolded")
+    return {k: bool(s and s[k]) for k in ("basics", "consumables", "quests", "equipment")}
+
+
+# every category open: Expand all grey, Collapse all white
+P.SetSetting("partyFolded", None); F.Refresh(); land()
+check(grey(VM.expand) and not grey(VM.collapse), "view: all open, Expand all is grey and Collapse all isn't")
+VM.expand.sc.OnClick(VM.expand, "LeftButton"); land()
+check(not any(folded_all().values()), "view: a click on the grey Expand all changes nothing")
+# Collapse all: every category folds, gliding as one category's click does
+ys_ = []
+VM.collapse.sc.OnClick(VM.collapse, "LeftButton")
+for _ in range(40):
+    play(w, LEAD, 1 / 60, step=1 / 60)
+    ys_.append(band("equipment").frame.y)
+land()
+check(all(folded_all().values()), "view: Collapse all folds all four %r" % folded_all())
+check(len(set(round(y) for y in ys_)) > 5, "motion: Collapse all moves the rows up frame by frame, as a category's click")
+check(all(l.IsShown(l) for l in lamps(bc, "basics")) and all(l.IsShown(l) for l in lamps(bc, "equipment")),
+      "view: folded, Borin's lamps show")
+check(VM.IsShown(VM) and grey(VM.collapse) and not grey(VM.expand),
+      "view: the menu stays open; all folded, Collapse all is grey and Expand all isn't")
+# one category opened by its own arrow: both commands live again, while the menu is open
+click("quests"); land()
+check(not grey(VM.collapse) and not grey(VM.expand), "view: one category open, both commands white")
+VM.expand.sc.OnClick(VM.expand, "LeftButton"); land()
+check(not any(folded_all().values()), "view: Expand all opens all four %r" % folded_all())
+# Highlight problems ticks and unticks dimFine; its tick follows
+was = P.Setting("dimFine")
+VM.dim.sc.OnClick(VM.dim, "LeftButton"); land()
+check(P.Setting("dimFine") is (not was) and VM.dim.check[1].IsShown(VM.dim.check[1]) is (not was) and VM.IsShown(VM),
+      "view: Highlight problems flips dimFine, its tick follows, the menu stays open")
+VM.dim.sc.OnClick(VM.dim, "LeftButton"); land()
+# View again closes it; closing the panel closes it
+F.view.sc.OnClick(F.view, "LeftButton")
+check(not VM.IsShown(VM), "view: a click on View again closes the menu")
+F.view.sc.OnClick(F.view, "LeftButton")
+P.HidePartyPanel()
+F.sc.OnHide(F)                  # the game runs OnHide on a Hide; the mock only in the visual tests
+check(not VM.IsShown(VM), "view: closing the panel closes the menu")

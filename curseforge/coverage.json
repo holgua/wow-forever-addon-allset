@@ -62,6 +62,9 @@
   "party-panel-filter-more": {
     "skip": "another state of the quest filter's menu"
   },
+  "party-panel-view-menu": {
+    "skip": "the party panel's View menu: a detail of the party panel card"
+  },
   "party-panel-folded": {
     "skip": "another state of the party panel a card shows"
   },

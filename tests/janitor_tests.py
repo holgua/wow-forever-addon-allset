@@ -68,6 +68,8 @@ check(_rn.problems("code-janitor-2026-12-08-run1-rules.md", _frag) == []
       "janitor: the fragment passes scripts/release_notes.py check and sorts by night and run in CHANGELOG.md")
 check(jan.off_limits("tests/areas/layers.py") and jan.off_limits("scripts/version.py"),
       "janitor: the layer guard's lists and the scripts that run releases and CI are off limits")
+_missing = [p for p in jan.OFF_LIMITS if not os.path.exists(os.path.join(jan.REPO, p))]
+check(_missing == [], "janitor: every off-limits path exists in the repository (a stale name protects nothing): %s" % _missing)
 
 
 # The verdict

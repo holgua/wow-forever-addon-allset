@@ -372,7 +372,7 @@ roster_update(w); play(w, LEAD, 1)
 s = snap(w, LEAD)
 check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values()),
       "dim: off by default (12 Dec 2026), everything at full")
-dim = g.AllSetPartyPanel.dim
+dim = g.AllSetPartyPanel.viewMenu.dim       # "Highlight problems", in the View menu since 13 Dec 2026
 dim.sc.OnClick(dim, "LeftButton")
 play(w, LEAD, 1)                           # what dims or brightens fades there (0.4 s, Motion.KINDS.fade)
 s = snap(w, LEAD)
@@ -861,9 +861,9 @@ def ground(f):
 
 said = ground(pf)
 check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
-      and re.fullmatch(r"Pass Party panel: \"Highlight problems\" centred on the bright ground \(-?0\.\d off\)", said[1])
+      and re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?0\.\d off\)", said[1])
       and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
-      "party panel: every header above the inset, the box centred on the bright ground, the title above the border %r" % said)
+      "party panel: every header above the inset, the View button centred on the bright ground, the title above the border %r" % said)
 # The grid on the placed frames, in pixels (Tests.PartyGrid): rows on the beat, cells in their boxes, the words' drop
 # measured on the font; and a band moved off the beat, a cell moved out of its box, are faults
 
@@ -895,24 +895,24 @@ cb_.SetPoint(cb_, "LEFT", bags_.frame, "LEFT", was_x, 0)
 heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
 check(pf.insetTop == 30 + max(heads) and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
       "party panel: the inset starts at the experience bars' lowest pixel (%r, headers %r)" % (pf.insetTop, heads))
-d_ = list(P.ScreenRect(pf.dim).values())
+d_ = list(P.ScreenRect(pf.view).values())
 check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
-      "party panel: \"Highlight problems\" in the middle of the bright ground %r" % (d_,))
+      "party panel: the View button in the middle of the bright ground %r" % (d_,))
 # broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
 pf.Inset.ClearAllPoints(pf.Inset)
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
 pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
-pf.dim.ClearAllPoints(pf.dim)
-pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -32)
+pf.view.ClearAllPoints(pf.view)
+pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -32)
 said = ground(pf)
 check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
-      and said[1].startswith("Fail Party panel: \"Highlight problems\" not centred on the bright ground"),
-      "party panel: an inset over the header and a box off the middle are faults %r" % said)
+      and said[1].startswith("Fail Party panel: the View button not centred on the bright ground"),
+      "party panel: an inset over the header and a View button off the middle are faults %r" % said)
 pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
 pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
-pf.dim.ClearAllPoints(pf.dim)
-pf.dim.SetPoint(pf.dim, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 18) / 2 + 0.5))
+pf.view.ClearAllPoints(pf.view)
+pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 22) / 2 + 0.5))
 check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1137,7 +1137,7 @@ def toward(vals, target):
 
 
 # Cira walks from a zone whose long name wraps to Westfall: her zone fits on one line, her header (the tallest) shrinks,
-# and the inset's top and the "Highlight problems" box glide up with it (kind layout), landing at the experience bars
+# and the inset's top and the View button glide up with it (kind layout), landing at the experience bars
 # left (the Hearthstone beside the zone did this until header B, 9 Dec 2026: it is in the zone's tooltip now)
 mw.members[2]["map"] = "The Northern Stranglethorn Vale Highlands"; mw.sync_roster(frames=False)
 MP.RefreshPartyPanel()

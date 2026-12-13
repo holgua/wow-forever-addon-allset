@@ -69,6 +69,8 @@ Tests.SCREENS = {
     { name = "Quest panel click", mouse = "click", step = "Quest panel", visual = {} },
     { name = "Party panel, quest filter", step = "Party panel quest filter",
       visual = { "party-panel-filter-menu", "party-panel-filter-more" } },
+    -- the View menu (13 Dec 2026): Highlight problems, Expand all, Collapse all
+    { name = "Party panel, View menu", step = "Party panel View menu", visual = { "party-panel-view-menu" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
     { name = "Panels overlapping", step = "Panels overlapping", visual = { "panels-overlap" } },
     { name = "Panels overlapping, party panel in front", step = "Panels overlapping",

@@ -29,7 +29,8 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
     "builders": {"Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell",
-                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Lamp", "FOLD.Number", "do"},
+                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Lamp", "FOLD.Number", "VIEW.Command",
+                 "do"},
     "exempt": {
         "TipEnter": "the game's tooltip, placed beside what it describes",
         "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",

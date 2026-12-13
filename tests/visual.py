@@ -609,10 +609,24 @@ def run(ns):
     land(w, LEAD)
     add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests by level "
         "with Borin's Not on list; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
-    pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    pp.viewMenu.dim.sc.OnClick(pp.viewMenu.dim, "LeftButton")
     land(w, LEAD)
     add("party-panel-no-dim", "Party panel: \"Highlight problems\" off, every row at full", dump(w, LEAD, pp))
-    pp.dim.sc.OnClick(pp.dim, "LeftButton")
+    pp.viewMenu.dim.sc.OnClick(pp.viewMenu.dim, "LeftButton")
+    # The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): open below the View button,
+    # "Highlight problems" ticked, a line, "Expand all" grey (every category open), "Collapse all"; what it covers of
+    # the panel is under it
+    pp.view.sc.OnClick(pp.view, "LeftButton")
+    land(w, LEAD)
+    vnodes_ = dump(w, LEAD, pp)
+    vrect_ = next(n["rect"] for n in vnodes_ if n["name"] == "AllSetViewMenu")
+    for n in vnodes_:
+        if not n["name"].startswith("AllSetViewMenu") and n.get("rect") and _overlap(n["rect"], vrect_, 0):
+            n["covered"] = True
+    add("party-panel-view-menu", "Party panel: the View menu open below its button, Highlight problems ticked, "
+        "Expand all grey while every category is open, Collapse all", vnodes_)
+    ok(pp.viewMenu.IsShown(pp.viewMenu), "the View menu is open for its screen")
+    pp.view.sc.OnClick(pp.view, "LeftButton")
     # The last answering column's tooltips at the screen's right stand left of what they describe (Holger's run on 265-alpha: the
     # game pushed the Readiness, AddOns bar and Spells to learn tooltips back over their cells); the panel set against
     # the screen's right and its top, so the Readiness hover has no room above the window either
@@ -941,7 +955,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # experience bar, "Dim what's fine" sat at the top, the title under the border art)
     ok(all(("Pass Party panel: " + t) in pp_ for t in (
            "every header on the bright ground, above the inset", "its title above the window's border art"))
-       and any(re.fullmatch(r"Pass Party panel: \"Highlight problems\" centred on the bright ground \(-?\d+\.\d off\)", l)
+       and any(re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?\d+\.\d off\)", l)
                for l in pp_),
        "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
