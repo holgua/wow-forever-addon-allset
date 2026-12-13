@@ -1,7 +1,8 @@
-# AllSet 299-alpha
+# AllSet 300-alpha
 
 ## Every change since 291
 
+- **One shape for every hover.** The details panel's hovers have a title with its number on a coloured badge, gold headings, dotted rows, the scale last and a small grey footer with the rules and click hints; values on their way read "Checking...", a potion's heal hidden in combat "Unknown in combat", and an offline player's hover says how long ago its values came.
 - **A View menu in the party panel.** The top-left corner holds a View button: its menu has Highlight problems, and Expand all and Collapse all for the four categories.
 - The party panel's categories fold: click Basics (new: System, Talents, Bags), Consumables, Quests or Equipment to fold it into one row, a lamp per value in its colour for each player, and for the quests three numbers (in common, only theirs, missing); point at a lamp or number for the details. Folded categories stay folded.
 - Every cell of the party panel shows the details panel's full hover.
