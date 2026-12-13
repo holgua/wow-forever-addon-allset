@@ -5,7 +5,7 @@ description: Refine a todo (a line of docs/AFTER_STABLE.md, an issue or an idea)
 
 # Refine a todo into a task we both sign off
 
-The input is a todo: a line of `docs/AFTER_STABLE.md`, an issue, or an idea in Holger's words. The output is **the refined task**, a description good enough that a new thread with no other context builds it end to end, and that Holger and Claude are both happy with. The output is never the implementation: this skill writes no add-on code, opens no pull request and merges nothing. Decided with Holger on 8 Dec 2026 (variant B, "propose, then grill the gaps", in the repo); the proposal: project files, `refinement-skill/`.
+The input is a todo: a line of `docs/AFTER_STABLE.md`, an issue, or an idea in Holger's words. The output is **the refined task**: a description a new thread with no other context builds end to end, and that Holger and Claude are both happy with. Never the implementation: no add-on code, no pull request, no merge. Holger, 8 Dec 2026: variant B, "propose, then grill the gaps", in the repo (the proposal: project files, `refinement-skill/`).
 
 **Don't be hasty** (Holger, 8 Dec 2026: "it is there to make us both think before we do"). A refinement that reaches "ready" fast has usually skipped thinking. Its first run (visual regression tests, 8 Dec 2026) drafted steps 2 to 6 in one go, marked the look "not needed" while ten fixes to the look were in the task, and asked "ready" three times before every step had been gone through with Holger. The rules below are against that.
 
@@ -28,7 +28,7 @@ The skill must be **helpful**: Claude brings answers, not only questions. In eve
 
 Say when Claude's first idea may be anchoring the choice, and show a real alternative next to it. Never ask what the code, the docs or a web search can answer.
 
-**Show the task as a picture** (Holger, 8 Dec 2026: "visualize task descriptions for me. I need visuals instead of simply text. Make it easy to consume."). Next to `task.md`, keep `task.png`: one page Holger takes in at a glance (the goal in one line, the flow from the game to what he sees, the pieces of the build, what is decided and what is still open, each step's state). Redraw it with every reply that changes the task and attach it; the Markdown file is for the build thread, the picture is for Holger. Each step's question comes with its own picture where the topic allows (a flow, a before and after, the options side by side). Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
+**Show the task as a picture** (Holger, 8 Dec 2026: "visualize task descriptions for me. I need visuals instead of simply text. Make it easy to consume."). Next to `task.md`, keep `task.png`: one page Holger takes in at a glance (the goal in one line, the flow from the game to what he sees, the pieces of the build, what is decided and what is still open, each step's state). Redraw and attach it with every reply that changes the task; the Markdown file is for the build thread, the picture is for Holger. Each step's question comes with its own picture where the topic allows (a flow, a before and after, the options side by side). Keep each reply short (CLAUDE.md design rules for every word shown to players; plain sentences for Holger); the task file holds the detail.
 
 ## The steps
 
@@ -98,7 +98,7 @@ When he says ready: mark the task "Ready to build", write `/mnt/project-files/re
 
 ## The refined task file
 
-One Markdown file per todo: `/mnt/project-files/refine/<slug>/task.md`, its pictures next to it. Write it from the first step on, so it grows with the session and survives it; read it again before each change (the folder is shared). Attach it, and each new picture, to the reply that changes it.
+One Markdown file per todo: `/mnt/project-files/refine/<slug>/task.md`, its pictures next to it. Write it from the first step on, so it survives the session; read it again before each change (the folder is shared). Attach it, and each new picture, to the reply that changes it.
 
 ```
 # <Goal, verb first>                         Status: Refining | Ready to build
