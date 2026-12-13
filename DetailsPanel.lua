@@ -905,8 +905,8 @@ function EQUIP_TIP.Show(which, guid)
     end
     if not t.wear then return end
     local c = CheckText(guid, "fit") or WHITE_TEXT
-    local left, leftText = Left(t.wear)
-    T:AddDoubleLine("Fit", leftText, 1, 1, 1, c[1], c[2], c[3])
+    local left, wearText = Left(t.wear)
+    T:AddDoubleLine("Fit", wearText, 1, 1, 1, c[1], c[2], c[3])
     T:AddLine(" ")
     local by, worst = PR.FitSlots(guid, "warn")
     local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
