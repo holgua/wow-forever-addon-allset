@@ -37,7 +37,6 @@ local TIPS = PR.HEAD_TIPS
 local XP_COLOR = { normal = { 0.58, 0.0, 0.55 }, rested = { 0.0, 0.39, 0.88 }, max = { 0.9, 0.7, 0.15 } }
 local STRETCH = 0.5             -- the rested stretch: the fill's colour, darker
 local GOLD = { 1, 0.82, 0 }
-local WHITE = { 1, 1, 1 }
 local GREY = { 0.62, 0.62, 0.62 }
 local MARKS = 10                -- the experience bar's parts: a mark every 10% of the level
 local LEVEL_GAP = 4             -- "Level 22" to the class: a space
