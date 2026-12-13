@@ -12,7 +12,7 @@ local Tests = ns.Tests
 local Checks, Places, Text = AllSet.Checks, AllSet.Places, AllSet.Text
 
 local function Plain(t) return t and Text.PlainText(t) or "" end
-local function Shown(o) return o and (not o.IsShown or o:IsShown()) end
+local function Shown(o) return o and (not o.IsShown or o:IsShown()) and (not o.GetAlpha or o:GetAlpha() > 0) end
 local function Overlap(a, b, slack)
     return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
 end
@@ -32,9 +32,10 @@ end
 
 -- Every region of AllSet's drawings in the tooltip (the frames AllSet made for it, shown)
 local function Drawings(out)
-    if not (GameTooltip and GameTooltip.GetChildren) then return out end
-    for i = 1, select("#", GameTooltip:GetChildren()) do
-        local c = select(i, GameTooltip:GetChildren())
+    local T = Places.ShownTip()
+    if not (T and T.GetChildren) then return out end
+    for i = 1, select("#", T:GetChildren()) do
+        local c = select(i, T:GetChildren())
         if c and c.allsetOverlay and c.IsVisible and c:IsVisible() then
             for k = 1, select("#", c:GetRegions()) do
                 local r = select(k, c:GetRegions())
@@ -49,7 +50,7 @@ end
 -- faults (empty when it is drawn right). owner: the frame hovered; name: what a player calls it.
 function Tests.TooltipDrawFaults(owner, name)
     local Rect = Places.ScreenRect
-    local T = GameTooltip and Rect(GameTooltip)
+    local T = Places.ShownTip() and Rect(Places.ShownTip())
     if not T then return nil end
     local faults = {}
     local function Fault(text) faults[#faults + 1] = ("%s tooltip: %s"):format(name, text) end
@@ -100,13 +101,68 @@ function Tests.TooltipDrawFaults(owner, name)
             local what = d.GetText and d:GetText() and ("its scale's \"" .. Plain(d:GetText()) .. "\"") or "its scale"
             OnScreen(r, what)
             if not Inside(r, T, 1) then Fault(what .. " sticks out of it") end
+            -- the badge over its number and a detail in the room its name keeps are drawn there on purpose (Hover.lua)
             for _, t in ipairs(texts) do
-                if Overlap(r, t.r, 1) then Fault(("%s over \"%s\""):format(what, t.text)); break end
+                if not d.allsetOver and Overlap(r, t.r, 1) then Fault(("%s over \"%s\""):format(what, t.text)); break end
             end
         end
     end
     local o = owner and Rect(owner)
     if o and Overlap(T, o, 2) then Fault("covers what it describes") end
+    for _, f in ipairs(Tests.HoverShapeFaults() or {}) do Fault(f) end
+    return faults
+end
+
+-- The one hover's shape (Hover.lua, 13 Dec 2026), on AllSet's own tooltip: the header first (a title, not small, not
+-- gold), a gap before the content, a gold heading never last, the scale the content's last item, the footer the last
+-- line after a gap of 8 and the only one after it; nil when AllSet's own tooltip doesn't show
+function Tests.HoverShapeFaults()
+    local T = Places.ShownTip()
+    local F = Places.HoverFonts and Places.HoverFonts()
+    if not (T and F and T.allsetHover and T:IsShown()) then return nil end
+    local H = Places.HOVER
+    local faults = {}
+    local lines = Places.TooltipLines(T)
+    local function Kind(ln)
+        local font = ln.lfs and ln.lfs.GetFontObject and ln.lfs:GetFontObject()
+        if font == F[H.GAP_SECTION] then return "gap" end
+        if font == F[H.GAP_FOOT] then return "gap8" end
+        if font == F.scale then return "scale" end
+        local c = ln.lc
+        if c and math.abs(c[1] - H.GOLD[1]) < 0.02 and math.abs(c[2] - H.GOLD[2]) < 0.02 and math.abs(c[3] - H.GOLD[3]) < 0.02 then
+            return "head"
+        end
+        return font == F.small and "small" or "text"
+    end
+    local kinds = {}
+    for i, ln in ipairs(lines) do kinds[i] = Kind(ln) end
+    local n = #kinds
+    if n == 0 then return faults end
+    if kinds[1] ~= "text" or not (lines[1].left and lines[1].left:find("%S")) then
+        faults[#faults + 1] = "its header isn't first (a title, white or in a meaning colour)"
+    end
+    local firstGap, seenGap
+    for i = 2, n do
+        local k = kinds[i]
+        if k == "gap" or k == "gap8" then seenGap = true; firstGap = firstGap or i
+        elseif not seenGap and (k == "head" or k == "small" or k == "scale") then
+            faults[#faults + 1] = ("no gap between the header and \"%s\""):format(Plain(lines[i].left))
+            seenGap = true
+        end
+        if k == "head" and (i == n or kinds[i + 1] == "gap" or kinds[i + 1] == "gap8") then
+            faults[#faults + 1] = ("the heading \"%s\" has nothing under it"):format(Plain(lines[i].left))
+        end
+        if k == "scale" and not (i == n or (kinds[i + 1] == "gap8" and i + 2 == n)) then
+            faults[#faults + 1] = "something follows its scale other than the footer"
+        end
+        if k == "gap8" and i + 1 ~= n then
+            faults[#faults + 1] = "its footer isn't the last line"
+        end
+        if (k == "gap" or k == "gap8") and (kinds[i - 1] == "gap" or kinds[i - 1] == "gap8") then
+            faults[#faults + 1] = "two gaps one after the other"
+        end
+    end
+    if kinds[n] == "gap" or kinds[n] == "gap8" then faults[#faults + 1] = "it ends in a gap" end
     return faults
 end
 
@@ -173,7 +229,16 @@ local function SameValue(key, value, text)
 end
 function agree.readiness(ctx, Fault)
     local lines = ctx.lines
+    -- the score: on the title's badge (the one hover, 13 Dec 2026), or a Score line (a party column's header overlay)
     local at, s = Find(lines, "Score")
+    local phraseAt
+    if not s and lines[1] and lines[1].right and Num(lines[1].right) then
+        at, s = 1, lines[1]
+        -- a side tab: the name is the title, the phrase the header's line under it (no gap between them)
+        local under = lines[2] and lines[2].left:find("%S") and not lines[2].right
+        phraseAt = under and 2 or 1
+        if under then at, ctx.named = 2, true end
+    end
     if not (s and s.right and Num(s.right)) then return Fault("no score") end
     if ctx.row and not ctx.named and lines[1] and lines[1].left ~= ctx.row.text then
         Fault(("its title is \"%s\", the phrase \"%s\""):format(lines[1].left, ctx.row.text))
@@ -186,11 +251,12 @@ function agree.readiness(ctx, Fault)
     local want = Checks.ReadinessGradeFor and Checks.ReadinessGradeFor(Num(s.right))
     -- the line above the Score (under the player's name on a side tab's hover); none in a party column's header
     -- overlay, whose title is the name (the header draws the phrase)
-    local title = not ctx.head and lines[at - 1]
+    local title = not ctx.head and (phraseAt and lines[phraseAt] or lines[at - 1])
     if want and title and GradeOf(title.lc) ~= want then
         Fault(("the phrase \"%s\" is %s at %s, its score's colour is %s"):format(title.left, Word(GradeOf(title.lc)),
             s.right, Word(want)))
     end
+    -- the badge carries the score's colour (Hover.lua draws it in the right half's colour)
     if want and GradeOf(s.rc) ~= want then
         Fault(("the score %s is %s, its colour is %s"):format(s.right, Word(GradeOf(s.rc)), Word(want)))
     end
@@ -252,8 +318,7 @@ function agree.readiness(ctx, Fault)
     end
 end
 
--- Food, drinks and potions: "Counts: N" is the bar's number (and its tail, if it has one) and the items under it add
--- up to it ("Name ×3"); so do the ones under "Doesn't count: M"
+-- Food, drinks and potions: the items under "Counts" ("Name ×3") add up to the bar's number (and its tail, if it has one)
 local function Items(lines, at)
     local sum = 0
     for _, ln in ipairs(Block(lines, at)) do sum = sum + (tonumber(ln.left:match("×(%d+)")) or 0) end
@@ -261,27 +326,26 @@ local function Items(lines, at)
 end
 function agree.counts(ctx, Fault)
     local lines = ctx.lines
-    for i, ln in ipairs(lines) do
-        local head, n = ln.left:match("^(Counts): (%d+)$")
-        if not head then head, n = ln.left:match("^(Doesn't count): (%d+)$") end
-        if head then
-            n = tonumber(n)
-            local sum = Items(lines, i)
-            if sum ~= n then Fault(("\"%s: %d\", the items under it add up to %d"):format(head, n, sum)) end
-            local shown = ctx.row and Num(ctx.row.text)
-            local tail = ctx.row and ctx.row.tail or 0
-            if head == "Counts" and shown and shown + tail ~= n then
-                Fault(("\"Counts: %d\", the row says %s%s"):format(n, ctx.row.text,
-                    tail > 0 and (" and its tail " .. tail) or ""))
-            end
-        end
+    -- the one hover (13 Dec 2026): the count on the title's badge, the items under "Counts" add up to it (with the
+    -- bar's tail, if it has one); the badge says what the row says
+    local n = lines[1] and Num(lines[1].right)
+    local at = Find(lines, "Counts")
+    if not (n and at) then return end
+    local sum = Items(lines, at)
+    local shown = ctx.row and Num(ctx.row.text)
+    local tail = ctx.row and ctx.row.tail or 0
+    if sum ~= n + tail then
+        Fault(("the badge says %d%s, the items under \"Counts\" add up to %d"):format(n,
+            tail > 0 and (" and the tail " .. tail) or "", sum))
     end
+    if shown and shown ~= n then Fault(("the badge says %d, the row says %s"):format(n, ctx.row.text)) end
 end
 
 -- Bags: each bag's "a / b free" adds up to the row's "N / M free"
 function agree.bags(ctx, Fault)
     local free, total, any = 0, 0, false
-    for _, ln in ipairs(ctx.lines) do
+    for i, ln in ipairs(ctx.lines) do
+        if i == 1 then ln = {} end                -- the title's badge says the row's number
         local a, b = (ln.right or ""):match("^(%d+)/(%d+) free$")
         if a then free, total, any = free + tonumber(a), total + tonumber(b), true end
     end
@@ -291,14 +355,15 @@ function agree.bags(ctx, Fault)
     end
 end
 
--- AddOns: the row's "a / b" is the required add-ons listed (b) and the green ones among them (a)
+-- AddOns: the row's "a / b" is the required add-ons listed under "Required" (b) and the green ones among them (a)
 function agree.addons(ctx, Fault)
     local have, want = (ctx.row and ctx.row.text or ""):match("^(%d+)/(%d+)$")
     if not have then return end
     local n, green = 0, 0
-    for _, ln in ipairs(Block(ctx.lines, 1)) do
+    local at = Find(ctx.lines, "Required")
+    for _, ln in ipairs(at and Block(ctx.lines, at) or {}) do
         n = n + 1
-        if GradeOf(ln.lc) == "good" then green = green + 1 end
+        if GradeOf(ln.rc) == "good" then green = green + 1 end
     end
     if n ~= tonumber(want) or green ~= tonumber(have) then
         Fault(("%d of %d required add-ons green in it, the row says %s"):format(green, n, ctx.row.text))

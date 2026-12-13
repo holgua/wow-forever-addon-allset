@@ -195,26 +195,29 @@ g48.PR.ShowDetailsPanel(C)
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
 start = len(w48.sent)
 t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
-check(list(t.lines.values()) == ["Spells to learn", "Last class trainer visit  Level 18", " ", "Checking..."], "trainer: the tooltip until the list is here: %r"
+check(list(t.lines.values()) == ["Spells to learn", " ", "Last class trainer visit  Level 18", "Checking..."], "trainer: the tooltip until the list is here: %r"
       % list(t.lines.values()))
 w48.run(2)
 asked = kinds_sent(w48, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "spells"),
       "trainer: the mouse on the row asks for that player's list alone, and it comes: %r" % asked)
 lines = tip_now(w48, LEAD)
-colors = [tuple(round(x, 2) for x in c.values()) for c in g48.GameTooltip.colors.values()]
+details = tip_details(g48)
+colors = [tuple(round(x, 2) for x in c.values()) for c in g48.SHOWN_TIP().colors.values()]
 Q = "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t "
 SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
-check(lines == ["Spells to learn", "Last class trainer visit  Level 18", " ", "Level 18", "|T135846:16:16|t Frostbolt (Rank 4)  18" + SILVER, " ",
-                "Level 20, new since the last visit", Q + "Blizzard  20" + SILVER, " ",
-                "Level 24, new since the last visit", "|T135812:16:16|t Fireball (Rank 5)  50" + SILVER, " ",
-                "Training cost  88" + SILVER],
-      "trainer: the tooltip (Holger's pick A, 5 Dec 2026; the visit's level first, his pick A, 6 Dec 2026): a header per level, an empty line above each but the first, "
+# one hover (13 Dec 2026): the count on the title's badge, gold level headings ("Level 20, new"), the rank a small grey
+# detail after the name (drawn in the room kept after it), the total apart
+check(lines == ["Spells to learn  3, 2 new", " ", "Last class trainer visit  Level 18", " ", "Level 18",
+                "|T135846:16:16|t Frostbolt          18" + SILVER, " ", "Level 20, new", Q + "Blizzard  20" + SILVER, " ",
+                "Level 24, new", "|T135812:16:16|t Fireball          50" + SILVER, " ",
+                "Total training cost  88" + SILVER] and details == ["Rank 4", "Rank 5"],
+      "trainer: the tooltip (Holger's pick A, 5 Dec 2026; the visit's level first, his pick A, 6 Dec 2026): a header per level, a gap above each, "
       "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
-      "spell the trainer gave no icon for a question mark, then an empty line and the cost in all: %r" % lines)
-check(len(colors) == 13 and colors[1][:3] == (1, 1, 1) and colors[3][:3] == (1, 0.82, 0)
-      and colors[6][:3] == (1, 0.3, 0.3) and colors[4][:3] == (1, 1, 1) and colors[7][:3] == (1, 1, 1),
-      "trainer: the visit line white, a level header gold, a level new since the visit red, every spell white: %r"
+      "spell the trainer gave no icon for a question mark, then a gap and the cost in all: %r %r" % (lines, details))
+check(len(colors) == 14 and colors[2][:3] == (1, 1, 1) and colors[4][:3] == (1, 0.82, 0)
+      and colors[7][:3] == (1, 0.82, 0) and colors[5][:3] == (1, 1, 1) and colors[8][:3] == (1, 1, 1),
+      "trainer: the visit line white, level headings gold (new ones too, the words say it), every spell white: %r"
       % colors)
 
 # Paladin auras keep only their newest rank in the spellbook: a lower rank on the kept list counts as learned
@@ -328,21 +331,23 @@ gle.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
 wde.run(2)
 SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 lines = tip_now(wde, LEAD)
-check(lines[3:6] == ["Level 8", "|T132292:16:16|t Eviscerate (Rank 2)  2" + SILVER, "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t Spell 5277  2" + SILVER]
+check(lines[4:7] == ["Level 8", "|T132292:16:16|t Eviscerate          2" + SILVER, "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t Loading...  2" + SILVER]
+      and tip_details(gle) == ["Rank 2"]
       and (gle.SPELL_LOADS or 0) > loads,
       "spells, mixed languages: the English leader reads Eviscerate (Rank 2) in English, with its icon from his own "
-      "game; a spell his game hasn't loaded says its ID, a question mark, and is asked for: %r" % lines)
+      "game; a spell his game hasn't loaded is Loading..., a question mark, and is asked for: %r" % lines)
 gle.SPELL_UNLOADED[5277] = None
 wde.fire(LEAD, "SPELL_DATA_LOAD_RESULT", 5277, True); wde.run(1)
 lines = tip_now(wde, LEAD)
-check(lines[5] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden" in l or "Entrinnen" in l for l in lines),
+check(lines[6] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden" in l or "Entrinnen" in l for l in lines),
       "spells, mixed languages: once loaded, Evasion by its English name; no German word anywhere: %r" % lines)
 gde.PR.ShowDetailsPanel(gde.PR.myGUID)
 wde.details(C48)
 gde.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
 wde.run(1)
 lines = tip_now(wde, C48)
-check("|T132292:16:16|t Ausweiden (Rang 2)  2" + SILVER in lines and "|T136205:16:16|t Entrinnen  2" + SILVER in lines,
+check("|T132292:16:16|t Ausweiden          2" + SILVER in lines and "|T136205:16:16|t Entrinnen  2" + SILVER in lines
+      and tip_details(gde) == ["Rang 2"],
       "spells, mixed languages: the German player's own panel names them in German, the rank in the game's own word: %r"
       % lines)
 # A visit saved before spell IDs were kept: the owner's name until the next visit, the rank in AllSet's words
@@ -355,7 +360,7 @@ check(gde.PR.OwnRow("spells").value == "8:200:2:::Ausweiden,8:200:0:::Entrinnen"
 dsp = gle.PR.ITEM_BY_NAME.spells.decode(gde.PR.OwnRow("spells").value)
 gle.PR.PutRow(CDE, "spells", "fpold1", dsp, None, "network")
 lines = tip_now(wde, LEAD)
-check(lines[4].endswith("Ausweiden (Rank 2)  2" + SILVER),
+check(lines[5].endswith("Ausweiden          2" + SILVER) and tip_details(gle) == ["Rank 2"],
       "spells, a visit saved before IDs: the name as sent, the rank from its number: %r" % lines)
 
 
@@ -398,28 +403,30 @@ check(dp49["rows"]["Talents/Weapon skills"] == "5/14" and dp49["bars"]["Talents/
       "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
       % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and t49[0] == ["Weapon skills", "Buliwyf Stonehand, Ironforge", "    One-Handed Axes  10" + SILVER,
-                                     "    Two-Handed Axes  10" + SILVER, "    Two-Handed Maces  10" + SILVER, "    Fist Weapons  10" + SILVER,
-                                     "    Guns  10" + SILVER, "Woo Ping, Stormwind", "    Polearms  1" + GOLD, "    Staves  10" + SILVER,
-                                     "    Crossbows  10" + SILVER, "Bixi Wobblebonk, Ironforge", "    Thrown  10" + SILVER, "Learned",
-                                     "    One-Handed Maces", "    One-Handed Swords", "    Two-Handed Swords",
-                                     "    Daggers", "    Bows", "Training cost  1" + GOLD + " 80" + SILVER],
+# one hover (13 Dec 2026): the count on the badge, each master a gold heading, rows not indented, "Already learned",
+# the total apart
+check(t49 is not None and t49[0] == ["Weapon skills  5/14", " ", "Buliwyf Stonehand, Ironforge", "One-Handed Axes  10" + SILVER,
+                                     "Two-Handed Axes  10" + SILVER, "Two-Handed Maces  10" + SILVER, "Fist Weapons  10" + SILVER,
+                                     "Guns  10" + SILVER, " ", "Woo Ping, Stormwind", "Polearms  1" + GOLD, "Staves  10" + SILVER,
+                                     "Crossbows  10" + SILVER, " ", "Bixi Wobblebonk, Ironforge", "Thrown  10" + SILVER, " ",
+                                     "Already learned", "One-Handed Maces", "One-Handed Swords", "Two-Handed Swords",
+                                     "Daggers", "Bows", " ", "Total training cost  1" + GOLD + " 80" + SILVER],
       "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, LEAD)
 dp49 = w49.details(LEAD)
 check(dp49["rows"]["Talents/Weapon skills"] == "7/7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.38, 0.56, 0.22)),
       "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and t49[0] == ["Weapon skills", "Learned", "    One-Handed Axes", "    Two-Handed Axes",
-                                     "    One-Handed Maces", "    Two-Handed Maces", "    One-Handed Swords",
-                                     "    Two-Handed Swords", "    Polearms"],
+check(t49 is not None and t49[0] == ["Weapon skills  7/7", " ", "Already learned", "One-Handed Axes", "Two-Handed Axes",
+                                     "One-Handed Maces", "Two-Handed Maces", "One-Handed Swords",
+                                     "Two-Handed Swords", "Polearms"],
       "weapons: all learned: the tooltip lists them, no cost: %r" % (t49 and t49[0],))
 w49.open(LEAD, "Cira Moonwhisper")
 dp49 = w49.details(LEAD)
 check(dp49["rows"]["Talents/Weapon skills"] == "2/5",
       "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % dp49["rows"].get("Talents/Weapon skills"))
 t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and "    Polearms  1g" not in t49[0], "weapons: and isn't offered either: %r" % (t49 and t49[0],))
+check(t49 is not None and not any(l.startswith("Polearms  ") for l in t49[0]), "weapons: and isn't offered either: %r" % (t49 and t49[0],))
 # unit: the route for the Horde, and a weapon level the player hasn't reached
 route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("HUNTER", { known = true,
     skills = { bow = true, ["1ha"] = true } })
@@ -443,7 +450,7 @@ w49b.slash(LEAD, ""); w49b.run(10)
 w49b.open(LEAD, B49)
 w49b.details(LEAD)
 t49 = w49b.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and "    Polearms  Level 20" in t49[0],
+check(t49 is not None and "Polearms  Level 20" in t49[0],
       "weapons: below level 20, Polearms says the level it needs: %r" % (t49 and t49[0],))
 w49c = World([dict(m_, spells=[], no_spellbook=True) if m_["name"] == B49 else m_ for m_ in weapons_party()])
 check(w49c.g(B49).PR.OwnRow("weaponSkills").value == "unknown-api", "weapons: without the spellbook API: unknown-api")
@@ -493,14 +500,14 @@ c50 = dp50["doll"][18]
 check(c50["dashed"] and c50["dimmed"] and c50["text"] == "" and c50["bar"] is None,
       "unusable: dimmed in a dashed frame, no level, no bar: %r" % c50)
 t50 = w50.hover(LEAD, "Equipment/", -18)
-check(t50 == (["Ranged", "No weapon skill for it", "Bows, Crossbows, Guns, Thrown: not learned"],
-              [(0.6, 0.6, 0.6), (1, 1, 1), (0.6, 0.6, 0.6)]),
+check(t50 is not None and t50[0] == ["Ranged", " ", "No weapon skill for it", "Bows, Crossbows, Guns, Thrown: not learned"]
+      and t50[1][2] == (1, 1, 1) and t50[1][3] == (0.5, 0.5, 0.5),
       "unusable: the tooltip names what the Warrior could learn: %r" % (t50,))
 check(not w50.g(LEAD).PR.FillableSlot(w50.guid(B49), 18), "unusable: and it doesn't count in Condition")
 w50.open(LEAD, LEAD)
 w50.details(LEAD)
 t50 = w50.hover(LEAD, "Equipment/", -18)
-check(t50 is not None and t50[0] == ["Ranged", "No weapon skill for it", "Paladin: none to learn"],
+check(t50 is not None and t50[0] == ["Ranged", " ", "No weapon skill for it", "Paladin: none to learn"],
       "unusable: a Paladin has none to learn: %r" % (t50,))
 w50.open(LEAD, "Cira Moonwhisper")
 check(w50.details(LEAD)["doll"][18]["dashed"], "unusable: a Druid's empty Ranged slot too")

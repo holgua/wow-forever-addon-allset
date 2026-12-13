@@ -91,21 +91,16 @@ check(_nobars and all(c == NEUTRAL for c in _nobars.values()) and not _dn["textC
       "grades: without Grades.lua the panel still draws, every graded bar gun metal and no text coloured: %r %r"
       % (_nobars, _dn["textColors"]))
 _tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
-check(_tn is not None and not _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
+check(_tn is not None and tip_scale(g47) is None,
       "grades: without Grades.lua a bar's tooltip has no colour scale")
-_c47.execute("GameTooltip:Hide()")
+_c47.execute("HIDE_TIPS()")
 _c47.eval('DEBUG_HOVER("Equipment/", -5, "AllSetDetailsPanel", true)')
-_ws = [(k.text, k.r) for k in w47.g(LEAD).PR.wearScale.children.values()
-       if k.shown and k.kind == "FontString" and k.text in ("Old", "Worn", "New")]
-_wb = sorted(set((k.r, k.g, k.b) for k in w47.g(LEAD).PR.wearScale.children.values()
-                 if k.shown and k.kind == "Texture" and k.h == 6))
-check(_ws == [("Old", None), ("Worn", None), ("New", None)] and _wb == [NEUTRAL],
-      "grades: without Grades.lua an item's wear strip is gun metal and its age words keep the font's colour: %r %r" % (_ws, _wb))
-_c47.execute("GameTooltip:Hide(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
+check(tip_scale(g47) is None, "grades: without Grades.lua an item's hover has no scale either (one scale, from the grades)")
+_c47.execute("HIDE_TIPS(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
-check(_tg is not None and _c47.eval("PR.barScale ~= nil and PR.barScale.shown"),
+check(_tg is not None and tip_scale(g47) is not None and tip_scale(g47)[0] == "supply",
       "grades: with Grades.lua the same tooltip has its colour scale")
-_c47.execute("GameTooltip:Hide()")
+_c47.execute("HIDE_TIPS()")
 check(w47.details(LEAD)["bars"] == dp["bars"], "grades: with Grades.lua back, the same colours as before")
 check(g47.PR.Grade("required", 3, 3) == "good" and g47.PR.Grade("required", 2, 3) == "bad"
       and g47.PR.Grade("unspent", 0) == "good" and g47.PR.Grade("unspent", 2) == "bad"
@@ -342,57 +337,62 @@ AGE_ONLY_TEXT = ("Fit is what age and Pawn leave: the levels the item is behind 
                  "bags is.")
 check(g47.PR.WEAR_TEXT == WEAR_TEXT and g47.PR.AGE_ONLY_TEXT == AGE_ONLY_TEXT, "details: the item tooltips' explanations")
 GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
-AGE_ROOM = [" "] * 2            # Fit's scale is 28 px: two lines (Holger, 8 Dec 2026: ended 36 px below its last line)
+MUTED, EXPLAIN = (0.5, 0.5, 0.5), (0.66, 0.66, 0.66)
+GAP = " "                       # a gap of the one hover (Hover.lua): a blank line in a small font, gold by default
+SCALE_ROOM = [GAP, GAP]         # the scale: its gap of 6 and its one 22 high line
+FOOT = [GAP]                    # the footer's gap of 8
+INSTALL = "    Pawn  Install Pawn for upgrades"
 tip = w47.hover(LEAD, "Equipment/", -11)
-EXPLAIN = (0.66, 0.66, 0.66)
 UNCOMMON = (0.12, 1, 0)
-check(tip == (["Gear 11", "Binds when equipped", "Item level 22", " ", "Fit  17%",
-               "    Age  Old", " ", AGE_ONLY_TEXT] + AGE_ROOM,
-              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
-      "details: a slot's tooltip (Holger's pick A, 11 Dec 2026): the game's item tooltip (its name in its quality "
-      "colour), AllSet's item level where the game shows none, then AllSet's block set apart by an empty line, "
-      "Durability (none for a ring), Fit with age in words indented under it, then what they are in grey: %r" % (tip,))
+check(tip == (["Gear 11", "Binds when equipped", "Item level 22", GAP, "Fit  17%", "    Age  Old", INSTALL]
+              + SCALE_ROOM + FOOT + [AGE_ONLY_TEXT],
+              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, MUTED, GOLD, GOLD, GOLD, EXPLAIN]),
+      "details: a slot's tooltip (one hover, 13 Dec 2026): the game's item lines are the header (its name in its quality "
+      "colour), AllSet's item level where the game shows none, then after one gap AllSet's rows: Durability (none for a "
+      "ring), Fit with Age and Pawn (Install Pawn for upgrades without Pawn) as its parts, the scale, the footer: %r"
+      % (tip,))
 # The game's tooltip is for the item as its wearer has it: the link carries the enchant and random suffix from the
 # equipment row (PR.GearLink)
 gl = lambda t: w47.clients[LEAD].eval("PR.GearLink(%s)" % t)
 check(gl("{ itemID = 6473, enchant = 15, suffix = -1203 }") == "item:6473:15:0:0:0:0:-1203"
       and gl("{ itemID = 6473 }") == "item:6473:0:0:0:0:0:0" and gl("{ itemID = false }") is None,
       "details: the slot tooltip's link: item ID, enchant and random suffix")
-sf = g47.PR.wearScale
-x = lambda left: left * 300 / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
-def overlay(f):
-    """What a tooltip overlay (PR.TooltipOverlay) shows: its textures and its font strings"""
+
+
+def stay(path, idx):
+    """Hover a row and leave the mouse there: the tooltip and its overlay stay up"""
+    g47.HIDE_TIPS()
+    return g47.DEBUG_HOVER(path, idx, "AllSetDetailsPanel", True)
+
+
+def scale_parts():
+    """The one scale as drawn on the hover shown now: its bands (x, width), its mark's x, its words with their colours"""
+    f = g47.PR.HoverOverlay(g47.SHOWN_TIP())
     kids = [k for k in f.children.values() if k.shown]
-    return ([k for k in kids if k.kind == "Texture"],
-            [(k.text, k.point, round(k.x, 2), k.y, (k.r, k.g, k.b) if k.r is not None else None)
-             for k in kids if k.kind == "FontString"])
-stex, stext = overlay(sf)
-marks = [(round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY"]
-sbands = sorted((round(k.x, 2), round(k.w, 2)) for k in stex if k.h == 6)
-# Fit's bands named with the Age line's words, Old, Worn, New, each in its band's colour, centred over it (Holger's
-# pick C, 5 Dec 2026), one mark at the item's Fit (Holger, 9 Dec 2026: durability's mark and ticks went)
-words = [(t_, p_, x_, y_, c_) for t_, p_, x_, y_, c_ in stext if t_ in ("Old", "Worn", "New")]
-check(sf.shown and marks == [(round(x(17), 2), -18)]
-      and sbands == [(x(0), round(x(30) - x(0), 2)), (round(x(30), 2), round(x(50) - x(30), 2)),
-                     (round(x(50), 2), round(x(100) - x(50), 2))]
-      and words == [("Old", "BOTTOM", round((x(0) + x(30)) / 2, 2), -18, (1, 0.3, 0.3)),
-                    ("Worn", "BOTTOM", round((x(30) + x(50)) / 2, 2), -18, (1, 0.6, 0.2)),
-                    ("New", "BOTTOM", round((x(50) + x(100)) / 2, 2), -18, (0.25, 0.9, 0.25))]
-      and [t_ for t_, *_ in stext] == ["Old", "Worn", "New"],
-      "details: the scale below the tooltip: red on the left, green on the right, like every Fit bar; Old, Worn, New "
-      "in their colours on top; one mark at the item's Fit: %r %r %r" % (marks, sbands, stext))
-# Holger, 9 Dec 2026 (review of 229, row 6): the strip runs the overlay's whole width, from the tooltip text's left
-# edge to its right edge (it began 8 px in and stopped 8 px short)
-check(min(b[0] for b in sbands) == 0 and max(b[0] + b[1] for b in sbands) == 300 and sf.w == 300,
-      "details: the strip fills the overlay's width, 0 to 300, so it lines up with the text's edges: %r" % (sbands,))
-check((sf.point, sf.relPoint, sf.x, sf.y) == ("BOTTOMLEFT", "BOTTOMLEFT", 10, 8) and sf.shown
-      and w47.clients[LEAD].eval("PR.wearScale.parent == GameTooltip"),
-      "details: the scale over empty lines at the tooltip's bottom, never through GameTooltip_InsertFrame")
+    bands = sorted((round(k.x, 2), round(k.w, 2)) for k in kids if k.kind == "Texture" and k.h == 6)
+    marks = [round(k.x + 1, 2) for k in kids if k.kind == "Texture" and k.h == 10]
+    words = [(k.text, (k.r, k.g, k.b)) for k in kids if k.kind == "FontString" and k.text in
+             ("Old", "Worn", "New", "Repair", "Fine")]
+    return bands, marks, words, f.textW
+
+
+stay("Equipment/", -11)
+bands, marks, words, W = scale_parts()
+x = lambda left: left * W / 100     # what is left: worn out on the left, new on the right (Holger, 3 Dec 2026)
+check(tip_scale(g47) == ("fit", 17, ["Old", "Worn", "New"]) and marks == [round(x(17), 2)]
+      and bands == [(0, round(x(30), 2)), (round(x(30), 2), round(x(50) - x(30), 2)), (round(x(50), 2), round(x(100) - x(50), 2))]
+      and words == [("Old", (1, 0.3, 0.3)), ("Worn", (1, 0.6, 0.2)), ("New", (0.25, 0.9, 0.25))],
+      "details: the one scale (Hover.lua): red on the left, green on the right, like every Fit bar, the whole text box "
+      "wide; Old, Worn, New in their colours under the bar; one mark at the item's Fit: %r %r %r" % (bands, marks, words))
+check(w47.clients[LEAD].eval("PR.HoverOverlay(SHOWN_TIP()).parent == GameTooltip and SHOWN_TIP() == GameTooltip"),
+      "details: an item's scale drawn on an overlay of the game's item tooltip, never through GameTooltip_InsertFrame")
+g47.HIDE_TIPS()
 tip = w47.hover(LEAD, "Equipment/", -7)
-check(tip == (["Legs", "Not equipped", "Fit  0%"], [(0.6, 0.6, 0.6), (1, 0.6, 0.2), RED_TEXT]),
-      "details: an empty slot he could fill: Not equipped in orange, Fit 0%% in red: %r" % (tip,))
+check(tip == (["Legs", GAP, "Not equipped"], [WHITE, GOLD, RED_TEXT]),
+      "details: an empty slot he could fill: the slot as the title, Not equipped in red (the items rule; Fit 0%% went, "
+      "13 Dec 2026): %r" % (tip,))
 tip = w47.hover(LEAD, "Equipment/", -1)
-check(tip == (["Head", "Available from level 25"], [(0.6, 0.6, 0.6), WHITE]),
+check(tip == (["Head", GAP, "Available from level 25"], [WHITE, GOLD, WHITE]),
       "details: an empty head slot at level 21: Available from level 25, no Fit: %r" % (tip,))
 
 # An item's durability in its tooltip: red below the durability rule's minimum, yellow below 50%, green
@@ -402,29 +402,30 @@ check([dc(c, 100) for c in (0, 29, 30, 49, 50, 100)] == ["bad", "bad", "warn", "
       "grades: durability: bad below the rule's minimum (30%, or the leader's), warn below 50%, good from 50%")
 tip = w47.hover(LEAD, "Equipment/", -5)
 HAMMER = "|T%s:14|t " % g47.PR.REPAIR_ICON
-check(tip == (["Gear 5", "Binds when equipped", "Item level 25", " ", HAMMER + "Durability  20%", "Fit  29%",
-               "    Age  Old", " ", WEAR_TEXT] + AGE_ROOM,
-              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, GOLD, EXPLAIN] + [GOLD] * 2),
+check(tip == (["Gear 5", "Binds when equipped", "Item level 25", GAP, HAMMER + "Durability  20%", "Fit  29%",
+               "    Age  Old", INSTALL] + SCALE_ROOM + FOOT + [WEAR_TEXT],
+              [UNCOMMON, WHITE, WHITE, GOLD, RED_TEXT, RED_TEXT, RED_TEXT, MUTED, GOLD, GOLD, GOLD, EXPLAIN]),
       "details: a worn item's tooltip: the game's own Durability line left out (Holger, 11 Dec 2026: the game shows "
-      "a linked item's durability full), the hammer before AllSet's Durability in red, then Fit and its Age: %r"
+      "a linked item's durability full), the hammer before AllSet's Durability in red, then Fit and its parts: %r"
       % (tip,))
 # A game whose item tooltip shows the item level: AllSet's own line goes, the item level shows once
 w47.clients[LEAD].execute("ITEM_LINK_LEVEL = true")
 tl = w47.hover(LEAD, "Equipment/", -5)[0]
 w47.clients[LEAD].execute("ITEM_LINK_LEVEL = nil")
-check(tl[:3] == ["Gear 5", "Item Level 20", "Binds when equipped"] and not any(l.startswith("Item level") for l in tl),
+check(tl[:4] == ["Gear 5", "Item Level 20", "Binds when equipped", GAP] and not any(l.startswith("Item level") for l in tl),
       "details: the game's item level line, then none of AllSet's: %r" % (tl,))
-# Without C_TooltipInfo.GetHyperlink: the game's own item tooltip, its Durability line too, AllSet's block under it
+# Without C_TooltipInfo.GetHyperlink: the game's own item tooltip, its Durability line too, AllSet's rows under it
 w47.clients[LEAD].execute("SAVED_GET_HYPERLINK = C_TooltipInfo.GetHyperlink; C_TooltipInfo.GetHyperlink = nil")
 tn = w47.hover(LEAD, "Equipment/", -5)[0]
 w47.clients[LEAD].execute("C_TooltipInfo.GetHyperlink = SAVED_GET_HYPERLINK")
-check(tn[:5] == ["Gear 5", "Binds when equipped", "Durability 50 / 50", "Item level 25", " "]
+check(tn[:5] == ["Gear 5", "Binds when equipped", "Durability 50 / 50", "Item level 25", GAP]
       and tn[5] == HAMMER + "Durability  20%",
-      "details: without the tooltip data API, the game's own item tooltip with AllSet's block under it: %r" % (tn,))
-stex, stext = overlay(g47.PR.wearScale)
-marks = sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY")
-check(marks == [(round(x(29), 2), -18)] and not [t_ for t_, *_ in stext if t_.endswith("%")],
-      "details: the chest's scale marks its Fit alone, no durability ticks: %r %r" % (marks, stext))
+      "details: without the tooltip data API, the game's own item tooltip with AllSet's rows under it: %r" % (tn,))
+stay("Equipment/", -5)
+bands, marks, words, W = scale_parts()
+check(marks == [round(x(29), 2)] and [w_[0] for w_ in words] == ["Old", "Worn", "New"],
+      "details: the chest's scale marks its Fit alone, no durability ticks: %r %r" % (marks, words))
+g47.HIDE_TIPS()
 tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][4:7] == ["Durability  100%", "Fit  88%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then), no hammer: %r"
@@ -449,62 +450,50 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
       == {50003: "INVTYPE_SLOT3", 50005: "INVTYPE_SLOT5", 50011: "INVTYPE_SLOT11"},
       "details: where each item of the row is worn, from C_Item.GetItemInfoInstant (an off hand next to a two-hander "
       "can't be filled): %r" % (locs and dict(locs.items()),))
-# Durability's tooltip (Holger, 9 Dec 2026): every item with durability, lowest first, in its grade's colour; what
-# Durability is; the scale Repair, Worn, Fine, marked at the value
+# Durability's tooltip (Holger, 9 Dec 2026; one hover, 13 Dec 2026): "Durability" with 20% on a red badge, every item
+# with durability, lowest first, in its grade's colour ("10%", never "about"); the scale Repair, Worn, Fine, marked at
+# the value; what Durability is in the footer
 tip = w47.hover(LEAD, "Equipment/Durability", 0)
 DUR_TEXT = ("Durability is durability left: the most worn item's. Repair All Items at any repair vendor restores every "
             "item at once.")
-# One structure with Fit's (Holger, 13 Dec 2026): "Durability  20%" in its grade's colour, a gap, the items, a gap, the
-# strip's two empty lines, a gap, what it is
-check(tip[0][:4] == ["Durability  20%", " ", "Chest  20%", "Shoulder  100%"] and tip[0][4:8] == [" "] * 4
-      and tip[0][8:] == [DUR_TEXT] and tip[1][0] == RED_TEXT and tip[1][2:4] == [RED_TEXT, GREEN_TEXT]
-      and g47.PR.DURABILITY_TEXT == DUR_TEXT,
-      "details: Durability's tooltip: the items lowest first in their colours, what it is: %r" % (tip,))
-stex, stext = overlay(g47.PR.wearScale)
-check([t_ for t_, *_ in stext] == ["Repair", "Worn", "Fine"]
-      and sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY") == [(round(x(20), 2), -18)]
-      and sorted(round(k.w, 2) for k in stex if k.h == 6) == sorted([round(x(30) - x(0), 2), round(x(50) - x(30), 2),
-                                                                      round(x(100) - x(50), 2)]),
-      "details: Durability's scale: Repair, Worn, Fine at the durability minimum and 50%%, marked at 20%%: %r" % (stext,))
-# Fit's tooltip: "Fit  12%" as its title line, then Fill, Replace and Equip with their slots or "All good" in green
-# (Holger, 10 Dec 2026; "None" in grey before), what it is
+check(tip[0] == ["Durability  20%", GAP, "Chest  20%", "Shoulder  100%"] + SCALE_ROOM + FOOT + [DUR_TEXT]
+      and tip[1][2:4] == [RED_TEXT, GREEN_TEXT] and tip[1][-1] == EXPLAIN and g47.PR.DURABILITY_TEXT == DUR_TEXT,
+      "details: Durability's tooltip: the items lowest first in their colours, the scale, what it is: %r" % (tip,))
+stay("Equipment/Durability", 0)
+bands, marks, words, W = scale_parts()
+check(tip_badge(g47) == ("20%", RED_TEXT) and [w_[0] for w_ in words] == ["Repair", "Worn", "Fine"]
+      and marks == [round(x(20), 2)]
+      and sorted(b[1] for b in bands) == sorted([round(x(30), 2), round(x(50) - x(30), 2), round(x(100) - x(50), 2)]),
+      "details: Durability's badge 20%% in red; its scale Repair, Worn, Fine at the durability minimum and 50%%, marked "
+      "at 20%%: %r %r" % (tip_badge(g47), words))
+g47.HIDE_TIPS()
+# Fit's tooltip: "Fit" with 12% on its badge, then Fill, Replace and Equip with their slots or "All good" in green
+# (Holger, 10 Dec 2026; "None" in grey before), the slots' lists without a full stop (13 Dec 2026), what it is
 tip = w47.hover(LEAD, "Equipment/Fit", 0)
 FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
             "a Pawn upgrade in the bags is, and empty slots at 0%.")
-SUMMARY = ["Fit  12%", " ", "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
-           "Replace  Chest, Finger 1", "Equip  All good", " ", " ", " ", " ", FIT_TEXT]
+SUMMARY = ["Fit  12%", GAP, "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
+           "Replace  Chest, Finger 1", "Equip  All good"] + SCALE_ROOM + FOOT + [FIT_TEXT]
 check(tip[0] == SUMMARY
-      and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREEN_TEXT] and g47.PR.FIT_TEXT == FIT_TEXT
-      and tip[0][-1] == FIT_TEXT,
-      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip All good, what it is, no Shift line: %r" % (tip,))
-# Fit's strip (Holger, 13 Dec 2026: both hovers have one): Old, Worn, New, marked at what is left, 12%
-stex, stext = overlay(g47.PR.wearScale)
-check([t_ for t_, *_ in stext] == ["Old", "Worn", "New"]
-      and sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY") == [(round(x(12), 2), -18)],
-      "details: Fit's strip: Old, Worn, New, marked at 12%%: %r" % (stext,))
-# PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
-# at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
-# kept that wide; a hidden overlay gives back nothing
+      and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREEN_TEXT] and g47.PR.FIT_TEXT == FIT_TEXT,
+      "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip All good, what it is: %r" % (tip,))
+stay("Equipment/Fit", 0)
+bands, marks, words, W = scale_parts()
+check([w_[0] for w_ in words] == ["Old", "Worn", "New"] and marks == [round(x(12), 2)],
+      "details: Fit's scale: Old, Worn, New, marked at 12%%: %r" % (words,))
+# What a hover changed on a tooltip goes back when it hides or clears (Hover.lua): the line fonts, the minimum width,
+# the overlay; nothing of the game's own tooltip stays changed for the next tooltip, AllSet's or the game's
 ov = w47.clients[LEAD].eval("""(function()
-    GameTooltip.sc.OnHide(GameTooltip)          -- every other overlay gone first
-    local seen, orig = {}, GameTooltip.SetMinimumWidth
-    GameTooltip.SetMinimumWidth = function(self, w) seen[#seen + 1] = w end
-    local f = PR.TooltipOverlay(123)
-    f.Text("GameFontDisableSmall", 0, 0, "x", "TOPLEFT", nil, { 1, 0, 0 })
-    f.Place(30)
-    local lines, shown = #GameTooltip.lines, f:IsShown()
-    GameTooltip.sc.OnHide(GameTooltip)
-    GameTooltip.sc.OnHide(GameTooltip)
-    f.Reset(); f.Place(30); GameTooltip.sc.OnTooltipCleared(GameTooltip)
-    f.Reset()
-    local t = f.Text("GameFontDisableSmall", 0, 0, "y")
-    GameTooltip.SetMinimumWidth = orig
-    return table.concat(seen, " ") .. "|" .. tostring(shown) .. "|" .. tostring(f:IsShown()) .. "|" .. t.r .. "," .. t.g
+    local T = AllSetTooltip
+    local smallBefore = T.fonts[2] ~= nil
+    T.sc.OnHide(T)
+    local f = PR.HoverOverlay(T)
+    return tostring(smallBefore) .. "|" .. tostring(T.fonts[4] == nil and T.fonts[2] == nil) .. "|" .. tostring(f:IsShown())
+        .. "|" .. tostring(rawget(T, "minWidth"))
 end)()""")
-check(ov == "123 0 123 0|true|false|0.5,0.5",
-      "PR.TooltipOverlay: the minimum width set on Place, back to 0 once on hide and on clear; a font string reused "
-      "without a colour gets its font's own again: %r" % ov)
-g47.GameTooltip.sc.OnHide(g47.GameTooltip)
+check(ov == "true|true|false|0" or ov == "true|true|false|nil",
+      "Hover.lua: a gap's and the scale's fonts, the overlay and the minimum width put back on hide: %r" % ov)
+g47.HIDE_TIPS()
 # 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
 # column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
 dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
@@ -532,7 +521,7 @@ dc_ = w47.details(LEAD)
 check(dc_["name"] == "Cira Moonwhisper" and [t.open for t in tabs_(w47, LEAD)] == [False, False, True, False, False]
       and (dpw.x, dpw.y) == (x0, y0), "details: clicking a tab shows that player in the same place: %r" % dc_["name"])
 tb[2].sc.OnEnter(tb[2])
-check(g47.GameTooltip.lines[1] == "Cira Moonwhisper", "details: a tab's tooltip names the player")
+check(g47.SHOWN_TIP().doubles[1][1] == "Cira Moonwhisper", "details: a tab's tooltip names the player")
 tb[2].sc.OnLeave(tb[2])
 tb[0].sc.OnClick(tb[0], "LeftButton")
 check(w47.details(LEAD)["name"] == LEAD, "details: and back")
@@ -626,7 +615,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14
             and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain)):
         _not_yet[lvl] = got
     if lvl == 10:
-        check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", "Available from level 15"],
+        check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", " ", "Available from level 15"],
               "details: a slot not usable yet says from which level in its tooltip")
         check(dl[16]["icon"] == 130016 and dl[16]["text"] == "" and dl[16]["border"] is not None,
               "details: an item that requires no level: framed like any other: %r" % dl[16])
@@ -710,9 +699,10 @@ tip = wp.hover(LEAD, "Equipment/", -11)
 # Its one scale finds the ring 10% better: Fit's Pawn row says so, and 10% better is the red limit, Fit 30%
 # (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026); no separate line above it
 check(tip[0][4] == "Fit  30%" and tip[0][6] == "    Pawn  10% better in the bags"
-      and g47.PR.UPGRADE_TEXT not in tip[0] and tip[0][8] == g47.PR.AGE_ONLY_TEXT
-      and not any(l.startswith("    Pawn") for l in wp.hover(LEAD, "Equipment/", -3)[0]),
-      "pawn: the slot's tooltip has Fit's Pawn row, 10%% better, Fit 30%%, and what Fit is: %r" % (tip,))
+      and g47.PR.UPGRADE_TEXT not in tip[0] and tip[0][-1] == g47.PR.AGE_ONLY_TEXT
+      and [l for l in wp.hover(LEAD, "Equipment/", -3)[0] if l.startswith("    Pawn")] == ["    Pawn  No upgrade in the bags"],
+      "pawn: the slot's tooltip has Fit's Pawn row, 10%% better, Fit 30%%, and what Fit is; an item with no upgrade "
+      "says so in the same place (Pawn always the second part of Fit, 13 Dec 2026): %r" % (tip,))
 # A one-handed weapon with the off hand empty: Pawn names no item it replaces (it fills the empty off hand), so the
 # arrow goes on the empty Off Hand slot, which drew no arrow until 0.82-alpha (Holger, 4 Dec 2026: no arrow anywhere)
 wp.clients[LEAD].execute("CONTENTS[0][5] = { 60006, 1 }")
@@ -1010,7 +1000,7 @@ check(wp.clients["Borin Stonehand"].eval("PR.ProblemSlots('%s')[1].slot" % bg) =
       "pawn: the leader's readiness names Finger 1 as an item in red")
 dpp = click_minimap(wp, LEAD)
 tip = wp.hover(LEAD, "Equipment/", -1)[0]
-check(tip[3] == g47.PR.UPGRADE_SOME_TEXT % (1, 2) and not any(l.startswith("    Pawn") for l in tip),
+check(tip[3] == g47.PR.UPGRADE_SOME_TEXT % (1, 2) and not any(l.startswith("    Pawn") and "better" in l for l in tip),
       "pawn: an upgrade only one of two scales finds is named under the item level, not in Fit: %r" % (tip,))
 tip = wp.hover(LEAD, "Equipment/", -11)[0]
 check("    Pawn  13% better in the bags" in tip and "Fit  25%" in tip,
@@ -1243,6 +1233,9 @@ check(not dp.character.shown and dp.figure.shown and gp.PR.Get(borin, "game.visi
 set_member("unseen", "false")
 check(dp.character.shown and not dp.figure.shown and dp.character.setUnits == 2,
       "details: back in sight, the character is drawn again: %r" % dp.character.setUnits)
+# the Bags row's hover, kept to show it once Borin is offline (his party column still shows his last values)
+wp.clients[LEAD].execute("for _, grp in ipairs(PR.detailsPanel.model.groups) do for _, e in ipairs(grp.rows or {}) do "
+                         "if type(e[9]) == 'table' and e[9].item == 'bagList' then BAGS_TIP = e[9] end end end")
 set_member("online", "false")
 play(wp, LEAD, 1.5)                 # the categories fade out (0.4 s, Motion.KINDS.leave), then are released
 check(not dp.shown, "details: offline, no paper doll and no character in 3D")
@@ -1269,6 +1262,12 @@ wp.run(125)
 d = wp.details(LEAD)
 check(d["notice"] and d["notice"]["text"] == "Offline for 2 min",
       "details: offline, the minutes count up: %r" % (d["notice"],))
+# an offline player's hover (the one hover, 13 Dec 2026): its footer starts with how long and what the values are
+wp.clients[LEAD].execute("PR.HoverTip():SetOwner(UIParent, 'ANCHOR_NONE'); PR.DetailsTooltip(BAGS_TIP, %r)" % borin)
+off_ = list(gp.AllSetTooltip.lines.values())
+check(gp.BAGS_TIP is not None and off_[-1].startswith("Offline for 2 min: the last values AllSet heard."),
+      "details: offline, a hover's footer says so first: %r" % off_)
+gp.HIDE_TIPS()
 check(gp.PR.BadgeTooltipLines(borin)[1][1] == "Offline for 2 min",
       "details: the badge tooltip says the same as the panel")
 set_member("online", "true")
@@ -1352,47 +1351,66 @@ check(g47b.PR.RowStatus(B, "bagList") == "here" and g47b.PR.RowStatus(B, "foodLi
 # Cache: a player is in sync without the lists
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "Checking...", " ", " "], "tooltips: until the list is here: Checking... and the scale: %r" % t)
+check(t == ["Buff food  3 left", " ", "Checking...", " ", " "],
+      "tooltips: until the list is here: the row's value on the badge, Checking... and the scale: %r" % t)
 w47b.run(2)
 asked = kinds_sent(w47b, start)
 check([kind_letter(m) for m in asked] == ["K", "I"] and is_kind(asked[0], "K", "foodList"),
       "tooltips: the mouse on the bar asks for that player's list alone, and it comes: %r" % asked)
 
-# Spacing of the grouped tooltips (Holger, 6 Dec 2026: the gaps of his approved picture were missing in the game): an empty
-# line after the rule, one before "Doesn't count", one above the bar's own two lines; the title and rule stay together.
-# Checked by line kind, not as whole lists, so a changed wording can't hide a lost gap.
+# Spacing of the grouped tooltips (Holger, 6 Dec 2026; the one hover, 13 Dec 2026): a gap after the header, one before
+# Doesn't count, the scale's room after a gap, the rule last in the footer after its gap. Checked by line kind, not as
+# whole lists, so a changed wording can't hide a lost gap.
 def spacing(t, doesnt, what):
-    i = next((n for n, x in enumerate(t) if x.startswith("Counts: ")), None)
     d = next((n for n, x in enumerate(t) if x.startswith("Doesn't count")), None)
-    check_all("tooltips spacing: %s: title and rule together, an empty line before Counts, before Doesn't count and above "
-              "the bar's two: %r" % (what, t),
-              before_counts=i is not None and t[i - 1] == " " and t[i - 2] not in ("", " "),
+    check_all("tooltips spacing: %s: a gap after the header, Counts first, a gap before Doesn't count, the scale's gap "
+              "and line, the footer's gap, the rule last: %r" % (what, t),
+              header=t[1] == " " and t[2] == "Counts",
               before_doesnt=(d is not None) == doesnt and (d is None or t[d - 1] == " "),
-              above_bar=t[-3:] == [" ", " ", " "] and t[-4] != " ")
+              scale=t[-4:-1] == [" ", " ", " "] and t[-5] != " ",
+              footer=t[-1].startswith("Each must"))
 t = tip_now(w47b, LEAD)
 # (Plain food's tooltip until 7 Dec 2026, with its "Doesn't count"; buff food counts at any level up to the player's)
-check(t == ["Buff food", "Each must be level 20 or lower", " ", "Counts: 3",
-            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " ", " "],
-      "tooltips: once here, the tooltip fills again by itself: the rule, what counts with its count and level: %r" % t)
-check(g47b.PR.barScale.value == 3 and g47b.PR.barScale.shown, "tooltips: the Buff food scale marks the buff food "
-      "(%r)" % g47b.PR.barScale.value)
-check(g47b.PR.barScale.ticks[1].text == "0" and g47b.PR.barScale.ticks[4].text == "20 or more",
-      "tooltips: food's scale runs from 0 to 20 or more")
+check(t == ["Buff food  3 left", " ", "Counts", "|cffffffffItem 3220|r ×3  level 15", " ", " ", " ",
+            "Each must be level 20 or lower."],
+      "tooltips: once here, the tooltip fills again by itself: what counts with its count and level, the rule in the "
+      "footer: %r" % t)
+check(tip_scale(g47b) == ("supply", 3, ["0", "5", "10", "20 or more"]),
+      "tooltips: the Buff food scale marks the buff food, from 0 to 20 or more: %r" % (tip_scale(g47b),))
 spacing(t, False, "Buff food")
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 # In plain words (Holger, 4 Dec 2026, after user tests): the rule once under the title with the number for this player
 # (940 health: 94), what one potion heals, then why each other one doesn't count; Healthstones left out: not potions
-check(t == ["Healing potions", "Each must heal at least 10% of full health and be usable at level 20", " ",
-            "Counts: 2", "|cffffffffItem 929|r |cffffffff×2|r  heals 34%", " ", "Doesn't count: 6",
-            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " ", " "],
+check(t == ["Healing potions  2 left", " ", "Counts", "|cffffffffItem 929|r ×2  heals 34%", " ", "Doesn't count",
+            "Item 1710 ×1  not yet usable", "Item 118 ×5  heals 9%", " ", " ", " ",
+            "Each must heal at least 10% of full health and be usable at level 20."],
       "tooltips: healing potions, from the same list without asking again: the rule with this player's number, "
       "what one potion heals; each group strongest first, one under 10%% says what it heals, one above the player's level is not yet usable, "
       "a Healthstone isn't listed: %r" % t)
 spacing(t, True, "Healing potions")
-check(g47b.PR.barScale.value == 2 and g47b.PR.barScale.ticks[4].text == "5 or more left",
+check(tip_scale(g47b)[1] == 2 and tip_scale(g47b)[2][3] == "5 or more left",
       "tooltips: potions' scale runs from 0 to 5 or more left, the bar's words")
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
+# In combat (the one hover, 13 Dec 2026): the game hides Borin's full health from the leader's client before it ever
+# gave it (secret, PR.Secret): a potion that counts says "heals Unknown in combat", muted, and the footer says why
+c47b = w47b.clients[LEAD]
+# (no maxima row from his own AllSet yet either)
+saved_mx = g47b.PR.Row(B, "maxima")
+c47b.execute("HEALTH_SECRET = true; PR.Put(%r, 'game.healthMax', nil, 'local'); PR.RefreshGameRows(%r, PR.UnitForGUID(%r))"
+             % (B, B, B))
+c47b.execute("PR.PutRow(%r, 'maxima', 'fp-none', { known = false }, nil, 'network')" % B)
+check(g47b.PR.Get(B, "game.maximaHidden") is True, "tooltips: in combat the game's maxima are hidden (game.maximaHidden)")
+t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
+hidden_row = [i for i, l in enumerate(t) if l.endswith("heals Unknown in combat")]
+check(hidden_row and tuple(round(x, 2) for x in list(g47b.SHOWN_TIP().colors[hidden_row[0] + 1].values())[:3]) == (0.5, 0.5, 0.5)
+      and "The game hides full health in combat." in t[-1],
+      "tooltips: in combat, a potion that counts heals Unknown in combat, muted, the footer says why: %r" % t)
+g47b.HIDE_TIPS()
+c47b.execute("HEALTH_SECRET = nil; PR.RefreshGameRows(%r, PR.UnitForGUID(%r))" % (B, B))
+g47b.PR.PutRow(B, "maxima", "fp-back", saved_mx, None, "network")
+check(g47b.PR.Get(B, "game.maximaHidden") is None and g47b.PR.Get(B, "game.healthMax"),
+      "tooltips: out of combat the maximum is back, nothing hidden")
 # A potion counts by the share of health or mana it restores (Holger, 4 Dec 2026: at level 22, 1 Healing Potion and 5
 # Lesser Healing Potions showed "1 left", the Lesser ones "Level 3, too low")
 _g = w47b.g(LEAD)
@@ -1449,22 +1467,22 @@ gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 w_pot.run(2)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[3:8] == ["Counts: 6", "|cffffffffItem 929|r |cffffffff×1|r  heals 31%",
-                "|cffffffffItem 858|r |cffffffff×5|r  heals 16%", " ", "Doesn't count: 3"],
+check(t[2:7] == ["Counts", "|cffffffffItem 929|r ×1  heals 31%",
+                "|cffffffffItem 858|r ×5  heals 16%", " ", "Doesn't count"],
       "potions: the leader's tooltip says what one of each potion heals: %r" % t)
-gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+gl_pot.HIDE_TIPS()
 # The number in the rule is the leader's view of Borin's maximum health; unknown (secret, or never said): no number
 _B = w_pot.guid("Borin Stonehand")
 gl_pot.PR.Put(_B, "game.healthMax", 1030, "local")
 gl_pot.PR.GameAPI.UnitHealthMax = None
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: the rule has no total, "
-      "only the player's level: %r" % t[1])
-gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+check(t[-1] == "Each must heal at least 10% of full health and be usable at level 22.", "potions: the rule has no total, "
+      "only the player's level: %r" % t[-1])
+gl_pot.HIDE_TIPS()
 gl_pot.PR.Put(_B, "game.healthMax", None, "local")
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
-check(t[1] == "Each must heal at least 10% of full health and be usable at level 22", "potions: no maximum known, the same rule: %r" % t[1])
-gl_pot.GameTooltip.Hide(gl_pot.GameTooltip)
+check(t[-1] == "Each must heal at least 10% of full health and be usable at level 22.", "potions: no maximum known, the same rule: %r" % t[-1])
+gl_pot.HIDE_TIPS()
 check(gl_pot.PR.Get(_B, "game.manaMax") is None, "potions: a warrior has no maximum mana")
 # Mana potions: restores, of full mana; only Healthstones not counted: no Not counted heading
 p_mana = party()[:3]
@@ -1478,45 +1496,47 @@ gm = w_mana.g(LEAD)
 gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Mana potions"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Mana potions")
-check(t[0] == "Mana potions" and t[1] == "Each must restore at least 10% of full mana and be usable at level 19"
-      and all(" restores " in x for x in t[4:-4]) and "Counts: 6" in t and not any(x.startswith("Doesn't count") for x in t),
+check(t[0].startswith("Mana potions  ") and t[-1] == "Each must restore at least 10% of full mana and be usable at level 19."
+      and all(" restores " in x for x in t[3:-4]) and "Counts" in t and not any(x.startswith("Doesn't count") for x in t),
       "potions: mana potions say restores, of full mana, with the number: %r %r" % (t, gm.PR.Get(w_mana.guid(_cira), "game.manaMax")))
 spacing(t, False, "Mana potions")
-gm.GameTooltip.Hide(gm.GameTooltip)
+gm.HIDE_TIPS()
 tip_lines(w_mana, LEAD, "Consumables/Drinks"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Drinks")
-check(t[0] == "Drinks" and t[1] == "Each must be level 4 to 19" and "Counts: 3" in t
+check(t[0] == "Drinks  3 left" and t[-1] == "Each must be level 4 to 19." and "Counts" in t
       and any("Item 1205" in x and x.endswith("level 15") for x in t)
-      and t[t.index("Doesn't count: 5") + 1] == "Item 159 ×5  level 1, too low",
+      and t[t.index("Doesn't count") + 1] == "Item 159 ×5  level 1, too low",
       "drinks: the rule, then Counts and Doesn't count as the potions' tooltips have them, a drink 15 levels below the "
       "player too low (test coverage audit, 9 Dec 2026: no food tooltip had shown Doesn't count since Plain food went): %r" % t)
 spacing(t, True, "Drinks")
-gm.GameTooltip.Hide(gm.GameTooltip)
+gm.HIDE_TIPS()
 t = tip_lines(w_mana, LEAD, "Consumables/Healing potions")
-check(t[1].startswith("Each must heal at least 10% of full health") and "Counts: 0" in t and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
-      "potions: a Healthstone alone isn't listed, so no Doesn't count heading: %r" % t)
-gm.GameTooltip.Hide(gm.GameTooltip)
+check(t[-1].startswith("Each must heal at least 10% of full health") and "Counts" not in t
+      and not any(x.startswith("Doesn't count") for x in t) and "Item 5512" not in " ".join(t),
+      "potions: a Healthstone alone isn't listed, so no Counts and no Doesn't count heading (empty sections go): %r" % t)
+gm.HIDE_TIPS()
 
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "Each must be level 20 or lower", " ", "Counts: 3",
-            "|cffffffffItem 3220|r |cffffffff×3|r  level 15", " ", " ", " "], "tooltips: buff food: %r" % t)
+check(t == ["Buff food  3 left", " ", "Counts", "|cffffffffItem 3220|r ×3  level 15", " ", " ", " ",
+            "Each must be level 20 or lower."], "tooltips: buff food: %r" % t)
 spacing(t, False, "Buff food")
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
 start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
 w47b.run(2)
 t = tip_now(w47b, LEAD)
-check(t == ["Bags", "Backpack  2/16 free", "Bag 1  10/20 free", "Click: what is in them", " ", " "],
-      "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag: %r" % t)
-check(abs(g47b.PR.barScale.value - 24 * 100 / 36) < 0.01 and g47b.PR.barScale.ticks[1].text == "0% used",
+check(t == ["Bags  12/36 free", " ", "Backpack  2/16 free", "Bag 1  10/20 free", " ", " ", " ", "Click: what is in them."],
+      "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag; the click in the "
+      "footer: %r" % t)
+check(abs(tip_scale(g47b)[1] - 24 * 100 / 36) < 0.01 and tip_scale(g47b)[2][0] == "0% used",
       "tooltips: the bag scale marks the share used")
 check(kinds_sent(w47b, start) == [], "tooltips: the bag list, here since the panel opened, isn't asked for on a hover",
       kinds_sent(w47b, start))
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
 t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
-check(t == ["Reagent Bag", "Item ID 35000  4/6 free", "Click: what is in them"],
+check(t == ["Reagent Bag  4/6 free", " ", "Item ID 35000  4/6 free", " ", "Click: what is in them."],
       "tooltips: a special bag lists its bags only, no colour scale (it has no grade, Holger, 7 Dec 2026): %r" % t)
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
 
 # A change while nobody looks costs one F message, no row; the next look asks for the new one
 gb47b.CONTENTS[0][1][2] = 2
@@ -1526,7 +1546,7 @@ w47b.run(40)
 check(not kinds_sent(w47b, start, "foodList") and g47b.PR.RowStatus(B, "foodList") == "pending",
       "tooltips: a changed list isn't fetched while nobody looks: %r" % kinds_sent(w47b, start))
 t = tip_lines(w47b, LEAD, "Consumables/Buff food")
-check(t[3] == "Counts" and t[4] == "|cffffffffItem 3220|r |cffffffff×3|r  level 15",
+check(t[2] == "Counts" and t[3] == "|cffffffffItem 3220|r ×3  level 15",
       "tooltips: while the new list is on its way, the last one held is shown without its total (it would disagree "
       "with the bar, 223-alpha): %r" % t)
 start = len(w47b.sent)
@@ -1534,17 +1554,17 @@ w47b.run(2)
 check([kind_letter(m) for m in kinds_sent(w47b, start)] == ["K", "I"],
       "tooltips: the new list is asked for: %r" % kinds_sent(w47b, start))
 t = tip_now(w47b, LEAD)
-check(t[4] == "|cffffffffItem 3220|r |cffffffff×2|r  level 15", "tooltips: the new list replaces it by itself: %r" % t)
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+check(t[3] == "|cffffffffItem 3220|r ×2  level 15", "tooltips: the new list replaces it by itself: %r" % t)
+g47b.HIDE_TIPS()
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
 g47b.PR.ShowDetailsPanel(g47b.PR.myGUID)
 w47b.details(LEAD)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 w47b.run(2)
-check(t[0] == "Healing potions" and t[1] != "Checking..." and not kinds_sent(w47b, start, "foodList"),
+check(t[0].startswith("Healing potions") and "Checking..." not in t and not kinds_sent(w47b, start, "foodList"),
       "tooltips: your own list is at hand, nothing asked: %r" % t)
-g47b.GameTooltip.Hide(g47b.GameTooltip)
+g47b.HIDE_TIPS()
 # The sync report: lists never fetched don't make a player out of sync
 g47b.PR.HideDetailsPanel()
 cache = w47b.sync(LEAD)
@@ -1560,8 +1580,8 @@ g47c.TICK()
 g47c.PR.ShowDetailsPanel(w47c.guid("Borin Stonehand"))
 w47c.details(LEAD)
 t = tip_lines(w47c, LEAD, "Consumables/Buff food")
-check(t == ["Buff food", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
-g47c.GameTooltip.Hide(g47c.GameTooltip)
+check(t == ["Buff food  3 left", " ", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
+g47c.HIDE_TIPS()
 
 # 47d. The bag window (Holger, 4 Dec 2026): a click on a Bags row shows that player's bags of that type, with what is
 # in them. The contents are a row of their own (bagContents), fetched only while the window shows them
@@ -1585,11 +1605,12 @@ g47d.PR.ShowDetailsPanel(B)
 w47d.details(LEAD)
 check(not g47d.DEBUG_BAGS().shown, "bag window: closed until a row is clicked")
 t = tip_lines(w47d, LEAD, "Bags/Bags")
-check(t[-3] == "Click: what is in them", "bag window: the Bags bar's tooltip says a click shows what is in them: %r" % t)
+check(t[-1] == "Click: what is in them.", "bag window: the Bags bar's tooltip says a click shows what is in them, in the "
+      "footer: %r" % t)
 t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
 cols_ = [tuple(round(x, 2) for x in c.values()) for c in t_.colors.values()]
-check(list(t_.lines.values())[-3] == "Click: what is in them" and cols_[list(t_.lines.values()).index("Click: what is in them")] == (0.75, 0.75, 0.75),
-      "bag window: the click hint is grey, not the green that means good: %r" % (cols_,))
+check(list(t_.lines.values())[-1] == "Click: what is in them." and cols_[-1] == (0.66, 0.66, 0.66),
+      "bag window: the click hint is the footer's grey, not the green that means good: %r" % (cols_,))
 start = len(w47d.sent)
 check(g47d.DEBUG_CLICK("Bags/Bags", "bar"), "bag window: the Bags bar takes a click")
 d = g47d.DEBUG_BAGS()
@@ -1599,9 +1620,9 @@ check(g47d.DEBUG_ROW_SELECTED("Bags/Bags") and not g47d.DEBUG_ROW_SELECTED("Bags
       "bag window: the row clicked shows a gold outline, the other doesn't")
 check(g47d.DEBUG_ROW_SELECTED_END("Bags/Bags") == "stripe",
       "bag window: the open row's outline starts and ends at its stripe's edges, not 6 px in and 4 px short (8 Dec 2026)")
-check(list(g47d.GameTooltip.lines.values())[-3] == "Click: close the bag window",
-      "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.GameTooltip.lines.values()))
-g47d.GameTooltip.Hide(g47d.GameTooltip)
+check(list(g47d.SHOWN_TIP().lines.values())[-1] == "Click: close the bag window.",
+      "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.SHOWN_TIP().lines.values()))
+g47d.HIDE_TIPS()
 w47d.run(3)
 w47d.details(LEAD)
 sent = kinds_sent(w47d, start, "bagContents")
@@ -1625,7 +1646,7 @@ item = list(d.cells.values())[7]
 item.sc.OnEnter(item)
 check(g47d.GameTooltip.item == "id:5512", "bag window: hovering a slot shows the game's tooltip of its item: %r"
       % g47d.GameTooltip.item)
-g47d.GameTooltip.Hide(g47d.GameTooltip)
+g47d.HIDE_TIPS()
 # The other row switches, the same row closes
 check(g47d.DEBUG_CLICK("Bags/Reagent Bag", 0), "bag window: the Reagent Bag key takes a click")
 w47d.details(LEAD)
@@ -1788,9 +1809,9 @@ check("Talents/Talent trees" not in d["rows"] and list(d["groups"])[1].startswit
       "talent window: no Talent trees row: %r" % d["groups"][1])
 check(not kinds_sent(w47g, start, "talents"), "talent window: showing the details panel asks for nothing")
 t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
-check(t is not None and list(t.lines.values()) == ["Talent trees", "Click: show the talent trees"],
+check(t is not None and list(t.lines.values()) == ["Unspent talent points  None", " ", "Click: show the talent trees."],
       "talent window: the Unspent talent points row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
-g47g.GameTooltip.Hide(g47g.GameTooltip)
+g47g.HIDE_TIPS()
 check(not g47g.DEBUG_TALENTS().shown, "talent window: closed until a row is clicked")
 check(g47g.DEBUG_CLICK("Talents/Unspent talent points", 0), "talent window: the Unspent talent points row takes a click")
 w47g.details(LEAD)
@@ -1807,7 +1828,7 @@ check(not g47g.DEBUG_ROW_SELECTED("Talents/Spells to learn"), "talent window: th
 t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
 check(t is None or "Click: close the talent trees" not in list(t.lines.values()),
       "talent window: the Spells to learn row has no click tooltip: %r" % (t and list(t.lines.values())))
-g47g.GameTooltip.Hide(g47g.GameTooltip)
+g47g.HIDE_TIPS()
 start = len(w47g.sent)
 w47g.details(LEAD)
 d = g47g.DEBUG_TALENTS()
@@ -1818,9 +1839,9 @@ check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: 
 check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "stripe",
       "talent window: the gold outline spans the whole row, the stripe's edges, not only the key to the value")
 g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
-check(list(g47g.GameTooltip.lines.values())[-1] == "Click: close the talent trees",
-      "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.GameTooltip.lines.values()))
-g47g.GameTooltip.Hide(g47g.GameTooltip)
+check(list(g47g.SHOWN_TIP().lines.values())[-1] == "Click: close the talent trees.",
+      "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.SHOWN_TIP().lines.values()))
+g47g.HIDE_TIPS()
 check(not kinds_sent(w47g, start, "talents"), "talent window: the trees are already here: the click asks for nothing")
 tal = list(d.talents.values())
 # 37 px talents 12 px apart, trees 204 px wide 8 px apart, from 14 px in; tiers from 74 px down
@@ -1835,10 +1856,10 @@ check(arrows == ["91,-111>91,-172 grey", "383,-141>371,-141 grey"],
       "talent window: an arrow down and one across, grey from an untaken talent: %r" % arrows)
 cell = list(d.cells.values())[0]
 cell.sc.OnEnter(cell)
-check(g47g.GameTooltip.spell == "id:12282" and list(g47g.GameTooltip.lines.values())[-1] == "Rank 5/5",
+check(g47g.GameTooltip.spell == "id:12282" and list(g47g.SHOWN_TIP().lines.values())[-1] == "Rank 5/5",
       "talent window: hovering a talent shows the game's spell tooltip and the player's rank: %r"
-      % [g47g.GameTooltip.spell, list(g47g.GameTooltip.lines.values())])
-g47g.GameTooltip.Hide(g47g.GameTooltip)
+      % [g47g.GameTooltip.spell, list(g47g.SHOWN_TIP().lines.values())])
+g47g.HIDE_TIPS()
 check(cell.icon.tex == 900000 + 12282 and list(d.cells.values())[1].icon.tex == 900000 + 16462,
       "talent window: each talent's own icon, from this client's game")
 # A point spent while the window shows: fetched and drawn, the row and the window
@@ -2114,13 +2135,14 @@ load_character(w223, LEAD, text223, RON)
 w223.open(LEAD, RON)
 g223, ron = w223.g(LEAD), w223.guid(RON)
 t = tip_lines(w223, LEAD, "Consumables/Buff food")
-check(w223.details(LEAD)["rows"]["Consumables/Buff food"] == "18 left" and "Counts: 18" in t,
+check(w223.details(LEAD)["rows"]["Consumables/Buff food"] == "18 left" and t[0] == "Buff food  18 left"
+      and any("×18" in x for x in t),
       "stale list: the list held and the bar agree, 18: %r" % t)
 # their bags changed: a newer foodList is announced (19 in the list we hold is now the old one)
 g223.PR.SetHeard(ron, "foodList", "newer-fp")
 t = tip_lines(w223, LEAD, "Consumables/Buff food")
-check(t and "Counts" in t and "Counts: 18" not in t and any("×18" in x for x in t),
-      "stale list: the list held stays, its total (which could disagree with the bar) doesn't: %r" % t)
+check(t and "Counts" in t and not any(x.startswith("Counts:") for x in t) and any("×18" in x for x in t),
+      "stale list: the list held stays, no total of its own (the header's is the bar's): %r" % t)
 
 # the tooltip is fitted to its text on every hover of the panel (PR.FitTooltip; the visual tests check what it does)
 fits = g223.PR.fitCalls if hasattr(g223.PR, "fitCalls") else None
@@ -2145,28 +2167,29 @@ gbg, eru, gon = wbg.g(LEAD), wbg.guid(ERU), wbg.guid(GON)
 wbg.open(LEAD, ERU)
 t = tip_lines(wbg, LEAD, "Bags/Bags")
 check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5/42 free"
-      and t[:5] == ["Bags", "Backpack  0/20 free", "|cffffffffWhite Leather Bag|r  0/8 free",
+      and t[:6] == ["Bags  5/42 free", " ", "Backpack  0/20 free", "|cffffffffWhite Leather Bag|r  0/8 free",
                     "|cffffffffWoolen Bag|r  0/8 free", "|cffffffffBook Bag|r  5/6 free"],
       "stale bags: the list held and the row agree, 5/42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
-frees = [x for x in t if x.endswith(" free")]
+frees = [x for x in t[1:] if x.endswith(" free")]
 check(sum(int(x.split()[-2].split("/")[0]) for x in frees) == 5 and sum(int(x.split()[-2].split("/")[1]) for x in frees) == 42,
       "stale bags: the list held adds up to the row's 5/42 free", t)
-gbg.GameTooltip.Hide(gbg.GameTooltip)
+gbg.HIDE_TIPS()
 # their bags changed: a newer bag list is announced, the one held is the old one
 gbg.PR.SetHeard(eru, "bagList", "newer-fp")
 t = tip_lines(wbg, LEAD, "Bags/Bags")
-check(not any("free" in x for x in t) and sum(1 for x in t if x.endswith(" slots")) == 4
-      and any(x.startswith("Backpack") and x.endswith("20 slots") for x in t),
-      "stale bags: while the new list is on its way, each bag of the list held says its size, not its free slots", t)
-gbg.GameTooltip.Hide(gbg.GameTooltip)
+check(not any("free" in x for x in t[1:]) and sum(1 for x in t if x.endswith("  Checking...")) == 4
+      and any(x.startswith("Backpack") and x.endswith("Checking...") for x in t),
+      "stale bags: while the new list is on its way, each bag of the list held waits (Checking..., the waiting rule, "
+      "13 Dec 2026), never its old free slots", t)
+gbg.HIDE_TIPS()
 # a special bag's row the same (Gonntor's Mining Bag said 4 / 4 free under a row that said 3 / 4 free)
 wbg.open(LEAD, GON)
 gbg.PR.SetHeard(gon, "bagList", "newer-fp")
 rows = wbg.details(LEAD)["rows"]
 mining = next((k for k in rows if k.startswith("Bags/") and "Mining" in k), None)
 t = tip_lines(wbg, LEAD, mining) if mining else None
-check(t and not any("free" in x for x in t) and any(x.endswith("4 slots") for x in t),
-      "stale bags: a special bag's tooltip says its size too while the new list is on its way", [mining, t])
+check(t and not any("free" in x for x in t[1:]) and any(x.endswith("Checking...") for x in t),
+      "stale bags: a special bag's tooltip waits too while the new list is on its way", [mining, t])
 
 # Nothing equipped below level 10 (test coverage audit, 9 Dec 2026: never drawn before): no item and no empty slot counts,
 # so Fit has nothing to say: "Unknown", no bar and no tooltip, and Durability has no item to judge: "None"; an empty slot's tooltip says from which level it
@@ -2180,9 +2203,9 @@ check(V(o, "Equipment/Fit") == "Unknown" and V(o, "Equipment/Durability") == "No
       and g_bare.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True) is None,
       "details: nothing equipped at level 5: Fit Unknown, no tooltip, Durability None: %r" % G(o, "Equipment"))
 t = g_bare.DEBUG_HOVER("Equipment/", -9, "AllSetDetailsPanel", True)
-check(t is not None and list(t.lines.values()) == ["Wrist", "Not equipped, counts from level 10"],
+check(t is not None and list(t.lines.values()) == ["Wrist", " ", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
-g_bare.GameTooltip.Hide(g_bare.GameTooltip)
+g_bare.HIDE_TIPS()
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Keys (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, groups F and G of pull request 2): every plate

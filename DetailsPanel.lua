@@ -55,7 +55,7 @@ local GREEN, YELLOW, RED = { 0.38, 0.56, 0.22 }, { 0.68, 0.54, 0.15 }, { 0.6, 0.
 local NEUTRAL = { 0.4, 0.45, 0.5 }
 local GREEN_TEXT, RED_TEXT = PR.GRADE_TEXT.good, PR.GRADE_TEXT.bad          -- coloured text (Badges.lua)
 local ORANGE_TEXT = PR.GRADE_TEXT.warn
-local WHITE_TEXT, GOLD_TEXT = { 1, 1, 1 }, { 1, 0.82, 0 }
+local WHITE_TEXT = { 1, 1, 1 }
 
 -- Colours come from grades (Grades.lua, the rules layer): the panel turns "good", "warn" and "bad" into a colour and
 -- decides nothing itself. Without grades a bar is neutral grey and a text white: plain state (the layer rule).
@@ -69,14 +69,6 @@ local function TextColor(kind, ...) return TEXT_COLOR[Grade(kind, ...)] end     
 -- readiness score, its tooltip and the badge read: a bar's fill, or a text's colour (nil: white)
 local function CheckBar(guid, id) return BAR_COLOR[PR.CheckGrade and PR.CheckGrade(guid, id)] or NEUTRAL end
 local function CheckText(guid, id) return TEXT_COLOR[PR.CheckGrade and PR.CheckGrade(guid, id)] end
--- A colour scale's edges and band colours (PR.GradeScale), or nil without grades
-local function Scale(kind)
-    local sc = PR.GradeScale and PR.GradeScale(kind)
-    if not sc then return nil end
-    sc.colors = sc.colors or {}
-    for i, g in ipairs(sc.grades) do sc.colors[i] = BAR_COLOR[g] end
-    return sc
-end
 
 -- System (Holger, 7 Dec 2026; the AddOns category with two rows, Required and Others, until then). AddOns: a bar of the
 -- required add-ons the player has loaded out of all of them, "1/3", green when all are, red otherwise (one is
@@ -473,11 +465,12 @@ end
 
 -- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
 -- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
--- (moved here from Equipment.lua, review F10: display words live with the display)
-function PR.DurabilityWords(d)
+-- (moved here from Equipment.lua, review F10: display words live with the display). plain: no "about" (the Durability
+-- hover's list of slots, the one hover, 13 Dec 2026: "10%", the 5% step is the list's own)
+function PR.DurabilityWords(d, plain)
     if d.about == "less" then return "less than 5%" elseif d.about == "more" then return "more than 95%" end
     local pct = PR.Percent(d[1], d[2]) .. "%"
-    return d.about and ("about " .. pct) or pct
+    return (d.about and not plain) and ("about " .. pct) or pct
 end
 
 -- The whole character's Durability in words (Holger, 9 Dec 2026: the percentage only, never a slot name): the most
@@ -552,61 +545,25 @@ end
 -- What the two rows hand their tooltips (Holger, 9 Dec 2026: Condition split into Durability and Fit)
 local EQUIP_TIP = { durability = { equip = "durability" }, fit = { equip = "fit" } }
 
--- A strip of what is left, 0% on the left in red to 100% on the right in green (Holger, 3 Dec 2026: "less is more wear
--- and red"), drawn on a tooltip overlay (PR.TooltipOverlay) by an item's tooltip, the Durability and the Fit tooltip;
--- its bands named, each in its band's colour: Fit's Old, Worn, New (Holger's pick C, 5 Dec 2026), Durability's Repair,
--- Worn, Fine (Holger, 9 Dec 2026). The bands' edges are the grade's (PR.GradeScale: Fit's "wear", Durability's
--- "durability"). A white mark at the value, what is left. Without grades the strip is grey and the words the font's grey.
--- The strip runs the overlay's whole width: it starts at the tooltip text's left edge and ends at its right edge, the
--- same for the item's, Durability's and Fit's tooltip (Holger, 9 Dec 2026, review of 229 row 6: it began 8 px in and
--- stopped 8 px short)
-local STRIP_H, STRIP_X, STRIP_W = 6, 0, 300
-local STRIP = {
-    -- kind: the grade scale; names: low first; left: the bands' edges in percent left, low first, from the scale's
-    fit = { kind = "wear", names = { "Old", "Worn", "New" } },
-    durability = { kind = "durability", names = { "Repair", "Worn", "Fine" } },
-}
-local function SX(left) return STRIP_X + math.max(0, math.min(100, left)) * STRIP_W / 100 end
-local MARK = { 1, 1, 1 }
-local SCALE_W, SCALE_TOP = STRIP_W, -20
--- f: the overlay; which: STRIP's; value: what is left, in percent, or nil for no mark
-local function PercentStrip(f, which, value, inline)
-    local st = STRIP[which]
-    local sc = Scale(st.kind)
-    local at = sc and sc.at or (which == "fit" and { 0, PR.WEAR_WARN, PR.WEAR_RED, 100 } or { 0, 30, 50, 100 })
-    -- in percent left, low first: the wear scale counts wear (good first), the durability scale percent left
-    local edges = {}
-    for i = 1, 4 do edges[i] = st.kind == "wear" and 100 - at[5 - i] or at[i] end
-    for i = 1, 3 do
-        local g = sc and (st.kind == "wear" and sc.grades[4 - i] or sc.grades[i]) or nil
-        local col = g and BAR_COLOR[g] or NEUTRAL
-        f.Rect(SX(edges[i]), SCALE_TOP, SX(edges[i + 1]) - SX(edges[i]), STRIP_H, col, "ARTWORK")
-        f.Text("GameFontDisableSmall", (SX(edges[i]) + SX(edges[i + 1])) / 2, SCALE_TOP + 2, st.names[i], "BOTTOM", nil,
-               g and TEXT_COLOR[g] or nil)
-    end
-    f.mark = value and f.Rect(SX(value) - 1, SCALE_TOP + 2, 2, STRIP_H + 4, MARK, "OVERLAY") or nil
-    f.Place(28, 2, inline)
-end
-local scale
-local function ShowScale(which, value, inline)
-    if not scale then scale = PR.TooltipOverlay(SCALE_W); PR.wearScale = scale end
-    scale.Reset()
-    PercentStrip(scale, which, value, inline)
-end
-local CHILD = "    "                   -- the indent of a row that is part of the one above it
-local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
+-- The hovers (Holger, 13 Dec 2026: one hover component, Hover.lua, look A): each a description PR.Hover draws, header
+-- (the title, the row's value on a badge of its grade's colour), content, scale, footer. The scales are the one shape
+-- Hover.lua draws (PR.HOVER_SCALES): Durability's Repair, Worn, Fine and Fit's Old, Worn, New under their bands, the
+-- bars' ticks under their edges (Holger, 3 and 9 Dec 2026), the bands' edges the grade's (PR.GradeScale).
+local Hv = PR.HOVER
+local MUTED, SECONDARY = Hv.MUTED, Hv.SECONDARY
 PR.UPGRADE_TEXT = "Pawn: an upgrade for this slot is in the bags"
 -- An upgrade only some of the player's Pawn scales find (Holger, 8 Dec 2026): named, but no part of Fit
 PR.UPGRADE_SOME_TEXT = "Pawn: an upgrade for %d of %d scales is in the bags"
--- Fit's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear)
+-- Fit's Pawn row: how much better the upgrade every scale finds is (Wear.lua, PR.PawnWear); none, or no Pawn
 PR.PAWN_WORDS = "%d%% better in the bags"
--- A hint (Click): grey, never the green that means good on the rest of the panel (Holger, 8 Dec 2026)
+PR.PAWN_NONE, PR.PAWN_INSTALL = "No upgrade in the bags", "Install Pawn for upgrades"
+-- A hint (Click): in the footer since the one hover (13 Dec 2026), the footer's grey
 PR.HINT_COLOR = { 0.75, 0.75, 0.75 }
 PR.BAGS_CLICK_TEXT = "Click: what is in them"
 PR.BAGS_CLOSE_TEXT = "Click: close the bag window"
--- What an item's tooltip says Durability and Fit are, in grey (Holger, 9 Dec 2026): an item with durability; one
--- without (a ring, a trinket); a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags;
--- Holger, 8 Dec 2026)
+-- What an item's tooltip says Durability and Fit are (Holger, 9 Dec 2026): an item with durability; one without (a
+-- ring, a trinket); a relic's (Wear.lua: slower age, no further than Worn without a better one in the bags; Holger,
+-- 8 Dec 2026)
 PR.WEAR_TEXT = "Durability is durability left; Repair All Items restores it. Fit is what age and Pawn leave: the levels "
     .. "the item is behind its wearer, or how much better an item in the bags is."
 PR.AGE_ONLY_TEXT = "Fit is what age and Pawn leave: the levels the item is behind its wearer, or how much better an item "
@@ -621,55 +578,18 @@ PR.FIT_TEXT = "Fit is how well the gear suits the player now: each item's age (l
 -- What to do about Fit, in this order (the readiness hover, Holger, 9 Dec 2026; the Fit tooltip lists Fill first)
 PR.FIT_VERBS = { "Replace", "Fill", "Equip" }
 
--- The bars' tooltips (Holger, 3 Dec 2026): what the bar counts, item by item, then its colour scale with this player
--- marked. The list is a row of its own (bagList, foodList), fetched only while the mouse is on the bar
--- (PR.AskOnDemand): "Checking..." until it is here.
--- The bands and their edges are the grade's (PR.GradeScale); the tick labels at 0, the 1st and 2nd edge and the end are
--- the bar's words, made once per kind. No scale without grades.
-local TICK_WORDS = { bags = { "%d%% used", "%d%%", "%d%%", "%d%%" }, supply = { "%d", "%d", "%d", "%d or more" },
-                     potions = { "%d", "%d", "%d", "%d or more left" } }
-local tickText = {}
-local function Ticks(kind, at)
-    local t = tickText[kind]
-    if not t then
-        t = {}
-        for i = 1, 4 do t[i] = TICK_WORDS[kind][i]:format(at[i]) end
-        tickText[kind] = t
-    end
-    return t
-end
-local BAR_SCALE_W, BAR_SCALE_LINES = 240, 2     -- the bars' strip runs the overlay's whole width, like the Fit strip
-local BAR_TICK_POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
-local barScale
-local function ShowBarScale(kind, value)
-    local sc = Scale(kind)
-    if not sc then return end
-    if not barScale then barScale = PR.TooltipOverlay(BAR_SCALE_W); barScale.ticks = {}; PR.barScale = barScale end
-    local f, ticks = barScale, Ticks(kind, sc.at)
-    f.Reset()
-    local function BX(v) return math.min(v, sc.max) * BAR_SCALE_W / sc.max end
-    for i = 1, 3 do f.Rect(BX(sc.at[i]), -2, BX(sc.at[i + 1]) - BX(sc.at[i]), STRIP_H, sc.colors[i], "ARTWORK") end
-    for i = 1, 4 do
-        f.ticks[i] = f.Text("GameFontDisableSmall", BX(sc.at[i]), -2 - STRIP_H - 2, ticks[i], BAR_TICK_POINT[i])
-    end
-    f.value = value
-    if value then f.Rect(BX(value) - 1, 0, 2, 10, MARK, "OVERLAY") end
-    f.Place(26, BAR_SCALE_LINES)
-end
-
--- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; this layout, his pick A
--- with description 2, 7 Dec 2026): the phrase in its colour as the title, the score in the same colour, then every
--- counted check that isn't green as the panel shows it: its value in its grade's colour ("Bags  1/36 free"), its
--- key as the panel's row says it, or as the hover says it (labels: "Required AddOns  2 missing", "Talent points
--- 2 unspent", "Spells to learn  2 new", "Repair All Items  10%"). Last, in small grey type, what Readiness is. Above
--- or beside the window, never over its header (TreePanel.lua).
--- Two groups since red came to mean not ready (Holger's pick B, 7 Dec 2026): first, under "Fix these" in red (Holger,
--- 7 Dec 2026; "Not ready because of" before), every red check; then, under "Improve these", the orange ones.
--- By category (Holger, 9 Dec 2026): in each group the rows in the panel's order; Consumables and Equipment are headings
--- with their rows indented, shown only when two or more of their rows are in that group; a row alone stands alone,
--- Fit then as "Equipment Fit". Equipment says what to do: "Repair All Items  10%" (Durability), and Fit as its slots
--- with verbs, "Replace Waist, Legs. Fill Hands. Equip Neck." (the paper doll's items and Pawn's upgrades are part of
--- Fit's line, never lines of their own).
+-- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; one hover, 13 Dec 2026):
+-- the phrase in its grade's colour as the title, the score on a badge of the same colour; then every counted check that
+-- isn't green as the panel shows it, its value in its grade's colour ("Bags  1/36 free"), its key as the panel's row
+-- says it, or as the hover says it (labels: "Required AddOns  2 missing", "Talent points  2 unspent", "Spells to
+-- learn  2 new", "Repair All Items  10%"); last, in the footer, what Readiness is. Above or beside the window, never
+-- over its header (TreePanel.lua).
+-- Two sections since red came to mean not ready (Holger's pick B, 7 Dec 2026): Fix these, every red check, then
+-- Improve these, the orange ones; gold headings (13 Dec 2026), the values carry the colours. In each the rows in the
+-- panel's order; Consumables and Equipment are rows with their parts under them, small and indented, when two or more
+-- of their rows are in that section; a row alone stands alone, Fit then as "Equipment Fit". Equipment says what to do:
+-- "Repair All Items  10%" (Durability), and Fit as its slots with verbs, "Replace Waist, Legs. Fill Hands" (the paper
+-- doll's items and Pawn's upgrades are part of Fit's line, never lines of their own).
 local READINESS_TIP = {
     reasons = "Fix these",
     heading = "Improve these",
@@ -679,7 +599,7 @@ local READINESS_TIP = {
              petFood = "Consumables", reagents = "Consumables", durability = "Equipment", fit = "Equipment" },
     merged = { items = "fit", pawn = "fit" },
     about = { text = "How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
-        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more.", w = 240 },
+        .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more." },
 }
 PR.READINESS_TIP = READINESS_TIP
 READINESS_TIP.perLine = 3
@@ -706,13 +626,14 @@ function PR.FitSlots(guid, grade)
     return by, worst
 end
 -- The slots as lines of the tooltip, three a line, commas between: { "Waist, Legs, Wrist,", "Hands" }; verbs: the
--- readiness hover's sentences ("Replace Waist, Legs. Fill Hands.")
+-- readiness hover's sentences ("Replace Waist, Legs. Fill Hands"), a list of slots ends without a full stop (Holger,
+-- 13 Dec 2026)
 function PR.SlotLines(slots, verb, lines)
     lines = lines or {}
     local n = lines.n or 0
+    if verb and slots[1] and lines[1] then lines[#lines] = lines[#lines] .. "." end    -- the verb before ends its sentence
     for i, slot in ipairs(slots) do
-        local word = (verb and i == 1 and (verb .. " ") or "") .. PR.SlotName(slot)
-            .. (i < #slots and "," or (verb and "." or ""))
+        local word = (verb and i == 1 and (verb .. " ") or "") .. PR.SlotName(slot) .. (i < #slots and "," or "")
         if n % READINESS_TIP.perLine == 0 then lines[#lines + 1] = word
         else lines[#lines] = lines[#lines] .. " " .. word end
         n = n + 1
@@ -770,57 +691,72 @@ function READINESS_TIP.Entries(fails)
     end
     return out
 end
--- The explanation's line in the game's small tooltip font, the tooltip at least about.w wide so it wraps into a few
--- lines, not a column; both go back when the tooltip is cleared or hidden, as the game reuses its lines for every
--- tooltip (about.line: the line it made small; about.widened: it set the minimum width)
-function READINESS_TIP.about.Restore()
-    local ABOUT = READINESS_TIP.about
-    if ABOUT.line and GameTooltipText then ABOUT.line:SetFontObject(GameTooltipText) end
-    if ABOUT.widened and GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(0) end
-    ABOUT.line, ABOUT.widened = nil, nil
-end
-if GameTooltip and GameTooltip.HookScript then
-    GameTooltip:HookScript("OnHide", READINESS_TIP.about.Restore)
-    GameTooltip:HookScript("OnTooltipCleared", READINESS_TIP.about.Restore)
-end
 READINESS_TIP.groups = { { key = "reasons", red = true }, { key = "heading", red = false } }
-READINESS_TIP.gold = { 1, 0.82, 0 }
--- The rows' values for the tooltip: the model the panel drew when it shows this player; otherwise (the minimap
--- button's hover, the panel closed or on someone else) one built now, and the panel's own put back as it was, as the
--- model is one pooled table
+-- The rows' values for the tooltip: the model the panel drew when it shows this player; otherwise (the panel closed
+-- or on someone else, the party panel) one built now; READINESS_TIP.Back puts the panel's own back as it was once the
+-- values are read, as the model is one pooled table
 function READINESS_TIP.Model(guid)
     local panel = PR.detailsPanel
     if panel and panel:IsShown() and panel.guid == guid and panel.model then return panel.model end
-    local m = PR.DetailsPanelModel(guid)
-    if panel and panel:IsShown() and panel.guid then PR.DetailsPanelModel(panel.guid) end
-    return m
+    return PR.DetailsPanelModel(guid)
 end
--- named: the tooltip already has the player's name as its title (a side tab's hover), so the phrase goes under it
-local function ReadinessTooltip(guid, named)
-    local T, ABOUT = GameTooltip, READINESS_TIP.about
-    local score = PR.Readiness(guid)
-    if not score then
-        if not named then T:SetText("Readiness", 0.6, 0.6, 0.6) end
-        return
+function READINESS_TIP.Back(guid)
+    local panel = PR.detailsPanel
+    if panel and panel:IsShown() and panel.guid and panel.guid ~= guid then PR.DetailsPanelModel(panel.guid) end
+end
+-- A row's value and grade as the panel draws it for this player: the row the tooltip tip is on (its text, and the
+-- grade its colour says: the bar's, or the text's; nil for white or grey). What the header's badge shows.
+local GRADE_OF = {}
+for g, c in pairs(BAR_COLOR) do GRADE_OF[c] = g end
+for g, c in pairs(TEXT_COLOR) do GRADE_OF[c] = g end
+local function RowOf(guid, tip, m)
+    local own = not m
+    m = m or READINESS_TIP.Model(guid)
+    local text, grade
+    for _, grp in ipairs(m and m.groups or {}) do
+        for _, e in ipairs(grp.rows or {}) do
+            if e[9] == tip then text, grade = e[2], GRADE_OF[e[7]] or GRADE_OF[e[5]]; break end
+        end
+        if text then break end
     end
+    if own then READINESS_TIP.Back(guid) end
+    return text, grade
+end
+-- A hover for a player: its title, and the offline footer for a player who left (Holger, 13 Dec 2026: "Offline for
+-- 28 min: the last values AllSet heard.")
+local function NewTip(guid, title, color)
+    local d = PR.HoverNew(title, color)
+    local off = PR.OfflineText(guid)
+    if off then d:Offline(off) end
+    return d
+end
+-- A row that isn't here: "Checking..." while on its way (waiting), else why, muted grey
+local function Why(d, text)
+    if text == ROW_STATUS.pending then d:Waiting(text) else d:Line(text or "Unknown", MUTED) end
+    return d
+end
+-- The header's number: the row's value on a badge of its grade's colour, while the row shows one
+local function Badge(d, guid, tip, m)
+    local text, grade = RowOf(guid, tip, m)
+    if text and text ~= "" then d:Number(text, grade) end
+    return d
+end
+-- Readiness: the phrase and score in the header, the reasons, what Readiness is in the footer. named: the title is
+-- the player's name in their class colour (a side tab's hover), the phrase the header's second line.
+local function ReadinessTip(d, guid, named)
+    local score = PR.Readiness(guid)
+    if not score then return d end
     local phrase = PR.ReadinessPhrase(guid)
     local c = PR.GRADE_TEXT[phrase.grade]
-    if named then T:AddLine(phrase.text, c[1], c[2], c[3]) else T:SetText(phrase.text, c[1], c[2], c[3]) end
-    T:AddDoubleLine("Score", score .. "%", 1, 1, 1, c[1], c[2], c[3])
-    PR.ReadinessReasons(guid)
-    T:AddLine(" ")
-    T:AddLine(ABOUT.text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-    local line = _G["GameTooltipTextLeft" .. T:NumLines()]
-    if line and line.SetFontObject and GameTooltipTextSmall then
-        line:SetFontObject(GameTooltipTextSmall)
-        ABOUT.line = line
-    end
-    if T.SetMinimumWidth then T:SetMinimumWidth(ABOUT.w); ABOUT.widened = true end
+    if named then d:HeadLine(phrase.text, c) else d.title, d.color = phrase.text, c end
+    d:Number(score .. "%", phrase.grade)
+    PR.ReadinessReasons(guid, d)
+    d:Foot(READINESS_TIP.about.text)
+    return d
 end
--- The readiness hover's Fix these and Improve these, each after a gap (none for a player with nothing to fix): also a
--- party column's header overlay (Header.lua)
-function PR.ReadinessReasons(guid)
-    local T = GameTooltip
+-- The readiness hover's Fix these and Improve these, each a section (none for a player with nothing to fix): also a
+-- party column's header overlay (Header.lua), which hands its own description
+function PR.ReadinessReasons(guid, d)
     local fails = PR.ReadinessFails(guid)
     local m = fails and fails[1] and READINESS_TIP.Model(guid)
     -- the reasons (red) first, then what only lowers the score (orange)
@@ -834,29 +770,28 @@ function PR.ReadinessReasons(guid)
         local catShown = {}
         for _, e in ipairs(entries) do
             if (e.grade == "bad") == group.red then
-                if not headed then
-                    T:AddLine(" ")
-                    local hc = group.red and PR.GRADE_TEXT.bad or READINESS_TIP.gold
-                    T:AddLine(READINESS_TIP[group.key], hc[1], hc[2], hc[3])
-                    headed = true
-                end
+                if not headed then d:Head(READINESS_TIP[group.key]); headed = true end
                 local cat = READINESS_TIP.cats[e.key]
                 local under = cat and inCat[cat] > 1
                 if under and not catShown[cat] then
-                    T:AddLine(cat, 1, 1, 1)
+                    d:Line(cat)
                     catShown[cat] = true
                 end
-                local fc = PR.GRADE_TEXT[e.grade]
                 local label = (not under and READINESS_TIP.alone[e.key]) or READINESS_TIP.labels[e.key]
                     or PR.CheckKey(guid, e.check)
-                -- a long value (Fit's slots) goes on over the next lines, three slots to a line
                 local value = PR.ReadinessTipValue(guid, e, m)
-                for i, text in ipairs(value and value[1] and value or { "" }) do
-                    T:AddDoubleLine(i == 1 and ((under and CHILD or "") .. label) or " ", text, 1, 1, 1, fc[1], fc[2], fc[3])
+                local v = value and value[1] and value or ""
+                if type(v) == "table" then
+                    local copy = {}
+                    for i, t in ipairs(v) do copy[i] = t end
+                    v = copy
                 end
+                d:Row(label, v, PR.GRADE_TEXT[e.grade], under or nil)
             end
         end
     end
+    if m then READINESS_TIP.Back(guid) end
+    return d
 end
 
 -- The repair hammer (Holger, 9 Dec 2026, variant C): on an item below 50% durability, orange, red below the durability
@@ -866,24 +801,22 @@ function EQUIP_TIP.Hammer(dur)
     local g = Grade("durability", dur, 100)
     return (g == "bad" or g == "warn") and g or nil
 end
--- The Durability and Fit rows' tooltips, one structure (Holger, 13 Dec 2026): the key in white and its value in its
--- grade's colour ("Durability  18%", "Fit  27%"); a gap; the list (Durability: every item with durability, lowest first,
--- "Feet  about 10%" in its grade's colour; Fit: Fill, Replace, Equip each with its slots, three a line, or "All good"
--- in green); a gap; the strip (Repair, Worn, Fine; Old, Worn, New) marked at the value; a gap; what it is in grey.
+-- The Durability and Fit rows' tooltips, one structure (Holger, 13 Dec 2026): the key and its value on the badge
+-- ("Durability  18%", "Fit  27%"); the list (Durability: every item with durability, lowest first, "Feet  10%" in its
+-- grade's colour; Fit: Fill, Replace, Equip each with its slots, three a line, or "All good" in green); the scale
+-- (Repair, Worn, Fine; Old, Worn, New) marked at the value; what it is in the footer.
 local durList = {}
 function EQUIP_TIP.Show(which, guid)
-    local T = GameTooltip
     local t, gear, sw = PR.WearTotals(guid), PR.Gear(guid), PR.SlotWear(guid)
-    if not (t and gear and gear.known and sw) then return end
     if which == "durability" then
+        local d = NewTip(guid, "Durability")
+        if not (t and gear and gear.known and sw) then return Why(d, "Unknown") end
         if t.lowDur then
-            local c = CheckText(guid, "durability") or WHITE_TEXT
-            local d = t.lowDurSlot and gear.slots[t.lowDurSlot] and gear.slots[t.lowDurSlot].durability
-            T:AddDoubleLine("Durability", PR.DurabilityText(t, d), 1, 1, 1, c[1], c[2], c[3])
+            local low = t.lowDurSlot and gear.slots[t.lowDurSlot] and gear.slots[t.lowDurSlot].durability
+            d:Number(PR.DurabilityText(t, low), PR.CheckGrade and PR.CheckGrade(guid, "durability"))
         else
-            T:AddDoubleLine("Durability", t.durNone and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+            d:Line(t.durNone and "None" or "Unknown", MUTED)
         end
-        T:AddLine(" ")
         for k = #durList, 1, -1 do durList[k] = nil end
         for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
             if sw.slots[slot].dur then durList[#durList + 1] = slot end
@@ -894,23 +827,16 @@ function EQUIP_TIP.Show(which, guid)
             return x < y
         end)
         for _, slot in ipairs(durList) do
-            local d = gear.slots[slot].durability
-            local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
-            T:AddDoubleLine(PR.SlotName(slot), PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
+            local dur = gear.slots[slot].durability
+            d:Row(PR.SlotName(slot), PR.DurabilityWords(dur, true), TextColor("durability", dur[1], dur[2]))
         end
-        if t.lowDur then
-            T:AddLine(" ")
-            ShowScale("durability", t.lowDur, true)
-        end
-        T:AddLine(" ")
-        T:AddLine(PR.DURABILITY_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        return
+        if t.lowDur then d:Scale("durability", t.lowDur) end
+        return d:Foot(PR.DURABILITY_TEXT)
     end
-    if not t.wear then return end
-    local c = CheckText(guid, "fit") or WHITE_TEXT
+    local d = NewTip(guid, "Fit")
+    if not (t and gear and gear.known and sw and t.wear) then return Why(d, "Unknown") end
     local left, wearText = Left(t.wear)
-    T:AddDoubleLine("Fit", wearText, 1, 1, 1, c[1], c[2], c[3])
-    T:AddLine(" ")
+    d:Number(wearText, PR.CheckGrade and PR.CheckGrade(guid, "fit"))
     local by, worst = PR.FitSlots(guid, "warn")
     local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
     for _, verb in ipairs(EQUIP_TIP.FIT_ORDER) do
@@ -918,119 +844,105 @@ function EQUIP_TIP.Show(which, guid)
         if lines[1] then
             local g = worst[verb]
             if g == "bad" and not itemsRed then g = "warn" end
-            local vc = TEXT_COLOR[g] or WHITE_TEXT
-            for i, text in ipairs(lines) do
-                T:AddDoubleLine(i == 1 and verb or " ", text, 1, 1, 1, vc[1], vc[2], vc[3])
-            end
+            lines.n = nil
+            d:Row(verb, lines, TEXT_COLOR[g])
         else       -- nothing to do there (Holger, 10 Dec 2026: "All good" in place of "None")
-            T:AddDoubleLine(verb, "All good", 1, 1, 1, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+            d:Row(verb, "All good", GREEN_TEXT)
         end
     end
-    T:AddLine(" ")
-    ShowScale("fit", left, true)
-    T:AddLine(" ")
-    T:AddLine(PR.FIT_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
+    d:Scale("fit", left)
+    return d:Foot(PR.FIT_TEXT)
 end
 EQUIP_TIP.FIT_ORDER = { "Fill", "Replace", "Equip" }
 
-local GREY = 0.5
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
 local WHY = { l = "too low", h = "too high", w = "too little" }
-local DIM = 0.72
--- While a newer bag list is on its way (TIP.stale), each bag says its size, not its free slots: those are the last
--- list's and would not add up to the row (223-alpha in game: "23/42 free" in the tooltip, "7/42 free" on the row)
-local function BagsTooltip(T, guid, tip, list)
-    local any = false
+-- Bags: each bag of the hovered kind with its free slots; while a newer bag list is on its way (TIP.stale) each bag's
+-- free slots wait ("Checking..."): those are the last list's and would not add up to the row (223-alpha in game:
+-- "23/42 free" in the tooltip, "7/42 free" on the row)
+local function BagsTooltip(d, guid, tip, list)
     for _, b in ipairs(list.bags) do
         if b.kind == tip.bagKind then
             local name = b.itemID and b.itemID > 0 and ItemName(guid, b) or b.label
-            local right = TIP.stale and ("%d slots"):format(b.total) or ("%d/%d free"):format(b.free, b.total)
-            T:AddDoubleLine(name, right, 1, 1, 1, 1, 1, 1)
-            any = true
+            if TIP.stale then d:Row(name, ROW_STATUS.pending, MUTED)
+            else d:Row(name, ("%d/%d free"):format(b.free, b.total)) end
         end
     end
-    if not any then T:AddLine("None", GREY, GREY, GREY) end
 end
--- Food and drink: what counts, its count and required level (from the row), then what doesn't and why ("Level 1, too
--- low", the rules' word, PR.FoodItemFit)
 -- An item's name as this client's game knows it (game.items), nil while it doesn't
 local function GameName(items, id)
     local it = items and items[id]
     if it then return it.name end
 end
--- Food and drink grouped as the potions are (Holger, 6 Dec 2026: "the new ones are better"): the rule once in light grey
--- ("Each must be level 5 to 20", "Each must be level 20 or lower" for buff food, which is never too low), a green
--- "Counts: 17", each item that counts, name and count on the left, "level 15" on the right, highest level first; plain
--- food lists the buff food with it, "(buff food)", as its colour counts it (Holger's pick A, 5 Dec 2026); then a grey
--- "Doesn't count: 22", each with why: "not yet usable" (a higher level than the player) or "level 1, too low". No rule
--- line without rules or while the level is unknown.
+-- Food and drink grouped as the potions are (Holger, 6 Dec 2026): the rule in the footer ("Each must be level 5 to
+-- 20", "Each must be level 20 or lower" for buff food, which is never too low); a section Counts, each item that
+-- counts, name and count on the left, "level 15" on the right, highest level first; then Doesn't count, each with
+-- why: "not yet usable" (a higher level than the player) or "level 1, too low". Gold headings without counts (Holger,
+-- 13 Dec 2026: the lines carry the colours, the header the count). No rule without rules or while the level is unknown.
 local function LevelText(req) return Level(req):lower() end
 local function ByLevel(a, b)
     if (a[1].level or 0) ~= (b[1].level or 0) then return (a[1].level or 0) > (b[1].level or 0) end
     return a[1].itemID < b[1].itemID
 end
-local function FoodTooltip(T, guid, tip, list)
+local function FoodTooltip(d, guid, tip, list)
     local items = PR.Get(guid, "game.items")
     local level, window = PR.Get(guid, "game.level"), PR.FOOD_LEVEL_WINDOW
     if type(level) == "number" and level > 0 and window then
         local low = tip.kind == "buff" and 0 or level - window
-        T:AddLine(low > 1 and ("Each must be level %d to %d"):format(low, level)
-                  or ("Each must be level %d or lower"):format(level), DIM, DIM, DIM, true)
-        T:AddLine(" ")
+        d:Foot(low > 1 and ("Each must be level %d to %d"):format(low, level)
+               or ("Each must be level %d or lower"):format(level))
     end
-    local counts, out, nCounts, nOut = {}, {}, 0, 0
+    local counts, out = {}, {}
     for _, it in ipairs(list.items) do
         if it[tip.kind] then
             local why = Fit(guid, it)
-            if why then out[#out + 1] = { it, why }; nOut = nOut + it.count
-            else counts[#counts + 1] = { it }; nCounts = nCounts + it.count end
+            if why then out[#out + 1] = { it, why } else counts[#counts + 1] = { it } end
         end
     end
     table.sort(counts, ByLevel); table.sort(out, ByLevel)
-    T:AddLine("Counts" .. (TIP.stale and "" or ": " .. nCounts), GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    d:Head("Counts")
     for _, e in ipairs(counts) do
         local it = e[1]
-        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                        LevelText(it.level), 1, 1, 1, 1, 1, 1)
+        d:Row(ItemName(guid, it) .. " ×" .. it.count, LevelText(it.level))
     end
-    if #out == 0 then T:AddLine(" "); return end
-    T:AddLine(" ")
-    T:AddLine("Doesn't count" .. (TIP.stale and "" or ": " .. nOut), GREY, GREY, GREY)
+    d:Head("Doesn't count")
     for _, e in ipairs(out) do
         local it, why = e[1], e[2]
         local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
-        T:AddDoubleLine(name .. " ×" .. it.count, why == "h" and "not yet usable" or (LevelText(it.level) .. ", " .. WHY[why]),
-                        GREY, GREY, GREY, GREY, GREY, GREY)
+        d:Row(name .. " ×" .. it.count, why == "h" and "not yet usable" or (LevelText(it.level) .. ", " .. WHY[why]),
+              MUTED, nil, { kc = MUTED })
     end
-    T:AddLine(" ")
 end
 -- Healing and Mana potions (Holger, 4 Dec 2026, after user tests: players didn't see which potions count, nor why;
--- grouped as his pick C, 6 Dec 2026): the rule once under the title, "Each must heal at least 10% of full health and
--- be usable at level 20" (no health or mana total; the level only when known; no rule line without rules); then a green
--- "Counts: 7" with each potion that counts, name and count on the left, "heals 34%" on the right; then a grey "Doesn't
--- count: 4" with each other potion, "heals 8%" (under the minimum) or "not yet usable" (a higher level than the player).
--- A potion judged by level (this client doesn't know the maximum) shows its level, as food does. Healthstones aren't
--- potions and are left out (PR.FoodItemFit, Rules.lua).
+-- grouped as his pick C, 6 Dec 2026): the rule in the footer, "Each must heal at least 10% of full health and be usable
+-- at level 20" (the level only when known; no rule without rules); Counts with each potion that counts, name and count
+-- on the left, "heals 34%" on the right; then Doesn't count with each other potion, "heals 8%" (under the minimum) or
+-- "not yet usable" (a higher level than the player). A potion judged by level (this client doesn't know the maximum)
+-- shows its level, as food does; "heals Unknown in combat" while the game hides the maximum (game.maximaHidden).
+-- Healthstones aren't potions and are left out (PR.FoodItemFit, Rules.lua).
 local POTION_WORDS = {
-    health = { rule = "Each must heal at least %d%% of full health", verb = "heals" },
-    mana = { rule = "Each must restore at least %d%% of full mana", verb = "restores" },
+    health = { rule = "Each must heal at least %d%% of full health", verb = "heals", hidden = "full health" },
+    mana = { rule = "Each must restore at least %d%% of full mana", verb = "restores", hidden = "full mana" },
 }
-local function PotionTooltip(T, guid, tip, list)
+local function PotionTooltip(d, guid, tip, list)
     local w, min = POTION_WORDS[tip.kind], PR.POTION_MIN_SHARE
     if min then
         local rule = w.rule:format(min)
         local level = PR.Get(guid, "game.level")
         if type(level) == "number" and level > 0 then rule = ("%s and be usable at level %d"):format(rule, level) end
-        T:AddLine(rule, DIM, DIM, DIM, true)
-        T:AddLine(" ")
+        d:Foot(rule)
     end
+    -- hidden: the game hides the maximum now and the player's own AllSet hasn't sent it either (the maxima row)
+    local mx = PR.Row(guid, "maxima")
+    local hidden = PR.Get(guid, "game.maximaHidden") and not (type(mx) == "table" and mx.known)
+    if hidden then d:Foot(("The game hides %s in combat"):format(w.hidden)) end
     local items = PR.Get(guid, "game.items")
-    local counts, out, nCounts, nOut = {}, {}, 0, 0
+    local counts, out = {}, {}
     for _, it in ipairs(list.items) do
         if it[tip.kind] then
             local why, share = Fit(guid, it)
-            if not why then counts[#counts + 1] = { it, share }; nCounts = nCounts + it.count
-            elseif why ~= "s" then out[#out + 1] = { it, share, why }; nOut = nOut + it.count end
+            if not why then counts[#counts + 1] = { it, share }
+            elseif why ~= "s" then out[#out + 1] = { it, share, why } end
         end
     end
     -- strongest first within a group: the bigger amount, then the higher level (Holger, 6 Dec 2026)
@@ -1041,15 +953,14 @@ local function PotionTooltip(T, guid, tip, list)
         return x.itemID < y.itemID
     end
     table.sort(counts, Strongest); table.sort(out, Strongest)
-    T:AddLine("Counts" .. (TIP.stale and "" or ": " .. nCounts), GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
+    d:Head("Counts")
     for _, e in ipairs(counts) do
         local it, share = e[1], e[2]
-        T:AddDoubleLine(ItemName(guid, it) .. " |cffffffff×" .. it.count .. "|r",
-                        share and ("%s %d%%"):format(w.verb, share) or LevelText(it.level), 1, 1, 1, 1, 1, 1)
+        if share then d:Row(ItemName(guid, it) .. " ×" .. it.count, ("%s %d%%"):format(w.verb, share))
+        elseif hidden then d:Row(ItemName(guid, it) .. " ×" .. it.count, w.verb .. " " .. Hv.UNKNOWN_IN_COMBAT, MUTED)
+        else d:Row(ItemName(guid, it) .. " ×" .. it.count, LevelText(it.level)) end
     end
-    if #out == 0 then T:AddLine(" "); return end
-    T:AddLine(" ")
-    T:AddLine("Doesn't count" .. (TIP.stale and "" or ": " .. nOut), GREY, GREY, GREY)
+    d:Head("Doesn't count")
     for _, e in ipairs(out) do
         local it, share, why = e[1], e[2], e[3]
         local name = GameName(items, it.itemID) or ("Item ID " .. it.itemID)
@@ -1057,9 +968,8 @@ local function PotionTooltip(T, guid, tip, list)
         if why == "w" then text = ("%s %d%%"):format(w.verb, share)
         elseif why == "h" then text = "not yet usable"
         else text = LevelText(it.level) .. ", " .. WHY[why] end
-        T:AddDoubleLine(name .. " ×" .. it.count, text, GREY, GREY, GREY, GREY, GREY, GREY)
+        d:Row(name .. " ×" .. it.count, text, MUTED, nil, { kc = MUTED })
     end
-    T:AddLine(" ")
 end
 -- Money with the game's coin icons, as the trainer shows it (Holger's pick A, 5 Dec 2026; "1g 29s 60c" until then):
 -- "1|Tgold|t 29|Tsilver|t 60|Tcopper|t", a coin left out at 0, "0|Tcopper|t" for nothing
@@ -1078,50 +988,41 @@ function PR.Money(copper)
     return table.concat(parts, " ")
 end
 -- A spell's name and rank in this client's language (game.spellNames, from its spell ID; 8 Dec 2026): the game's rank
--- word when it gives one, else "Rank 2" from the row's number. A spell the game hasn't named yet: "Spell 116". A list
--- from a visit saved before spell IDs were kept carries the owner's name.
+-- word when it gives one, else "Rank 2" from the row's number. A spell the game hasn't named yet: "Loading..." (the
+-- waiting rule, 13 Dec 2026). A list from a visit saved before spell IDs were kept carries the owner's name.
 local function SpellName(s, names)
     local info = s.id and names and names[s.id]
-    local name = info and info.name or s.name or ("Spell " .. (s.id or "?"))
+    local name = info and info.name or s.name
     local rank = info and info.rank or ((s.rank or 0) > 0 and ("Rank " .. s.rank)) or nil
-    return rank and (name .. " (" .. rank .. ")") or name
+    return name, rank
 end
--- Spells to learn (Holger's pick A, 5 Dec 2026; two lines per spell, variant C, until then): one gold header per level,
--- "Level 20", an empty line above each but the first; a level whose spells came in after the last class trainer visit
--- in red, "Level 24, new since the last visit"; under it each spell on one line, its icon (the trainer's, a question
--- mark for a list kept before icons were) and name, its cost on the right; then an empty line and the Training cost.
+-- Spells to learn (Holger's pick A, 5 Dec 2026; one hover, 13 Dec 2026): the last visit's level, then one gold section
+-- per level, "Level 20"; a level whose spells came in after the last class trainer visit "Level 24, new" (the header
+-- says how many are new); under it each spell on one line, its icon and name, its rank small and grey after it, its
+-- cost on the right; then apart, the Total training cost.
 local SPELL_ICON, NO_ICON = "|T%s:16:16|t ", "Interface\\Icons\\INV_Misc_QuestionMark"
-local NEW_LEVEL = "Level %d, new since the last visit"
--- The tooltip's first line, above the spells (Holger's pick A, 6 Dec 2026: the visit's level moved here from its row):
--- "Last class trainer visit", "Level 20" on the right, then an empty line.
-local function VisitLine(T, guid)
+local NEW_LEVEL = "Level %d, new"
+local function SpellsTooltip(d, guid, list)
     local t = PR.Row(guid, "trainer")
-    if not (t and t.known) then return end
-    T:AddDoubleLine("Last class trainer visit", "Level " .. t.visit, 1, 1, 1, 1, 1, 1)
-    T:AddLine(" ")
-end
-local function SpellsTooltip(T, guid, list)
-    if #list.spells == 0 then T:AddLine("None", GREY, GREY, GREY); return end
-    local t = PR.Row(guid, "trainer")
+    if t and t.known then d:Row("Last class trainer visit", "Level " .. t.visit) end
+    if #list.spells == 0 then return end
     local visit = t and t.known and t.visit or 0
     local cost, level = 0, nil
     local names = PR.Get(guid, "game.spellNames")
     for _, s in ipairs(list.spells) do             -- the row comes by level
         if s.level ~= level then
-            if level then T:AddLine(" ") end
             level = s.level
-            local c = level > visit and TextColor("trainer", true) or nil
-            if level > visit then T:AddLine(NEW_LEVEL:format(level), (c or GOLD_TEXT)[1], (c or GOLD_TEXT)[2], (c or GOLD_TEXT)[3])
-            else T:AddLine("Level " .. level, 1, 0.82, 0) end
+            d:Head(level > visit and NEW_LEVEL:format(level) or ("Level " .. level))
         end
         local info = s.id and names and names[s.id]
-        T:AddDoubleLine(SPELL_ICON:format(info and info.icon or s.icon or NO_ICON) .. SpellName(s, names),
-                        PR.Money(s.cost or 0),
-                        1, 1, 1, 1, 1, 1)
+        local name, rank = SpellName(s, names)
+        local icon = SPELL_ICON:format(info and info.icon or s.icon or NO_ICON)
+        if name then d:Row(icon .. name, PR.Money(s.cost or 0), nil, nil, { detail = rank })
+        else d:Row(icon .. "Loading...", PR.Money(s.cost or 0), nil, nil, { kc = MUTED }) end
         cost = cost + (s.cost or 0)
     end
-    T:AddLine(" ")
-    T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1)
+    d:Gap()
+    d:Row("Total training cost", PR.Money(cost))
 end
 -- Where this player is on the bar's scale: used slots in percent, or how many are left
 local function BarValue(guid, tip)
@@ -1139,100 +1040,95 @@ local function BarValue(guid, tip)
     if not (food and food.known) then return nil end
     return ({ buff = food.buff, drink = food.drinks, health = food.healthPotions, mana = food.manaPotions })[tip.kind]
 end
--- The AddOns row's tooltip (Holger, 7 Dec 2026: the Others row's add-ons moved into it). "Required AddOns": each
--- required add-on, its version in green ("Unknown" in grey without one; AllSet's from allset.version), or its state in
--- orange, "Disabled", "Missing". Then "Other AddOns" in gold: each other add-on by its full title with its version, as
--- its TOC writes it (or its title, "Questie v12.17.1"); the ones not loaded in grey with their state; "None" without.
+-- The AddOns row's tooltip (Holger, 7 Dec 2026; one hover, 13 Dec 2026: the title the row's key, two sections):
+-- Required, each required add-on with its version in green ("Unknown" muted without one; AllSet's from
+-- allset.version), or its state in its check's colour (red: a reason the player is not ready), "Disabled", "Missing";
+-- Others, each other add-on by its full title with its version, as its TOC writes it; the ones not loaded muted with
+-- their state. The versions stay (Holger, 13 Dec 2026): they let the leader compare players.
 local function AddOnsTooltip(guid)
-    local T = GameTooltip
-    T:SetText("Required AddOns", 1, 1, 1)
+    local d = NewTip(guid, "AddOns")
     local row = PR.Row(guid, "addons")
-    if not row then T:AddLine(ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown", GREY, GREY, GREY); return end
-    local G, O = GREEN_TEXT, ORANGE_TEXT
+    if not row then return Why(d, ROW_STATUS[PR.RowStatus(guid, "addons")] or "Unknown") end
+    Badge(d, guid, REQUIRED_TIP)
+    local G = GREEN_TEXT
+    local bad = CheckText(guid, "required") or ORANGE_TEXT
     local st = RequiredOf(guid, row)
+    d:Head("Required")
     for i = 1, st.n do
         local r = st[i]
         local g = r.group
-        if not g then T:AddDoubleLine(r.name, StateWord("M"), O[1], O[2], O[3], O[1], O[2], O[3])
-        elseif NotLoaded(g) then T:AddDoubleLine(r.name, StateWord(g.letter), O[1], O[2], O[3], O[1], O[2], O[3])
+        if not g then d:Row(r.name, StateWord("M"), bad)
+        elseif NotLoaded(g) then d:Row(r.name, StateWord(g.letter), bad)
         else
             local v = g.version or (g.folder == "AllSet" and PR.Get(guid, "allset.version")) or nil
-            if v then T:AddDoubleLine(r.name, v, G[1], G[2], G[3], G[1], G[2], G[3])
-            else T:AddDoubleLine(r.name, "Unknown", G[1], G[2], G[3], GREY, GREY, GREY) end
+            d:Row(r.name, v or "Unknown", v and G or MUTED)
         end
     end
-    T:AddLine(" ")
-    T:AddLine("Other AddOns", GOLD_TEXT[1], GOLD_TEXT[2], GOLD_TEXT[3])
-    local any = false
+    d:Head("Others")
     for _, g in ipairs(PR.AddOnsInOrder(row)) do
-        any = true
-        if NotLoaded(g) then T:AddDoubleLine(g.title, StateWord(g.letter), GREY, GREY, GREY, GREY, GREY, GREY)
-        elseif g.version then T:AddDoubleLine(g.title, g.version, 1, 1, 1, 1, 1, 1)
-        else T:AddDoubleLine(g.title, "Unknown", 1, 1, 1, GREY, GREY, GREY) end
+        if NotLoaded(g) then d:Row(g.title, StateWord(g.letter), MUTED, nil, { kc = MUTED })
+        else d:Row(g.title, g.version or "Unknown", not g.version and MUTED or nil) end
     end
-    if not any then T:AddLine("None", GREY, GREY, GREY) end
+    return d
 end
--- Weapon skills: each weapon master of the player's faction (PR.WeaponRoute) in gold with the weapons to learn there,
--- indented, and their cost ("Level 20" in orange for one the player hasn't the level for yet), then "Learned" and the
--- weapons known, indented in grey, then what the missing ones cost in all.
--- Framerate and Network: "Framerate, last 15 min" (the minutes the samples span), then Min, Avg and Max, each in its
--- grade's colour
+-- Framerate and Network (one hover, 13 Dec 2026): the average on the header's badge, then Min, Avg and Max, each in
+-- its grade's colour (a set, so Avg stays), how long they span in the footer; "Measuring..." before the first sample
 function PERF.Tooltip(guid, tip)
-    local T = GameTooltip
+    local d = NewTip(guid, tip.title)
     local r = PR.Row(guid, tip.perf)
     if not (r and r.known and not r.none) then
-        T:SetText(tip.title, 1, 1, 1)
-        T:AddLine(r and (r.known and "Not measured yet" or NOT_GIVEN) or (ROW_STATUS[PR.RowStatus(guid, tip.perf)] or "Unknown"),
-                  GREY, GREY, GREY)
-        return
+        if r and r.known then return d:Waiting("Measuring...") end
+        return Why(d, r and NOT_GIVEN or (ROW_STATUS[PR.RowStatus(guid, tip.perf)] or "Unknown"))
     end
-    T:SetText(("%s, last %d min"):format(tip.title, r.minutes or 15), 1, 1, 1)
+    d:Number(PERF[tip.perf].unit:format(r.avg), Grade(tip.perf, r.avg))
     for _, x in ipairs({ { "Min", r.min }, { "Avg", r.avg }, { "Max", r.max } }) do
-        local c = TextColor(tip.perf, x[2]) or WHITE_TEXT
-        T:AddDoubleLine(x[1], PERF[tip.perf].unit:format(x[2]), 1, 1, 1, c[1], c[2], c[3])
+        d:Row(x[1], PERF[tip.perf].unit:format(x[2]), TextColor(tip.perf, x[2]))
     end
+    return d:Foot(("Min, Avg and Max over the last %d min"):format(r.minutes or 15))
 end
+-- Weapon skills: one section per weapon master of the player's faction (PR.WeaponRoute) with the weapons to learn
+-- there and their cost ("Level 20" in orange for one the player hasn't the level for yet), then Already learned and
+-- the weapons known, muted, then apart the Total training cost.
 local function WeaponTooltip(guid)
-    local T = GameTooltip
-    T:SetText(WEAPON_KEY, 1, 1, 1)
+    local d = NewTip(guid, WEAPON_KEY)
     local row = PR.Row(guid, "weaponSkills")
     if not (row and row.known) then
-        T:AddLine(row and NOT_GIVEN or (ROW_STATUS[PR.RowStatus(guid, "weaponSkills")] or "Unknown"), GREY, GREY, GREY)
-        return
+        return Why(d, row and NOT_GIVEN or (ROW_STATUS[PR.RowStatus(guid, "weaponSkills")] or "Unknown"))
     end
+    Badge(d, guid, WEAPON_TIP)
     local classFile = PR.Get(guid, "game.classFile")
     local have, _, missing = PR.WeaponSkillCounts(classFile, row)
-    if not have then T:AddLine("Unknown", GREY, GREY, GREY); return end
+    if not have then return Why(d, "Unknown") end
     local level = PR.Get(guid, "game.level")
     local cost = 0
     for _, stop in ipairs(PR.WeaponRoute(missing, PR.Get(guid, "game.faction"))) do
         local m = stop.master
-        T:AddLine(m and (m.name .. ", " .. m.city) or "To learn", 1, 0.82, 0)
+        d:Head(m and (m.name .. ", " .. m.city) or "To learn")
         for _, w in ipairs(stop.skills) do
             if w.level and not (level and level >= w.level) then
-                local o = TextColor("later") or WHITE_TEXT
-                T:AddDoubleLine(CHILD .. w.name, "Level " .. w.level, 1, 1, 1, o[1], o[2], o[3])
+                d:Row(w.name, "Level " .. w.level, TextColor("later"))
             else
-                T:AddDoubleLine(CHILD .. w.name, w.cost and PR.Money(w.cost) or "Unknown", 1, 1, 1, 1, 1, 1)
+                d:Row(w.name, w.cost and PR.Money(w.cost) or "Unknown", not w.cost and MUTED or nil)
             end
             cost = cost + (w.cost or 0)
         end
     end
     if have > 0 then
-        T:AddLine("Learned", 1, 0.82, 0)
+        d:Head("Already learned")
         for _, w in ipairs(PR.WEAPON_SKILLS) do
             for _, code in ipairs(PR.WEAPON_CLASSES[classFile]) do
-                if code == w.code and row.skills[code] then T:AddLine(CHILD .. w.name, GREY, GREY, GREY) end
+                if code == w.code and row.skills[code] then d:Line(w.name, MUTED) end
             end
         end
     end
-    if #missing > 0 then T:AddDoubleLine("Training cost", PR.Money(cost), 1, 1, 1, 1, 1, 1) end
+    if #missing > 0 then d:Gap(); d:Row("Total training cost", PR.Money(cost)) end
+    return d
 end
--- The Quest log bar's tooltip (Holger, 7 Dec 2026): Recently turned in (the last PR.RECENT_TURN_INS within 24 hours,
--- PR.QuestRecent, the latest first, each with how long ago), Ready to turn in, Open (each by quest level, lowest
--- first, then by title), an empty line between them; "None" under an empty group. Each quest "[18] The Defias
--- Brotherhood" in its difficulty colour for this player's level, the title in this client's language (Game.lua),
--- "Quest 176" while the game loads it.
+-- The Quest log bar's tooltip (Holger, 7 Dec 2026; one hover, 13 Dec 2026): Recently turned in (the last
+-- PR.RECENT_TURN_INS within 24 hours, PR.QuestRecent, the latest first, how long ago small and grey on the right),
+-- Ready to turn in, Open (each by quest level, lowest first, then by title), gold headings; an empty section goes,
+-- "No quests" with none at all. Each quest "[18] The Defias Brotherhood" in its difficulty colour for this player's
+-- level, the title in this client's language (Game.lua), "Loading..." while the game loads it.
 local QUEST_COLOR = { trivial = { 0.5, 0.5, 0.5 }, standard = { 0.25, 0.75, 0.25 }, difficult = { 1, 1, 0 },
                       verydifficult = { 1, 0.5, 0.25 }, impossible = { 1, 0.1, 0.1 } }
 local function QuestAgo(at)
@@ -1246,78 +1142,82 @@ local function QuestsByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     return a.title < b.title
 end
-local function QuestTooltip(T, guid, list)
+local function QuestTooltip(d, guid, list)
     local titles = PR.Get(guid, "game.questTitles")
     local level = PR.Get(guid, "game.level")
-    local function Line(q, right)
-        local c = QUEST_COLOR[PR.QuestDifficulty(q.level, level) or ""] or WHITE_TEXT
-        local text = (q.level and ("[" .. q.level .. "] ") or "") .. q.title
-        if right then T:AddDoubleLine(text, right, c[1], c[2], c[3], 1, 1, 1) else T:AddLine(text, c[1], c[2], c[3]) end
-    end
-    local function Group(head, color, quests, sorted)
-        T:AddLine(" ")
-        T:AddLine(head, color[1], color[2], color[3])
-        if #quests == 0 then T:AddLine("None", GREY, GREY, GREY); return end
+    local any = false
+    local function Group(head, quests, sorted)
         local out = {}
         for _, q in ipairs(quests) do
             if not q.at or PR.QuestRecent(q.at) then          -- a turn-in older than 24 hours isn't recent
-                out[#out + 1] = { id = q.id, level = q.level, at = q.at,
-                                  title = titles and titles[q.id] or ("Quest " .. q.id) }
+                out[#out + 1] = { id = q.id, level = q.level, at = q.at, title = titles and titles[q.id] }
             end
         end
-        if #out == 0 then T:AddLine("None", GREY, GREY, GREY); return end
+        if #out == 0 then return end
+        any = true
+        d:Head(head)
+        for _, q in ipairs(out) do q.title = q.title or "Loading..." end
         if sorted then table.sort(out, QuestsByLevel) end
-        for _, q in ipairs(out) do Line(q, q.at and QuestAgo(q.at)) end
+        for _, q in ipairs(out) do
+            local c = QUEST_COLOR[PR.QuestDifficulty(q.level, level) or ""] or Hv.WHITE
+            local text = (q.level and ("[" .. q.level .. "] ") or "") .. q.title
+            if q.at then d:Row(text, QuestAgo(q.at), SECONDARY, nil, { kc = c, nodots = true })
+            else d:Line(text, c) end
+        end
     end
-    Group("Recently turned in", GOLD_TEXT, list.turnedIn, false)
-    Group("Ready to turn in", GREEN_TEXT, list.ready, true)
-    Group("Open", { GREY, GREY, GREY }, list.open, true)
+    Group("Recently turned in", list.turnedIn, false)
+    Group("Ready to turn in", list.ready, true)
+    Group("Open", list.open, true)
+    if not any then d:Line("No quests", MUTED) end
 end
 
--- The party panel's Others icons (Holger's pick A, 9 Dec 2026, round 15: like the potions tooltip): the class reagent's
--- name, "Reagent for Reincarnation" in grey (the spell it is for, in this client's language, game.spellNames; none for
--- Ammo), an empty line, then what the row says in its colour ("12 left", "None", "No spell uses it yet"); pet food the
--- same without the spell. key: the row's key, text and color: its value as the details panel shows it.
-function PR.OthersTooltip(guid, key, text, color)
-    local T = GameTooltip
-    T:SetText(key, 1, 1, 1)
+-- The party panel's Others icons (Holger's pick A, 9 Dec 2026, round 15; one hover, 13 Dec 2026): the class
+-- reagent's name, the row's value on the badge ("12 left") or "No spell uses it yet" muted, what it is for in the
+-- footer ("Reagent for Reincarnation", the spell in this client's language, game.spellNames; none for Ammo); pet food
+-- the same without the spell. key: the row's key, text and color: its value as the details panel shows it.
+function PR.OthersTooltip(guid, key, text, color, T)
+    local d = NewTip(guid, key)
     local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
     local spell = def and def.label == key and def.counts and def.counts[1].spells[1]
     if spell then
         local names = PR.Get(guid, "game.spellNames")
         local info = names and names[spell]
-        T:AddLine("Reagent for " .. (info and info.name or ("Spell " .. spell)), GREY, GREY, GREY)
+        d:Foot("Reagent for " .. (info and info.name or ("Spell " .. spell)))
     end
-    T:AddLine(" ")
-    local c = color or (text == NO_SPELL and { GREY, GREY, GREY }) or WHITE_TEXT
-    T:AddLine(text, c[1], c[2], c[3])
+    if text == NO_SPELL then d:Line(text, MUTED)
+    elseif text and text ~= "" then d:Number(text, GRADE_OF[color]) end
+    PR.Hover(T or PR.HoverTip(), d)
+    return d
 end
 PR.NO_SPELL_TEXT = NO_SPELL
 
 local function BarTooltip(tip, guid, host)
-    local T = GameTooltip
-    T:SetText(tip.title, 1, 1, 1)
-    if tip.item == "spells" then VisitLine(T, guid) end
+    local d = NewTip(guid, tip.title)
     local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
     -- Held while the new one comes, but its totals aren't shown (223-alpha in game: "Counts: 19" under a bar that said
-    -- 18 left, the bag changed since the last hover): the food tooltips say "Counts" alone, the bags their sizes, until
-    -- the new list is here
+    -- 18 left, the bag changed since the last hover): the bags' free slots wait until the new list is here
     TIP.stale = list and PR.RowStatus(guid, tip.item) == "pending"
-    if not list then T:AddLine(ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown", GREY, GREY, GREY)
-    elseif not list.known then T:AddLine(NOT_GIVEN, GREY, GREY, GREY)
-    elseif tip.item == "bagList" then BagsTooltip(T, guid, tip, list)
-    elseif tip.item == "spells" then SpellsTooltip(T, guid, list); return
-    elseif tip.item == "questList" then QuestTooltip(T, guid, list)
-    elseif POTION_WORDS[tip.kind] then PotionTooltip(T, guid, tip, list)
-    else FoodTooltip(T, guid, tip, list) end
-    if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
-        local open = PR.BagWindowShows(tip.bagKind or "", host, guid)
-        T:AddLine(open and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
+    if tip.item ~= "spells" or (list and list.known) then Badge(d, guid, tip) end
+    if tip.item == "spells" then
+        local t = PR.Row(guid, "trainer")
+        if not (list and list.known) and t and t.known then d:Row("Last class trainer visit", "Level " .. t.visit) end
     end
-    if tip.scale then ShowBarScale(tip.scale, BarValue(guid, tip)) end
+    if not list then Why(d, ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown")
+    elseif not list.known then Why(d, NOT_GIVEN)
+    elseif tip.item == "bagList" then BagsTooltip(d, guid, tip, list)
+    elseif tip.item == "spells" then SpellsTooltip(d, guid, list)
+    elseif tip.item == "questList" then QuestTooltip(d, guid, list)
+    elseif POTION_WORDS[tip.kind] then PotionTooltip(d, guid, tip, list)
+    else FoodTooltip(d, guid, tip, list) end
+    if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
+        d:Foot(PR.BagWindowShows(tip.bagKind or "", host, guid) and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT)
+    end
+    if tip.scale then d:Scale(tip.scale, BarValue(guid, tip)) end
+    return d
 end
 -- What a bar's tooltip shows changes when its row arrives or changes, or an item's name loads. Asks for the row too.
-function PR.DetailsTipStamp(tip, guid)
+-- An offline player's footer counts the minutes.
+local function TipStamp(tip, guid)
     if tip == READINESS_TIP then return PR.Readiness(guid), PR.ReadinessStamp and PR.ReadinessStamp(guid) end
     if type(tip) == "table" and tip.equip then
         return PR.PlayerStamp(guid), nil
@@ -1345,14 +1245,29 @@ function PR.DetailsTipStamp(tip, guid)
     end
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
 end
+function PR.DetailsTipStamp(tip, guid)
+    local a, b = TipStamp(tip, guid)
+    local _, minutes = PR.OfflineText(guid)
+    if minutes then b = tostring(b) .. ":" .. minutes end
+    return a, b
+end
 
--- A side tab's hover (Holger's pick A, 8 Dec 2026: "build A"): under the player's name (TreePanel.lua) the readiness
--- hover, as it is, for that player: phrase, Score, Fix these, Improve these, what Readiness is. Without a score, the
--- badge's line: "No AllSet", "Checking...", "Offline for 28 min" (PR.BadgeTooltipLines). Filled again when the
--- player's cache, the settings, the required list or the offline minutes move (PR.DetailsTabTipStamp).
-function PR.DetailsTabTooltip(guid)
-    if PR.Readiness(guid) then ReadinessTooltip(guid, true); return end
-    for _, l in ipairs(PR.BadgeTooltipLines(guid)) do GameTooltip:AddLine(l[1], l[2][1], l[2][2], l[2][3], true) end
+-- A side tab's hover (Holger's pick A, 8 Dec 2026: "build A"; one hover, 13 Dec 2026): the player's name in their
+-- class colour as the title, the score on its badge, the phrase under it, then the readiness hover's sections and its
+-- footer. Without a score, the badge's line: "No AllSet", "Checking...", "Offline for 28 min" (PR.BadgeTooltipLines),
+-- muted. Filled again when the player's cache, the settings, the required list or the offline minutes move
+-- (PR.DetailsTabTipStamp).
+function PR.DetailsTabTooltip(guid, name, color, T)
+    local d = PR.HoverNew(name, color)
+    if PR.Readiness(guid) then
+        ReadinessTip(d, guid, true)
+    else
+        for _, l in ipairs(PR.BadgeTooltipLines(guid)) do
+            if l[1]:find("%.%.%.$") then d:Waiting(l[1]) else d:Line(l[1], MUTED) end
+        end
+    end
+    PR.Hover(T or PR.HoverTip(), d)
+    return d
 end
 function PR.DetailsTabTipStamp(guid)
     local _, minutes = PR.OfflineText(guid)
@@ -1373,14 +1288,20 @@ function PR.DetailsTipKind(tip)
     if tip.item == "foodList" then return "counts" end
     if tip.slot and not tip.item then return "slot" end
 end
+-- Which tooltip a hover goes on: the game's for an item's slot (the game's item lines are its header) and the header's
+-- overlays (Header.lua, on the game's until step 2 of the one hover), AllSet's own (PR.HoverTip) for the rest
+function PR.DetailsTipFrame(tip)
+    if type(tip) == "table" and (tip.head or (tip.slot and PR.GearLink(tip))) then return GameTooltip end
+    return PR.HoverTip()
+end
 
--- The game's item tooltip for a link, copied line by line into T with its colours (C_TooltipInfo.GetHyperlink), without
--- its Durability line (Holger, 11 Dec 2026: Durability is AllSet's, in its own block below; for an item it knows by its
--- link alone the game shows full durability). Returns whether it shows the item level. The patterns come from the
--- game's own strings (DURABILITY_TEMPLATE "Durability %d / %d", ITEM_LEVEL "Item Level %d"), made once. Without the
--- API: the game's own tooltip, its Durability line too
--- The link the game's item tooltip is shown for (the paper doll's slots, PR.Gear's slot): the item with the enchant and random suffix
--- its wearer has, "item:6473:15:0:0:0:0:-1203"; nil without an item ID
+-- The game's item tooltip for a link (C_TooltipInfo.GetHyperlink), its lines put in T by the game's own
+-- SetHyperlink-like copy with their colours, without its Durability line (Holger, 11 Dec 2026: Durability is
+-- AllSet's, in its own block below; for an item it knows by its link alone the game shows full durability). Returns
+-- whether it shows the item level. The patterns come from the game's own strings (DURABILITY_TEMPLATE "Durability %d /
+-- %d", ITEM_LEVEL "Item Level %d"), made once. Without the API: the game's own tooltip, its Durability line too.
+-- The link the game's item tooltip is shown for (the paper doll's slots, PR.Gear's slot): the item with the enchant
+-- and random suffix its wearer has, "item:6473:15:0:0:0:0:-1203"; nil without an item ID
 function PR.GearLink(s)
     if not (s and s.itemID) then return nil end
     return ("item:%d:%d:0:0:0:0:%d"):format(s.itemID, s.enchant or 0, s.suffix or 0)
@@ -1391,135 +1312,111 @@ local function TemplatePattern(template, fallback)
     local p = template:gsub("%%d", "\1"):gsub("[%%%(%)%.%+%-%*%?%[%]%^%$]", "%%%0"):gsub("\1", "%%d+")
     return "^" .. p .. "$"
 end
-local function Rgb(c)
-    if type(c) == "table" and c.GetRGB then return c:GetRGB() end
-    if type(c) == "table" and c.r then return c.r, c.g, c.b end
-    return 1, 1, 1
-end
-local function GameItemTooltip(T, link)
+-- The game's lines, as they are (PR.HoverGameItem): a line skipped only when it is Durability's; true when the game
+-- shows the item level itself
+local function GameItemLines(T, link)
     if not DUR_PATTERN then
         DUR_PATTERN = TemplatePattern(DURABILITY_TEMPLATE, "Durability %d / %d")
         LEVEL_PATTERN = TemplatePattern(ITEM_LEVEL, "Item Level %d")
     end
-    local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
-    if not (data and data.lines) then T:SetHyperlink(link); return false end
-    local level, first = false, true
-    for _, ln in ipairs(data.lines) do
-        local left, right = ln.leftText, ln.rightText
-        if type(left) == "string" and not PR.Secret(left) and not left:match(DUR_PATTERN) then
-            if left:match(LEVEL_PATTERN) then level = true end
-            local lr, lg, lb = Rgb(ln.leftColor)
-            if first then T:SetText(left, lr, lg, lb); first = false
-            elseif type(right) == "string" and right ~= "" and not PR.Secret(right) then
-                local rr, rg, rb = Rgb(ln.rightColor)
-                T:AddDoubleLine(left, right, lr, lg, lb, rr, rg, rb)
-            else T:AddLine(left, lr, lg, lb, ln.wrapText and true or false) end
-        end
-    end
-    if first then T:SetHyperlink(link); return false end
-    return level
+    local level = false
+    local copied = PR.HoverGameItem(T, link, function(left)
+        if left:match(DUR_PATTERN) then return false end
+        if left:match(LEVEL_PATTERN) then level = true end
+        return true
+    end)
+    return copied and level
 end
 
--- The tooltips (only while the mouse is on them, so they may make strings). An item's slot: the slot in grey, the item
--- in its quality colour, the item level, then Durability, Fit with Age and Pawn under it, each in its colour, what
--- they are in grey, then Fit's scale. host: the window the row is on (the party panel's rows have the same
--- tooltips; the details panel when not given), for the click hints of the rows that open the bag and talent windows.
+-- An item's slot (one hover, 13 Dec 2026): the game's own item tooltip is the header (Holger's pick A, 11 Dec 2026),
+-- for the item as its wearer has it (enchant, random suffix), the item level once (the game's line, or AllSet's); then
+-- after one gap AllSet's rows: Durability (the hammer before it while the slot has one), Fit with Age and Pawn as its
+-- parts (Pawn always: the upgrade, "No upgrade in the bags", or "Install Pawn for upgrades" without Pawn; Holger,
+-- 13 Dec 2026), Fit's scale, and what they are in the footer.
+local function SlotTip(T, guid, s)
+    local d = s.durability
+    local sw = SlotWear(guid, s.slot) or NO_WEAR
+    local hammer = d and EQUIP_TIP.Hammer(sw.dur)
+    local icon = hammer and ("|T" .. PR.REPAIR_ICON .. ":14|t ") or ""
+    local link = PR.GearLink(s)
+    local levelShown
+    local h
+    if link then
+        levelShown = GameItemLines(T, link)
+        h = PR.HoverNew()
+        h.append = true
+    else
+        h = NewTip(guid, ItemName(guid, s))
+    end
+    if not levelShown then h:HeadLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown") end
+    local up = PR.Row(guid, "pawn")       -- an upgrade for some of the player's Pawn scales, under the item
+    if up and up.known and PR.UpgradeSlots(guid, up)[s.slot] and not up.percent[s.slot] then
+        h:HeadLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), GREEN_TEXT)
+    end
+    local age, wear, a = sw.age, sw.wear, sw.a
+    -- an item without durability (d nil: a ring, an idol) has no Durability line
+    if d then
+        h:Row(icon .. "Durability", PR.DurabilityWords(d), TextColor("durability", d[1], d[2]) or WHITE_TEXT)
+    elseif d == false then
+        h:Row("Durability", "Unknown", MUTED)
+    end
+    if wear then h:Row("Fit", select(2, Left(wear)), WearText(wear))
+    else h:Row("Fit", "Unknown", MUTED) end
+    if age then h:Row("Age", PR.AgeWord(a) or Levels(age), WearText(a), true)
+    else h:Row("Age", age == false and "None" or "Unknown", MUTED, true) end
+    if sw.p then h:Row("Pawn", PR.PAWN_WORDS:format(sw.pct), WearText(sw.p), true)
+    elseif up and up.known and up.pawn then h:Row("Pawn", PR.PAWN_NONE, nil, true)
+    elseif up and up.known then h:Row("Pawn", PR.PAWN_INSTALL, MUTED, true) end
+    h:Scale("fit", wear and (100 - Whole(wear)) or nil)
+    h:Foot(d ~= nil and PR.WEAR_TEXT or sw.relic and not sw.p and PR.RELIC_TEXT or PR.AGE_ONLY_TEXT)
+    PR.Hover(T, h)
+end
+-- An empty slot: the slot's name as the title; "Not equipped" in red while it counts (the items rule; its Fit 0% went,
+-- Holger, 13 Dec 2026), what the player could learn for it, or why not; Pawn's upgrade in the bags
+local function EmptyTip(guid, slot)
+    local d = NewTip(guid, PR.SlotName(slot))
+    local sw = SlotWear(guid, slot) or NO_WEAR
+    if sw.fill then                             -- counts as an item at 0%
+        local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
+        d:Line("Not equipped", itemsRed and RED_TEXT or ORANGE_TEXT)
+    else
+        local can = sw.unusable
+        if can then       -- Holger's pick B: what they could learn for it, or that their class has none
+            d:Line("No weapon skill for it")
+            if #can > 0 then d:Line(table.concat(can, ", ") .. ": not learned", MUTED)
+            else d:Line((PR.Get(guid, "game.class") or "This class") .. ": none to learn", MUTED) end
+        else
+            d:Line(Empty(slot, PR.GameState(guid).level))
+        end
+    end
+    local up = PR.UpgradeSlots(guid)
+    if up and up[slot] then d:Line(PR.UPGRADE_TEXT, GREEN_TEXT) end
+    return d
+end
+
+-- The tooltips (only while the mouse is on them, so they may make strings and tables), drawn by PR.Hover into the
+-- tooltip PR.DetailsTipFrame names. host: the window the row is on (the party panel's rows have the same tooltips; the
+-- details panel when not given), for the click hints of the rows that open the bag and talent windows.
 function PR.DetailsTooltip(tip, guid, host)
-    local T = GameTooltip
+    local T = PR.DetailsTipFrame(tip)
     if type(tip) == "table" and tip.head then PR.HeaderTooltip(tip, guid); return end   -- header A's (Header.lua)
-    if tip == REQUIRED_TIP then AddOnsTooltip(guid); return end
-    if type(tip) == "table" and tip.perf then PERF.Tooltip(guid, tip); return end
-    if tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
-        T:SetText(tip.title, 1, 1, 1)
-        local open = PR.TalentWindowShows(host, guid)
-        T:AddLine(open and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT, PR.HINT_COLOR[1], PR.HINT_COLOR[2], PR.HINT_COLOR[3])
-        return
-    end
-    if tip == WEAPON_TIP then WeaponTooltip(guid); return end
-    if tip == READINESS_TIP then ReadinessTooltip(guid); return end
-    if type(tip) == "table" and tip.item then BarTooltip(tip, guid, host); return end
-    if type(tip) == "table" and tip.equip then EQUIP_TIP.Show(tip.equip, guid); return end
-    if type(tip) == "table" then
-        local s, d = tip, tip.durability
-        local sw = SlotWear(guid, s.slot) or NO_WEAR
-        local hammer = d and EQUIP_TIP.Hammer(sw.dur)
-        local icon = hammer and ("|T" .. PR.REPAIR_ICON .. ":14|t ") or ""
-        -- The game's own item tooltip first (Holger's pick A, 11 Dec 2026), for the item as its wearer has it (enchant,
-        -- random suffix); the slot in grey and the item's name without an item ID
-        local link = PR.GearLink(s)
-        local levelShown
-        if link then levelShown = GameItemTooltip(T, link)
-        else
-            T:SetText(s.name, 0.6, 0.6, 0.6)
-            T:AddLine(ItemName(guid, s), 1, 1, 1)
-        end
-        -- the item level once: the game's line, or AllSet's when the game's tooltip has none
-        if not levelShown then
-            T:AddLine(s.itemLevel and ("Item level " .. s.itemLevel) or "Item level unknown", 1, 1, 1)
-        end
-        local up = PR.Row(guid, "pawn")       -- an upgrade for some of the player's Pawn scales, under the item
-        if up and up.known and PR.UpgradeSlots(guid, up)[s.slot] and not up.percent[s.slot] then
-            T:AddLine(PR.UPGRADE_SOME_TEXT:format(up.agree[s.slot] or 1, up.scales or 1), 0.25, 0.9, 0.25)
-        end
-        local age, wear, a = sw.age, sw.wear, sw.a
-        -- AllSet's block, an empty line apart from the game's (Holger, 11 Dec 2026): Durability, then Fit with Age and
-        -- Pawn indented under it (Holger, 9 Dec 2026), then an empty line, the explanation in grey and Fit's scale. The
-        -- hammer before Durability while the slot has one
-        T:AddLine(" ")
-        -- an item without durability (d nil: a ring, an idol) has no Durability line
-        if d then
-            local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
-            T:AddDoubleLine(icon .. "Durability", PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
-        elseif d == false then
-            T:AddDoubleLine("Durability", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        if wear then
-            local c = WearText(wear)
-            T:AddDoubleLine("Fit", select(2, Left(wear)), 1, 1, 1, c[1], c[2], c[3])
-        else
-            T:AddDoubleLine("Fit", "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        if age then
-            local c = WearText(a)
-            T:AddDoubleLine(CHILD .. "Age", PR.AgeWord(a) or Levels(age), 1, 1, 1, c[1], c[2], c[3])
-        else
-            T:AddDoubleLine(CHILD .. "Age", age == false and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
-        end
-        if sw.p then
-            local c = WearText(sw.p)
-            T:AddDoubleLine(CHILD .. "Pawn", PR.PAWN_WORDS:format(sw.pct), 1, 1, 1, c[1], c[2], c[3])
-        end
-        T:AddLine(" ")
-        local text = d ~= nil and PR.WEAR_TEXT or sw.relic and not sw.p and PR.RELIC_TEXT or PR.AGE_ONLY_TEXT
-        T:AddLine(text, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        ShowScale("fit", wear and (100 - Whole(wear)) or nil)
-        return
-    end
-    if type(tip) == "number" then          -- an empty slot
-        T:SetText(PR.SlotName(tip), 0.6, 0.6, 0.6)
-        local sw = SlotWear(guid, tip) or NO_WEAR
-        if sw.fill then                             -- counts as an item at 0%
-            local o = TextColor("later") or WHITE_TEXT
-            T:AddLine("Not equipped", o[1], o[2], o[3])
-            local c = WearText(100)
-            T:AddDoubleLine("Fit", "0%", 1, 1, 1, c[1], c[2], c[3])
-        else
-            local can = sw.unusable
-            if can then       -- Holger's pick B: what they could learn for it, or that their class has none
-                T:AddLine("No weapon skill for it", 1, 1, 1)
-                if #can > 0 then
-                    T:AddLine(table.concat(can, ", ") .. ": not learned", 0.6, 0.6, 0.6, true)
-                else
-                    T:AddLine((PR.Get(guid, "game.class") or "This class") .. ": none to learn", 0.6, 0.6, 0.6, true)
-                end
-            else
-                T:AddLine(Empty(tip, PR.GameState(guid).level), 1, 1, 1)
-            end
-        end
-        local up = PR.UpgradeSlots(guid)
-        if up and up[tip] then T:AddLine(PR.UPGRADE_TEXT, 0.25, 0.9, 0.25) end
-        return
-    end
+    if type(tip) == "table" and tip.slot and PR.GearLink(tip) then SlotTip(T, guid, tip); return end
+    local d
+    if tip == REQUIRED_TIP then d = AddOnsTooltip(guid)
+    elseif type(tip) == "table" and tip.perf then d = PERF.Tooltip(guid, tip)
+    elseif tip == TALENTS_TIP then             -- the row opens the talent window (TalentWindow.lua)
+        d = Badge(NewTip(guid, "Unspent talent points"), guid, tip)
+        d:Foot(PR.TalentWindowShows(host, guid) and PR.TALENTS_CLOSE_TEXT or PR.TALENTS_CLICK_TEXT)
+    elseif tip == WEAPON_TIP then d = WeaponTooltip(guid)
+    elseif tip == READINESS_TIP then
+        d = PR.HoverNew("Readiness")
+        ReadinessTip(d, guid)
+    elseif type(tip) == "table" and tip.item then d = BarTooltip(tip, guid, host)
+    elseif type(tip) == "table" and tip.equip then d = EQUIP_TIP.Show(tip.equip, guid)
+    elseif type(tip) == "table" then          -- an item the game has no link for: its name and AllSet's rows
+        SlotTip(T, guid, tip); return
+    elseif type(tip) == "number" then d = EmptyTip(guid, tip) end
+    if d then PR.Hover(T, d) end
 end
 
 -- The paper doll (Holger, 3 Dec 2026): every slot where the game's character window has it, around a figure, in the
@@ -1701,13 +1598,14 @@ local f = PR.NewTreePanel({ frameName = "AllSetDetailsPanel",
                             posKey = "detailsPos", keyW = KEY_W, valueW = VALUE_W,
                             crestSize = CREST, figureW = FIGURE_W,
                             model = function(guid) return PR.DetailsPanelModel(guid) end,
+                            tipFrame = function(tip) return PR.DetailsTipFrame(tip) end,
                             tooltip = function(tip, guid) PR.DetailsTooltip(tip, guid) end,
                             tipStamp = function(tip, guid) return PR.DetailsTipStamp(tip, guid) end,
                             tipKind = function(tip) return PR.DetailsTipKind(tip) end,
                             -- how a row's words move when they change (PR.ROW_MOTION)
                             textKind = function(key, tip) return PR.TextMotion(key, tip) end,
                             -- the side tabs' hover: that player's readiness under their name
-                            tabTip = { show = function(guid) PR.DetailsTabTooltip(guid) end,
+                            tabTip = { show = function(guid, name, color, T) PR.DetailsTabTooltip(guid, name, color, T) end,
                                        stamp = function(guid) return PR.DetailsTabTipStamp(guid) end,
                                        kind = function(guid) return PR.Readiness(guid) and "readiness" or nil end },
                             -- a Bags row opens that player's bags of its type (BagWindow.lua, Holger, 4 Dec 2026)

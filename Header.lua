@@ -149,7 +149,9 @@ local function WholeHeader(T, guid)
         local phrase = PR.ReadinessPhrase(guid)
         local c = phrase and PR.GRADE_TEXT[phrase.grade] or WHITE
         Line(T, "Score", score .. "%", c)
-        PR.ReadinessReasons(guid)
+        local d = PR.HoverNew()
+        d.append = true                 -- the reasons as the readiness hover draws them, after these lines
+        PR.Hover(T, PR.ReadinessReasons(guid, d))
     end
     T:AddLine(" ")
     local hs = PR.Row(guid, "hearthstone")

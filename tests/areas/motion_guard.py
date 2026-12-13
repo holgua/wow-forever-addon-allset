@@ -47,18 +47,13 @@ TREE = {
         "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
         "TabEnter": "the game's tooltip's lines",
         "f.ShowFor": "where the window opens",
-        "PR.TooltipOverlay": "a picture in the game's tooltip, drawn with it",
     },
     "factories": {"PR.NewTreePanel"},
 }
 DETAILS = {
     "builders": set(),
     "exempt": {
-        "ReadinessTooltip": "the game's tooltip's lines", "AddOnsTooltip": "the game's tooltip's lines",
-        "PERF.Tooltip": "the game's tooltip's lines", "WeaponTooltip": "the game's tooltip's lines",
-        "PR.OthersTooltip": "the game's tooltip's lines", "BarTooltip": "the game's tooltip's lines",
-        "PR.DetailsTooltip": "the game's tooltip's lines", "PR.ShowDetailsPanel": "where the window opens",
-        "EQUIP_TIP.Show": "the game's tooltip's lines", "GameItemTooltip": "the game's tooltip's lines",
+        "PR.ShowDetailsPanel": "where the window opens",
     },
     "factories": set(),
 }

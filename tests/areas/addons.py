@@ -247,19 +247,20 @@ da_ = wa_.details(LEAD)
 # The System category's AddOns row (Holger, 7 Dec 2026; Required and Others, two rows, from 4 Dec 2026): a bar of the
 # required add-ons loaded out of all of them (AllSet and the leader's list); its tooltip lists them, then every other
 # main add-on under "Other AddOns"
-OTHERS_AT = 3       # the tooltip's lines: the title, AllSet, an empty line, "Other AddOns" (none required here)
+OTHERS_AT = 5       # the tooltip's lines (one hover, 13 Dec 2026): the title with its badge, a gap, "Required", AllSet,
+#                    a gap, "Others" (none required here)
 check(da_["rows"]["System/AddOns"] == "1/1" and "AddOns/Others" not in da_["rows"] and "System/Others" not in da_["rows"],
       "addons: one AddOns row, no Others row: %r" % da_["rows"].get("System/AddOns"))
 t_ = wa_.hover(LEAD, "System/AddOns", 0)
-check(t_ is not None and t_[0][:OTHERS_AT + 1] == ["Required AddOns", "AllSet  1", " ", "Other AddOns"]
+check(t_ is not None and t_[0][:OTHERS_AT + 1] == ["AddOns  1/1", " ", "Required", "AllSet  1", " ", "Others"]
       and t_[0][OTHERS_AT + 1:] == ["Bagnon  10.2.4", "CircleA  Unknown", "<DBM> Deadly Boss Mods  10.2.21",
                                     "Questie  9.5.1", "WeakAuras  Unknown", "Auctionator  Disabled", "Leatrix Plus  Out of date"],
-      "addons: hovering AddOns: the required ones, then under Other AddOns each other main add-on once (modules and "
+      "addons: hovering AddOns: the required ones, then under Others each other main add-on once (modules and "
       "libraries not) by its full title with its version, loaded ones first, the others with their state, Unknown "
       "without a version: %r" % (t_ and t_[0],))
 check(t_[1][OTHERS_AT] == (1, 0.82, 0) and t_[1][OTHERS_AT + 1] == (1, 1, 1) and t_[1][OTHERS_AT + 2] == (0.5, 0.5, 0.5)
       and t_[1][-1] == (0.5, 0.5, 0.5),
-      "addons: Other AddOns in gold, the versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
+      "addons: Others in gold, the versions white, Unknown and the add-ons not loaded grey: %r" % (t_[1],))
 start = len(wa_.sent)
 wa_.hover(LEAD, "System/AddOns", 0); wa_.run(3)
 check(not [m for m in kinds_sent(wa_, start) if is_kind(m, "K")],
@@ -290,19 +291,20 @@ check(d_["rows"]["System/AddOns"] == "2/3" and d_["bars"]["System/AddOns"] == (2
       "required: 2 of 3 loaded, a red bar two thirds full: %r %r"
       % (d_["rows"].get("System/AddOns"), d_["bars"].get("System/AddOns")))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
-check(t_ is not None and t_[0] == ["Required AddOns", "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
-                                   "Pawn  2.9.6", "Questie  Disabled", " ", "Other AddOns", "Bagnon  Unknown"]
-      and t_[1][1] == (0.25, 0.9, 0.25) and t_[1][2] == (0.25, 0.9, 0.25) and t_[1][3] == (1, 0.6, 0.2),
-      "required in the tooltip: AllSet first, versions green, the state orange; then Bagnon, the one other, alone: %r"
+check(t_ is not None and t_[0] == ["AddOns  2/3", " ", "Required",
+                                   "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
+                                   "Pawn  2.9.6", "Questie  Disabled", " ", "Others", "Bagnon  Unknown"]
+      and t_[1][3] == (0.25, 0.9, 0.25) and t_[1][4] == (0.25, 0.9, 0.25) and t_[1][5] == (1, 0.3, 0.3),
+      "required in the tooltip: AllSet first, versions green, the state red; then Bagnon, the one other, alone: %r"
       % (t_ and (t_[0], t_[1]),))
 wr_.open(LEAD, "Arin Lightbringer")
 d_ = wr_.details(LEAD)
 check(d_["rows"]["System/AddOns"] == "1/3" and d_["bars"]["System/AddOns"] == (1, 3, RED_BAR),
       "required and missing: 1/3: %r" % (d_["rows"],))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
-check(t_ is not None and t_[0][2:4] == ["Pawn  Missing", "Questie  Missing"] and t_[1][3] == (1, 0.6, 0.2)
-      and t_[0][-2:] == ["Other AddOns", "None"],
-      "required and missing in the tooltip, orange; no others: None: %r" % (t_ and (t_[0], t_[1]),))
+check(t_ is not None and t_[0][4:] == ["Pawn  Missing", "Questie  Missing"] and t_[1][5] == (1, 0.3, 0.3)
+      and "Others" not in t_[0],
+      "required and missing in the tooltip, red; no others: no Others section: %r" % (t_ and (t_[0], t_[1]),))
 wr_.set_required(LEAD, ["Questie"]); wr_.run(1)
 d_ = wr_.details(LEAD)
 check(d_["rows"]["System/AddOns"] == "1/2", "the bar follows the leader's list at once: %r" % (d_["rows"],))
@@ -357,13 +359,13 @@ check(own_ == "AllSet:L,Auctionator:L=11.0.4,Details:L:Details! Damage Meter,For
       "MacroManagerData; not Pawnshop), a version in the title goes to the version, not the title: %s" % own_)
 wc_.open(LEAD, "Borin Stonehand")
 t_ = wc_.hover(LEAD, "System/AddOns", 0)
-check(t_ is not None and t_[0][1:4] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
+check(t_ is not None and t_[0][3:6] == ["AllSet  %s" % gc_.PR.Get(wc_.guid("Borin Stonehand"), "allset.version"),
                                         "Pawn  Unknown", "Questie  v12.17.1"],
       "addons: the AddOns tooltip's required ones, the version from Questie's title too: %r" % (t_ and t_[0],))
-check(t_ is not None and t_[0][4:] == [" ", "Other AddOns", "Auctionator  11.0.4", "Details! Damage Meter  Unknown",
+check(t_ is not None and t_[0][6:] == [" ", "Others", "Auctionator  11.0.4", "Details! Damage Meter  Unknown",
                                        "Forever Buffed  Unknown", "ForeverMail  Unknown", "MacroManager  1.3.2",
                                        "Pawnshop  Unknown", "PRR: Professions Recipes Reagents  Unknown"],
-      "addons: the screenshot's add-ons under Other AddOns, each once by its full title with its version, Pawn and "
+      "addons: the screenshot's add-ons under Others, each once by its full title with its version, Pawn and "
       "Questie required, not among the others: %r" % (t_ and t_[0],))
 # The owner's AllSet groups its add-ons and takes versions out of titles: the client that shows the row takes it as
 # sent (QuestieDB without ">N" is a main add-on of its own, a title stays whole)

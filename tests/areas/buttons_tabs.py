@@ -14,17 +14,17 @@ check(mb is not None and mb.IsShown(mb) and w37.clients[LEAD].eval("PR.MinimapBu
 check(saved(g37, "minimapAngle") is None and saved(g37, "minimapHidden") is None, "minimap: nothing saved until the button is moved or hidden")
 mb.sc.OnEnter(mb)
 # The minimap button's hover is the add-on menu's (Holger, 12 Dec 2026): AllSet and the version, the two clicks
-tl = list(g37.GameTooltip.lines.values())
+tl = list(g37.SHOWN_TIP().lines.values())
 check(len(tl) == 4 and tl[2].startswith("Left-click") and tl[3].startswith("Right-click")
       and not any("Score" in l or "Click" in l.replace("-click", "") or "drag" in l.lower() for l in tl),
       "minimap: tooltip: the one hover, no readiness lines, no drag line: %r" % tl)
 mb.sc.OnLeave(mb)
 g37.AllSet_OnAddonCompartmentEnter(None, None)
-am = [g37.GameTooltip.doubles[i] for i in sorted(g37.GameTooltip.doubles)]
+am = [g37.SHOWN_TIP().doubles[i] for i in sorted(g37.SHOWN_TIP().doubles)]
 check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Your details"),
                                       ("Right-click", "Party panel")],
       "minimap: the add-on menu's tooltip: AllSet and the version, the two clicks: %r" % (am,))
-check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.GameTooltip.lines.values()),
+check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.SHOWN_TIP().lines.values()),
       "minimap: the add-on menu's click keys in light blue, no check the group line")
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
@@ -86,8 +86,8 @@ check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
 check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
       "character sheet: AllSet's icon and its name, wide enough for both")
 cb.sc.OnEnter(cb)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet", "Click: your details panel"],
-      "character sheet: tooltip: %r" % list(g37.GameTooltip.lines.values()))
+check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet", "Click: your details panel"],
+      "character sheet: tooltip: %r" % list(g37.SHOWN_TIP().lines.values()))
 g37.PR.HideDetailsPanel()
 g37.PR.SetSetting("detailsPos", None)
 sent37 = len(w37.sent)
@@ -147,7 +147,7 @@ ct.sc.OnMouseUp(ct, "LeftButton")
 check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab: the icon moves 1 px while pressed, like theirs")
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
-check(list(g37.GameTooltip.lines.values()) == ["AllSet"], "character tab: tooltip")
+check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: tooltip")
 g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")

@@ -72,13 +72,14 @@ local function Name(f, spec)
     return path ~= "" and ("%s (%s)"):format(text, path) or text
 end
 
--- The game's tooltip lines, plain (GameTooltipTextLeft1..n and their right halves)
+-- The tooltip's lines, plain (the one shown: AllSet's own or the game's, its TextLeft1..n and their right halves)
 local function TooltipTexts()
     local out = {}
-    local n = GameTooltip and GameTooltip.NumLines and GameTooltip:NumLines() or 0
+    local T = Places.ShownTip()
+    local n = T and T.NumLines and T:NumLines() or 0
     for i = 1, n do
         for _, side in ipairs({ "Left", "Right" }) do
-            local fs = _G["GameTooltipText" .. side .. i]
+            local fs = _G[(T:GetName() or "GameTooltip") .. "Text" .. side .. i]
             local t = fs and fs.GetText and fs:GetText()
             if t and not Text.Secret(t) and t ~= "" then out[#out + 1] = t end
         end
@@ -157,12 +158,12 @@ function Tests.MouseSweep(root, opts)
                 local enter, leave = f:GetScript("OnEnter"), f:GetScript("OnLeave")
                 local wantTip = spec.tip == nil and enter ~= nil or (spec.tip and spec.tip(f))
                 if enter and GameTooltip then
-                    GameTooltip:Hide()
+                    Places.HideTips()
                     local ok, err = pcall(enter, f)
                     if not ok then
                         Fault(("%s: its hover stopped, %s"):format(name, tostring(err)))
                     elseif wantTip then
-                        if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
+                        if not (Places.TipOwnedBy(f)) then
                             Fault(("%s: no tooltip on hover"):format(name))
                         else
                             res.tips = res.tips + 1
@@ -188,10 +189,10 @@ function Tests.MouseSweep(root, opts)
                         end
                     end
                     if leave then pcall(leave, f) end
-                    if wantTip and GameTooltip:IsShown() and GameTooltip:GetOwner() == f then
+                    if wantTip and Places.TipOwnedBy(f) then
                         Fault(("%s: its tooltip stays after the pointer leaves"):format(name))
                     end
-                    GameTooltip:Hide()
+                    Places.HideTips()
                 end
                 -- its click
                 local click = f:GetScript("OnClick") or f:GetScript("OnMouseUp")

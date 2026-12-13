@@ -242,7 +242,7 @@ def run(ns):
         w.details(LEAD)
         add("tooltip-quest-log", "Tooltip: Cira's Quest log bar: recently turned in, ready to turn in, open",
             tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
 
     # Tooltips: the bars of Borin's panel (their lists arrive on hover), the wear & tear row, slots of Cira's
     details(w, LEAD, "Borin Stonehand")
@@ -256,7 +256,7 @@ def run(ns):
         w.run(2)
         w.details(LEAD)
         add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
     details(w, LEAD, "Borin Stonehand")
     # While a newer bag list is on its way (8 Dec 2026): the list held, each bag's size instead of its free slots
     _borin, _heard = w.guid("Borin Stonehand"), g.PR.Peek(w.guid("Borin Stonehand"), "bagList").heard
@@ -265,7 +265,7 @@ def run(ns):
     w.details(LEAD)
     add("tooltip-bags-on-its-way", "Tooltip: Borin's Bags bar while his newer bag list is on its way (each bag's size)",
         tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     g.PR.SetHeard(_borin, "bagList", _heard)
     # System (Holger, 7 Dec 2026): the AddOns bar, its tooltip the required add-ons and every other one; Framerate and
     # Network, their tooltips Min, Avg and Max
@@ -277,7 +277,7 @@ def run(ns):
             ok(False, "the details panel's %s row has a tooltip" % row)
         else:
             add("tooltip-" + sid, "Tooltip: Borin's %s" % what, tooltip(w, LEAD))
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
     # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
     details(w, LEAD, "Borin Stonehand")
     for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
@@ -396,7 +396,7 @@ def run(ns):
         ok(False, "the details panel's Weapon skills row has a tooltip")
     else:
         add("tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to learn the missing ones)", tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     details(w, LEAD, "Cira Moonwhisper")
     # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's, now Fit's, already was): from the key's left edge
     # across the gap to the value's or bar's right edge, and as tall as the key and the value
@@ -414,23 +414,23 @@ def run(ns):
     w.details(LEAD)
     add("tooltip-spells-to-learn", "Tooltip: Cira's Spells to learn (new since her last class trainer visit, left at it)",
         tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Equipment/Durability", 0, "AllSetDetailsPanel", True)
     add("tooltip-durability", "Tooltip: Cira's Durability row (her items lowest first, the Repair, Worn, Fine scale)",
         tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     details(w, LEAD, "Cira Moonwhisper")
     g.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
     add("tooltip-fit", "Tooltip: Cira's Fit row (the slots to fill, replace and equip)", tooltip(w, LEAD))
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     details(w, LEAD, "Cira Moonwhisper")
     hov = g.AllSetDetailsPanel.sub3Hover
     hov.sc.OnEnter(hov)
     add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Fix these\" over the red "
         "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
     hov.sc.OnLeave(hov)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     # Header A's overlays (9 Dec 2026): experience, the Location (the zone, with the Hearthstone) and mail, each on the
     # panel's header hover
     def head_tip(sid, title, member, hover):
@@ -440,7 +440,7 @@ def run(ns):
         hv.sc.OnEnter(hv)
         add(sid, title, tooltip(w, LEAD))
         hv.sc.OnLeave(hv)
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
     head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
              "step)", LEAD, "xpHover")
     head_tip("tooltip-location-ready", "Tooltip: your zone, with your Hearthstone, ready", LEAD, "zoneHover")
@@ -466,7 +466,7 @@ def run(ns):
     bt.sc.OnEnter(bt)
     add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
     bt.sc.OnLeave(bt)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
     cells = _cells(g)
@@ -481,7 +481,7 @@ def run(ns):
         if not cell.shown:
             continue
         lines = hover_cell(i)
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
         n_slots += 1
         # another player's durability is a 5% step: "about 85%", "less than 5%" (1%), "more than 95%" (100%)
         edges = {"less than 5": 1, "more than 95": 100}
@@ -501,7 +501,7 @@ def run(ns):
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Legs", "legs", "empty legs slot, counted as 0%")):
             if slot_title(lines) == name:
                 add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
 
     details(w, LEAD, LEAD, "minimap")
     g.PR.RefreshDetailsPanel()
@@ -516,7 +516,7 @@ def run(ns):
         if slot_title(lines) == "Finger 1":
             add("tooltip-slot-finger-no-durability", "Tooltip: your Finger 1, a ring: no durability, so age only",
                 tooltip(w, LEAD))
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
 
     # The minimap button and the character window with AllSet's tab and button
     # The changelog window (/allset changelog; Holger, 6 Dec 2026: stages, only the newest open, the Statistics tab's
@@ -589,7 +589,7 @@ def run(ns):
     add("tooltip-minimap-button", "Tooltip: the minimap button, your readiness hover as the panel's phrase shows it",
         tooltip(w, LEAD))
     mb.sc.OnLeave(mb)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     # The add-on menu line's hover (Holger, 12 Dec 2026): AllSet and the version, the two clicks
     g.AllSet_OnAddonCompartmentEnter(g.UIParent, g.UIParent)
     add("tooltip-addon-menu", "Tooltip: AllSet's line in the game's add-on menu, the version and its two clicks",
@@ -649,15 +649,16 @@ def run(ns):
         -- that column ending at the screen's right, the columns after it past the edge
         f:ClearAllPoints(); f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", f:GetWidth() - (col.drawX or 0) - 185, 0)
         for _, c in ipairs({ col.hd.hover, col.addons, col.spells, first.addons }) do
-            GameTooltip:Hide(); GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
+            HIDE_TIPS(); GameTooltip:SetOwner(UIParent, "ANCHOR_NONE")
             c:GetScript("OnEnter")(c)
-            local t, o = R(GameTooltip), R(c)
+            local T = SHOWN_TIP()
+            local t, o = R(T), R(c)
             local over = t and o and math.min(t[3], o[3]) - math.max(t[1], o[1]) > 2
                 and math.min(t[4], o[4]) - math.max(t[2], o[2]) > 2
-            out[#out + 1] = (GameTooltip:GetOwner() ~= c and "no tooltip" or t and o
+            out[#out + 1] = (T:GetOwner() ~= c and "no tooltip" or t and o
                 and (t[1] >= o[3] - 1 and "right" or t[3] <= o[1] + 1 and "left" or "on it") or "none")
                 .. (over and " over it" or "")
-            GameTooltip:Hide()
+            HIDE_TIPS()
         end
         f:SetClampedToScreen(clamped)
         f:ClearAllPoints(); f:SetPoint(unpack(p))
@@ -671,7 +672,7 @@ def run(ns):
     add("tooltip-party-header", "Tooltip: a party column's header (Borin): his name, Score and what to fix or improve, "
         "the Hearthstone, the experience in numbers, the mail", tooltip(w, LEAD))
     bh.sc.OnLeave(bh)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
     # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
     strata_order = {"HIGH": 1, "DIALOG": 2}
@@ -708,10 +709,10 @@ def run(ns):
             qline = q_
     ok(qline is not None, "party panel: Cira's ready quest Red Leather Bandanas drawn")
     if qline is not None:
-        g.GameTooltip.Hide(g.GameTooltip)
+        g.HIDE_TIPS()
         qline.sc.OnEnter(qline)
         land(w, LEAD)
-        ok(not g.GameTooltip.IsShown(g.GameTooltip), "party panel: a quest line shows no tooltip")
+        ok(not g.TIP_SHOWN(), "party panel: a quest line shows no tooltip")
         add("party-panel-pointed", "Party panel: the pointer on Red Leather Bandanas, lit in every column (Borin's Not on "
             "line too), the name in the middle of its light", dump(w, LEAD, pp))
         qline.sc.OnLeave(qline)
@@ -787,7 +788,7 @@ def run(ns):
         other.sc.OnEnter(other)
         add("tooltip-party-others", "Tooltip: an Others icon on the party panel", tooltip(w, LEAD))
         other.sc.OnLeave(other)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     # Every category folded (Holger, 13 Dec 2026, party-collapse): lamps per player, the Quests' three numbers; a lamp's
     # hover is its value's (the details panel's), a quest number's lists the quests it counts
     fold_bands = [b_ for b_ in pp.bands.values() if b_.toggle]
@@ -806,7 +807,7 @@ def run(ns):
     add("tooltip-party-quest-count", "Tooltip: Borin's Missing number, each quest he misses with who is on it, what "
         "it counts and who isn't counted", tooltip(w, LEAD))
     num_.sc.OnLeave(num_)
-    g.GameTooltip.Hide(g.GameTooltip)
+    g.HIDE_TIPS()
     for b_ in fold_bands:
         b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
     land(w, LEAD)
@@ -875,7 +876,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         if slot_title(lines) == "Off Hand":
             add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
                 tooltip(wpw, LEAD))
-        gp.GameTooltip.Hide(gp.GameTooltip)
+        gp.HIDE_TIPS()
     ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
 
     # A relic (Holger, 8 Dec 2026): a level 40 Paladin's libram of item level 16 ages three times slower and, with no
@@ -898,7 +899,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             relic_lines = lines
             add("tooltip-slot-ranged-relic", "Tooltip: your Ranged slot, a libram 24 levels behind: Worn, not red",
                 tooltip(wrl, LEAD))
-        gr.GameTooltip.Hide(gr.GameTooltip)
+        gr.HIDE_TIPS()
     ok("    Age  Worn" in relic_lines and gr.PR.RELIC_TEXT in relic_lines,
        "a relic's tooltip says Age Worn and how a relic ages %s" % relic_lines)
 
@@ -1013,13 +1014,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
     def inside_(a, b):
         return a and b and a[1] >= b[1] and a[2] >= b[2] and a[3] <= b[3] and a[4] <= b[4]
-    ok(len(hovers_) >= 40 and all("GameTooltip" in shots[x.shot - 1].split(",") for x in hovers_)
+    ok(len(hovers_) >= 40 and all({"GameTooltip", "AllSetTooltip"} & set(shots[x.shot - 1].split(",")) for x in hovers_)
        and all(x.place and inside_(x.place, x.rect) for x in hovers_)
        and all(x.pieces and list(x.pieces.values())[0].startswith("Frame|") for x in hovers_)
        and any(p.startswith("FontString|") for x in hovers_ for p in x.pieces.values())
        and not any(x.kind.startswith(("Ready", "Kind of", "Technically")) for x in hovers_),
        "/allset-tests: each hover's screenshot taken with its tooltip up, its place's box inside the screen's, the "
-       "tooltip's pieces saved %r" % [(x.name, x.kind) for x in hovers_ if "GameTooltip" not in shots[x.shot - 1]][:5])
+       "tooltip's pieces saved %r" % [(x.name, x.kind) for x in hovers_ if not {"GameTooltip", "AllSetTooltip"} & set(shots[x.shot - 1].split(","))][:5])
     keys_ = [(x.group, x.kind, x.state) for x in hovers_]
     ok(len(keys_) == len(set(keys_)),
        "/allset-tests: one hover screenshot per kind of place and state %r"
@@ -1560,6 +1561,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             local b = CreateFrame("Frame", nil, f); b:SetSize(w or 40, 20); b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
             b:EnableMouse(true)
             PR.Mouse(b, { enter = function(self)
+                              if SCALE_OV then SCALE_OV:Hide() end
                               GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(name); enter(); GameTooltip:Show()
                           end,
                           leave = function() GameTooltip:Hide() end, name = function() return name end })
@@ -1581,10 +1583,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 GameTooltip.Show = show
             end
         end)
-        local scale = PR.TooltipOverlay(100)
+        -- a drawing of AllSet's in the tooltip (Hover.lua's overlay: the scale, the badge, the dots) over a line
+        SCALE_OV = CreateFrame("Frame", nil, GameTooltip); SCALE_OV.allsetOverlay = true; SCALE_OV:SetAllPoints(GameTooltip)
+        local tx = SCALE_OV:CreateTexture(nil, "ARTWORK"); tx:SetColorTexture(1, 0, 0)
+        tx:SetPoint("TOPLEFT", GameTooltipTextLeft2, "TOPLEFT", 20, 2); tx:SetSize(80, 10)
+        SCALE_OV:Hide()
         Place("Scale", 400, -420, 40, function()
-            scale.Reset(); scale.Rect(0, 0, 80, 10, { 1, 0, 0 }); scale.Place(20, 2)
             GameTooltip:AddLine("Under the scale")
+            SCALE_OV:Show()
         end)
         Place("Off", 400, -460, 40, function()
             local show = GameTooltip.Show
@@ -1655,13 +1661,22 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             readiness_colour = AGREE({ kind = "readiness", row = { key = "", text = "Almost set", color = T.good },
                 rows = {}, lines = { L("Almost set", nil, T.good), L("Score", "69%", W, T.good) } }),
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
-                L("Plain food"), L(" "), L("Counts: 17"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
-                L(" "), L("Doesn't count: 20"), L("Apple ×20", "level 1, too low") } }),
+                L("Plain food", "17 left"), L(" "), L("Counts"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
+                L(" "), L("Doesn't count"), L("Apple ×20", "level 1, too low") } }),
             bags = AGREE({ kind = "bags", row = { key = "Bags", text = "12/36 free" }, lines = {
                 L("Bags"), L("Backpack", "2/16 free"), L("Bag 1", "3/20 free") } }),
             addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2/3" }, lines = {
-                L("Required AddOns"), L("AllSet", "1", T.good, T.good), L("Pawn", "Missing", T.warn, T.warn),
-                L("Questie", "Disabled", T.warn, T.warn), L(" "), L("Other AddOns") } }),
+                L("AddOns", "2/3"), L(" "), L("Required"), L("AllSet", "1", W, T.good), L("Pawn", "Missing", W, T.bad),
+                L("Questie", "Disabled", W, T.bad), L(" "), L("Others"), L("Bagnon", "10.2", W, W) } }),
+            readiness_badge = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
+                L("Almost set", "69%", T.warn, T.warn), L(" "), L("Fix these"),
+                L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
+                L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn), L(" "),
+                L("How set this player is for a dungeon run") } }),
+            readiness_tab = AGREE({ kind = "readiness", rows = rows, lines = {
+                L("Cira Moonwhisper", "69%", W, T.warn), L("Almost set", nil, T.bad), L(" "), L("Fix these"),
+                L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
+                L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn) } }),
             perf = AGREE({ kind = "perf", row = { key = "Network", text = "85 ms", color = T.good }, lines = {
                 L("Network, last 4 min"), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
                 L("Max", "310 ms", W, T.warn) } }),
@@ -1711,9 +1726,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and "Built tooltip: the score 69% is green, its colour is yellow" in r,
        "tooltips agree: a phrase and score not in the score's colour (orange from 50, Holger's pick C, 11 Dec 2026) "
        "are a fault %r" % r)
-    ok(A["counts"] == ['Built tooltip: "Counts: 17", the items under it add up to 15',
-                       'Built tooltip: "Counts: 17", the row says 14 left'],
-       "tooltips agree: food and potions: Counts is the row's number and the items under it add up to it %r" % A["counts"])
+    ok(A["counts"] == ['Built tooltip: the badge says 17, the items under "Counts" add up to 15',
+                       'Built tooltip: the badge says 17, the row says 14 left'],
+       "tooltips agree: food and potions: the badge is the row's number and the items under Counts add up to it %r" % A["counts"])
+    ok(A["readiness_badge"] == [],
+       "tooltips agree: the one hover's readiness (the score on the title's badge, 13 Dec 2026) is no fault %r"
+       % A["readiness_badge"])
+    ok(A["readiness_tab"] == ['Built tooltip: the phrase "Almost set" is red at 69%, its score\'s colour is yellow'],
+       "tooltips agree: a side tab's phrase, the header's line under the name, in its score's colour %r" % A["readiness_tab"])
     ok(A["bags"] == ["Built tooltip: the bags add up to 5/36 free, the row says 12/36 free"],
        "tooltips agree: the bags add up to the Bags row %r" % A["bags"])
     ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2/3"],
@@ -2133,8 +2153,11 @@ def _checks(screens, ok, TESTS, names=None):
     for s in screens:
         if not s["id"].startswith("tooltip-"):
             continue
-        lines = [n for n in s["nodes"] if n["t"] == "text" and n["name"].startswith("GameTooltip.line")]
-        other = [n for n in s["nodes"] if n.get("rect") and not n["name"].startswith("GameTooltip.line") and n["t"] != "tooltip"]
+        lines = [n for n in s["nodes"] if n["t"] == "text" and n["name"].startswith(("GameTooltip.line", "AllSetTooltip.line"))]
+        # what AllSet draws over the lines (Hover.lua's overlay: the badge over its number, the leader dots, a
+        # detail in the room its name keeps) is meant to sit there; the overlay's own frame covers the whole tooltip
+        other = [n for n in s["nodes"] if n.get("rect") and not n["name"].startswith(("GameTooltip.line", "AllSetTooltip.line"))
+                 and n["t"] not in ("tooltip", "frame") and not n.get("over")]
         box = s["nodes"][0]["rect"]
         for o in other:
             if not _inside(o["rect"], box, 1):

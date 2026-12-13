@@ -18,7 +18,8 @@ end
 -- The game's font objects and their sizes
 FONT_SIZE = { GameFontNormal = 12, GameFontHighlight = 12, GameFontNormalLarge = 16, GameFontHighlightLarge = 16,
               GameFontNormalSmall = 10, GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontNormalLeft = 12,
-              NumberFontNormalSmall = 10, GameFontNormalHuge = 20, GameTooltipText = 12 }
+              NumberFontNormalSmall = 10, GameFontNormalHuge = 20, GameTooltipText = 12,
+              GameTooltipTextSmall = 10 }
 CHAR_W = 0.5            -- an average character's width, in font sizes (Friz Quadrata)
 
 -- A text without its colour codes; an inline texture ("|T<file>:<height>:<width>|t") counts as characters as wide as it is
@@ -35,7 +36,9 @@ function ICON_HEIGHT(text)
     return h
 end
 function FONT_OF(fs)
-    local size = rawget(fs, "fontSize") or FONT_SIZE[rawget(fs, "fontObject") or ""] or 12
+    local fo = rawget(fs, "fontObject")
+    if type(fo) == "table" then return rawget(fs, "fontSize") or fo.fontSize or FONT_SIZE[fo.name or ""] or 12 end
+    local size = rawget(fs, "fontSize") or FONT_SIZE[fo or ""] or 12
     return size
 end
 -- Lines a text takes at a width (nil: one line), wrapping between words
@@ -193,7 +196,7 @@ local function Collect(root)
             if type(c) == "table" and rawget(c, "parent") == o then Add(c) end
         end
     end
-    Add(UIParent); Add(GameTooltip)
+    Add(UIParent); Add(GameTooltip); if rawget(_G, "AllSetTooltip") then Add(AllSetTooltip) end
     for _, o in ipairs(order) do
         local p = rawget(o, "parent")
         if p then kids[p] = kids[p] or {}; kids[p][#kids[p] + 1] = o end
@@ -245,6 +248,7 @@ function DUMP(root)
         local r = RECT(o)
         if not r then t.unplaced = true end
         t.rect, t.name, t.kind, t.alpha = r, NameOf(o), rawget(o, "kind"), Alpha(o)
+        if rawget(o, "allsetOver") then t.over = true end      -- drawn over a tooltip line on purpose (Hover.lua)
         t.parent = rawget(o, "parent") and NameOf(rawget(o, "parent")) or nil
         out[#out + 1] = t
     end
@@ -408,99 +412,123 @@ function VISUAL_SETUP()
 end
 
 -- The tooltip as the game would lay it out: 10 px in from its edges, the first line in a larger font, a line set in
--- GameTooltipTextSmall smaller, a double line's
--- right side against the right edge, at least as wide as SetMinimumWidth; its frames (the scales) anchored to it.
--- Returns the lines as nodes, after placing GameTooltip at the top left of the screen (or its top left at atL, atT).
+-- GameTooltipTextSmall smaller, one in a font an add-on made (CreateFont: the hovers' gaps and scale) its size, a
+-- double line's right side against the right edge (drawn at its alpha: the hover's badge hides it), at least as wide
+-- as SetMinimumWidth; its frames (the scales, the badge, the dots) anchored to its lines.
+-- Returns the lines as nodes, after placing the tooltip (T: the one shown, GameTooltip or AllSetTooltip) at the top
+-- left of the screen (or its top left at atL, atT).
 local TIP_PAD, TIP_GAP = 10, 2
-function VISUAL_TOOLTIP(atL, atT)
-    local lines, out = GameTooltip.lines, {}
-    local width = rawget(GameTooltip, "minWidth") or 0
+local function Size(T, i, f)
+    if i == 1 then return 14 end
+    if f and f.fontSize then return f.fontSize end
+    return f == GameTooltipTextSmall and 10 or 12
+end
+function VISUAL_TOOLTIP(atL, atT, T)
+    T = T or SHOWN_TIP()
+    local name = T.tipName
+    local lines, out = T.lines, {}
+    local width = rawget(T, "minWidth") or 0
     local sizes = {}
     for i, t in ipairs(lines) do
-        local size = i == 1 and 14 or (GameTooltip.fonts[i] == GameTooltipTextSmall and 10 or 12)
+        local size = Size(T, i, T.fonts[i])
         sizes[i] = size
-        local d = GameTooltip.doubles[i]
-        if not GameTooltip.wraps[i] then
-            width = math.max(width, d and (#PLAIN(d[1]) + #PLAIN(d[2]) + 3) * size * CHAR_W or #PLAIN(t) * size * CHAR_W)
+        local d = T.doubles[i]
+        if not T.wraps[i] then
+            local rsize = d and Size(T, i, T.rfonts[i]) or size
+            width = math.max(width, d and (#PLAIN(d[1]) * size + #PLAIN(d[2]) * rsize + 3 * size) * CHAR_W or #PLAIN(t) * size * CHAR_W)
         end
     end
     width = math.max(width, 120)
     local heights, h = {}, TIP_PAD * 2
     for i, t in ipairs(lines) do
-        local n = GameTooltip.wraps[i] and TEXT_LINES(t, sizes[i], width) or 1
-        heights[i] = math.max(n * sizes[i] + (n - 1) * 2, ICON_HEIGHT(t))      -- an inline icon makes its line taller
+        local n = T.wraps[i] and TEXT_LINES(t, sizes[i], width) or 1
+        heights[i] = t == " " and sizes[i] or math.max(n * sizes[i] + (n - 1) * 2, ICON_HEIGHT(t))      -- an inline icon makes its line taller
         h = h + heights[i] + (i > 1 and TIP_GAP or 0)
     end
-    GameTooltip.w, GameTooltip.h = width + TIP_PAD * 2, h
-    GameTooltip.points = nil
-    if atL then RECORD_POINT(GameTooltip, "TOPLEFT", UIParent, "BOTTOMLEFT", atL, atT)
-    else RECORD_POINT(GameTooltip, "TOPLEFT", UIParent, "TOPLEFT", 20, -20) end
-    local L, T = atL or 20, atT or (UIParent.h - 20)
-    local y = T - TIP_PAD
+    T.w, T.h = width + TIP_PAD * 2, h
+    T.points = nil
+    if atL then RECORD_POINT(T, "TOPLEFT", UIParent, "BOTTOMLEFT", atL, atT)
+    else RECORD_POINT(T, "TOPLEFT", UIParent, "TOPLEFT", 20, -20) end
+    local L, TOP = atL or 20, atT or (UIParent.h - 20)
+    local y = TOP - TIP_PAD
     for i, t in ipairs(lines) do
-        local size, c, d = sizes[i], GameTooltip.colors[i], GameTooltip.doubles[i]
+        local size, c, d = sizes[i], T.colors[i], T.doubles[i]
         local top, bottom = y, y - heights[i]
-        -- the line's place for what is anchored to it (an inline strip, TreePanel.lua's f.Place)
-        local fsL = _G["GameTooltipTextLeft" .. i]
-        if fsL then fsL.left, fsL.bottom, fsL.right, fsL.top = L + TIP_PAD, bottom, L + TIP_PAD + width, top end
+        -- the line's place for what is anchored to it (an inline strip, the badge, the dots)
+        -- anchored to the tooltip's top left, so they move with it when a window places it after Show
+        local fsL, fsR = _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i]
+        local function At(fs, x, w)
+            fs.points = { { p = "TOPLEFT", rel = T, relp = "TOPLEFT", x = x, y = top - TOP } }
+            fs.w, fs.h = w, top - bottom
+        end
+        if fsL then At(fsL, TIP_PAD, width) end
         if d then
-            out[#out + 1] = { t = "text", text = d[1], size = size, color = { d[3], d[4], d[5], 1 }, justify = "LEFT",
-                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + #PLAIN(d[1]) * size * CHAR_W, top },
-                              name = "GameTooltip.line" .. i .. "left" }
-            out[#out + 1] = { t = "text", text = d[2], size = size, color = { c[1], c[2], c[3], 1 }, justify = "RIGHT",
-                              rect = { L + GameTooltip.w - TIP_PAD - #PLAIN(d[2]) * size * CHAR_W, bottom, L + GameTooltip.w - TIP_PAD, top },
-                              name = "GameTooltip.line" .. i .. "right" }
+            local rsize = Size(T, i, T.rfonts[i])
+            local rw = #PLAIN(d[2]) * rsize * CHAR_W
+            if fsL then At(fsL, TIP_PAD, #PLAIN(d[1]) * size * CHAR_W) end
+            if fsR then At(fsR, T.w - TIP_PAD - rw, rw) end
+            out[#out + 1] = { t = "text", text = d[1], size = size, color = { d[3], d[4], d[5], T.alphas[i] or 1 }, justify = "LEFT",
+                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + #(PLAIN(d[1]):gsub("%s+$", "")) * size * CHAR_W, top },
+                              name = name .. ".line" .. i .. "left" }
+            if (T.ralphas[i] or 1) > 0 then
+                out[#out + 1] = { t = "text", text = d[2], size = rsize, color = { c[1], c[2], c[3], T.ralphas[i] or 1 }, justify = "RIGHT",
+                                  rect = { L + T.w - TIP_PAD - rw, bottom, L + T.w - TIP_PAD, top },
+                                  name = name .. ".line" .. i .. "right" }
+            end
         elseif t ~= " " then
-            local wrap = GameTooltip.wraps[i]
+            local wrap = T.wraps[i]
             out[#out + 1] = { t = "text", text = t, size = size, color = { c[1], c[2], c[3], 1 }, justify = "LEFT",
                               width = wrap and width or nil,
                               rect = { L + TIP_PAD, bottom, L + TIP_PAD + (wrap and width or #PLAIN(t) * size * CHAR_W), top },
-                              name = "GameTooltip.line" .. i }
+                              name = name .. ".line" .. i }
         end
         y = bottom - TIP_GAP
     end
     return out
 end
--- The tooltip where the game shows it (GameTooltip:Show in the fake client): beside its owner by SetOwner's anchor
+-- The tooltip where the game shows it (Show in the fake client): beside its owner by SetOwner's anchor
 -- (ANCHOR_RIGHT, the default: its bottom left at the owner's top right; ANCHOR_LEFT: its bottom right at the owner's
 -- top left; ANCHOR_TOP: above it, centred; ANCHOR_BOTTOM: below it, centred), kept on the screen as the game keeps it;
 -- each line's place kept for its font string's GetRect (the tooltip checks, TooltipChecks.lua)
-function VISUAL_TOOLTIP_SHOW()
-    VISUAL_TOOLTIP()                            -- its size
+function VISUAL_TOOLTIP_SHOW(T)
+    T = T or GameTooltip
+    VISUAL_TOOLTIP(nil, nil, T)                            -- its size
     rects, busy = {}, {}
-    local owner = rawget(GameTooltip, "owner")
+    local owner = rawget(T, "owner")
     local o = owner and RECT(owner)
-    local w, h = GameTooltip.w, GameTooltip.h
-    local L, T = 20, UIParent.h - 20
+    local w, h = T.w, T.h
+    local L, TOP = 20, UIParent.h - 20
     if o then
-        local a = rawget(GameTooltip, "anchor") or "ANCHOR_RIGHT"
-        if a == "ANCHOR_TOP" then L, T = (o[1] + o[3]) / 2 - w / 2, o[4] + h
-        elseif a == "ANCHOR_BOTTOM" then L, T = (o[1] + o[3]) / 2 - w / 2, o[2]
-        elseif a == "ANCHOR_LEFT" then L, T = o[1] - w, o[4] + h
-        else L, T = o[3], o[4] + h end
+        local a = rawget(T, "anchor") or "ANCHOR_RIGHT"
+        if a == "ANCHOR_TOP" then L, TOP = (o[1] + o[3]) / 2 - w / 2, o[4] + h
+        elseif a == "ANCHOR_BOTTOM" then L, TOP = (o[1] + o[3]) / 2 - w / 2, o[2]
+        elseif a == "ANCHOR_LEFT" then L, TOP = o[1] - w, o[4] + h
+        else L, TOP = o[3], o[4] + h end
         L = math.max(0, math.min(L, UIParent.w - w))
-        T = math.min(UIParent.h, math.max(T, h))
+        TOP = math.min(UIParent.h, math.max(TOP, h))
     end
     local out = {}
-    for _, n in ipairs(VISUAL_TOOLTIP(L, T)) do      -- each line from the tooltip's top left: it moves with it
-        local i, side = n.name:match("^GameTooltip%.line(%d+)(%a*)$")
+    local pat = "^" .. T.tipName .. "%.line(%d+)(%a*)$"
+    for _, n in ipairs(VISUAL_TOOLTIP(L, TOP, T)) do      -- each line from the tooltip's top left: it moves with it
+        local i, side = n.name:match(pat)
         local r = n.rect
-        if i then out[i .. (side ~= "" and side or "left")] = { r[1] - L, r[2] - T, r[3] - L, r[4] - T } end
+        if i then out[i .. (side ~= "" and side or "left")] = { r[1] - L, r[2] - TOP, r[3] - L, r[4] - TOP } end
     end
-    GameTooltip.lineRects = out
+    T.lineRects = out
 end
 -- A line's place now: where the tooltip is (a panel may place it after Show, ANCHOR_NONE)
-function VISUAL_TIP_LINE(off)
+function VISUAL_TIP_LINE(off, T)
     rects, busy = {}, {}
-    local t = RECT(GameTooltip)
+    local t = RECT(T or GameTooltip)
     if t then return t[1] + off[1], t[4] + off[2], off[3] - off[1], off[4] - off[2] end
 end
 
 -- The tooltip as drawn: its box, its lines, then its frames
 function TOOLTIP_JSON()
-    local lines = VISUAL_TOOLTIP()
-    local nodes = DUMP(GameTooltip)
-    local out = { { t = "tooltip", rect = RECT(GameTooltip), name = "GameTooltip", kind = "GameTooltip", alpha = 1 } }
+    local T = SHOWN_TIP()
+    local lines = VISUAL_TOOLTIP(nil, nil, T)
+    local nodes = DUMP(T)
+    local out = { { t = "tooltip", rect = RECT(T), name = T.tipName, kind = "GameTooltip", alpha = 1 } }
     for _, n in ipairs(lines) do n.kind, n.alpha = "FontString", 1; out[#out + 1] = n end
     for i = 2, #nodes do out[#out + 1] = nodes[i] end
     return out

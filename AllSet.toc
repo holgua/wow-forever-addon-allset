@@ -21,6 +21,7 @@ Roster.lua
 Core.lua
 Mouse.lua
 Tooltips.lua
+Hover.lua
 Motion.lua
 AddOns.lua
 GameData.lua

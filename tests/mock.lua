@@ -288,6 +288,11 @@ local function Obj(kind, parent)
     end
     -- the text on one line, colour codes left out: 5.5 per character, as above
     function o:GetStringWidth()
+        -- the pictures: a text in a font object AllSet made (the hovers' fonts, Hover.lua) as wide as they draw it
+        if RECORD and TEXT_SIZE and type(rawget(self, "fontObject")) == "table" then
+            local _, _, natural = TEXT_SIZE(self)
+            return natural
+        end
         local t = rawget(self, "text") or ""
         if type(t) == "string" and not t:find("|", 1, true) then return 5.5 * #t end      -- no garbage, as the game's
         t = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
@@ -346,6 +351,7 @@ end
 C_XMLUtil = { GetTemplateInfo = function(t) return C_XMLUtil_GetTemplateInfo(t) end }
 function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
 function CreateFrame(kind, name, parent, template)
+    if kind == "GameTooltip" then return NEW_TOOLTIP(name, parent) end
     local o = Obj(kind, parent)
     o.template = template or false
     if kind == "Button" or kind == "CheckButton" then o.mouse = true end     -- as the game makes them: they take the mouse
@@ -677,76 +683,124 @@ end
 UIParent = Obj("Frame")
 GLOBAL_NAMES[UIParent] = "UIParent"
 UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI size at scale 1 on a 16:9 screen
-GameTooltip = Obj("GameTooltip")
-GameTooltip.lines = {}
-GameTooltip.colors = {}
-GameTooltip.doubles = {}
-GameTooltip.wraps = {}
-GameTooltip.fonts = {}
 -- The game's tooltip fonts: a line's own, and the small one an explanation may be set in
 GameTooltipText = { name = "GameTooltipText" }
 GameTooltipTextSmall = { name = "GameTooltipTextSmall" }
+GameTooltipHeaderText = { name = "GameTooltipHeaderText" }
+-- A font object an add-on makes (CreateFont): its size as SetFont sets it, which the pictures draw a line in
+function CreateFont(name)
+    local f = { name = name, fontSize = 12 }
+    function f:SetFont(file, size, flags) self.file, self.fontSize, self.flags = file, size, flags end
+    function f:GetFont() return self.file or "Fonts\\FRIZQT__.TTF", self.fontSize, self.flags end
+    function f:SetTextColor(r, g, b, a) self.r, self.g, self.b, self.a = r, g, b, a end
+    if name then _G[name] = f end
+    return f
+end
+TOOLTIP_METHODS = {}
+local TT = TOOLTIP_METHODS
+-- A tooltip as the game makes one (GameTooltip, or CreateFrame("GameTooltip", name, parent, "GameTooltipTemplate")):
+-- its lines as font strings <name>TextLeft1 and on, a double line's right half in <name>TextRight1 and on
+function NEW_TOOLTIP(name, parent)
+    local T = Obj("GameTooltip", parent)
+    T.tipName = name
+    T.lines, T.colors, T.doubles, T.wraps, T.fonts, T.rfonts, T.alphas, T.ralphas = {}, {}, {}, {}, {}, {}, {}, {}
+    for k, fn in pairs(TT) do T[k] = fn end
+    GLOBAL_NAMES[T] = name
+    _G[name] = T
+    -- Their colours (a double line's left half its own), and in the visual tests their place on screen, where the
+    -- tooltip was laid out beside its owner when shown (VISUAL_TOOLTIP_SHOW, tests/visual.lua): what the checks read
+    local function TipLineRect(key)
+        local r = RECORD and rawget(T, "lineRects")
+        r = r and r[key]
+        if r and VISUAL_TIP_LINE then return VISUAL_TIP_LINE(r, T) end
+    end
+    for i = 1, 80 do
+        local L, R
+        L = {
+            GetText = function()
+                local d = rawget(T, "doubles"); d = d and d[i]
+                return d and d[1] or T.lines[i]
+            end,
+            SetText = function(_, t)                 -- the waiting dots (Hover.lua) write the line's text again
+                local d = T.doubles[i]
+                if d then d[1] = t else T.lines[i] = t end
+            end,
+            GetTextColor = function()
+                local d = T.doubles[i]
+                if d then return d[3], d[4], d[5] end
+                local c = T.colors[i]
+                if c then return c[1], c[2], c[3] end
+            end,
+            IsShown = function() return T.lines[i] ~= nil end,
+            IsVisible = function() return T.lines[i] ~= nil and T.shown end,
+            IsTruncated = function() return rawget(T, "cutLine") == i end,     -- a test says so
+            -- its font: the game keeps it on the line until it is set again, whatever the tooltip shows next
+            SetFontObject = function(_, font) T.fonts[i] = font ~= GameTooltipText and font or nil end,
+            GetFontObject = function() return T.fonts[i] or (i == 1 and GameTooltipHeaderText or GameTooltipText) end,
+            SetAlpha = function(_, a) T.alphas[i] = a ~= 1 and a or nil end,
+            GetAlpha = function() return T.alphas[i] or 1 end,
+            GetStringWidth = function()
+                local t = L.GetText() or ""
+                local f = T.fonts[i]
+                local size = i == 1 and 14 or (f and (f.fontSize or (f == GameTooltipTextSmall and 10)) or 12)
+                return #tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW") * size * (RECORD and CHAR_W or 0.46)
+            end,
+            GetRect = function() return TipLineRect(i .. "left") end,
+            GetParent = function() return T end }
+        R = {
+            GetText = function()
+                local d = rawget(T, "doubles"); d = d and d[i]
+                return d and d[2] or nil
+            end,
+            SetText = function(_, t) local d = T.doubles[i]; if d then d[2] = t end end,
+            GetTextColor = function()
+                local c = T.colors[i]
+                if c then return c[1], c[2], c[3] end
+            end,
+            IsShown = function() return T.doubles[i] ~= nil end,
+            IsVisible = function() return T.doubles[i] ~= nil and T.shown end,
+            SetFontObject = function(_, font) T.rfonts[i] = font ~= GameTooltipText and font or nil end,
+            GetFontObject = function() return T.rfonts[i] or (i == 1 and GameTooltipHeaderText or GameTooltipText) end,
+            SetAlpha = function(_, a) T.ralphas[i] = a ~= 1 and a or nil end,
+            GetAlpha = function() return T.ralphas[i] or 1 end,
+            GetStringWidth = function()
+                local t = R.GetText() or ""
+                local f = T.rfonts[i]
+                local size = i == 1 and 14 or (f and (f.fontSize or (f == GameTooltipTextSmall and 10)) or 12)
+                return #tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW") * size * (RECORD and CHAR_W or 0.46)
+            end,
+            GetRect = function() return TipLineRect(i .. "right") end,
+            GetParent = function() return T end }
+        _G[name .. "TextLeft" .. i], _G[name .. "TextRight" .. i] = L, R
+    end
+    return T
+end
 -- lines: the text of each line (a double line as "left  right"); colors: { r, g, b } of each (of the right side)
 local function ClearDoubles(self) local d = rawget(self, "doubles"); for k in pairs(d) do d[k] = nil end end
-function GameTooltip:SetText(t, r, g, b)
+function TT.SetText(self, t, r, g, b)
     self.lines = { t }; self.colors = { { r or 1, g or 0.82, b or 0 } }
     ClearDoubles(self)
     if RECORD then self.wraps = {} end
 end
-function GameTooltip:AddLine(t, r, g, b, wrap)
+function TT.AddLine(self, t, r, g, b, wrap)
     self.lines[#self.lines + 1] = t
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
     if RECORD and wrap then self.wraps[#self.lines] = true end      -- the visual tests: a line that wraps
 end
-function GameTooltip:AddDoubleLine(l, rt, lr, lg, lb, r, g, b)
+function TT.AddDoubleLine(self, l, rt, lr, lg, lb, r, g, b)
     self.lines[#self.lines + 1] = l .. "  " .. rt
     self.colors[#self.lines] = { r or 1, g or 0.82, b or 0 }
     self.doubles[#self.lines] = { l, rt, lr or 1, lg or 0.82, lb or 0 }      -- its two halves, as the game draws them
 end
--- The game's item tooltip: which item it was asked for (the bag window's slots)
--- The game's tooltip lines as font strings (GameTooltipTextLeft1 and on, a double line's right half in
--- GameTooltipTextRight1 and on): what TESTS.MouseSweep reads
-function GameTooltip:NumLines() return #self.lines end
--- Their colours (a double line's left half its own), and in the visual tests their place on screen, where the tooltip
--- was laid out beside its owner when shown (VISUAL_TOOLTIP_SHOW, tests/visual.lua): what the tooltip checks read
-local function TipLineRect(key)
-    local r = RECORD and rawget(GameTooltip, "lineRects")
-    r = r and r[key]
-    if r and VISUAL_TIP_LINE then return VISUAL_TIP_LINE(r) end
+function TT.ClearLines(self)
+    self.lines, self.colors = {}, {}
+    ClearDoubles(self)
+    if self.sc.OnTooltipCleared then self.sc.OnTooltipCleared(self) end
 end
-for i = 1, 60 do
-    _G["GameTooltipTextLeft" .. i] = {
-        GetText = function()
-            local d = rawget(GameTooltip, "doubles"); d = d and d[i]
-            return d and d[1] or GameTooltip.lines[i]
-        end,
-        GetTextColor = function()
-            local d = GameTooltip.doubles[i]
-            if d then return d[3], d[4], d[5] end
-            local c = GameTooltip.colors[i]
-            if c then return c[1], c[2], c[3] end
-        end,
-        IsShown = function() return GameTooltip.lines[i] ~= nil end,
-        IsTruncated = function() return rawget(GameTooltip, "cutLine") == i end,     -- a test says so
-        -- its font: the game keeps it on the line until it is set again, whatever the tooltip shows next
-        SetFontObject = function(_, font) GameTooltip.fonts[i] = font ~= GameTooltipText and font or nil end,
-        GetFontObject = function() return GameTooltip.fonts[i] or GameTooltipText end,
-        GetRect = function() return TipLineRect(i .. "left") end }
-    _G["GameTooltipTextRight" .. i] = {
-        GetText = function()
-            local d = rawget(GameTooltip, "doubles"); d = d and d[i]
-            return d and d[2] or nil
-        end,
-        GetTextColor = function()
-            local c = GameTooltip.colors[i]
-            if c then return c[1], c[2], c[3] end
-        end,
-        IsShown = function() return GameTooltip.doubles[i] ~= nil end,
-        GetRect = function() return TipLineRect(i .. "right") end }
-end
+function TT.NumLines(self) return #self.lines end
 -- The game fills it with the item's or spell's own lines; here its name stands in for them
-function GameTooltip:SetItemByID(id) self.item = "id:" .. id; self.lines = { "Item " .. id }; self.colors = { { 1, 1, 1 } } end
-function GameTooltip:SetSpellByID(id) self.spell = "id:" .. id; self.lines = { "Spell " .. id }; self.colors = { { 1, 1, 1 } } end
+function TT.SetItemByID(self, id) self.item = "id:" .. id; self.lines = { "Item " .. id }; self.colors = { { 1, 1, 1 } } end
+function TT.SetSpellByID(self, id) self.spell = "id:" .. id; self.lines = { "Spell " .. id }; self.colors = { { 1, 1, 1 } } end
 -- An item link's tooltip as the game gives it (C_TooltipInfo.GetHyperlink): the item's name in its quality colour
 -- (C_Item.GetItemInfo), "Item <link>" for one it doesn't know, "Binds when equipped", then for an equipped item of the
 -- tests (50000 + slot) in a slot with durability the game's "Durability 50 / 50" (a link carries no durability, so the
@@ -766,7 +820,7 @@ function ITEM_LINK_LINES(link)
     end
     return lines
 end
-function GameTooltip:SetHyperlink(link)
+function TT.SetHyperlink(self, link)
     self.item = link; self.lines = {}; self.colors = {}
     ClearDoubles(self)
     for i, ln in ipairs(ITEM_LINK_LINES(link)) do
@@ -774,11 +828,11 @@ function GameTooltip:SetHyperlink(link)
         self.lines[i], self.colors[i] = ln.leftText, { c[1], c[2], c[3] }
     end
 end
-function GameTooltip:SetMinimumWidth(w) if RECORD then self.minWidth = w end end
+function TT.SetMinimumWidth(self, w) if RECORD then self.minWidth = w end end
 -- The game's own way to put a frame in a tooltip: in game it errors for AllSet (arithmetic on a secret value, Forever,
 -- 3 Dec 2026), so it must never be called
 function GameTooltip_InsertFrame() error("GameTooltip_InsertFrame called: arithmetic on a secret number value") end
-function GameTooltip:SetOwner(o, anchor)
+function TT.SetOwner(self, o, anchor)
     self.owner = o; self.lines = {}; self.colors = {}
     ClearDoubles(self)
     if RECORD then      -- the visual tests: a new owner clears the tooltip, as the game does
@@ -787,12 +841,12 @@ function GameTooltip:SetOwner(o, anchor)
         if self.sc.OnTooltipCleared then self.sc.OnTooltipCleared(self) end
     end
 end
-function GameTooltip:GetOwner() return rawget(self, "owner") end
+function TT.GetOwner(self) return rawget(self, "owner") end
 -- The visual tests: shown, it is laid out beside its owner, as the game does (VISUAL_TOOLTIP_SHOW)
-local TipShow = GameTooltip.Show
-function GameTooltip:Show()
-    TipShow(self)
-    if RECORD and VISUAL_TOOLTIP_SHOW then VISUAL_TOOLTIP_SHOW() end
+function TT.Show(self)
+    self.shown = true; WIDGET_CALLS = WIDGET_CALLS + 1
+    LAST_TIP = self
+    if RECORD and VISUAL_TOOLTIP_SHOW then VISUAL_TOOLTIP_SHOW(self) end
 end
 -- The game's unit tooltip (TooltipDataProcessor, Midnight): a group frame's OnEnter builds it (UNIT_TOOLTIP), and
 -- every post call registered for units runs after the game's own lines; RefreshData builds it again for the same owner
@@ -808,10 +862,34 @@ function UNIT_TOOLTIP(owner, unit)
     for _, fn in ipairs(TOOLTIP_POST_CALLS[2] or {}) do fn(GameTooltip, { type = 2 }) end
     GameTooltip:Show()
 end
-function GameTooltip:RefreshData()
+function TT.RefreshData(self)
     self.refreshes = (rawget(self, "refreshes") or 0) + 1
     local owner, unit = rawget(self, "owner"), rawget(self, "tooltipUnit")
     if owner and unit then UNIT_TOOLTIP(owner, unit) end
+end
+GameTooltip = NEW_TOOLTIP("GameTooltip")
+-- The tooltip shown last and still shown (the details panel's hovers are on AllSet's own, AllSetTooltip): what the
+-- tests read a hover from
+function SHOWN_TIP()
+    local t = rawget(_G, "LAST_TIP")
+    if t and t.shown and t ~= GameTooltip then return t end
+    return GameTooltip
+end
+function TIP_SHOWN() return SHOWN_TIP().shown and true or false end
+function TIP_OWNER() return rawget(SHOWN_TIP(), "owner") end
+-- Empties both tooltips' lines (a test about to hover)
+function CLEAR_TIPS()
+    for _, t in ipairs({ GameTooltip, rawget(_G, "AllSetTooltip") or false }) do
+        if t then t.lines, t.colors = {}, {}; for k in pairs(t.doubles) do t.doubles[k] = nil end end
+    end
+end
+-- A line of the tooltip shown: its left font string (side "Right": its right one)
+function TIP_LINE(i, side) return _G[SHOWN_TIP().tipName .. "Text" .. (side or "Left") .. i] end
+-- Hides every tooltip (the game's and AllSet's own)
+function HIDE_TIPS()
+    GameTooltip:Hide()
+    local own = rawget(_G, "AllSetTooltip")
+    if own then own:Hide() end
 end
 function FIRE(e, ...) for _, fr in ipairs(EVENT_FRAMES) do if fr.ev[e] and fr.sc.OnEvent then fr.sc.OnEvent(fr, e, ...) end end end
 
@@ -838,7 +916,7 @@ date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
 SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
 local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
-                        "AllSetPartyPanel", "CharacterFrame", "GameTooltip" }
+                        "AllSetPartyPanel", "CharacterFrame", "GameTooltip", "AllSetTooltip" }
 function Screenshot()
     SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()
@@ -2020,10 +2098,12 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
             local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
-            GameTooltip.lines, GameTooltip.colors = {}, {}
+            CLEAR_TIPS()
             target.sc.OnEnter(target)
+            local T = SHOWN_TIP()
+            local out = { lines = T.lines, colors = T.colors, doubles = T.doubles, tip = T }
             if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
-            return { lines = GameTooltip.lines, colors = GameTooltip.colors }
+            return out
         end
     end
 end

@@ -21,14 +21,14 @@ def tip(w, viewer, member, on_badge=True):
     g.NOW = w.now
     g.TICK()
     ok = g.HOVER_FRAME(w.guid(member), on_badge)
-    lines = list(g.GameTooltip.lines.values()) if ok else None
+    lines = list(g.SHOWN_TIP().lines.values()) if ok else None
     g.MOUSE_OVER = None
     return lines
 
 
 def tip_colors(w, viewer):
     g = w.g(viewer)
-    return [tuple(round(x, 2) for x in c.values()) for c in g.GameTooltip.colors.values()]
+    return [tuple(round(x, 2) for x in c.values()) for c in g.SHOWN_TIP().colors.values()]
 
 
 # 1. A party after a check: a badge on every group frame, two states (Holger, 8 Dec 2026: "only two states from now
@@ -93,7 +93,7 @@ check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase of a player who isn'
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
 g.MOUSE_OVER = b.mark.icon
 g.UNIT_TOOLTIP(g.PlayerFrame, "player")
-check(list(g.GameTooltip.lines.values()) == ["Arin Lightbringer"], "another frame's unit tooltip: no AllSet lines")
+check(list(g.SHOWN_TIP().lines.values()) == ["Arin Lightbringer"], "another frame's unit tooltip: no AllSet lines")
 g.MOUSE_OVER = None
 
 # The pointer moves onto the badge and off it inside the same frame: the tooltip is built again each time
@@ -102,15 +102,15 @@ watcher = g.PR.badgeWatcher
 check(watcher.shown, "the watcher runs while a group frame's tooltip is up")
 g.MOUSE_OVER = b.mark.icon
 watcher.sc.OnUpdate(watcher, 0.02)
-check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand", "As ready as it gets"], "onto the badge: AllSet's line comes")
+check(list(g.SHOWN_TIP().lines.values()) == ["Borin Stonehand", "As ready as it gets"], "onto the badge: AllSet's line comes")
 watcher.sc.OnUpdate(watcher, 0.02)
 n_refresh = g.GameTooltip.refreshes
 watcher.sc.OnUpdate(watcher, 0.02)
 check(g.GameTooltip.refreshes == n_refresh, "pointer still on the badge: the tooltip isn't built again every frame")
 g.MOUSE_OVER = uf
 watcher.sc.OnUpdate(watcher, 0.02)
-check(list(g.GameTooltip.lines.values()) == ["Borin Stonehand"], "off the badge: AllSet's line goes")
-g.GameTooltip.Hide(g.GameTooltip)
+check(list(g.SHOWN_TIP().lines.values()) == ["Borin Stonehand"], "off the badge: AllSet's line goes")
+g.HIDE_TIPS()
 watcher.sc.OnUpdate(watcher, 0.02)
 check(not watcher.shown, "the tooltip gone: the watcher stops")
 g.MOUSE_OVER = None

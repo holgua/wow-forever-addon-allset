@@ -162,7 +162,7 @@ local function Screen(name, frame, also, extra)
     for _, n in ipairs(extra.names or {}) do found[#found + 1] = n end
     s.names, s.unplaced = found, unplaced
     s.pieces = {}
-    Walk(extra.tip and GameTooltip or (not extra.noPieces and frame), function(f)
+    Walk(extra.tip and Places.ShownTip() or (not extra.noPieces and frame), function(f)
         local p = Piece(f, f.IsObjectType and f:IsObjectType("StatusBar") and "StatusBar" or "Frame")
         if p then s.pieces[#s.pieces + 1] = p end
     end, function(r2)
@@ -174,9 +174,10 @@ local function Screen(name, frame, also, extra)
     if extra.tip then
         local have = {}
         for _, p in ipairs(s.pieces) do have[p] = true end
-        for i = 1, GameTooltip.NumLines and GameTooltip:NumLines() or 0 do
+        local T = Places.ShownTip()
+        for i = 1, T.NumLines and T:NumLines() or 0 do
             for _, side in ipairs({ "Left", "Right" }) do
-                local fs = _G["GameTooltipText" .. side .. i]
+                local fs = _G[(T:GetName() or "GameTooltip") .. "Text" .. side .. i]
                 local p = Visible(fs) and Piece(fs, "FontString")
                 if p and not have[p] then s.pieces[#s.pieces + 1] = p; have[p] = true end
             end
@@ -503,16 +504,16 @@ local function MouseShots(group, roots, frame, owner, opts)
             run.pairs[key] = true
             Queue({ name = group .. " hover", check = function()
                 if not Visible(f) then return Skip(("%s hover, %s: no longer shown"):format(group, kind)) end
-                GameTooltip:Hide()
+                Places.HideTips()
                 local ok = pcall(enter, f)
-                if not (ok and GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
+                if not (ok and Places.TipOwnedBy(f)) then
                     return Report(false, ("%s hover, %s: no tooltip for its screenshot"):format(group, kind))
                 end
-                Screen(group .. " hover", frame, { GameTooltip },
+                Screen(group .. " hover", frame, { Places.ShownTip() },
                     { group = group, kind = kind, state = state, place = f, tip = true })
             end, after = function()
                 if leave then pcall(leave, f) end
-                GameTooltip:Hide()
+                Places.HideTips()
             end })
         end
         local click = f:GetScript("OnClick") or f:GetScript("OnMouseUp")
@@ -531,16 +532,16 @@ local function MouseShots(group, roots, frame, owner, opts)
             Queue({ name = group .. " click", check = function()
                 if not Visible(f) then return end
                 token = spec.remember and spec.remember(f)
-                if GameTooltip then GameTooltip:Hide() end
+                Places.HideTips()
                 local ok, err = pcall(click, f, "LeftButton")
-                if GameTooltip then GameTooltip:Hide() end
+                Places.HideTips()
                 if not ok then return Report(false, ("%s click, %s: stopped, %s"):format(group, kind, tostring(err))) end
                 extra.phase, extra.noPieces = "after", nil
                 Screen(group .. " click", frame, OpenWindows(), extra)
             end, after = function()
                 if spec.does == "toggle" then pcall(click, f, "LeftButton")
                 elseif spec.undo then pcall(spec.undo, f, token) end
-                if GameTooltip then GameTooltip:Hide() end
+                Places.HideTips()
             end })
         end
     end
@@ -636,7 +637,7 @@ end })
 -- The menu itself is the game's; the step calls what the game calls on entering the line, beside the minimap.
 Step({ name = "Add-on menu hover", check = function()
     if not (GameTooltip and Windows.ShowTooltip and Minimap) then return Skip("Add-on menu hover: no tooltip or minimap") end
-    GameTooltip:Hide()
+    Places.HideTips()
     Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
@@ -644,8 +645,8 @@ Step({ name = "Add-on menu hover", check = function()
         and lines[4].left == "Right-click" and lines[4].right == "Party panel"
     Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Your details, Right-click: Party panel"
         or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
-    Screen("Add-on menu hover", Minimap, { GameTooltip }, { tip = true, place = Minimap })
-end, after = function() if GameTooltip then GameTooltip:Hide() end end })
+    Screen("Add-on menu hover", Minimap, { Places.ShownTip() }, { tip = true, place = Minimap })
+end, after = function() Places.HideTips() end })
 
 -- The character window: the player opens it. AllSet never shows or hides it itself: the game's own code it runs on
 -- show and hide then runs tainted by AllSet and fails on secret values (Holger in game, 4 Dec 2026: ToggleCharacter
@@ -1070,7 +1071,7 @@ Step({ name = "Readiness repair line",
         local hov = run.wornGuid and Visible(p.sub3Hover) and p.sub3Hover
         local enter = hov and hov:GetScript("OnEnter")
         if not (enter and GameTooltip) then return Skip("Readiness repair line: no worn item, or no readiness hover") end
-        GameTooltip:Hide()
+        Places.HideTips()
         enter(hov)
         run.hovered = hov
         local line
@@ -1078,7 +1079,7 @@ Step({ name = "Readiness repair line",
             local l = Text.PlainText(ln.left or ""):gsub("^%s+", "")
             if l:find("^Repair All Items") then line = l .. (ln.right and ("  " .. Text.PlainText(ln.right)) or "") end
         end
-        Screen("Readiness repair line", p, { GameTooltip })
+        Screen("Readiness repair line", p, { Places.ShownTip() })
         Report(line ~= nil, line and ("Readiness repair line: %s's readiness hover says \"%s\""):format(WornName(), line)
                or ("Readiness repair line: a hammer on %s's paper doll, but no Repair All Items in the readiness hover")
                    :format(WornName()))
@@ -1088,7 +1089,7 @@ Step({ name = "Readiness repair line",
         run.hovered = nil
         local leave = f and f:GetScript("OnLeave")
         if leave then pcall(leave, f) end
-        if GameTooltip then GameTooltip:Hide() end
+        Places.HideTips()
         Windows.HideDetailsPanel()
     end })
 
@@ -1152,13 +1153,13 @@ local function HoverStep(name, find)
             local f = find(Windows.detailsPanel)
             local enter = f and f:GetScript("OnEnter")
             if not (enter and GameTooltip) then return Skip(("%s: nothing to point at on your panel"):format(name)) end
-            GameTooltip:Hide()
+            Places.HideTips()
             enter(f)
             run.hovered = f
-            if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == f) then
+            if not (Places.TipOwnedBy(f)) then
                 return Report(false, ("%s: no tooltip"):format(name))
             end
-            Screen(name, Windows.detailsPanel, { GameTooltip })
+            Screen(name, Windows.detailsPanel, { Places.ShownTip() })
             -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
             Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
         end,
@@ -1167,7 +1168,7 @@ local function HoverStep(name, find)
             run.hovered = nil
             local leave = f and f:GetScript("OnLeave")
             if leave then pcall(leave, f) end
-            if GameTooltip then GameTooltip:Hide() end
+            Places.HideTips()
             Windows.HideDetailsPanel()
         end })
 end
@@ -1413,7 +1414,7 @@ Step({ name = "Party panel quest pointed",
         local f = Windows.partyPanel
         local q = FirstQuestLine(f)
         if not q then return Report(true, "Party panel quest pointed: no quest in the party, nothing to point at") end
-        GameTooltip:Hide()
+        Places.HideTips()
         run.pointedWords = Tests.StageWords(f)
         q:GetScript("OnEnter")(q)
         run.pointed = { at = GetTime(), line = q, quest = q.quest }
@@ -1421,7 +1422,7 @@ Step({ name = "Party panel quest pointed",
             ready = function() return GetTime() - run.pointed.at >= 0.6 and Windows.MotionIdle() end,
             check = function()
                 local id = run.pointed.quest
-                Report(not (GameTooltip:IsShown() and GameTooltip:GetOwner() == run.pointed.line),
+                Report(not (Places.TipOwnedBy(run.pointed.line)),
                        "Party panel quest pointed: no tooltip on a quest line")
                 local unlit, offCentre = 0, {}
                 for _, col in ipairs(f.columns) do
@@ -1692,11 +1693,11 @@ Step({ name = "Party panel quest filter",
     check = function()
         local f = Windows.partyPanel
         local fn, menu = f.funnel, f.menu
-        GameTooltip:Hide()
+        Places.HideTips()
         fn:GetScript("OnEnter")(fn)
         local faults = {}
         local spec = Places.mouseListed[fn]
-        if GameTooltip:IsShown() and spec and spec.agree then Tests.TooltipAgreeFaults(spec.agree(fn), "Quest filter", faults)
+        if Places.ShownTip():IsShown() and spec and spec.agree then Tests.TooltipAgreeFaults(spec.agree(fn), "Quest filter", faults)
         else faults[1] = "Quest filter: no tooltip" end
         fn:GetScript("OnLeave")(fn)
         Report(#faults == 0, #faults == 0 and "Party panel quest filter: the funnel's tooltip says how many are hidden"
@@ -1821,9 +1822,9 @@ Step({ name = "Party panel folded",
                     local c, name, what = it[1], it[2], it[3]
                     Queue({ name = name, check = function()
                         if not (c and Visible(c)) then return Skip(("%s: no %s shown"):format(name, what)) end
-                        GameTooltip:Hide()
+                        Places.HideTips()
                         c:GetScript("OnEnter")(c)
-                        if not (GameTooltip:IsShown() and GameTooltip:GetOwner() == c) then
+                        if not (Places.TipOwnedBy(c)) then
                             return Report(false, ("%s: no tooltip"):format(name))
                         end
                         local faults, spec = {}, Places.mouseListed[c]
@@ -1831,10 +1832,10 @@ Step({ name = "Party panel folded",
                         Report(#faults == 0, #faults == 0 and ("%s: %s"):format(name, n > 0
                                    and "it says what the panel draws" or "shown")
                                or List(faults))
-                        Screen(name, f, { GameTooltip }, { tip = true, place = c })
+                        Screen(name, f, { Places.ShownTip() }, { tip = true, place = c })
                     end, after = function()
                         if c and c:GetScript("OnLeave") then c:GetScript("OnLeave")(c) end
-                        GameTooltip:Hide()
+                        Places.HideTips()
                     end })
                 end
             end })
@@ -2636,7 +2637,7 @@ watch:SetScript("OnEvent", function(_, event, addon, what)
         -- screenshot taken at the wrong moment)
         for _, w in ipairs(run.stepShot and run.shotWatch[run.stepShot] or {}) do
             w.s.seen = event == "SCREENSHOT_SUCCEEDED" and Visible(w.frame) and (not w.tipOf
-                or (GameTooltip and GameTooltip:IsShown() and GameTooltip:GetOwner() == w.tipOf)) and true or false
+                or (GameTooltip and Places.TipOwnedBy(w.tipOf))) and true or false
         end
         run.shotPending = nil
         return
