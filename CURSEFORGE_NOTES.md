@@ -1,7 +1,8 @@
-# AllSet 298-alpha
+# AllSet 299-alpha
 
 ## Every change since 291
 
+- **A View menu in the party panel.** The top-left corner holds a View button: its menu has Highlight problems, and Expand all and Collapse all for the four categories.
 - The party panel's categories fold: click Basics (new: System, Talents, Bags), Consumables, Quests or Equipment to fold it into one row, a lamp per value in its colour for each player, and for the quests three numbers (in common, only theirs, missing); point at a lamp or number for the details. Folded categories stay folded.
 - Every cell of the party panel shows the details panel's full hover.
 - **Durability and Fit hover the same way.** Both hovers start with the key and its value in its colour ("Durability  18%", "Fit  55%"), then the list, the strip marked at the value and what it means.
