@@ -5,10 +5,8 @@ description drawn by PR.Hover (header, content, footer, look A).
 
 Run alone: python tests/run_tests.py hover_guard   (the harness: tests/harness.py)
 
-KNOWN: the hovers step 2 moves onto Hover.lua (refine/unified-hover/brief-2.md in the project files: the header's
-overlays, the party panel's column header, quest numbers and filter, the badge's line, the minimap button, the
-character button and tab, the talent window), each file with the calls it still has. The list only shrinks: a file
-that no longer needs its entry fails until the entry goes, and a count that grows fails.
+KNOWN: empty since step 2 (refine/unified-hover/brief-2.md in the project files moved the last hovers onto Hover.lua).
+It only shrinks: an entry needs Holger's OK in the pull request, and one no code needs fails until it goes.
 """
 import glob
 import os
@@ -18,10 +16,7 @@ from harness import *  # noqa: F401,F403
 
 ROOT = ADDON_DIR
 
-KNOWN = {
-    "Badges.lua": 1, "CharacterButton.lua": 2, "CharacterTab.lua": 1, "Header.lua": 15, "Minimap.lua": 4,
-    "PartyPanel.lua": 11, "TalentWindow.lua": 2,
-}
+KNOWN = {}
 
 # A line into a tooltip: AddLine or AddDoubleLine on anything (only tooltips have them), SetText on the game's tooltip
 # or on a tooltip by its usual names (T, tip, tooltip, GameTooltip, AllSetTooltip)

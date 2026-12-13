@@ -23,12 +23,18 @@ def tip(w, viewer, member, on_badge=True):
     ok = g.HOVER_FRAME(w.guid(member), on_badge)
     lines = list(g.SHOWN_TIP().lines.values()) if ok else None
     g.MOUSE_OVER = None
-    return lines
+    GAPS.append(lines[1:2] == [" "] if lines and len(lines) > 1 else None)
+    # AllSet's line comes after one gap below the game's lines (the one hover's append mode): the lines without it
+    return [t for t in lines if t != " "] if lines else lines
+
+
+GAPS = []
 
 
 def tip_colors(w, viewer):
     g = w.g(viewer)
-    return [tuple(round(x, 2) for x in c.values()) for c in g.SHOWN_TIP().colors.values()]
+    T = g.SHOWN_TIP()
+    return [tuple(round(x, 2) for x in c.values()) for i, c in T.colors.items() if T.lines[i] != " "]
 
 
 # 1. A party after a check: a badge on every group frame, two states (Holger, 8 Dec 2026: "only two states from now
@@ -82,7 +88,7 @@ check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
 check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "tooltip: ready, the phrase alone")
 check(tip_colors(w, LEAD)[1] == (0.25, 0.9, 0.25), "a phrase at 87 is green, its score's colour (Holger's pick C, 11 Dec 2026)")
 check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
-check(tip_colors(w, LEAD)[1] == (0.6, 0.6, 0.6), "not installed is grey, like its badge")
+check(tip_colors(w, LEAD)[1] == (0.5, 0.5, 0.5), "not installed is muted grey, like its badge")
 check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
@@ -102,7 +108,8 @@ watcher = g.PR.badgeWatcher
 check(watcher.shown, "the watcher runs while a group frame's tooltip is up")
 g.MOUSE_OVER = b.mark.icon
 watcher.sc.OnUpdate(watcher, 0.02)
-check(list(g.SHOWN_TIP().lines.values()) == ["Borin Stonehand", "As ready as it gets"], "onto the badge: AllSet's line comes")
+check(list(g.SHOWN_TIP().lines.values()) == ["Borin Stonehand", " ", "As ready as it gets"],
+      "onto the badge: AllSet's line comes, after one gap")
 watcher.sc.OnUpdate(watcher, 0.02)
 n_refresh = g.GameTooltip.refreshes
 watcher.sc.OnUpdate(watcher, 0.02)
@@ -250,3 +257,6 @@ check_all("redraw: Borin left, every badge follows its player",
           and gt.BADGE_ICON(wt.guid("Cira Moonwhisper")) == MEDIA + "AllSet",
           dax=badge(wt, LEAD, "Dax Ironfoot") == "none" and gt.BADGE_ICON(wt.guid("Dax Ironfoot")) == MEDIA + "Offline",
           eli=badge(wt, LEAD, "Eli Dawnshade") == "none" and gt.BADGE_ICON(wt.guid("Eli Dawnshade")) == MEDIA + "Offline")
+
+# The one hover (step 2, 13 Dec 2026): every badge line above came after one gap below the game's lines
+check(GAPS and all(x is True for x in GAPS if x is not None), "badge tooltip: AllSet's line after one gap, every time %r" % GAPS)

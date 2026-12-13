@@ -33,7 +33,7 @@ check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the po
 DETAILS = ["System", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, System (AddOns until 7 Dec "
       "2026) on top (Holger, 4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
-check(dp["groups"][0] == "System: AddOns = 1/1; Framerate = Not measured yet; Network = Not measured yet",
+check(dp["groups"][0] == "System: AddOns = 1/1; Framerate = Measuring...; Network = Measuring...",
       "details: AllSet alone, nothing else required: AddOns 1/1; framerate and network before their first 15 s: %r"
       % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "

@@ -712,9 +712,9 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
         DrawText(e, now)
         return
     end
-    if e == nil then Rest(slot, fs, text, r, g, b); return end
-    if e == text and (r == nil or (slot.r == r and slot.g == g and slot.b == b)) then return end
-    if dur == 0 or not (Plain(e) and Plain(text)) then Rest(slot, fs, text, r, g, b); return end
+    if e == nil then Rest(slot, fs, text, r, g, b); Motion.Wait(owner, fs, text); return end
+    if e == text and (r == nil or (slot.r == r and slot.g == g and slot.b == b)) then Motion.Wait(owner, fs, text); return end
+    if dur == 0 or not (Plain(e) and Plain(text)) then Rest(slot, fs, text, r, g, b); Motion.Wait(owner, fs, text); return end
     local now = Now()
     local r0, g0, b0 = slot.r, slot.g, slot.b
     if r0 == nil then r0, g0, b0 = fs:GetTextColor() end
@@ -736,7 +736,77 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
     BeginText(c, e, now, dur, countDur)
     Track(c)
     DrawText(c, now)
+    Motion.Wait(owner, fs, text)
 end
+
+---------------------------------------------------------------------------
+-- Waiting words (Holger, 13 Dec 2026, the waiting rule): a value on its way reads "Checking...", "Measuring..." or
+-- "Loading...", its three dots lighting up one after another while it shows. One timer for every window and hover
+-- (OnUpdate only while a waiting word shows and may move: motion on, its owner shown and not held; with motion off
+-- the word stands still). Every text that ends in "..." is a waiting word (no text is ever cut short, so "..." only
+-- ever means waiting): Motion.Text registers it, the hovers (Hover.lua) register their lines. The font string keeps
+-- the word; a step writes it with one dot lit, and the word as it is goes back when it stops.
+---------------------------------------------------------------------------
+Motion.WAIT_STEP = 0.35         -- seconds each dot stays lit
+local LIT, DIM = "|cffdcdcdc.|r", "."
+local dotted = {}
+local waits = setmetatable({}, { __mode = "k" })   -- [font string] = { owner, word, k }
+local waitFrame
+-- Whether a text is a waiting word
+function Motion.IsWaiting(text) return type(text) == "string" and text:sub(-3) == "..." and #text > 3 end
+-- The word with its k-th dot lit (k 0: the word as it is)
+function Motion.WaitText(word, k)
+    if k == 0 then return word end
+    local key = word .. k
+    local t = dotted[key]
+    if not t then
+        local base = word:sub(1, -4)
+        t = base .. (k == 1 and LIT or DIM) .. (k == 2 and LIT or DIM) .. (k == 3 and LIT or DIM)
+        dotted[key] = t
+    end
+    return t
+end
+local function Unlit(t) return type(t) == "string" and (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or t end
+local function StopWait(fs, w)
+    if fs.GetText and Unlit(fs:GetText()) == w.word and fs:GetText() ~= w.word then fs:SetText(w.word) end
+    waits[fs] = nil
+end
+local waitAcc = 0
+local function WaitTick(_, elapsed)
+    waitAcc = waitAcc + (elapsed or 0)
+    if waitAcc < 0.05 then return end
+    waitAcc = 0
+    local k = floor(Now() / Motion.WAIT_STEP) % 3 + 1
+    for fs, w in pairs(waits) do
+        -- the word went (a new text), or its owner may no longer move: the word as it is, and it stops
+        if not (fs.GetText and Unlit(fs:GetText()) == w.word) or not Motion.Moves(w.owner) then
+            StopWait(fs, w)
+        elseif w.k ~= k then
+            w.k = k
+            fs:SetText(Motion.WaitText(w.word, k))
+        end
+    end
+    if not next(waits) then waitFrame:SetScript("OnUpdate", nil) end
+end
+-- A font string of owner shows a waiting word: its dots light up while owner may move (again on every call: a window
+-- shown again calls it with the same text)
+function Motion.Wait(owner, fs, word)
+    if not (fs and Motion.IsWaiting(word) and Motion.Moves(owner)) then return end
+    local w = waits[fs]
+    if w and w.owner == owner and w.word == word then return end
+    waits[fs] = { owner = owner, word = word }
+    if not waitFrame then waitFrame = CreateFrame("Frame"); Motion.waitFrame = waitFrame end
+    waitFrame:SetScript("OnUpdate", WaitTick)
+end
+-- Every waiting word of owner stops now, each put back as it is (a hover cleared or hidden)
+function Motion.Unwait(owner)
+    for fs, w in pairs(waits) do
+        if w.owner == owner then StopWait(fs, w) end
+    end
+    if waitFrame and not next(waits) then waitFrame:SetScript("OnUpdate", nil) end
+end
+-- Whether the waiting dots' timer runs (the tests)
+function Motion.WaitRuns() return waitFrame ~= nil and waitFrame:GetScript("OnUpdate") ~= nil end
 
 -- The value a key shows at rest or is moving to (what tooltips and tests read: the target, never a value in between)
 function Motion.Target(owner, key, prop)

@@ -153,8 +153,8 @@ end
 
 -- Framerate and Network (Holger's pick A, 7 Dec 2026): the Avg of the last 15 minutes as text, "41 fps", "85 ms", in
 -- its grade's colour; the tooltip Min, Avg and Max (the 5th, 50th and 95th percentile, Performance.lua) under
--- "Framerate, last 15 min" (the minutes sampled, fewer right after a login). "Not measured yet" before the first
--- sample; the row's status, as every row, while there is no row. One table, PERF.Row and PERF.Tooltip in it: the file
+-- "Framerate, last 15 min" (the minutes sampled, fewer right after a login). "Measuring..." before the first
+-- sample (the waiting rule); the row's status, as every row, while there is no row. One table, PERF.Row and PERF.Tooltip in it: the file
 -- is at Lua's 200 locals.
 local PERF = {
     framerate = { key = "Framerate", unit = "%d fps", tip = { perf = "framerate", title = "Framerate" } },
@@ -166,7 +166,7 @@ function PERF.Row(rows, guid, name)
     local r = PR.Row(guid, name)
     if not r then Add(rows, p.key, Status(guid, name)); return end
     if not r.known then Add(rows, p.key, NOT_GIVEN); return end
-    if r.none then Add(rows, p.key, "Not measured yet"); return end
+    if r.none then Add(rows, p.key, PR.MEASURING); return end
     pool.KeyTip(Look(Add(rows, p.key, Text(name, p.unit, r.avg)), CheckText(guid, name)), p.tip)
 end
 local function SystemGroup(guid)
@@ -239,9 +239,10 @@ local BELOW_TALENTS = "None before level " .. PR.TALENT_LEVEL
 -- The party panel's short words (Holger's pick A, 9 Dec 2026): its System and Talents cells are 50 wide and its
 -- consumable and equipment bars 62, about ten letters, and the words above wrapped onto two or three lines there,
 -- pushing the row down for the whole party. There it shows these, in grey, and the cell's hover says the row's key and
--- the details panel's words, which stay as they are. "Not yet" as the Others row says it. No locals: the file is at
--- Lua's 200.
-PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", ["Not measured yet"] = "Not yet",
+-- the details panel's words, which stay as they are. "Not yet" as the Others row says it; Framerate and Network before
+-- their first sample "Soon...", a waiting word whose dots move (Holger, 13 Dec 2026: "Measuring..." is 60 of 50). No
+-- locals: the file is at Lua's 200.
+PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", [PR.MEASURING] = "Soon...",
                   [ROW_STATUS.older] = "Unknown", [ROW_STATUS.newer] = "Unknown", [NOT_GIVEN] = "Unknown" }
 -- The short words for text, nil for words that fit; "7, new spells" (an AllSet that doesn't send how many) is "7, new";
 -- "2 unspent" is "2" (Holger, 9 Dec 2026: "2 unspent" wrapped badly in the party panel); "12, 5 new" is "5 new", the
@@ -1018,7 +1019,7 @@ local function SpellsTooltip(d, guid, list)
         local name, rank = SpellName(s, names)
         local icon = SPELL_ICON:format(info and info.icon or s.icon or NO_ICON)
         if name then d:Row(icon .. name, PR.Money(s.cost or 0), nil, nil, { detail = rank })
-        else d:Row(icon .. "Loading...", PR.Money(s.cost or 0), nil, nil, { kc = MUTED }) end
+        else d:Row(icon .. PR.LOADING, PR.Money(s.cost or 0), nil, nil, { kc = MUTED }) end
         cost = cost + (s.cost or 0)
     end
     d:Gap()
@@ -1156,7 +1157,7 @@ local function QuestTooltip(d, guid, list)
         if #out == 0 then return end
         any = true
         d:Head(head)
-        for _, q in ipairs(out) do q.title = q.title or "Loading..." end
+        for _, q in ipairs(out) do q.title = q.title or PR.LOADING end
         if sorted then table.sort(out, QuestsByLevel) end
         for _, q in ipairs(out) do
             local c = QUEST_COLOR[PR.QuestDifficulty(q.level, level) or ""] or Hv.WHITE
@@ -1182,7 +1183,7 @@ function PR.OthersTooltip(guid, key, text, color, T)
     if spell then
         local names = PR.Get(guid, "game.spellNames")
         local info = names and names[spell]
-        d:Foot("Reagent for " .. (info and info.name or ("Spell " .. spell)))
+        if info and info.name then d:Foot("Reagent for " .. info.name) end     -- once the game names the spell
     end
     if text == NO_SPELL then d:Line(text, MUTED)
     elseif text and text ~= "" then d:Number(text, GRADE_OF[color]) end
@@ -1288,10 +1289,10 @@ function PR.DetailsTipKind(tip)
     if tip.item == "foodList" then return "counts" end
     if tip.slot and not tip.item then return "slot" end
 end
--- Which tooltip a hover goes on: the game's for an item's slot (the game's item lines are its header) and the header's
--- overlays (Header.lua, on the game's until step 2 of the one hover), AllSet's own (PR.HoverTip) for the rest
+-- Which tooltip a hover goes on: the game's for an item's slot (the game's item lines are its header), AllSet's own
+-- (PR.HoverTip) for the rest
 function PR.DetailsTipFrame(tip)
-    if type(tip) == "table" and (tip.head or (tip.slot and PR.GearLink(tip))) then return GameTooltip end
+    if type(tip) == "table" and tip.slot and PR.GearLink(tip) then return GameTooltip end
     return PR.HoverTip()
 end
 
@@ -1399,7 +1400,7 @@ end
 -- details panel when not given), for the click hints of the rows that open the bag and talent windows.
 function PR.DetailsTooltip(tip, guid, host)
     local T = PR.DetailsTipFrame(tip)
-    if type(tip) == "table" and tip.head then PR.HeaderTooltip(tip, guid); return end   -- header A's (Header.lua)
+    if type(tip) == "table" and tip.head then PR.HeaderTooltip(tip, guid, T); return end   -- header A's (Header.lua)
     if type(tip) == "table" and tip.slot and PR.GearLink(tip) then SlotTip(T, guid, tip); return end
     local d
     if tip == REQUIRED_TIP then d = AddOnsTooltip(guid)

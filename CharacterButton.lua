@@ -22,11 +22,13 @@ function PR.CharacterPanelAnchor()
     return tabs or window
 end
 
+-- Its hover (one hover, 13 Dec 2026): "AllSet", then the click as a content row, the key in the click blue
 local function Tooltip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("AllSet")
-    GameTooltip:AddLine("Click: your details panel", 1, 1, 1)
-    GameTooltip:Show()
+    local T = PR.HoverTip()
+    PR.HideTips()
+    T:SetOwner(self, "ANCHOR_RIGHT")
+    PR.Hover(T, PR.HoverNew("AllSet"):Row("Click", "Your details panel", nil, nil, { kc = PR.HOVER.CLICK }))
+    PR.HoverShow(T)
 end
 
 local function Make(parent)
@@ -72,7 +74,7 @@ local function Make(parent)
     -- Right of the window's side tabs, level with the first (Forever's column of them, CharacterFrame.ModeTabs, 64 px
     -- wide at the window's top right, 30 below its top; Forever's CharacterFrame.xml, read 4 Dec 2026)
     PR.Mouse(b, { click = function(self) PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end,
-                  enter = Tooltip, leave = function() GameTooltip:Hide() end, does = "opens",
+                  enter = Tooltip, leave = function() PR.HideTips() end, does = "opens",
                   name = function() return "AllSet's button on the character sheet" end })
     return b
 end

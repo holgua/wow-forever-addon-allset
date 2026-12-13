@@ -44,15 +44,21 @@ local function FollowCursor()
 end
 
 -- The one hover of the minimap button and AllSet's line in the game's add-on menu (Holger, 12 Dec 2026: "use the same
--- menu for the minimap"; Questie's hover, variant A): "AllSet" and the version in grey on the right, then the two
--- clicks, the key in light blue and what it does in white. Your readiness is the details panel's header and its hover.
+-- menu for the minimap"; Questie's hover, variant A; one hover, 13 Dec 2026): "AllSet" and the version in muted grey
+-- on the right, then the two clicks as content rows, the key in the click blue and what it does in white. Your
+-- readiness is the details panel's header and its hover.
+function PR.MinimapHover()
+    local H = PR.HOVER
+    return PR.HoverNew("AllSet"):Corner(PR.VERSION or "")
+        :Row("Left-click", "Your details", nil, nil, { kc = H.CLICK })
+        :Row("Right-click", "Party panel", nil, nil, { kc = H.CLICK })
+end
 function PR.ShowTooltip(owner, anchor)
-    GameTooltip:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
-    GameTooltip:AddDoubleLine("AllSet", PR.VERSION or "", 1, 1, 1, 0.5, 0.5, 0.5)
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Left-click", "Your details", 0.25, 0.75, 0.94, 1, 1, 1)
-    GameTooltip:AddDoubleLine("Right-click", "Party panel", 0.25, 0.75, 0.94, 1, 1, 1)
-    GameTooltip:Show()
+    local T = PR.HoverTip()
+    PR.HideTips()
+    T:SetOwner(owner or UIParent, anchor or "ANCHOR_LEFT")
+    PR.Hover(T, PR.MinimapHover())
+    PR.HoverShow(T)
 end
 
 -- A click on AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): left, your own details panel; right, the
@@ -101,9 +107,9 @@ local function Make()
                       if mouseButton == "RightButton" then PR.TogglePartyPanel(self) else PR.ShowOwnDetailsPanel(self, true) end
                   end,
                   enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT") end,
-                  leave = function() GameTooltip:Hide() end,
+                  leave = function() PR.HideTips() end,
                   dragStart = function(self)
-                      GameTooltip:Hide()
+                      PR.HideTips()
                       self:SetScript("OnUpdate", FollowCursor)
                   end,
                   dragStop = function(self) self:SetScript("OnUpdate", nil) end,

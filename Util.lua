@@ -31,6 +31,9 @@ end
 PR.ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                   none = "Unknown" }        -- none: no fingerprint heard (no AllSet, or no check yet)
 PR.NOT_GIVEN = "Unknown, the game didn't say"
+-- The waiting rule's other two words (Holger, 13 Dec 2026): Framerate and Network before their first sample, an item or
+-- spell the game hasn't named yet ("Checking..." is ROW_STATUS.pending); their dots light up (Motion.lua)
+PR.MEASURING, PR.LOADING = "Measuring...", "Loading..."
 function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end

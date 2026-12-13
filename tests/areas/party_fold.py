@@ -221,14 +221,20 @@ check(not any(qq.shown or qq.IsMouseEnabled(qq) for c_ in F.columns.values() for
       "fold: Quests folded, every quest line fades out and takes no mouse")
 check(not any(n.shown for n in col(D).nums.values()), "numbers: none for Dax (no AllSet)")
 t_ = hover(list(col(B).nums.values())[2])
-check(t_ and t_[0] == "Missing: 2" and t_[1].strip() == "" and t_[2].startswith("[17] ") and t_[3].strip() == "Cira"
-      and t_[4].strip() == "" and t_[5].startswith("[18] ") and t_[6].strip() == "Arin, Cira" and t_[7].strip() == "",
-      "quest number hover: the title, each quest by level, under it the players on it by first name: %r" % t_)
+t_ = t_ and [g.PR.PlainText(x) for x in t_]
+# the one hover (step 2): "Missing" with 2 on its badge; under each quest, small, the others in their class colours (the
+# hovered player, Borin, is the column and never named); no gaps between quests; the footer after one gap
+check(t_ and t_[0] == "Missing  2" and t_[1].strip() == "" and t_[2].startswith("[17] ") and t_[3].strip() == "Cira"
+      and t_[4].startswith("[18] ") and t_[5].strip() == "Arin, Cira" and t_[6].strip() == "",
+      "quest number hover: the title, each quest by level, under it the others on it by first name: %r" % t_)
+tq = g.AllSetTooltip
+check(tq.lines[1] == "Missing  2" and "|c" in tq.lines[6] and "Borin" not in "".join(t_[2:6]),
+      "quest number hover: on AllSet's own tooltip, the names in their class colours, the hovered player not named")
 check(t_ and "doesn't have and hasn't turned in" in t_[-1] and "Colours for Borin's level 20." in t_[-1]
       and "Not counted: Dax (no AllSet), Eli (offline" in t_[-1],
       "quest number hover: in grey what it counts, whose colours, who isn't counted: %r" % (t_ and t_[-1]))
 t0 = hover(list(col(A).nums.values())[1])
-check(t0 and t0[0] == "Only theirs: 0" and t0[2] == "None", "quest number hover: at 0 it says None: %r" % t0)
+check(t0 and t0[0] == "Only theirs  0" and t0[2] == "None", "quest number hover: at 0 it says None under the 0: %r" % t0)
 
 # Opening again: everything back, the lamps fade out and take no mouse
 for i in ("basics", "consumables", "quests", "equipment"):

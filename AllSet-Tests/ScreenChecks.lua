@@ -36,10 +36,10 @@ function Tests.TextFault(t, names)
         return "a Lua value"
     end
     if t:find("%%[-+#0-9.]*[dsfgiqx]") then return "a format code" end
-    -- the waiting words (Hover.lua: Checking..., Measuring..., Loading...), also where a text names one (the
+    -- the waiting words (Motion.lua: Checking..., Measuring..., Loading..., Soon... in a narrow cell), also where a text names one (the
     -- changelog); a hover's leader dots, a text of dots only, are no ellipsis either
     if t:find("^%.+$") then return nil end
-    local u = t:gsub("Checking%.%.%.", ""):gsub("Measuring%.%.%.", ""):gsub("Loading%.%.%.", "")
+    local u = t:gsub("Checking%.%.%.", ""):gsub("Measuring%.%.%.", ""):gsub("Loading%.%.%.", ""):gsub("Soon%.%.%.", "")
     if names then
         for name in pairs(names) do
             if name:find("%.%.%.") or name:find("\226\128\166") then

@@ -182,6 +182,25 @@ lua.execute(HIDE)
 check_eq(g.AllSetTooltip.minWidth, 0, "hover: hidden, the minimum width goes")
 
 
+# At most 250 wide (step 2): a key and its value never wrap in a tooltip, so a value too long for the room right of its
+# key goes on over the next lines, broken after a comma where it can, else between words; one that fits stays as given
+lua.execute(HIDE)
+ls = draw('d:Row("Equipment Fit", "Fill Finger 1, Finger 2, Back, Off Hand, Ranged, Trinket 1")')
+vals = [ln.get("right") or "" for ln in ls if ln.get("right")]
+keys = [ln.get("text") for ln in ls if ln.get("right")]
+inner = H.MAX_W - 2 * H.PAD
+width = lua.eval("function(k, v) return (#k + #v) * 5.5 end")
+check(len(vals) >= 2 and keys[0] == "Equipment Fit" and all(k.strip() == "" for k in keys[1:])
+      and all(v.endswith(",") for v in vals[:-1]) and " ".join(vals) == "Fill Finger 1, Finger 2, Back, Off Hand, Ranged, Trinket 1"
+      and all(width("Equipment Fit", v) + 14 <= inner for v in vals),
+      "hover: a long value goes on over the next lines, broken after commas, each within 250 %r" % vals)
+ls = draw('d:Row("Pawn", "Installed")')
+check([ln.get("right") for ln in ls if ln.get("right")] == ["Installed"], "hover: a value that fits stays on its line")
+ls = draw('d:Row("Zone", "Thisisonewordthatneverbreaks")')
+check([ln.get("right") for ln in ls if ln.get("right")] == ["Thisisonewordthatneverbreaks"],
+      "hover: one long word stays whole (no text is ever cut)")
+lua.execute(HIDE)
+
 # The self test's shape check (AllSet-Tests/TooltipChecks.lua, Tests.HoverShapeFaults): a hover drawn by PR.Hover passes;
 # lines written around it the old way are faults (no gap after the header, a heading with nothing under it, something
 # after the scale, a footer that isn't last)

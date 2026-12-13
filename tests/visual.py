@@ -1686,10 +1686,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
             count_ok = AGREE({ kind = "questcount", label = "Missing", count = 2, lines = {
-                L("Missing: 2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira"), L(" "),
+                L("Missing", "2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira"),
                 L("[18] Red Leather Bandanas"), L("    Arin, Cira"), L(" "), L("Quests someone else ...") } }),
             count_bad = AGREE({ kind = "questcount", label = "Missing", count = 3, lines = {
-                L("Missing: 2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira") } }),
+                L("Missing", "2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira") } }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
@@ -1748,7 +1748,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
     ok(A["count_ok"] == [], "tooltips agree: a folded quest number, its title the number drawn, that many quests %r"
        % A["count_ok"])
-    ok(A["count_bad"] == ['Built tooltip: the title is "Missing: 2", the cell says 3', 'Built tooltip: lists 1 quests for 3'],
+    ok(A["count_bad"] == ['Built tooltip: the title is "Missing  2", the cell says Missing 3', 'Built tooltip: lists 1 quests for 3'],
        "tooltips agree: a quest number whose title or list doesn't match the number drawn is a fault %r" % A["count_bad"])
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model

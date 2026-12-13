@@ -120,7 +120,7 @@ local function Rewards(out, list, names)
         local e = Pool(out, n)
         local item = names and names[it.id]
         e.id, e.count = it.id, it.count
-        e.name = item and item.name or ("Item " .. it.id)
+        e.name = item and item.name or PR.LOADING          -- the waiting rule, until the game names it
         e.icon = item and item.icon or UNKNOWN_ICON
         e.quality = item and item.quality or 1
     end
