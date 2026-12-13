@@ -87,12 +87,7 @@ PR.Stacked(f, function(w) return w.host or PR.detailsPanel end)   -- with the wi
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
-if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.07, 0.05, 0.03, 0.97)
-    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
-end
+PR.WindowBackdrop(f, 0.07, 0.05, 0.03, 0.97)
 tinsert(UISpecialFrames, "AllSetBagWindow")     -- Esc closes it
 f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -9)

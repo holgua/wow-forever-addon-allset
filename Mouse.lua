@@ -2,7 +2,8 @@
 -- Everything of AllSet's that takes the mouse, on one list (Holger, 6 Dec 2026: hovers and clicks kept breaking and he
 -- checked them by hand after every release). Every hover, click and drag handler is set through PR.Mouse, which keeps
 -- what it should do (the list, PR.mouseListed); the interface offers the list, so a sweep can check each window against
--- it. PR.ScreenRect: where a frame sits on screen.
+-- it. PR.ScreenRect: where a frame sits on screen. A window's dark frame (PR.WindowBackdrop) and its drag that saves
+-- where it was left (PR.MouseDragSaved).
 local _, ns = ...
 local PR = ns.PR
 
@@ -76,6 +77,31 @@ function PR.ScreenRect(o)
     if not (l and b and w and h) or PR.Secret(l) then return nil end
     local s = o.GetEffectiveScale and o:GetEffectiveScale() or 1
     return { l * s, b * s, (l + w) * s, (b + h) * s }
+end
+
+-- A window's own dark frame: the game's tooltip border in gold around a plain colour (r, g, b, a)
+function PR.WindowBackdrop(f, r, g, b, a)
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(r, g, b, a)
+    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
+end
+
+-- A window dragged by its title or background; where it was left is saved under posKey (its top left corner) and it opens
+-- there from then on
+function PR.MouseDragSaved(f, posKey)
+    f:SetMovable(true)
+    f:RegisterForDrag("LeftButton")
+    PR.Mouse(f, { dragStart = function(self) self:StartMoving() end, dragStop = function(self)
+        self:StopMovingOrSizing()
+        local left, top = self:GetLeft(), self:GetTop()
+        if not (left and top) then return end
+        local x, y = math.floor(left + 0.5), math.floor(top + 0.5)
+        PR.SetSetting(posKey, { x = x, y = y })
+        self:ClearAllPoints()
+        self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+    end, does = "drag", name = function() return "the window" end })
 end
 
 -- Windows that overlap (Holger, 9 Dec 2026: the details panel and the party panel open over each other, "the z-axis is

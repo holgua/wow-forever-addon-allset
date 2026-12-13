@@ -260,14 +260,7 @@ local SIZES = {
               top = 0, lineGap = 1, bar = 6, hover = 14, barGap = 5 },
 }
 
-local function Text(parent, font, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", font)
-    fs:SetJustifyH(justify or "LEFT")
-    fs:SetJustifyV("TOP")
-    fs:SetWordWrap(true)
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
-    return fs
-end
+local Text = PR.WrapText
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
 local function W(fs) return math.ceil(fs:GetStringWidth() or 0) end
 

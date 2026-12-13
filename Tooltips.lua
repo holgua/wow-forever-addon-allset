@@ -1,7 +1,8 @@
 -- Layer: presentation
 -- The game's tooltip as AllSet's windows use it: its lines as drawn (PR.TooltipLines), the colour of a text
--- (PR.TextColor), where a line's text is drawn (PR.TooltipTextRect), and PR.FitTooltip, which makes the tooltip as wide as
--- its text. Moved here from TooltipChecks.lua (8 Dec 2026): the windows use these while a player plays.
+-- (PR.TextColor), a font string that wraps (PR.WrapText), where a line's text is drawn (PR.TooltipTextRect), and
+-- PR.FitTooltip, which makes the tooltip as wide as its text. Moved here from TooltipChecks.lua (8 Dec 2026): the
+-- windows use these while a player plays.
 local _, ns = ...
 local PR = ns.PR
 
@@ -16,6 +17,17 @@ function PR.TextColor(text, r, g, b)
     end
     if r == nil or PR.Secret(r) then return nil end
     return { r, g, b }
+end
+
+-- A font string whose text wraps, top-aligned: as wide as width (nil leaves it to its anchors), justify LEFT unless given
+function PR.WrapText(parent, font, width, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY", font)
+    if width then fs:SetWidth(width) end
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetJustifyV("TOP")
+    fs:SetWordWrap(true)
+    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
+    return fs
 end
 
 -- The tooltip's lines as drawn: { left, right (nil on a single line), lc, rc (colours), lfs, rfs (the font strings) }

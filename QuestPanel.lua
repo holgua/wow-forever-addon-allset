@@ -212,12 +212,7 @@ PR.Stacked(f, function() return PR.partyPanel end)     -- with the party panel (
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
-if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.07, 0.05, 0.03, 0.97)
-    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
-end
+PR.WindowBackdrop(f, 0.07, 0.05, 0.03, 0.97)
 tinsert(UISpecialFrames, "AllSetQuestPanel")       -- Esc closes it
 f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 f.close:SetPoint("TOPRIGHT", 2, 2)
@@ -257,15 +252,7 @@ f.plate.head:SetPoint("TOP", f.plate, "TOP", 0, -6)
 f.plate.head:SetTextColor(0.94, 0.89, 0.77)
 f.plate.head:SetText(WORDS.rewards)
 
-local function Text(parent, font, width, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", font)
-    if width then fs:SetWidth(width) end
-    fs:SetJustifyH(justify or "LEFT")
-    fs:SetJustifyV("TOP")
-    fs:SetWordWrap(true)
-    if fs.SetNonSpaceWrap then fs:SetNonSpaceWrap(false) end   -- wrap between words only, never inside one
-    return fs
-end
+local Text = PR.WrapText
 -- A text's height as it will be drawn, measured on a hidden font string of its own: the line's own may still show the
 -- text before while it flips
 local measure = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

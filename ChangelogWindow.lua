@@ -100,25 +100,9 @@ f:SetFrameStrata("DIALOG")
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
-if f.SetBackdrop then
-    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                    edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-    f:SetBackdropBorderColor(0.62, 0.52, 0.30)
-end
+PR.WindowBackdrop(f, 0.05, 0.05, 0.07, 0.96)
 tinsert(UISpecialFrames, "AllSetChangelog")     -- Esc closes it
--- Dragged by its title or background; where it was left is saved (its top left corner) and it opens there from then on
-f:SetMovable(true)
-f:RegisterForDrag("LeftButton")
-PR.Mouse(f, { dragStart = function(self) self:StartMoving() end, dragStop = function(self)
-    self:StopMovingOrSizing()
-    local left, top = self:GetLeft(), self:GetTop()
-    if not (left and top) then return end
-    local x, y = math.floor(left + 0.5), math.floor(top + 0.5)
-    PR.SetSetting("changelogPos", { x = x, y = y })
-    self:ClearAllPoints()
-    self:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
-end, does = "drag", name = function() return "the window" end })
+PR.MouseDragSaved(f, "changelogPos")
 f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 f.title:SetPoint("TOPLEFT", PAD, -PAD - 4)
 f.title:SetText("AllSet Changelog")
@@ -162,6 +146,11 @@ local function OwnIcon(b)
         b.StateIcon:SetSize(16, 16)
     end
 end
+-- Opens or closes the line's stage or change list
+local function Toggle(self)
+    self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse, TreeDataProviderConstants.DoInvalidation)
+    OwnIcon(self)
+end
 local function OwnHeader(b)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
@@ -175,11 +164,7 @@ local function OwnHeader(b)
         self.Name:SetText(node:GetData().name)
         OwnIcon(self)
     end
-    b:SetScript("OnClick", function(self)
-        self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse,
-                                      TreeDataProviderConstants.DoInvalidation)
-        OwnIcon(self)
-    end)
+    b:SetScript("OnClick", Toggle)
 end
 -- The sweep leaves its click alone: opening or closing a stage lays the list out again, and the game may hand this
 -- button to another stage on the way; tests/areas/changelog.py clicks them
@@ -220,11 +205,7 @@ local function InitEvery(b, node)
         b.allsetEveryCount = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         b.allsetEveryCount:SetPoint("RIGHT", b.StateIcon, "LEFT", -8, 0)
         b.allsetEveryCount:SetTextColor(GREY[1], GREY[2], GREY[3])
-        b:SetScript("OnClick", function(self)
-            self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse,
-                                          TreeDataProviderConstants.DoInvalidation)
-            OwnIcon(self)
-        end)
+        b:SetScript("OnClick", Toggle)
         PR.MouseListed(b, EVERY_SPEC)
     end
     b.treeNode, b.allsetNode = node, node

@@ -28,7 +28,7 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # function inside a factory (FACTORIES: the window's own maker, which makes the window and holds the window's functions)
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
-    "builders": {"Text", "Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell",
+    "builders": {"Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell",
                  "QuestLine", "Funnel", "MenuItem", "MenuLine", "do"},
     "exempt": {
         "TipEnter": "the game's tooltip, placed beside what it describes",
@@ -62,12 +62,12 @@ DETAILS = {
     "factories": set(),
 }
 HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
-    "builders": {"PR.NewHeader", "Text"},
+    "builders": {"PR.NewHeader"},
     "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
     "factories": set(),
 }
 QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel
-    "builders": {"Text", "SheetLine", "PlateBox", "Button"},
+    "builders": {"SheetLine", "PlateBox", "Button"},
     "exempt": {"Place": "where the window sits: beside the party panel, anchored to it",
                "H": "measures a text's height on a hidden font string of its own; draws nothing"},
     "factories": set(),
