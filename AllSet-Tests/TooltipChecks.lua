@@ -361,10 +361,21 @@ function agree.durability(ctx, Fault)
     for i = 2, #ctx.lines do
         local ln = ctx.lines[i]
         local pct = ln.right and DurPct(ln.right)
-        if not pct then break end
-        if last and pct < last then Fault(("%s %s after a higher one: not lowest first"):format(ln.left, ln.right)) end
-        last = last and math.max(last, pct) or pct
-        first = first or ln
+        if pct then
+            if last and pct < last then Fault(("%s %s after a higher one: not lowest first"):format(ln.left, ln.right)) end
+            last = last and math.max(last, pct) or pct
+            first = first or ln
+        elseif first or ln.right then
+            break                    -- the list ended (before it: the gap under the title line)
+        end
+    end
+    -- the title line's value is the row's, in the same colour (Holger, 13 Dec 2026)
+    local _, title = Find(ctx.lines, "Durability")
+    if title and ctx.row then
+        if title.right ~= ctx.row.text then Fault(("says Durability %s, the row %s"):format(tostring(title.right), ctx.row.text)) end
+        if GradeOf(title.rc) ~= GradeOf(ctx.row.color) then
+            Fault(("Durability is %s in it, the row %s"):format(Word(GradeOf(title.rc)), Word(GradeOf(ctx.row.color))))
+        end
     end
     if not (first and ctx.row) then return end
     local row = DurPct(ctx.row.text)

@@ -1632,14 +1632,19 @@ function PR.TooltipOverlay(w)
         for i = 1, rused do rects[i]:Hide() end
         tused, rused = 0, 0
     end
-    function f.Place(height, n)
+    -- inline: the picture sits where its empty lines are, with more tooltip text below it (Holger, 13 Dec 2026: the
+    -- Durability and Fit hovers' strip between the list and the explanation), not at the tooltip's bottom
+    function f.Place(height, n, inline)
         f:SetSize(w, height)
+        local first = GameTooltip:NumLines() + 1
         for _ = 1, n or math.ceil(height / 12) do GameTooltip:AddLine(" ") end
         if GameTooltip.SetMinimumWidth then GameTooltip:SetMinimumWidth(w) end
         f.widened = true
         f:SetParent(GameTooltip)
         f:ClearAllPoints()
-        f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8)
+        local line = inline and _G["GameTooltipTextLeft" .. first]
+        if line then f:SetPoint("TOPLEFT", line, "TOPLEFT", 0, 2)
+        else f:SetPoint("BOTTOMLEFT", GameTooltip, "BOTTOMLEFT", 10, 8) end
         f:Show()
     end
     local function Off()

@@ -567,7 +567,7 @@ local function SX(left) return STRIP_X + math.max(0, math.min(100, left)) * STRI
 local MARK = { 1, 1, 1 }
 local SCALE_W, SCALE_TOP = STRIP_W, -20
 -- f: the overlay; which: STRIP's; value: what is left, in percent, or nil for no mark
-local function PercentStrip(f, which, value)
+local function PercentStrip(f, which, value, inline)
     local st = STRIP[which]
     local sc = Scale(st.kind)
     local at = sc and sc.at or (which == "fit" and { 0, PR.WEAR_WARN, PR.WEAR_RED, 100 } or { 0, 30, 50, 100 })
@@ -582,13 +582,13 @@ local function PercentStrip(f, which, value)
                g and TEXT_COLOR[g] or nil)
     end
     f.mark = value and f.Rect(SX(value) - 1, SCALE_TOP + 2, 2, STRIP_H + 4, MARK, "OVERLAY") or nil
-    f.Place(28, 2)
+    f.Place(28, 2, inline)
 end
 local scale
-local function ShowScale(which, value)
+local function ShowScale(which, value, inline)
     if not scale then scale = PR.TooltipOverlay(SCALE_W); PR.wearScale = scale end
     scale.Reset()
-    PercentStrip(scale, which, value)
+    PercentStrip(scale, which, value, inline)
 end
 local CHILD = "    "                   -- the indent of a row that is part of the one above it
 local EXPLAIN = { 0.66, 0.66, 0.66 }   -- an explanation: grey, it matters less than the values (Holger, 4 Dec 2026)
@@ -863,17 +863,24 @@ function EQUIP_TIP.Hammer(dur)
     local g = Grade("durability", dur, 100)
     return (g == "bad" or g == "warn") and g or nil
 end
--- The Durability row's tooltip (Holger, 9 Dec 2026): "Durability" in grey; every item with durability, lowest first,
--- "Feet  about 10%" in its grade's colour; what Durability is in grey; the scale, Repair, Worn, Fine, marked at the
--- value. The Fit row's: "Fit  27%" as the title line; Fill, Replace, Equip each with its slots (three a line) or "All
--- good" in green; what Fit is in grey.
+-- The Durability and Fit rows' tooltips, one structure (Holger, 13 Dec 2026): the key in white and its value in its
+-- grade's colour ("Durability  18%", "Fit  27%"); a gap; the list (Durability: every item with durability, lowest first,
+-- "Feet  about 10%" in its grade's colour; Fit: Fill, Replace, Equip each with its slots, three a line, or "All good"
+-- in green); a gap; the strip (Repair, Worn, Fine; Old, Worn, New) marked at the value; a gap; what it is in grey.
 local durList = {}
 function EQUIP_TIP.Show(which, guid)
     local T = GameTooltip
     local t, gear, sw = PR.WearTotals(guid), PR.Gear(guid), PR.SlotWear(guid)
     if not (t and gear and gear.known and sw) then return end
     if which == "durability" then
-        T:SetText("Durability", 0.6, 0.6, 0.6)
+        if t.lowDur then
+            local c = CheckText(guid, "durability") or WHITE_TEXT
+            local d = t.lowDurSlot and gear.slots[t.lowDurSlot] and gear.slots[t.lowDurSlot].durability
+            T:AddDoubleLine("Durability", PR.DurabilityText(t, d), 1, 1, 1, c[1], c[2], c[3])
+        else
+            T:AddDoubleLine("Durability", t.durNone and "None" or "Unknown", 1, 1, 1, 0.6, 0.6, 0.6)
+        end
+        T:AddLine(" ")
         for k = #durList, 1, -1 do durList[k] = nil end
         for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
             if sw.slots[slot].dur then durList[#durList + 1] = slot end
@@ -888,15 +895,18 @@ function EQUIP_TIP.Show(which, guid)
             local c = TextColor("durability", d[1], d[2]) or WHITE_TEXT
             T:AddDoubleLine(PR.SlotName(slot), PR.DurabilityWords(d), 1, 1, 1, c[1], c[2], c[3])
         end
-        if not durList[1] then T:AddLine(t.durNone and "None" or "Unknown", 0.6, 0.6, 0.6) end
+        if t.lowDur then
+            T:AddLine(" ")
+            ShowScale("durability", t.lowDur, true)
+        end
         T:AddLine(" ")
         T:AddLine(PR.DURABILITY_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
-        if t.lowDur then ShowScale("durability", t.lowDur) end
         return
     end
     if not t.wear then return end
     local c = CheckText(guid, "fit") or WHITE_TEXT
-    T:AddDoubleLine("Fit", select(2, Left(t.wear)), 1, 1, 1, c[1], c[2], c[3])
+    local left, wearText = Left(t.wear)
+    T:AddDoubleLine("Fit", wearText, 1, 1, 1, c[1], c[2], c[3])
     T:AddLine(" ")
     local by, worst = PR.FitSlots(guid, "warn")
     local itemsRed = PR.CheckGrade and PR.CheckGrade(guid, "items") == "bad"
@@ -913,6 +923,8 @@ function EQUIP_TIP.Show(which, guid)
             T:AddDoubleLine(verb, "All good", 1, 1, 1, GREEN_TEXT[1], GREEN_TEXT[2], GREEN_TEXT[3])
         end
     end
+    T:AddLine(" ")
+    ShowScale("fit", left, true)
     T:AddLine(" ")
     T:AddLine(PR.FIT_TEXT, EXPLAIN[1], EXPLAIN[2], EXPLAIN[3], true)
 end

@@ -454,8 +454,11 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
 tip = w47.hover(LEAD, "Equipment/Durability", 0)
 DUR_TEXT = ("Durability is durability left: the most worn item's. Repair All Items at any repair vendor restores every "
             "item at once.")
-check(tip[0][:5] == ["Durability", "Chest  20%", "Shoulder  100%", " ", DUR_TEXT] and all(l == " " for l in tip[0][5:])
-      and tip[1][:3] == [GREY, RED_TEXT, GREEN_TEXT] and g47.PR.DURABILITY_TEXT == DUR_TEXT,
+# One structure with Fit's (Holger, 13 Dec 2026): "Durability  20%" in its grade's colour, a gap, the items, a gap, the
+# strip's two empty lines, a gap, what it is
+check(tip[0][:4] == ["Durability  20%", " ", "Chest  20%", "Shoulder  100%"] and tip[0][4:8] == [" "] * 4
+      and tip[0][8:] == [DUR_TEXT] and tip[1][0] == RED_TEXT and tip[1][2:4] == [RED_TEXT, GREEN_TEXT]
+      and g47.PR.DURABILITY_TEXT == DUR_TEXT,
       "details: Durability's tooltip: the items lowest first in their colours, what it is: %r" % (tip,))
 stex, stext = overlay(g47.PR.wearScale)
 check([t_ for t_, *_ in stext] == ["Repair", "Worn", "Fine"]
@@ -469,11 +472,16 @@ tip = w47.hover(LEAD, "Equipment/Fit", 0)
 FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
             "a Pawn upgrade in the bags is, and empty slots at 0%.")
 SUMMARY = ["Fit  12%", " ", "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
-           "Replace  Chest, Finger 1", "Equip  All good", " ", FIT_TEXT]
+           "Replace  Chest, Finger 1", "Equip  All good", " ", " ", " ", " ", FIT_TEXT]
 check(tip[0] == SUMMARY
       and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREEN_TEXT] and g47.PR.FIT_TEXT == FIT_TEXT
       and tip[0][-1] == FIT_TEXT,
       "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip All good, what it is, no Shift line: %r" % (tip,))
+# Fit's strip (Holger, 13 Dec 2026: both hovers have one): Old, Worn, New, marked at what is left, 12%
+stex, stext = overlay(g47.PR.wearScale)
+check([t_ for t_, *_ in stext] == ["Old", "Worn", "New"]
+      and sorted((round(k.x + 1, 2), k.y) for k in stex if k.layer == "OVERLAY") == [(round(x(12), 2), -18)],
+      "details: Fit's strip: Old, Worn, New, marked at 12%%: %r" % (stext,))
 # PR.TooltipOverlay (review PR 4): one helper for every picture laid over a tooltip's empty lines. It makes the tooltip
 # at least as wide as the picture, and gives that back when the tooltip hides or is cleared, so the next tooltip isn't
 # kept that wide; a hidden overlay gives back nothing
