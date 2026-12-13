@@ -2226,7 +2226,8 @@ function f.PaintView()
     local w = 4 + BOX + BOX_GAP + (m.dim.label:GetStringWidth() or 0) + 4
     for _, b in ipairs({ m.expand, m.collapse }) do
         local live = b.Live()
-        b.label:SetTextColor(live and 1 or MENU_GREY[1], live and 1 or MENU_GREY[2], live and 1 or MENU_GREY[3])  -- snap: a menu's line, drawn at once as the game's
+        local c = live and WHITE or MENU_GREY
+        b.label:SetTextColor(c[1], c[2], c[3])      -- snap: a menu's line, drawn at once as the game's
         b.light:SetShown(live)
         w = math.max(w, 4 + BOX + BOX_GAP + (b.label:GetStringWidth() or 0) + 4)
     end
