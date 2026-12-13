@@ -197,8 +197,6 @@ end
 ---------------------------------------------------------------------------
 -- The tooltip: AllSet's lines under the game's own unit tooltip, while the pointer is on a badge
 ---------------------------------------------------------------------------
-local GREEN, RED, BLUE, GREY = { 0.25, 1, 0.25 }, { 1, 0.25, 0.25 }, { 0.4, 0.7, 1 }, { 0.6, 0.6, 0.6 }
-
 -- The colours a grade's text takes, the details panel's too (green, orange, red: Grades.lua's good, warn, bad)
 PR.GRADE_TEXT = { good = { 0.25, 0.9, 0.25 }, warn = { 1, 0.6, 0.2 }, bad = { 1, 0.3, 0.3 } }
 -- text in a { r, g, b } colour, for a line that mixes colours
@@ -210,16 +208,27 @@ end
 -- The line for one player (Holger, 6 Dec 2026): { { text, colour } }, one line, no name (the game's lines above have
 -- it). With AllSet: the readiness phrase in its score's colour (Readiness.lua), "As ready as it gets"; why a player is
 -- not ready is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
--- this client saw them go offline; offline since before that, how long is unknown: "Offline").
+-- this client saw them go offline; offline since before that, how long is unknown: "Offline"), muted grey (the one
+-- hover's palette, Hover.lua: nothing there, unknown, waiting); "Has AllSet" (without rules) in the grade green.
 function PR.BadgeTooltipLines(guid)
     local state = PR.Look(guid)
     local p = PR.ReadinessPhrase and PR.ReadinessPhrase(guid)
+    local MUTED = PR.HOVER.MUTED
     if p then return { { p.text, PR.GRADE_TEXT[p.grade] } } end
-    if state == "installed" then return { { "Has AllSet", GREEN } } end         -- without rules
-    if state == "notready" then return { { "Not ready", RED } } end
-    if state == "missing" then return { { "No AllSet", GREY } } end      -- grey like its badge (8 Dec 2026)
-    if state == "checking" then return { { "Checking...", BLUE } } end
-    return { { PR.OfflineText(guid) or "Offline", GREY } }          -- "Offline for 28 min" (Core.lua)
+    if state == "installed" then return { { "Has AllSet", PR.GRADE_TEXT.good } } end         -- without rules
+    if state == "notready" then return { { "Not ready", PR.GRADE_TEXT.bad } } end
+    if state == "missing" then return { { "No AllSet", MUTED } } end      -- grey like its badge (8 Dec 2026)
+    if state == "checking" then return { { "Checking...", MUTED } } end
+    return { { PR.OfflineText(guid) or "Offline", MUTED } }          -- "Offline for 28 min" (Core.lua)
+end
+-- The badge's hover: its line appended to the game's unit hover, after one gap (PR.Hover's append mode)
+function PR.BadgeHover(guid)
+    local d = PR.HoverNew()
+    d.append = true
+    for _, l in ipairs(PR.BadgeTooltipLines(guid)) do
+        if PR.Motion.IsWaiting(l[1]) then d:Waiting(l[1]) else d:Line(l[1], l[2]) end
+    end
+    return d
 end
 
 -- The badge under the pointer on this group frame, or nil
@@ -231,8 +240,9 @@ end
 local function AddLines(tooltip)
     local b = BadgeUnderPointer(tooltip:GetOwner())
     if not b then return end
-    for _, l in ipairs(PR.BadgeTooltipLines(b.guid)) do tooltip:AddLine(l[1], l[2][1], l[2][2], l[2][3], true) end
+    PR.Hover(tooltip, PR.BadgeHover(b.guid))
     tooltip:Show()
+    PR.HoverLayout(tooltip)
 end
 
 -- The pointer moves onto or off a badge inside the same group frame without a new tooltip: while the game's tooltip

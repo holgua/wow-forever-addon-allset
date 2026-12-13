@@ -295,7 +295,7 @@ local function Obj(kind, parent)
         end
         local t = rawget(self, "text") or ""
         if type(t) == "string" and not t:find("|", 1, true) then return 5.5 * #t end      -- no garbage, as the game's
-        t = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        t = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")     -- an icon: about two letters
         return 5.5 * #t
     end
     function o:SetPoint(point, rel, relPoint, x, y)

@@ -118,13 +118,18 @@ local rankText = {}
 local TIP_MARGIN = 16             -- screen room kept beside the tooltip
 local function FillTalentTip(self, anchor)
     GameTooltip:SetOwner(self, anchor)
-    if self.spellID then GameTooltip:SetSpellByID(self.spellID)
-    else GameTooltip:SetText("Unknown talent", 1, 1, 1) end
     local key = self.ranks * 100 + self.maxRanks
     rankText[key] = rankText[key] or ("Rank %d/%d"):format(self.ranks, self.maxRanks)
-    GameTooltip:AddLine(rankText[key], 1, 1, 1)
-    GameTooltip:Show()
-    PR.FitTooltip()
+    local d
+    if self.spellID then
+        GameTooltip:SetSpellByID(self.spellID)     -- the game's spell hover is the header; the rank after one gap
+        d = PR.HoverNew()
+        d.append = true
+    else
+        d = PR.HoverNew("Unknown talent")
+    end
+    PR.Hover(GameTooltip, d:Line(rankText[key]))
+    PR.HoverShow(GameTooltip)
 end
 local function PlaceTalentTip(self)
     FillTalentTip(self, "ANCHOR_RIGHT")

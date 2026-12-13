@@ -509,21 +509,22 @@ end
 function agree.mail(ctx, Fault)
     local h = ctx.head
     if not (h and h.mail) then Fault("the overlay shows with no envelope drawn"); return end
-    local unread = Find(ctx.lines, "Unread mail") ~= nil
-    local full = false
-    for _, ln in ipairs(ctx.lines) do if ln.left:find("^Inbox full") then full = true end end
+    local _, u = Find(ctx.lines, "Unread mail")
+    local unread = u ~= nil and u.right == "Yes"
+    local full = Find(ctx.lines, "Waiting") ~= nil
     if not (unread or full) then Fault("an envelope, the overlay says neither unread mail nor a full inbox") end
     local _, at = Find(ctx.lines, "At the last mailbox visit")
     if not at then Fault("no line for the last mailbox visit") end
     if at and full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
--- A party column's header, its one overlay (Holger's pick C, 11 Dec 2026) against the header as drawn: its title the
--- name the header draws; without AllSet, offline or not known yet only the state the header says under it. Else the
--- Score and its reasons as the readiness hover (agree.readiness, the phrase the header draws), the Hearthstone with its
--- Cooldown (orange while it isn't ready), "Experience  Maximum level" exactly when the bar is full and golden, else To
--- level N one more than the header's level and Rested "None" exactly when the bar draws no rested stretch; Unread mail
--- and the last mailbox visit always listed, the envelope drawn exactly when there is unread mail or a full inbox
+-- A party column's header, its one overlay (Holger's pick C, 11 Dec 2026; in sections, 13 Dec 2026) against the header
+-- as drawn: its title the name the header draws; without AllSet, offline or not known yet only the state the header
+-- says under it. Else the score on the title's badge and its reasons as the readiness hover (agree.readiness, the
+-- phrase the header draws), the Hearthstone's Set to and Cooldown (orange while it isn't ready), "Level  Maximum
+-- level" exactly when the bar is full and golden, else To level N one more than the header's level and Rested "None"
+-- exactly when the bar draws no rested stretch; Unread mail and the last mailbox visit always listed, the envelope
+-- drawn exactly when there is unread mail or a full inbox (Waiting)
 local function Squash(s) return ((s or ""):gsub("%s", "")) end
 function agree.header(ctx, Fault)
     local h, lines = ctx.head, ctx.lines
@@ -532,26 +533,28 @@ function agree.header(ctx, Fault)
         Fault(("its title is \"%s\", the header's name \"%s\""):format(lines[1] and lines[1].left or "", h.name or ""))
     end
     if h.state then
-        if #lines ~= 2 or lines[2].left ~= h.state then
+        local said = {}
+        for i = 2, #lines do if lines[i].left:find("%S") then said[#said + 1] = Plain0(lines[i].left) end end
+        if #said ~= 1 or said[1] ~= h.state then
             Fault(("the header says \"%s\", the overlay should say only that under the name"):format(h.state))
         end
         return
     end
-    for _, gone in ipairs({ "Zone", "Location", "Readiness", "Mail", h.phrase or "" }) do
+    for _, gone in ipairs({ "Zone", "Location", "Readiness", h.phrase or "" }) do
         if gone ~= "" and Find(lines, gone) then Fault(("says \"%s\", which the header shows or leaves out"):format(gone)) end
     end
-    if Find(lines, "Score") then agree.readiness(ctx, Fault)
-    elseif h.phrase then Fault("the header draws a readiness phrase, no Score") end
-    local _, hs = Find(lines, "Hearthstone")
+    if lines[1] and lines[1].right and Num(lines[1].right) then agree.readiness(ctx, Fault)
+    elseif h.phrase then Fault("the header draws a readiness phrase, no score on the badge") end
+    local _, hs = Find(lines, "Set to")
     local _, cd = Find(lines, "Cooldown")
-    if not (hs and cd) then Fault("no Hearthstone and Cooldown lines")
+    if not (hs and cd) then Fault("no Set to and Cooldown lines")
     elseif cd.right ~= "Ready" and cd.right ~= "Unknown" and GradeOf(cd.rc) ~= "warn" then
         Fault(("Cooldown %s isn't orange"):format(cd.right))
     end
-    local _, ex = Find(lines, "Experience")
+    local _, ex = Find(lines, "Level")
     local golden = h.xpColor and h.xpColor[1] > 0.8 and h.xpColor[2] > 0.6 and (h.xp or 0) >= 0.999 or false
     if (ex ~= nil and ex.right == "Maximum level") ~= golden then
-        Fault(golden and "the bar is full and golden, no Experience  Maximum level" or "says Maximum level, the bar isn't full and golden")
+        Fault(golden and "the bar is full and golden, no Level  Maximum level" or "says Maximum level, the bar isn't full and golden")
     end
     if not ex then
         local to
@@ -572,8 +575,7 @@ function agree.header(ctx, Fault)
     local _, unread = Find(lines, "Unread mail")
     local _, at = Find(lines, "At the last mailbox visit")
     if not (unread and at) then Fault("no Unread mail and last mailbox visit lines"); return end
-    local full = false
-    for _, ln in ipairs(lines) do if ln.left:find("^Inbox full") then full = true end end
+    local full = Find(lines, "Waiting") ~= nil
     if (unread.right == "Yes" or full) ~= (h.mail == true) then
         Fault(h.mail and "an envelope, the overlay says neither unread mail nor a full inbox"
               or "unread mail or a full inbox, the header draws no envelope")
@@ -581,14 +583,14 @@ function agree.header(ctx, Fault)
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
--- A folded quest number of the party panel (Holger, 13 Dec 2026): its title is its name and the number drawn
--- ("Missing: 2"); it lists that many quests, at most 10, then "And N more"
+-- A folded quest number of the party panel (Holger, 13 Dec 2026): its title is its name, the number drawn on its badge
+-- ("Missing  2"); it lists that many quests, at most 10, then "And N more"
 function agree.questcount(ctx, Fault)
     local lines, n = ctx.lines, ctx.count
     if not (ctx.label and n) then Fault("no number drawn to compare"); return end
-    local want = ("%s: %d"):format(ctx.label, n)
-    if not (lines[1] and lines[1].left == want) then
-        Fault(("the title is \"%s\", the cell says %d"):format(lines[1] and lines[1].left or "", n))
+    if not (lines[1] and lines[1].left == ctx.label and lines[1].right == tostring(n)) then
+        Fault(("the title is \"%s  %s\", the cell says %s %d"):format(lines[1] and lines[1].left or "",
+              lines[1] and lines[1].right or "", ctx.label, n))
     end
     local quests, more = 0, nil
     for _, ln in ipairs(lines) do
@@ -606,8 +608,9 @@ function agree.filter(ctx, Fault)
     local lines, n = ctx.lines, ctx.hidden or 0
     if not (lines[1] and lines[1].left == "Filter quests") then Fault("the first line isn't \"Filter quests\"") end
     local want = n == 0 and "No quests hidden" or n == 1 and "1 quest hidden" or (n .. " quests hidden")
-    if not (lines[2] and lines[2].left == want) then
-        Fault(("says \"%s\", the menu %d hidden"):format(lines[2] and lines[2].left or "", n))
+    local said = lines[2] and not lines[2].left:find("%S") and lines[3] or lines[2]      -- after the header's gap
+    if not (said and said.left == want) then
+        Fault(("says \"%s\", the menu %d hidden"):format(said and said.left or "", n))
     end
 end
 

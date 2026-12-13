@@ -17,8 +17,9 @@
 --                            details panel's four (envelope, zone, phrase, experience bar), a party column's one over
 --                            the whole header (Holger's pick C, 11 Dec 2026, header-hover/decision.md)
 --   h.Draw(head, owner, key, width)  draws a model's head, through Motion when an owner is given; returns the height
---   PR.HeaderTooltip(kind, guid)  the overlays: "experience", "location", "mail" (the details panel), "header" (a party
---                            column's one overlay: only what the header doesn't show)
+--   PR.HeaderTooltip(tip, guid, T)  the overlays, drawn by PR.Hover (PR.HeaderHover their descriptions): "experience",
+--                            "location", "mail" (the details panel), "header" (a party column's one overlay: only what
+--                            the header doesn't show, in sections)
 --   PR.HeaderStateText(guid)  what stands in a party column's phrase's place: "No AllSet", "Checking...", "Offline for
 --                            28 min" (nil for a player with AllSet), and whether the player is offline
 local _, ns = ...
@@ -36,7 +37,6 @@ local TIPS = PR.HEAD_TIPS
 local XP_COLOR = { normal = { 0.58, 0.0, 0.55 }, rested = { 0.0, 0.39, 0.88 }, max = { 0.9, 0.7, 0.15 } }
 local STRETCH = 0.5             -- the rested stretch: the fill's colour, darker
 local GOLD = { 1, 0.82, 0 }
-local WHITE = { 1, 1, 1 }
 local GREY = { 0.62, 0.62, 0.62 }
 local MARKS = 10                -- the experience bar's parts: a mark every 10% of the level
 local LEVEL_GAP = 4             -- "Level 22" to the class: a space
@@ -117,119 +117,119 @@ function PR.HeaderStateText(guid)
 end
 
 ---------------------------------------------------------------------------
--- The overlays (AllSet's tooltip style: keys left, values right)
+-- The overlays: descriptions drawn by the one hover component (Hover.lua, look A), keys left, values right; the party
+-- column's one overlay in sections with the same keys as the details panel's three
 ---------------------------------------------------------------------------
-local function Line(T, key, value, c)
-    c = c or WHITE
-    T:AddDoubleLine(key, value, 1, 1, 1, c[1], c[2], c[3])
-end
+local MUTED = PR.HOVER.MUTED
 local function Count(n, one, many) return n == 1 and (n .. " " .. one) or (Thousands(n) .. " " .. many) end
--- The Hearthstone's cooldown, graded as the grades say (orange while it isn't ready)
-local function CooldownLine(T, hs)
+-- The Hearthstone: where it is set and its cooldown, graded as the grades say (orange while it isn't ready)
+local function HearthRows(d, hs)
+    if not (hs and hs.known) then
+        d:Row("Set to", "Unknown", MUTED)
+        d:Row("Cooldown", "Unknown", MUTED)
+        return
+    end
+    d:Row("Set to", hs.town or "Unknown", not hs.town and MUTED or nil)
     local minutes = PR.HearthstoneMinutesLeft(hs)
-    local c = PR.GRADE_TEXT[PR.Grade("hearthstone", hs, minutes) or ""] or GREY
-    if hs.notInBags then Line(T, "Cooldown", "Not in the bags", c)
-    elseif minutes == 0 then Line(T, "Cooldown", "Ready", c)
-    elseif minutes then Line(T, "Cooldown", minutes .. " min left", c)
-    else Line(T, "Cooldown", "Unknown", GREY) end
+    local c = PR.GRADE_TEXT[PR.Grade("hearthstone", hs, minutes) or ""] or MUTED
+    if hs.notInBags then d:Row("Cooldown", "Not in the bags", c)
+    elseif minutes == 0 then d:Row("Cooldown", "Ready", c)
+    elseif minutes then d:Row("Cooldown", minutes .. " min left", c)
+    else d:Row("Cooldown", "Unknown", MUTED) end
 end
--- A party column's one overlay (Holger's pick C, 11 Dec 2026): only what the header doesn't show. The name in its class
--- colour; without AllSet, offline or not known yet only the state under it. Else the Score in the phrase's colour and
--- the readiness hover's Fix these and Improve these (PR.ReadinessReasons, DetailsPanel.lua); then, each after a gap,
--- the Hearthstone, the experience in numbers and the mail, each always listed (Unknown, None), so their keys never move.
--- No zone, level, class or phrase (the header shows them), no section titles, no explanation.
-local function WholeHeader(T, guid)
+-- The experience: to the next level and rested, or the maximum level
+local function XpRows(d, guid)
+    local xp = PR.Row(guid, "experience")
+    if xp and xp.known and xp.max then d:Row("Level", "Maximum level"); return end
+    local level = PR.GameState(guid).level
+    local key = level and ("To level " .. (level + 1)) or "To the next level"
+    if not (xp and xp.known) then
+        d:Row(key, "Unknown", MUTED)
+        d:Row("Rested", "Unknown", MUTED)
+        return
+    end
+    d:Row(key, Thousands(xp.toGo) .. " XP")
+    d:Row("Rested", xp.rested > 0 and (Thousands(xp.rested) .. " XP") or "None")
+end
+-- The mail: unread, the mails at the last mailbox visit, and with a full inbox how many more wait
+local function MailRows(d, guid)
+    local m = PR.Row(guid, "mail")
+    if not (m and m.known) then
+        d:Row("Unread mail", "Unknown", MUTED)
+        d:Row("At the last mailbox visit", "Unknown", MUTED)
+        return
+    end
+    d:Row("Unread mail", m.unread and "Yes" or "None")
+    if m.visited then d:Row("At the last mailbox visit", Count(m.shown, "mail", "mails"))
+    else d:Row("At the last mailbox visit", "Not opened yet", MUTED) end
+    if m.full then
+        local c = PR.GRADE_TEXT[PR.Grade("inbox", true) or ""] or MUTED
+        d:Row("Waiting", Thousands(m.waiting) .. " more, inbox full", c)
+    end
+end
+-- A party column's one overlay (Holger's pick C, 11 Dec 2026; in sections, 13 Dec 2026): only what the header doesn't
+-- show. The name in its class colour, the score on its badge; without AllSet, offline or not known yet only the state
+-- under it. Else the readiness hover's Fix these and Improve these (PR.ReadinessReasons, DetailsPanel.lua), then the
+-- sections Hearthstone, Experience and Mail, each always listed (Unknown, None), so their keys never move. No zone,
+-- level, class or phrase (the header shows them), no explanation.
+local function WholeHeader(guid)
     local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown"
     local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(guid, "game.classFile") or ""]
-    T:SetText(name, cc and cc.r or 1, cc and cc.g or 1, cc and cc.b or 1)
+    local d = PR.HoverNew(name, cc and { cc.r, cc.g, cc.b } or nil)
     local state = PR.HeaderStateText(guid)
-    if state then T:AddLine(state, GREY[1], GREY[2], GREY[3]); return end
+    if state then
+        if PR.Motion.IsWaiting(state) then d:Waiting(state) else d:Line(state, MUTED) end
+        return d
+    end
     local score = PR.Readiness(guid)
     if score then
         local phrase = PR.ReadinessPhrase(guid)
-        local c = phrase and PR.GRADE_TEXT[phrase.grade] or WHITE
-        Line(T, "Score", score .. "%", c)
-        local d = PR.HoverNew()
-        d.append = true                 -- the reasons as the readiness hover draws them, after these lines
-        PR.Hover(T, PR.ReadinessReasons(guid, d))
+        d:Number(score .. "%", phrase and phrase.grade)
+        PR.ReadinessReasons(guid, d)
     end
-    T:AddLine(" ")
-    local hs = PR.Row(guid, "hearthstone")
-    if hs and hs.known then
-        Line(T, "Hearthstone", hs.town or "Unknown", hs.town and WHITE or GREY)
-        CooldownLine(T, hs)
-    else
-        Line(T, "Hearthstone", "Unknown", GREY)
-        Line(T, "Cooldown", "Unknown", GREY)
-    end
-    T:AddLine(" ")
-    local xp = PR.Row(guid, "experience")
-    if xp and xp.known and xp.max then
-        Line(T, "Experience", "Maximum level")
-    else
-        local level = PR.GameState(guid).level
-        local key = level and ("To level " .. (level + 1)) or "To the next level"
-        if xp and xp.known then
-            Line(T, key, Thousands(xp.toGo) .. " XP")
-            Line(T, "Rested", xp.rested > 0 and (Thousands(xp.rested) .. " XP") or "None")
-        else
-            Line(T, key, "Unknown", GREY)
-            Line(T, "Rested", "Unknown", GREY)
-        end
-    end
-    T:AddLine(" ")
-    local m = PR.Row(guid, "mail")
-    if not (m and m.known) then
-        Line(T, "Unread mail", "Unknown", GREY)
-        Line(T, "At the last mailbox visit", "Unknown", GREY)
-        return
-    end
-    Line(T, "Unread mail", m.unread and "Yes" or "None")
-    if m.visited then Line(T, "At the last mailbox visit", Count(m.shown, "mail", "mails"))
-    else Line(T, "At the last mailbox visit", "Not opened yet", GREY) end
-    if m.full then
-        local c = PR.GRADE_TEXT[PR.Grade("inbox", true) or ""] or GREY
-        T:AddLine("Inbox full, " .. Thousands(m.waiting) .. " more waiting", c[1], c[2], c[3])
-    end
+    d:Head("Hearthstone")
+    HearthRows(d, PR.Row(guid, "hearthstone"))
+    d:Head("Experience")
+    XpRows(d, guid)
+    d:Head("Mail")
+    MailRows(d, guid)
+    return d
 end
-function PR.HeaderTooltip(tip, guid)
-    local T = GameTooltip
+-- The overlay's description: "header" (a party column's), "experience", "location", "mail" (the details panel's)
+local function NewTip(guid, title)
+    local d = PR.HoverNew(title)
+    local off = PR.OfflineText(guid)
+    if off then d:Offline(off) end
+    return d
+end
+function PR.HeaderHover(tip, guid)
     local kind = tip and tip.head
-    if kind == "header" then
-        WholeHeader(T, guid)
-    elseif kind == "experience" then
-        T:SetText("Experience", 1, 1, 1)
-        local xp = PR.Row(guid, "experience")
-        if not (xp and xp.known) then Line(T, "Experience", "Unknown", GREY); return end
-        if xp.max then T:AddLine("Maximum level", 1, 1, 1); return end
-        local level = PR.GameState(guid).level
-        Line(T, level and ("To level " .. (level + 1)) or "To the next level", Thousands(xp.toGo) .. " XP")
-        Line(T, "Rested", xp.rested > 0 and (Thousands(xp.rested) .. " XP") or "None")
+    if kind == "header" then return WholeHeader(guid) end
+    if kind == "experience" then
+        local d = NewTip(guid, "Experience")
+        XpRows(d, guid)
+        return d
     elseif kind == "location" then
         -- the zone, then the Hearthstone (Holger, 9 Dec 2026: "show the hearthstone only in the hover overlay for the
         -- location"), from the player's own AllSet; without its row only the zone
-        T:SetText("Location", 1, 1, 1)
+        local d = NewTip(guid, "Location")
         local zone = PR.GameState(guid).zone
-        Line(T, "Zone", zone or "Unknown", zone and WHITE or GREY)
+        d:Row("Zone", zone or "Unknown", not zone and MUTED or nil)
         local hs = PR.Row(guid, "hearthstone")
-        if not hs then return end
-        T:AddLine(" ")
-        T:AddLine("Hearthstone", 1, 1, 1)
-        if not hs.known then Line(T, "Set to", "Unknown", GREY); Line(T, "Cooldown", "Unknown", GREY); return end
-        Line(T, "Set to", hs.town or "Unknown", hs.town and WHITE or GREY)
-        CooldownLine(T, hs)
-    elseif kind == "mail" then
-        T:SetText("Mail", 1, 1, 1)
-        local m = PR.Row(guid, "mail")
-        if not (m and m.known) then Line(T, "At the last mailbox visit", "Unknown", GREY); return end
-        if m.unread then T:AddLine("Unread mail", 1, 1, 1) end
-        if not m.visited then Line(T, "At the last mailbox visit", "Not opened yet", GREY); return end
-        Line(T, "At the last mailbox visit", Count(m.shown, "mail", "mails"))
-        if m.full then
-            local c = PR.GRADE_TEXT[PR.Grade("inbox", true) or ""] or GREY
-            T:AddLine("Inbox full, " .. Thousands(m.waiting) .. " more waiting", c[1], c[2], c[3])
+        if hs then
+            d:Head("Hearthstone")
+            HearthRows(d, hs)
         end
+        return d
+    elseif kind == "mail" then
+        local d = NewTip(guid, "Mail")
+        MailRows(d, guid)
+        return d
     end
+end
+function PR.HeaderTooltip(tip, guid, T)
+    local d = PR.HeaderHover(tip, guid)
+    if d then PR.Hover(T or PR.HoverTip(), d) end
 end
 -- What the overlay's lines depend on: its row, and for the Location the zone and the minutes left for the Hearthstone
 -- (counting down while open); a party column's one overlay: the player's cache, the settings, the required list and

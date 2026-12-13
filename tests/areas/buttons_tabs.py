@@ -86,7 +86,7 @@ check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
 check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
       "character sheet: AllSet's icon and its name, wide enough for both")
 cb.sc.OnEnter(cb)
-check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet", "Click: your details panel"],
+check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet", " ", "Click  Your details panel"],
       "character sheet: tooltip: %r" % list(g37.SHOWN_TIP().lines.values()))
 g37.PR.HideDetailsPanel()
 g37.PR.SetSetting("detailsPos", None)

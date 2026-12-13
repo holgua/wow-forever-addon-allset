@@ -190,10 +190,11 @@ check(ABOUT.startswith("How ready this player is for a dungeon run: 100% when ev
                        "A red row makes them not ready."),
       "tooltip: the explanation says a red row makes the player not ready: %r" % ABOUT)
 # By category (Holger, 9 Dec 2026): Consumables a heading over its four rows, indented; Fit alone in Equipment says it,
-# "Equipment Fit", its slots to fill as a sentence going on over the next line, three to a line
+# "Equipment Fit", its slots to fill as a sentence going on over the next line, as many to a line as the hover's 250
+# hold (the one hover, step 2: broken after a comma)
 improve = tc[7:-2]
 check(improve == ["Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
-                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2, Back,", "   Off Hand"],
+                  "    Mana potions  0 left", "Equipment Fit  Fill Finger 1, Finger 2,", "   Back, Off Hand"],
       "tooltip: by category, Consumables over its rows, Fit alone as Equipment Fit with its slots to fill: %r" % improve)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
 # panel colours yellow or red is a line
@@ -501,8 +502,8 @@ btip = [str(x) for x in gr.SHOWN_TIP().lines.values()]
 hv.sc.OnLeave(hv)
 gr.HIDE_TIPS()
 at = btip.index("Fix these") if "Fix these" in btip else -1
-check(at == 2 and btip[at + 1:at + 5] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
-                                          "Equipment Fit  Fill Finger 1, Finger 2, Back"],
+check(at == 2 and btip[at + 1:at + 6] == ["Consumables", "    Buff food  0 left", "    Healing potions  0 left",
+                                          "Equipment Fit  Fill Finger 1, Finger 2,", "   Back"],
       "red means not ready: the hover names Borin's reasons, the empty slots to fill under Equipment Fit: %r" % btip)
 # One reason after the other switched off: each one's red goes orange with it, and with the last he is ready, no red
 steps = []

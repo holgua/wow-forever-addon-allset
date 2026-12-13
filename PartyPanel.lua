@@ -294,15 +294,13 @@ f.grid = GRID              -- the grid, for the tests (every cell on it)
 -- Every cell's hover is the details panel's for its value (Holger, 13 Dec 2026: "always the bigger hovers. cleaner,
 -- simpler"; a narrow cell's short hover, its key and full words, went), a lamp's the hover of the value it stands for;
 -- an Others bar's is the Others tooltip, a folded quest number's its own (QuestCountTooltip, below)
--- AllSet's own tooltip (Hover.lua) for the details panel's hovers and the Others bar's; the game's for a folded quest
--- number's and the header's (step 2 of the one hover)
+-- AllSet's own tooltip (Hover.lua) for every hover but an item's (the game's item hover is its header)
 local function TipFrame(self)
-    if self.qcount then return GameTooltip end
-    if self.other then return PR.HoverTip() end
+    if self.qcount or self.other then return PR.HoverTip() end
     return PR.DetailsTipFrame(self.tip)
 end
 local function TipFill(self, T)
-    if self.qcount then FOLD.Tooltip(self)
+    if self.qcount then FOLD.Tooltip(self, T)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor, T)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
 end
@@ -2124,21 +2122,20 @@ function f.PaintFilter()
     if menu:IsShown() then PaintMenu() end
 end
 local function FunnelTip(self)
-    if menu:IsShown() or not GameTooltip then return end
-    PR.TooltipBeside(self, function()
-        GameTooltip:SetText("Filter quests", 1, 1, 1)
-        GameTooltip:AddLine(HiddenText(party and #party.hidden or 0), 1, 1, 1)
-    end)
+    if menu:IsShown() then return end
+    PR.TooltipBeside(self, function(_, T)
+        PR.Hover(T, PR.HoverNew("Filter quests"):Line(HiddenText(party and #party.hidden or 0)))
+    end, PR.HoverTip())
 end
 PR.Mouse(f.funnel, { click = function(self)
                          if menu:IsShown() then menu:Hide()
                          else
-                             if GameTooltip and GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+                             PR.HideTips()
                              menu:Show()
                              PaintMenu()
                          end
                      end,
-                     enter = FunnelTip, leave = function() if GameTooltip then GameTooltip:Hide() end end,
+                     enter = FunnelTip, leave = function() PR.HideTips() end,
                      does = "toggle", tip = function() return not menu:IsShown() end,
                      state = function() return menu:IsShown() end,
                      agree = function()
@@ -2265,11 +2262,12 @@ f:HookScript("OnHide", function() VIEW.menu:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 ---------------------------------------------------------------------------
--- A folded quest number's hover (Holger, 13 Dec 2026, party-collapse round 4): "Missing: 2"; each quest by level in its
--- difficulty's colour for the hovered player's level, under it, indented, the players who have it in their log, by
--- first name in column order, an empty line between quests; at most FOLD.max, then "And N more"; then in grey what
--- the number counts, whose level the colours are for, and what isn't counted (players offline, without AllSet or whose
--- quest list isn't here; quests the filters hide). What counts is the rules' (PR.PartyQuestCounts, Checks.lua)
+-- A folded quest number's hover (Holger, 13 Dec 2026, party-collapse round 4; one hover, 13 Dec 2026): "Missing" with
+-- its count on a badge ("None" under a 0); each quest by level in its difficulty's colour for the hovered player's
+-- level, under it, small and indented, the others who have it in their log, by first name in their class colours in
+-- column order (the hovered player is the column, never named); at most FOLD.max, then "And N more"; in the footer
+-- what the number counts, whose level the colours are for, and what isn't counted (players offline, without AllSet or
+-- still checking; quests the filters hide). What counts is the rules' (PR.PartyQuestCounts, Checks.lua)
 ---------------------------------------------------------------------------
 FOLD.max = 10
 FOLD.says = {
@@ -2289,34 +2287,33 @@ function FOLD.NotCounted(guid)
         return text:sub(1, 1):lower() .. text:sub(2)
     end
     if state == "missing" then return "no AllSet" end
-    if state == "checking" then return "checking" end
-    return "quest list on its way"
+    return "checking"            -- not known yet, or the quest list on its way (the waiting rule)
 end
-function FOLD.Tooltip(self)
-    local T = GameTooltip
+function FOLD.Tooltip(self, T)
     local guid, kind = self.guid, self.qcount
     local counts = party and PR.PartyQuestCounts(party, guid)
     local list = counts and counts[kind] or {}
-    local grey = STATE_GREY
-    T:SetText(("%s: %d"):format(FOLD.label[kind], #list), 1, 1, 1)
-    T:AddLine(" ")
-    if #list == 0 then T:AddLine(NONE, grey[1], grey[2], grey[3]) end
+    local d = PR.HoverNew(FOLD.label[kind]):Number(tostring(#list))
+    if #list == 0 then d:Line(NONE, PR.HOVER.MUTED) end
     local level = PR.Get(guid, "game.level")
     local names = {}
     for i = 1, math.min(#list, FOLD.max) do
         local id = list[i]
         local c = party.quests[id]
-        if i > 1 then T:AddLine(" ") end
         local qc = PR.QUEST_COLOR[PR.QuestDifficulty(c.level, level) or ""] or WHITE
-        T:AddLine(LineText({ level = c.level, title = TitleOf(id, c) }), qc[1], qc[2], qc[3])   -- on one line: it sets the width
+        d:Line(LineText({ level = c.level, title = TitleOf(id, c) }), qc)
+        -- the others who have it in their log, in their class colours (the hovered player is the column)
         for k = #names, 1, -1 do names[k] = nil end
         for _, g in ipairs(guids) do
-            if party.known[g] and PR.PartyInLog(c, g) then names[#names + 1] = FOLD.FirstName(g) end
+            if g ~= guid and party.known[g] and PR.PartyInLog(c, g) then
+                local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(g, "game.classFile") or ""]
+                local n = FOLD.FirstName(g)
+                names[#names + 1] = cc and PR.ColorText(n, { cc.r, cc.g, cc.b }) or n
+            end
         end
-        T:AddLine("    " .. table.concat(names, ", "), 1, 1, 1, true)
+        if names[1] then d:Line(table.concat(names, ", "), WHITE, true) end
     end
-    if #list > FOLD.max then T:AddLine(("And %d more"):format(#list - FOLD.max), grey[1], grey[2], grey[3]) end
-    T:AddLine(" ")
+    if #list > FOLD.max then d:Line(("And %d more"):format(#list - FOLD.max), PR.HOVER.MUTED) end
     -- what it counts, whose colours, what isn't counted
     local name = FOLD.FirstName(guid)
     local says = FOLD.says[kind]:format(name) .. (" Colours for %s's level %s."):format(name, tostring(level or "?"))
@@ -2346,7 +2343,9 @@ function FOLD.Tooltip(self)
         if hid then who[#who + 1] = hid end
         if #who > 0 then says = says .. " Not counted: " .. table.concat(who, ", ") .. "." end
     end
-    T:AddLine(says, grey[1], grey[2], grey[3], true)
+    d:Foot(says)
+    PR.Hover(T or PR.HoverTip(), d)
+    return d
 end
 
 function PR.ShowPartyPanel(anchor)

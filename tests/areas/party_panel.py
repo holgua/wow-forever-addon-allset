@@ -803,29 +803,35 @@ def head_lines(guid):
 
 bl_, owned_ = head_lines(B)
 keys_ = [ln.split("  ")[0] for ln in bl_]
-check(owned_ and bl_[0] == BORIN and keys_[1] == "Score" and bl_[1].endswith("%"),
-      "header overlay: the name first, then the Score %r" % bl_[:2])
+check(owned_ and keys_[0] == BORIN and bl_[0].endswith("%") and bl_[1] == " ",
+      "header overlay: the name first, the score on its badge, then a gap %r" % bl_[:2])
 cc_ = g.RAID_CLASS_COLORS[P.Get(B, "game.classFile")]
-c1_ = g.SHOWN_TIP().colors[1]
+d1_ = g.AllSetTooltip.doubles[1]
+c1_ = {1: d1_[3], 2: d1_[4], 3: d1_[5]} if d1_ else {1: 0, 2: 0, 3: 0}
 check(abs(c1_[1] - cc_.r) < 0.01 and abs(c1_[2] - cc_.g) < 0.01 and abs(c1_[3] - cc_.b) < 0.01,
       "header overlay: the name in its class colour %r" % list(c1_.values()))
 at_ = {k: i for i, k in enumerate(keys_)}
-need_ = ["Hearthstone", "Cooldown", "Rested", "Unread mail", "At the last mailbox visit"]
+# in sections (the one hover, step 2): Hearthstone, Experience and Mail, each a gold heading after a gap, with the keys
+# of the details panel's Location, Experience and Mail hovers
+need_ = ["Hearthstone", "Set to", "Cooldown", "Experience", "Rested", "Mail", "Unread mail", "At the last mailbox visit"]
 check(all(k in at_ for k in need_)
-      and at_["Hearthstone"] < at_["Cooldown"] < at_["Rested"] < at_["Unread mail"] < at_["At the last mailbox visit"]
-      and any(k.startswith("To level ") for k in keys_),
-      "header overlay: the Hearthstone, its Cooldown, To level N, Rested, Unread mail and the last mailbox visit, in "
-      "that order %r" % keys_)
-check(keys_[at_["Hearthstone"] - 1] == " " and keys_[at_["Rested"] - 2] == " " and keys_[at_["Unread mail"] - 1] == " ",
-      "header overlay: a gap before the Hearthstone, the experience and the mail %r" % keys_)
-check(not any(k in ("Zone", "Location", "Experience", "Mail", "Readiness", "Set to") for k in keys_)
+      and at_["Hearthstone"] < at_["Set to"] < at_["Cooldown"] < at_["Experience"] < at_["Rested"] < at_["Mail"]
+      < at_["Unread mail"] < at_["At the last mailbox visit"]
+      and keys_[at_["Experience"] + 1].startswith("To level "),
+      "header overlay: the sections Hearthstone (Set to, Cooldown), Experience (To level N, Rested), Mail (Unread mail, "
+      "the last mailbox visit), in that order %r" % keys_)
+hd_ = g.AllSetTooltip.colors
+check(all(keys_[at_[k] - 1] == " " for k in ("Hearthstone", "Experience", "Mail"))
+      and all(abs(hd_[at_[k] + 1][2] - 0.82) < 0.01 for k in ("Hearthstone", "Experience", "Mail")),
+      "header overlay: Hearthstone, Experience and Mail gold headings, each after a gap %r" % keys_)
+check(not any(k in ("Zone", "Location", "Readiness", "Score") for k in keys_)
       and P.READINESS_TIP.about.text not in bl_ and cols_[B].hd.phrase.GetText(cols_[B].hd.phrase) not in bl_,
-      "header overlay: no zone, no section titles, no phrase and no explanation %r" % bl_)
-check(P.Readiness(B) is not None and bl_[1] == "Score  %d%%" % P.Readiness(B),
-      "header overlay: the Score is the readiness score %r" % bl_[1])
+      "header overlay: no zone, no Score line, no phrase and no explanation %r" % bl_)
+check(P.Readiness(B) is not None and bl_[0] == "%s  %d%%" % (BORIN, P.Readiness(B)),
+      "header overlay: the badge's number is the readiness score %r" % bl_[0])
 # without AllSet, and offline: the name and the state only
 dl_, _ = head_lines(D)
-check(dl_ == [DAX, "No AllSet"], "header overlay: a player without AllSet, the name and No AllSet only %r" % dl_)
+check(dl_ == [DAX, " ", "No AllSet"], "header overlay: a player without AllSet, the name and No AllSet only %r" % dl_)
 # the overlay fills again while open: Borin's mail arrives while the pointer stays on his header
 c_ = cols_[B].hd.hover
 c_.sc.OnEnter(c_)
@@ -1381,10 +1387,10 @@ for name_, text_, lines_, inside_ in (
 # the details panel's long corner-case words short and grey, on one line; the hover says the key and the full words
 # ---------------------------------------------------------------------------------------------------------------------
 S_ = P.ShortText
-check((S_("None before level 10"), S_("No trainer visit seen"), S_("Not measured yet"), S_("Unknown, older AllSet"),
+check((S_("None before level 10"), S_("No trainer visit seen"), S_("Measuring..."), S_("Unknown, older AllSet"),
        S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"),
        S_("2 unspent"), S_("12 unspent"), S_("No spell uses it yet"), S_("12, 5 new"), S_("3, 2 new"))
-      == ("Not yet", "No visit", "Not yet", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet",
+      == ("Not yet", "No visit", "Soon...", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet",
           "5 new", "2 new"),
       "short words: each long corner case has its short words; spells with new ones only the new (finding 5)")
 check(all(S_(t) is None for t in ("None", "7", "Checking...", "62 fps", "Unknown", "5 new")),
@@ -1617,7 +1623,7 @@ check(fn_.gold == 1 and fn_.rows[1].r == 1 and abs(fn_.rows[1].g - 0.82) < 1e-6,
       "funnel: gold with the default filters ticked")
 fg.HIDE_TIPS()
 fn_.sc.OnEnter(fn_)
-check(tip(fw, AL) == ["Filter quests", "8 quests hidden"], "funnel: its tooltip: Filter quests, 8 quests hidden: %r"
+check(tip(fw, AL) == ["Filter quests", " ", "8 quests hidden"], "funnel: its tooltip: Filter quests, 8 quests hidden: %r"
       % tip(fw, AL))
 fn_.sc.OnLeave(fn_)
 
@@ -1697,7 +1703,7 @@ for i_ in ("profession", "red", "grey", "continent", "zone"):
     FP.SetQuestFilter(i_, False)
 FPF.Refresh(); play(fw, AL, 1.5)
 fn_.sc.OnEnter(fn_)
-check(fn_.gold == 0 and len(fparty().hidden) == 0 and tip(fw, AL) == ["Filter quests", "No quests hidden"],
+check(fn_.gold == 0 and len(fparty().hidden) == 0 and tip(fw, AL) == ["Filter quests", " ", "No quests hidden"],
       "funnel: grey with no filter ticked, its tooltip says No quests hidden")
 fn_.sc.OnLeave(fn_)
 fw.clients[AL].execute("PR.LoadSettings()")

@@ -850,3 +850,41 @@ check(defs.get("motion") is not None and defs["motion"].kind == "bool" and defs[
       and P.Setting("motion") is True, "motion M: the setting motion in PR.SETTINGS, on by default")
 check("MotionIdle" in list(lua.eval("getmetatable")(g.AllSet.Windows).values()),
       "motion M: AllSet.Windows.MotionIdle on the interface")
+
+# Waiting words (the one hover, step 2, 13 Dec 2026: the waiting rule in the panels): a text that ends in "..." is a
+# value on its way; its three dots light up one after another (one timer for every window and hover) while its owner is
+# shown and may move; the font string keeps the word (readers see it plain at every step but the lit one, which is the
+# same word in colour codes); the timer stops when the word goes, the owner hides or motion is off, the word put back
+settle_all()
+M.Unwait(g.OWNER); M.Unwait(g.OTHER)       # the waiting words the checks above left
+fs = g.TEXTFS("wait")
+t0 = M.Now() + 1          # the clock never goes back: on from where it is
+at(t0)
+M.Text(g.OWNER, "wait", fs, "Measuring...", "text", 0.5, 0.5, 0.5)
+check(M.WaitRuns(), "motion W: a waiting word starts the dots' timer")
+wf = M.waitFrame
+seen = set()
+for i in range(30):
+    at(t0 + (i + 1) * 0.05)
+    wf.GetScript(wf, "OnUpdate")(wf, 0.05)
+    seen.add(fs.text)
+check(len(seen) == 3 and all(P.PlainText(t) == "Measuring..." and "|cff" in t for t in seen),
+      "motion W: the dots light up one after another, the word stays the word %r" % seen)
+M.Text(g.OWNER, "wait", fs, "44 fps", "text", 0.25, 0.9, 0.25)
+wf.GetScript(wf, "OnUpdate")(wf, 0.05)
+settle_all()
+check(not M.WaitRuns() and fs.text == "44 fps", "motion W: the value arrives, the dots stop and leave it alone %r" % fs.text)
+M.Text(g.OWNER, "wait", fs, "Checking...", "text")
+settle_all()
+M.Text(g.OWNER, "wait", fs, "Checking...", "text")
+check(M.WaitRuns(), "motion W: the same waiting word again (a redraw) keeps the dots going")
+g.OWNER.Hide(g.OWNER)
+wf.GetScript(wf, "OnUpdate")(wf, 0.05)
+check(not M.WaitRuns() and fs.text == "Checking...", "motion W: its window hidden, the timer stops, the word put back")
+g.OWNER.Show(g.OWNER)
+P.SetSetting("motion", False)
+M.Text(g.OWNER, "wait2", g.TEXTFS("wait2"), "Loading...", "text")
+check(not M.WaitRuns(), "motion W: with motion off the word stands still (no timer)")
+P.SetSetting("motion", True)
+check(M.IsWaiting("Checking...") and M.IsWaiting("Loading...") and not M.IsWaiting("...") and not M.IsWaiting("41 fps"),
+      "motion W: a waiting word ends in three dots")

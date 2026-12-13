@@ -46,7 +46,6 @@ H.MUTED, H.SECONDARY = { 0.5, 0.5, 0.5 }, { 0.66, 0.66, 0.66 }
 H.CLICK = { 0.25, 0.75, 0.94 }
 H.BADGE_TEXT = { 0.05, 0.04, 0.06 }
 H.DOTS_ALPHA = 0.22
-H.WAIT_STEP = 0.35             -- seconds each dot stays lit
 H.OFFLINE = "%s: the last values AllSet heard."
 H.UNKNOWN_IN_COMBAT = "Unknown in combat"
 
@@ -68,6 +67,8 @@ function Desc:Number(text, grade)
 end
 -- A waiting word in the number's place: "Checking...", muted grey, its dots lighting up
 function Desc:Wait(word) self.wait, self.number = word, nil; return self end
+-- A quiet word in the number's place, muted grey, no badge (the minimap button's version)
+function Desc:Corner(text) self.corner = text; return self end
 function Desc:Head(text) return Item(self, { head = text }) end
 -- A row: key and value (a text, or a list of texts the value goes on over), the value's colour (nil: white),
 -- part: one of the row above's parts (small, indented); o: { kc = the key's colour, detail = small grey text after the
@@ -260,6 +261,51 @@ end
 
 local function Value(v) return type(v) == "table" and v or { v } end
 
+local measure
+local function Width(font, text)
+    if not measure then
+        measure = UIParent:CreateFontString(nil, "ARTWORK")
+        measure:SetAlpha(0)
+    end
+    measure:SetFontObject(font)
+    measure:SetText(text)
+    return measure:GetStringWidth() or 0
+end
+
+-- A row's value as the lines it takes in a hover at most MAX_W wide (a key and its value never wrap in a tooltip, so a
+-- long value would widen it: Holger's side tab came out about 300): while every line fits, the lines as given; else the
+-- whole value again, broken after a comma where it can ("Fill Finger 1, Finger 2," and "Back, Off Hand"), else between
+-- words
+local fitted = {}
+local function Fit(key, vals, font)
+    local room = H.MAX_W - 2 * H.PAD - Width(font, key) - 14
+    local over = false
+    for _, v in ipairs(vals) do
+        if type(v) == "string" and Width(font, v) > room and v:find(" ", 1, true) then over = true; break end
+    end
+    if not over then return vals end
+    for k = #fitted, 1, -1 do fitted[k] = nil end
+    local line
+    local function Put(piece)
+        local try = line and (line .. " " .. piece) or piece
+        if line and Width(font, try) > room then fitted[#fitted + 1] = line; line = piece else line = try end
+    end
+    for _, v in ipairs(vals) do
+        for part in tostring(v):gmatch("[^,]+,?") do
+            part = part:gsub("^%s+", "")
+            if part ~= "" then
+                if Width(font, part) > room then
+                    for word in part:gmatch("%S+") do Put(word) end
+                else
+                    Put(part)
+                end
+            end
+        end
+    end
+    if line then fitted[#fitted + 1] = line end
+    return fitted
+end
+
 -- Fills T with d. T: a tooltip the caller has given its owner (SetOwner clears it); d.append (the game's item, unit and
 -- spell hovers): the game's lines are the header, AllSet's content comes after one gap. Show it with PR.HoverShow.
 function PR.Hover(T, d)
@@ -268,8 +314,8 @@ function PR.Hover(T, d)
     st.d = d
     local F = Fonts()
     if not d.append then
-        if d.number or d.wait then
-            local right = d.number or d.wait          -- the badge is drawn over the number (Desc:Number)
+        if d.number or d.wait or d.corner then
+            local right = d.number or d.wait or d.corner      -- the badge is drawn over the number (Desc:Number)
             local rc = d.number and d.badge or H.MUTED
             local tc = d.color or H.WHITE
             T:AddDoubleLine(d.title, right, tc[1], tc[2], tc[3], rc[1], rc[2], rc[3])
@@ -301,7 +347,8 @@ function PR.Hover(T, d)
             if e.head then
                 T:AddLine(e.head, H.GOLD[1], H.GOLD[2], H.GOLD[3])
             elseif e.key then
-                local vals = Value(e.value)
+                local key1 = (e.part and H.INDENT or "") .. e.key .. (e.detail and ("        " .. e.detail) or "")
+                local vals = Fit(key1, Value(e.value), e.part and F.small or F.text)
                 local kc, vc = e.kc or H.WHITE, e.vc or H.WHITE
                 for k, v in ipairs(vals) do
                     local key = k == 1 and ((e.part and H.INDENT or "") .. e.key) or " "
@@ -462,17 +509,6 @@ local function DotWidth(f)
     dotW = (w and w > 0) and w / 10 or 3
     return dotW
 end
-local measure
-local function Width(font, text)
-    if not measure then
-        measure = UIParent:CreateFontString(nil, "ARTWORK")
-        measure:SetAlpha(0)
-    end
-    measure:SetFontObject(font)
-    measure:SetText(text)
-    return measure:GetStringWidth() or 0
-end
-
 function PR.HoverLayout(T)
     local st = state[T]
     if not (st and st.d) then return end
@@ -534,61 +570,17 @@ function PR.HoverShow(T)
 end
 
 ---------------------------------------------------------------------------
--- The waiting dots: one timer, only while a waiting word shows, gated by Motion.lua (still with motion off)
+-- The waiting dots: Motion.lua's one timer for every waiting word (still with motion off)
 ---------------------------------------------------------------------------
-local ticker, waiting = nil, {}
-local LIT, DIM = "|cffdcdcdc.|r", "."
-local dotted = {}
 -- The word with its k-th dot lit ("Checking" and three dots); k 0: the word as it is
-function PR.HoverWaitText(word, k)
-    if k == 0 then return word end
-    local key = word .. k
-    local t = dotted[key]
-    if not t then
-        local base = word:gsub("%.%.%.$", "")
-        t = base .. (k == 1 and LIT or DIM) .. (k == 2 and LIT or DIM) .. (k == 3 and LIT or DIM)
-        dotted[key] = t
-    end
-    return t
-end
-local function Step(T, st, k)
-    for _, wt in ipairs(st.waits) do
-        local fs = Line(T, wt.side, wt.line)
-        if fs and fs.SetText then fs:SetText(PR.HoverWaitText(wt.word, k)) end
-    end
-end
-local acc = 0
-local function Tick(_, elapsed)
-    acc = acc + (elapsed or 0)
-    if acc < 0.05 then return end
-    acc = 0
-    local any = false
-    for T in pairs(waiting) do
-        local st = state[T]
-        if st and st.waits[1] and T:IsShown() and PR.Motion.Moves(T) then
-            any = true
-            local k = math.floor(PR.Motion.Now() / H.WAIT_STEP) % 3 + 1
-            if st.waitK ~= k then st.waitK = k; Step(T, st, k) end
-        else
-            if st and st.waits[1] then Step(T, st, 0) end
-            waiting[T] = nil
-        end
-    end
-    if not any then ticker:SetScript("OnUpdate", nil) end
-end
+function PR.HoverWaitText(word, k) return PR.Motion.WaitText(word, k) end
 function PR.HoverWaitStart(T)
-    if not PR.Motion.Moves(T) then return end
-    if not ticker then ticker = CreateFrame("Frame") end
-    waiting[T] = true
-    ticker:SetScript("OnUpdate", Tick)
-end
-StopWait = function(T)
-    waiting[T] = nil
     local st = state[T]
-    if st then st.waitK = nil end
-    if ticker and not next(waiting) then ticker:SetScript("OnUpdate", nil) end
+    if not st then return end
+    for _, wt in ipairs(st.waits) do PR.Motion.Wait(T, Line(T, wt.side, wt.line), wt.word) end
 end
+StopWait = function(T) PR.Motion.Unwait(T) end
 -- Whether the waiting dots' timer runs (the tests)
-function PR.HoverWaitRuns() return ticker ~= nil and ticker:GetScript("OnUpdate") ~= nil end
+function PR.HoverWaitRuns() return PR.Motion.WaitRuns() end
 -- The overlay drawn over a tooltip's lines (the tests and the tooltip checks)
 function PR.HoverOverlay(T) local st = state[T or own]; return st and st.overlay end

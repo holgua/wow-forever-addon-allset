@@ -250,7 +250,7 @@ SlashCmdList.ALLSET = function(msg) PR.Slash(msg) end
 
 function AllSet_OnAddonCompartmentClick(_, mouseButton) PR.AddonMenuClick(mouseButton) end
 function AllSet_OnAddonCompartmentEnter(_, button) PR.ShowTooltip(button, "ANCHOR_LEFT") end
-function AllSet_OnAddonCompartmentLeave() GameTooltip:Hide() end
+function AllSet_OnAddonCompartmentLeave() PR.HideTips() end
 
 ---------------------------------------------------------------------------
 -- Roster and connection changes
