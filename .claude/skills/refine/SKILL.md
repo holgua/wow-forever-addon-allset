@@ -32,7 +32,7 @@ Say when Claude's first idea may be anchoring the choice, and show a real altern
 
 ## The steps
 
-Keep the checklist (`update_progress_checklist`) to these steps. Holger can stop at any point: the task file keeps what was decided, and the next session resumes it from its open sections.
+Keep the checklist (`update_progress_checklist`) to these steps. Holger can stop at any point; the next session resumes the task file from its open sections.
 
 ### 0. Read first (no questions yet)
 
