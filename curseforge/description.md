@@ -77,6 +77,10 @@ Someone still missing it? Their badge stays grey.
 - The checks are fixed for now. Settings come in a later version.
 - This is an early version, and updates come often.
 
+## More, and for your players
+
+Sending your party AllSet? [AllSet's website](https://holgua.github.io/wow-forever-addon-allset/) shows them what it does, how to install it and what it shares, in one page.
+
 ## Feedback and bug reports
 
 Found a bug or have an idea? Open an issue on [GitHub](https://github.com/holgua/wow-forever-addon-allset/issues). The source code is there too.
