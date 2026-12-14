@@ -1,5 +1,9 @@
 # AllSet
 
+## 303-alpha
+
+- **Code janitor: wiring and self test.** No change for players. Add-on 20,778 to 20,751 lines of code (-27), tests' Lua work 6,740 million instructions before and after, 3,077 checks; the self test's party panel steps open the panel with one PartyPanelAlone and its hover steps close with one LeaveHovered, and Core.lua's redraw calls PR.RefreshDetailsPanel without a wrapper.
+
 ## 302-alpha
 
 - **Recently turned in goes last.** In the party panel's Quests, Ready to turn in, Open and Not on come first, and the quests turned in lately sit at the bottom in light grey.
