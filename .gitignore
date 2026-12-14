@@ -3,3 +3,4 @@ tests/visual/out/
 __pycache__/
 .release/
 .release-tests/
+_site/
