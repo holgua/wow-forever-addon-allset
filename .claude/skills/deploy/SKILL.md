@@ -123,6 +123,16 @@ Then the description's content, which `diff` can't judge. **The skill owns the d
 
 Add what the diff can't see: the issue tracker link (legacy settings, `page.json`'s `issuesUrl`), checked by opening the console's Issues settings.
 
+### The website
+
+AllSet's website (https://holgua.github.io/wow-forever-addon-allset/, `docs/site/`, `docs/RELEASING.md` "The website") draws on the same material, so it follows every deploy (Holger, 14 Dec 2026, flow: https://claude.ai/artifact/DMbmVuVPQWE9NvFzs3zPdS). Its screenshots are cut from the cards in `curseforge/images/`, its phrases and commands read from the Lua, and its release link is always the newest stable: those follow by themselves. Its text and three things on the cards don't, and this run brings them in step, in the same pull request as the cards and the description (no merge of its own; the merge to `main` publishes the site through the Website workflow):
+
+- **The text.** Read `docs/site/index.html` against the same changes and highlights as the description. **The skill owns the site's wording too**, by the same rules (design rules, no versions, nothing `notOnPage` rules out). Unlike the CurseForge page, the site keeps its own order of sections: it is written for the player a leader sent the link to, first. Rewrite a line the changes made untrue, add what a new highlight does to the section it belongs to, and change nothing else.
+- **A card the site doesn't show.** `python scripts/site.py build` names every gallery card neither on the page nor in `LEFT_OUT` (`scripts/site.py`): a card this run added for a highlight gets its picture (`SHOTS`) and a section or a place in one, in the site's order; a card that only suits CurseForge goes into `LEFT_OUT` with why.
+- **Spots measured on a card.** The hero's four hover areas (`index.html`, in % of 09-party's screenshot) and the readiness hover's cut (`HOVER`, on 06-readiness) sit on fixed places of those cards. When this run made one of them again, the build names it: look at the new card's screenshot, measure the spot again (each hero area covers its rows of the party panel: the readiness phrases, the not-ready rows, the quests, the gear), and set that card's version in `MEASURED_ON`.
+
+`python scripts/site.py build && python scripts/site.py browse` must say fine, and `python tests/run_tests.py site_tests` pass, before the pull request; nothing to change: say so in one line. Keep the changed site lines for the final reply.
+
 ## 6. Before the first write
 
 No card and no message (Holger, 8 Dec 2026: with a saved self test he hears nothing between his OK on the highlights and the final reply). Read the live page again (step 2) and run `diff` again: the run writes what `diff` says then, which is `curseforge/` on `main`. Keep for the final reply: the description lines you changed and why (one line each), the cards made again, the readiness notes.
@@ -183,9 +193,10 @@ Each one gets a line in the final reply, ✓ or what is wrong:
 1. `read_live.js` again: the new file is listed with the release type of its label and the game version from step 3 (another or none is wrong: set it on the file's page and say so); `diff` shows nothing left but what is left alone.
 2. The file's page in the console (Files): Pawn and Questie under Relations, the changelog shows.
 3. The public page `https://www.curseforge.com/wow/addons/allset` read as text: the summary, the description's headings, the gallery's count; its Files tab lists the version once CurseForge approved it.
-4. CurseForge reviews every file before it shows. Not approved yet: `send_later` in 30 minutes, then 2 hours, then 8 hours, each message saying "deploy check <n> of 3: is <version> (file id <id>) approved on CurseForge? Read the live page with curseforge/read_live.js and check its status". Still waiting after the third, tell Holger it waits on CurseForge's review and stop checking. A file CurseForge rejects is a late stop (never the same version again).
+4. The website, when this run's pull requests touched `docs/site/` or `curseforge/`: the **Website** run on that merge is green (`gh api "repos/holgua/wow-forever-addon-allset/actions/workflows/pages.yml/runs?branch=main&per_page=3"`; red: Fix and run again, a change to `pages.yml` is a late stop), then https://holgua.github.io/wow-forever-addon-allset/ opened in the Claude app's browser (this container can't reach github.io): the hero's screenshot is this run's party card, each hover area outlines its rows, the changed lines read as merged. Pages can take a few minutes after the run: look again after 5.
+5. CurseForge reviews every file before it shows. Not approved yet: `send_later` in 30 minutes, then 2 hours, then 8 hours, each message saying "deploy check <n> of 3: is <version> (file id <id>) approved on CurseForge? Read the live page with curseforge/read_live.js and check its status". Still waiting after the third, tell Holger it waits on CurseForge's review and stop checking. A file CurseForge rejects is a late stop (never the same version again).
 
-Final reply, under 80 words, the first message since "You can leave" unless a late stop happened: the version and its file type (for a stable version, the alpha it was promoted from), a link to the public page, what changed on the page, the checks, the cards made again (attach the PNGs), each fix this run made (its pull request and what failed), any card not used, anything still waiting.
+Final reply, under 80 words, the first message since "You can leave" unless a late stop happened: the version and its file type (for a stable version, the alpha it was promoted from), a link to the public page, what changed on the page and on the website, the checks, the cards made again (attach the PNGs), each fix this run made (its pull request and what failed), any card not used, anything still waiting.
 
 ## Changing this skill
 

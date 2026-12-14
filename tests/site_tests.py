@@ -2,6 +2,7 @@
 # the CurseForge gallery cards, writes the readiness phrases from Readiness.lua and checks the page; browse() looks at
 # it in a browser. Run by run_tests.py, which defines check() and REPO.
 import importlib.util as _ilu
+import json
 import re
 import shutil
 import tempfile
@@ -40,6 +41,32 @@ _hover = _pics["readiness-hover"].convert("L")
 _dark = sum(1 for v in _hover.resize((39, 34)).getdata() if v < 60) / (39 * 34)
 check(_hover.size == (_w * site.HOVER[2], _h * site.HOVER[2]) and _dark > 0.6,
       "site: the readiness hover is the tooltip, mostly dark behind its text, shown twice its size", (_hover.size, _dark))
+
+# --- The deploy skill's website step: spots measured on the current cards, every card on the site ---------------
+check(site.spots() == [] and site.unshown() == [],
+      "site: the hero's hover areas and the readiness hover's cut were measured on the gallery's current cards, and "
+      "every gallery card is on the site or named as left out", (site.spots(), site.unshown()))
+_gal = os.path.join(_tmp, "gallery.json")
+with open(site.GALLERY, encoding="utf-8") as _f:
+    _cards = json.load(_f)
+for _c in _cards:
+    if _c["file"].endswith("09-party.png"):
+        _c["madeFrom"] = "999-alpha"
+_cards.append({"file": "images/11-new.png", "madeFrom": "999-alpha", "title": "A new highlight"})
+with open(_gal, "w", encoding="utf-8") as _f:
+    json.dump(_cards, _f)
+_sp = site.spots(_gal)
+check(len(_sp) == 1 and "09-party" in _sp[0] and "hero's four hover areas" in _sp[0] and "999-alpha" in _sp[0],
+      "site: a party card made again names the hero's hover areas to measure on it (the deploy run's card pull "
+      "request fails until they are)", _sp)
+check(site.spots(_gal, {"09-party": "999-alpha", "06-readiness": "291-alpha"}) == [],
+      "site: once measured on the new card and its version set in MEASURED_ON, the spots pass")
+_un = site.unshown(_gal)
+check(len(_un) == 1 and "11-new" in _un[0], "site: a gallery card the deploy skill adds for a new highlight can't "
+      "stay off the site unnoticed", _un)
+check(site.unshown(_gal, left_out=dict(site.LEFT_OUT, **{"11-new": "why"})) == []
+      and site.unshown(_gal, shown=site.SHOTS + ["11-new"]) == [],
+      "site: a new card passes once it is on the site or named as left out, with why")
 
 # --- Readiness.lua's phrases --------------------------------------------------------------------------------------
 _ph = site.readiness()
