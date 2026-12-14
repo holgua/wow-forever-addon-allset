@@ -127,6 +127,10 @@ Why the next merge can't race the release before it (checked in `release.yml`, 8
 
 Before 8 Dec 2026 each go waited for the release run's zip, about 155 seconds a merge.
 
+## The website
+
+AllSet's website, https://holgua.github.io/wow-forever-addon-allset/ (Holger, 14 Dec 2026), has no version and doesn't wait for the merge queue: the **Website** workflow (`.github/workflows/pages.yml`) builds it with `scripts/site.py` from `docs/site/`, the CurseForge gallery cards, `Readiness.lua` and `Core.lua`, looks at it in a browser, and publishes it on every merge to `main` that touches one of them (or by hand, Actions → Website → Run workflow). A pull request that touches them builds and checks it without publishing. It publishes only this repository's own Pages site and never touches another repository, so Holger's own holgua.github.io site stays as it is. Once, by hand: Settings → Pages → Build and deployment → Source: **GitHub Actions**. A custom domain set on holgua.github.io would move the address to that domain.
+
 ## Repository protection
 
 Every release is installed on testers' computers automatically (CurseForge, install scripts), so whoever can push to `main` or create tags can ship code to them. Keep that to the owner:

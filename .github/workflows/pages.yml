@@ -1,0 +1,76 @@
+name: Website
+
+# AllSet's website (Holger, 14 Dec 2026; this workflow approved on his decision card the same day): one page, built by
+# scripts/site.py from docs/site/, the CurseForge gallery cards, Readiness.lua and Core.lua, and published to GitHub
+# Pages as a project site of this repository: https://holgua.github.io/wow-forever-addon-allset/
+#
+# It publishes only this repository's own Pages site, under /wow-forever-addon-allset/. It never reads, pushes to or
+# changes any other repository, so Holger's own holgua.github.io site and everything else on it stay as they are
+# (Holger, 14 Dec 2026: "make sure it doesn't delete any other content").
+#
+# Independent of the Release workflow and the merge queue: the site has no version. A pull request that touches the
+# site builds it and looks at it in a browser, so a green pull request means a site that publishes; only main publishes.
+# Pages has to be on once, by hand: Settings, Pages, Source: GitHub Actions (docs/RELEASING.md).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/site/**"
+      - "curseforge/**"
+      - "scripts/site.py"
+      - "scripts/curseforge_page.py"
+      - "Readiness.lua"
+      - "Core.lua"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "docs/site/**"
+      - "curseforge/**"
+      - "scripts/site.py"
+      - "scripts/curseforge_page.py"
+      - "Readiness.lua"
+      - "Core.lua"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read    # each job asks for what it needs below
+
+# One publication at a time; a newer push waits for the one running instead of cutting it off halfway
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install pillow==13.0.0 playwright==1.66.0
+      - name: Build the site and check the page
+        run: python scripts/site.py build
+      # In the runner's installed Chrome (scripts/site.py's _launch): no browser download
+      - name: Look at the page in a browser
+        run: python scripts/site.py browse
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write      # publish this repository's Pages site
+      id-token: write   # prove to Pages that the upload comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
