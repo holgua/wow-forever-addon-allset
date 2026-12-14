@@ -131,6 +131,8 @@ Before 8 Dec 2026 each go waited for the release run's zip, about 155 seconds a 
 
 AllSet's website, https://holgua.github.io/wow-forever-addon-allset/ (Holger, 14 Dec 2026), has no version and doesn't wait for the merge queue: the **Website** workflow (`.github/workflows/pages.yml`) builds it with `scripts/site.py` from `docs/site/`, the CurseForge gallery cards, `Readiness.lua` and `Core.lua`, looks at it in a browser, and publishes it on every merge to `main` that touches one of them (or by hand, Actions → Website → Run workflow). A pull request that touches them builds and checks it without publishing. It publishes only this repository's own Pages site and never touches another repository, so Holger's own holgua.github.io site stays as it is. Once, by hand: Settings → Pages → Build and deployment → Source: **GitHub Actions**. A custom domain set on holgua.github.io would move the address to that domain.
 
+Every deploy keeps it current (Holger, 14 Dec 2026): the deploy skill's website step (`.claude/skills/deploy/SKILL.md`, step 5) brings its text in line with the description, gives a gallery card the site doesn't show a place on it or a reason in `LEFT_OUT`, and measures the hero's hover areas and the readiness hover's cut again on a card made again (`MEASURED_ON` in `scripts/site.py`: the build fails while a spot was measured on an older card than `gallery.json`'s). It goes into the deploy's card pull request, so that merge publishes the site; step 10 checks the Website run and opens the live site.
+
 ## Repository protection
 
 Every release is installed on testers' computers automatically (CurseForge, install scripts), so whoever can push to `main` or create tags can ship code to them. Keep that to the owner:

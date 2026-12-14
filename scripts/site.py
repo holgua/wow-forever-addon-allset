@@ -7,7 +7,9 @@ The page is hand-written in docs/site/ (index.html, site.css, site.js, fonts/). 
 - the eleven readiness phrases, their scores and colours, read from Readiness.lua (PR.READINESS_PHRASES and
   PR.READINESS_GRADES), so the page can't drift from the game;
 - each picture's width and height, so the page doesn't jump while they load.
-Then it checks the built page (problems()): no version number, none of curseforge/page.json's notOnPage words, no text
+It fails when a gallery card made again since the hero's hover areas or the readiness hover's cut were measured on it
+(spots()), and when a gallery card is neither on the page nor named as left out (unshown()): the deploy skill's website
+step keeps both in step. Then it checks the built page (problems()): no version number, none of curseforge/page.json's notOnPage words, no text
 cut short, only commands Core.lua has, the CurseForge and latest-release links once each, every picture there.
 
 And browse() opens the built page in a headless browser (Playwright for Python, the Pages workflow installs it): no
@@ -48,6 +50,15 @@ SEARCH = (40, 40, 1560, 860)        # x0, y0, x1, y1 on the 1600 x 900 card
 # The readiness hover in 06-readiness (x, y, width, height on the card), shown twice its size: the only part of that
 # card the page uses. A new card from the deploy skill moves it: site_tests checks it still holds the hover's frame.
 HOVER = ("06-readiness", (1312, 70, 195, 172), 2)
+# The fixed spots on the cards, and the card version each was measured on (gallery.json's madeFrom): the hero's four
+# hover areas in index.html (left/top/width/height in % of 09-party's screenshot) and HOVER above. A card made again
+# by the deploy skill can move them: until they are measured again on the new card and its version is set here,
+# spots() names them, the build fails, and so does the deploy run's card pull request.
+MEASURED_ON = {"09-party": "291-alpha", "06-readiness": "291-alpha"}
+# Gallery cards the site doesn't show, each with why: every other card is in SHOTS or is HOVER's card, so a card the
+# deploy skill adds for a new highlight can't stay off the site unnoticed (unshown()).
+LEFT_OUT = {"01-hero": "drawn for CurseForge, not a screenshot: the site's hero is the party panel"}
+GALLERY = os.path.join(REPO, "curseforge", "gallery.json")
 JPEG_QUALITY = 86
 LOGO = os.path.join(REPO, "curseforge", "logo.png")
 LOGO_SIZE = 76                      # shown at 38 px, sharp on a double-density screen
@@ -99,6 +110,32 @@ def shots(cards=CARDS):
         out["readiness-hover"] = card.convert("RGB").crop((x, y, x + w, y + h)).resize((w * scale, h * scale),
                                                                                          Image.LANCZOS)
     return out, missing
+
+
+def _gallery(path=GALLERY):
+    """{card name: madeFrom} for every card of curseforge/gallery.json, in its order"""
+    with open(path, encoding="utf-8") as f:
+        return {os.path.splitext(os.path.basename(c["file"]))[0]: c.get("madeFrom") for c in json.load(f)}
+
+
+def spots(gallery=GALLERY, measured=None):
+    """The fixed spots measured on a card older than gallery.json's copy, as sentences; [] when they all fit"""
+    cards = _gallery(gallery)
+    found = []
+    for name, version in sorted((measured or MEASURED_ON).items()):
+        what = "the readiness hover's cut (HOVER)" if name == HOVER[0] else "the hero's four hover areas in index.html"
+        if cards.get(name, version) != version:
+            found.append("%s: made again on %s, but %s was measured on %s: measure it on the new card, then set "
+                         "MEASURED_ON in scripts/site.py" % (name, cards[name], what, version))
+    return found
+
+
+def unshown(gallery=GALLERY, shown=None, left_out=None):
+    """Gallery cards the site neither shows nor names in LEFT_OUT, as sentences"""
+    shown = set(SHOTS if shown is None else shown) | {HOVER[0]}
+    out = LEFT_OUT if left_out is None else left_out
+    return ["%s: a gallery card the site doesn't show: give it a section in docs/site/index.html and a place in SHOTS, "
+            "or say why in LEFT_OUT (scripts/site.py)" % n for n in _gallery(gallery) if n not in shown and n not in out]
 
 
 # --- Readiness.lua ------------------------------------------------------------------------------------------------
@@ -161,7 +198,8 @@ def build(out=OUT, src=SRC, cards=CARDS, readiness_lua=os.path.join(REPO, "Readi
     page = _sizes(page, out)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)
-    return ["%s: no gold frame to cut the screenshot from" % n for n in missing] + problems(out)
+    return (["%s: no gold frame to cut the screenshot from" % n for n in missing] + spots() + unshown()
+            + problems(out))
 
 
 # --- Checks -------------------------------------------------------------------------------------------------------
