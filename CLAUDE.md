@@ -164,10 +164,10 @@ Every tool call sends the whole conversation again, so a thread's cost is calls 
 - **Test output stays out.** Read the summary line and the FAIL lines only (see Tests).
 - **Checklist only on a step change**, not between calls. Every step still moves.
 - **Report only results, blockers and merge-queue messages** to the coordinator and the person; progress goes on the checklist.
-- **Stay or split.** The next step stays in the same thread when it reuses most of what is loaded and the thread is under 250,000 tokens. Over 250,000 with work left, or a step that touches other files after a merge: write a brief (`docs/BRIEF_TEMPLATE.md`) and ask the coordinator for a fresh thread.
+- **Stay or split.** The next step stays in the same thread when it reuses most of what is loaded and the thread is under 250,000 tokens. Check it at every step change on the checklist: `get_session` with no id gives the thread's own size (`external_metadata.context_usage.used_tokens`) in one small call (Holger, 14 Dec 2026, the weekly token report: 7 of 8 builds ended over 250,000 when nobody checked). Over 250,000 with building work left, or a step that touches other files after a merge: write a brief (`docs/BRIEF_TEMPLATE.md`) and ask the coordinator for a fresh thread. A thread whose only step left is the merge queue and the download check stays.
 - **A build starts from a brief**: its path comes with the start. No brief, ask the coordinator, not the person.
 - **A fix names what it fixes**: a pull request that fixes an earlier one has `Follows: #N` on the line after the attribution lines.
-- **Pace by the plan's limit** (coordinator): seven-day use over 75%, no parallel builds and the janitor skips; over 90%, only fixes and merges.
+- **Pace by the plan's limit**: seven-day use over 75%, no parallel builds and the janitors skip; over 90%, only fixes and merges. Every thread reads the use itself, at its start and with the size check: `list_events` on its own session with `kinds` `rate_limit_event` (`unifiedWindows.seven_day.utilization`; Holger, 14 Dec 2026). The coordinator names the reading when it starts a build. The use counts all of Holger's Claude use, not only this project.
 - A thread can't change its own model. If the work is bigger than the brief's guess (a layer test fails twice, the protocol turns out to be involved), write a brief and ask for a fresh thread one step up.
 
 ## Git and releases
