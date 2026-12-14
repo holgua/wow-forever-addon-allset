@@ -35,7 +35,7 @@ No one reviews the pull request before the merge, so the gates are the review: w
 Skip the night, with no branch, pull request or log, and say why in the final message, when:
 
 - any pull request is open and not a draft (this one's own included, the code janitor's too): `gh api 'repos/holgua/wow-forever-addon-allset/pulls?state=open&per_page=100' --jq '.[] | select(.draft|not) | .number'`;
-- the task's prompt says seven-day use is over 75% (`CLAUDE.md`, "Working within budget"). A session has no tool that reads that use (checked 13 Dec 2026); when the prompt doesn't say, go on.
+- seven-day use is over 75% (`CLAUDE.md`, "Working within budget", "Pace by the plan's limit": read it from the session's own `rate_limit_event`); when no reading is there yet, go on.
 
 Otherwise walk the rotation deploy, refine, design-review, code-janitor, starting after the skill of the newest log in `docs/skill-janitor/` (the first night: deploy), and take the first skill that changed since its last visit:
 

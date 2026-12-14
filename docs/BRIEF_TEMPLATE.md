@@ -31,7 +31,7 @@ What stays as it is.
 | One-file fix with a failing test that shows it | Sonnet, medium |
 | Small UI tweak (spacing, colour, wording on screen) | Sonnet, medium |
 | Design proposal (about 3 variants) | Opus, medium |
-| Feature build across several files, UI with Motion | Opus, medium |
+| Feature build across several files, UI with Motion | Opus, high (trial from 14 Dec 2026: back to medium after 4 clean builds; 2 follow-ups in 4 and it goes back too) |
 | Protocol, cache, sync, layer guard, performance budgets | Opus, high |
 | Code janitor, design review, cost analysis | Opus, medium |
 
