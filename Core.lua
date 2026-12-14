@@ -45,12 +45,9 @@ function PR.Reached(phase) return (PHASES[PR.phase] or 0) >= PHASES[phase] end
 local function Enter(phase) if not PR.Reached(phase) then PR.phase = phase end end
 
 -- Badges and the panels are redrawn at most once a frame, however many answers or events arrive in it
-local function Redraw()
-    PR.RefreshDetailsPanel()
-end
 local function Changed()
     PR.QueueBadgeUpdate()
-    PR.Later("redraw", 0, Redraw)
+    PR.Later("redraw", 0, PR.RefreshDetailsPanel)
 end
 PR.Changed = Changed
 

@@ -1046,6 +1046,15 @@ local function FindWorn()
     Windows.HideDetailsPanel()
 end
 local function WornName() return Players.Get(run.wornGuid, "game.name") or "you" end
+-- A hover step's after(): what it pointed at left, the tooltips hidden, the details panel closed
+local function LeaveHovered()
+    local f = run.hovered
+    run.hovered = nil
+    local leave = f and f:GetScript("OnLeave")
+    if leave then pcall(leave, f) end
+    Places.HideTips()
+    Windows.HideDetailsPanel()
+end
 Step({ name = "Repair hammer",
     prepare = FindWorn,
     ready = function() return run.wornGuid == nil or Visible(Windows.detailsPanel) end,
@@ -1084,14 +1093,7 @@ Step({ name = "Readiness repair line",
                or ("Readiness repair line: a hammer on %s's paper doll, but no Repair All Items in the readiness hover")
                    :format(WornName()))
     end,
-    after = function()
-        local f = run.hovered
-        run.hovered = nil
-        local leave = f and f:GetScript("OnLeave")
-        if leave then pcall(leave, f) end
-        Places.HideTips()
-        Windows.HideDetailsPanel()
-    end })
+    after = LeaveHovered })
 
 -- The details panel moving (value change animations, 9 Dec 2026, PR 4 of 4): it draws what it already knows in place
 -- when it opens and when a side tab shows another player (Holger: no animation on open or player switch), and closing it
@@ -1163,14 +1165,7 @@ local function HoverStep(name, find)
             -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
             Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
         end,
-        after = function()
-            local f = run.hovered
-            run.hovered = nil
-            local leave = f and f:GetScript("OnLeave")
-            if leave then pcall(leave, f) end
-            Places.HideTips()
-            Windows.HideDetailsPanel()
-        end })
+        after = LeaveHovered })
 end
 HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
 HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
@@ -1183,13 +1178,16 @@ HoverStep("Mail hover", function(p)
     return run.mailMet and p.head.mailHover
 end)
 
+-- A party panel step's prepare(): the party panel open, the details panel closed
+local function PartyPanelAlone()
+    Windows.HideDetailsPanel()
+    if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+end
+
 -- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
 Step({ name = "Party panel",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) end,
     timeout = function() Report(false, "Party panel: didn't open") end,
     check = function()
@@ -1404,10 +1402,7 @@ local function FirstQuestLine(f)
     end
 end
 Step({ name = "Party panel quest pointed",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) end,
     timeout = function() Report(false, "Party panel quest pointed: the party panel didn't open") end,
     check = function()
@@ -1543,10 +1538,7 @@ local function QuestButtons(qp, on)
     return qp.abandon:IsEnabled() == on and qp.track:IsEnabled() == on and (on or not qp.share:IsEnabled())
 end
 Step({ name = "Quest panel",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) end,
     timeout = function() Report(false, "Quest panel: the party panel didn't open") end,
     check = function()
@@ -1684,10 +1676,7 @@ local function FilterAlignFaults(f)
     return out
 end
 Step({ name = "Party panel quest filter",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
     timeout = function() Report(false, "Party panel quest filter: the party panel didn't open") end,
     check = function()
@@ -1782,10 +1771,7 @@ local function FoldFaults(f)
     return out, lamps, nums
 end
 Step({ name = "Party panel folded",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
     timeout = function() Report(false, "Party panel folded: the party panel didn't open") end,
     check = function()
@@ -1873,10 +1859,7 @@ local function FoldedNow()
     return n
 end
 Step({ name = "Party panel View menu",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
     timeout = function() Report(false, "Party panel View menu: the party panel didn't open") end,
     check = function()
@@ -2068,10 +2051,7 @@ local function ClickDim(f)
     return click ~= nil
 end
 Step({ name = "Party panel motion",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-    end,
+    prepare = PartyPanelAlone,
     ready = function() return Visible(Windows.partyPanel) end,
     timeout = function() Report(false, "Party panel motion: the party panel didn't open") end,
     check = function()
@@ -2130,8 +2110,7 @@ Step({ name = "Party panel motion",
 Step({ name = "Simulated party moving", limit = 5, moving = true,
     prepare = function()
         if not Tests.Simulating() then return end
-        Windows.HideDetailsPanel()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+        PartyPanelAlone()
         run.simStep = { at = GetTime(), who = Tests.SimulationStep() or {} }
     end,
     ready = function()
