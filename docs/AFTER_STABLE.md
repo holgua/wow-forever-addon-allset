@@ -7,3 +7,9 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Quest chains from QuestieDB: when the leader has QuestieDB installed, read its quest links at run time (`LibQuestieDB.Quest.nextQuestInChain`, `preQuestSingle`, `exclusiveTo`, contract 6; never copied in, it is GPL) to show a chain as one line in the party panel and who is a step behind; without it, keep merging by title and level. The game has no chain data (`C_QuestLine` is empty on Forever, 12 Dec 2026). Research: https://claude.ai/artifact/DinY5B6vxpPfDSYbtuCGq8
 
 - [ ] Action buttons: pick up the paused design (stages 1 and 2 done, 13 Dec 2026): one "Action buttons" row, "3 / 13 bad" (an old spell rank, or a heal that needs a click on the target while the game's Mouseover Cast is off), its hover and the button window. Next: the open questions and the in-game probe, then build. Results: `refine/action-buttons/research.md` in the project files; mockup https://claude.ai/artifact/S8Ag7Lgh3WB35YwhbLTBmC
+- [ ] Party panel: show the quest filter options also in the "View" dropdown.
+- [ ] Framerate and Network: develop the coloring of their charts.
+- [ ] Party panel: calm the busy area (Basics, Consumables, Durability & Fit rows) so it is less complex to the eye (colors, icons, numbers).
+- [ ] Party panel: make the experience bar taller and fit it better into the panel.
+- [ ] Party panel: align the equipment slots better, to the outside of the column.
+- [ ] Party panel: improve the design of the collapsible category headers.
