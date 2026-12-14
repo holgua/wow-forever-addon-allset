@@ -25,6 +25,10 @@ check("Durability, Fit" in notes and "Condition" not in notes,
 # The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
 check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")
 
+# Add-on managers show X-Website: AllSet's website, the page for players a leader sends AllSet to (Holger, 14 Dec 2026)
+check(toc.get("X-Website") == "https://holgua.github.io/wow-forever-addon-allset/",
+      "toc: X-Website is AllSet's website", toc.get("X-Website"))
+
 # AllSet-Tests' toc (the self test's add-on for testers, 8 Dec 2026): the same game, loaded after AllSet, a sub-addon
 # under it in the AddOns list, its own saved run, never on CurseForge
 tests_toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet-Tests", "AllSet-Tests.toc"),
