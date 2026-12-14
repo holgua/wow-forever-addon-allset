@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "304-alpha", {
+        { "AllSet's website in add-on managers.", "An add-on manager that shows AllSet's website now opens its one-page website, made for players a leader sends AllSet to." },
+    } },
     { "303-alpha", {
         { "", "No change for players." },
     } },
