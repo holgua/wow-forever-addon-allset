@@ -84,7 +84,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 ### 7. Ready check
 
-Don't ask "ready" to find out what's missing. First read the task file from the top as the build thread will, with no other context, and post the check as a list, each item marked done or not, naming what fails. Fix what fails, then ask. The task is ready when every item holds:
+Don't ask "ready" to find out what's missing. When Holger asks what is left, and before any "ready", read the task file from the top as the build thread will, with no other context, and answer with the check as a list, each item marked done or not, naming what fails. Fix what fails, then ask. The task is ready when every item holds:
 
 - Every step was gone through with Holger: every section is agreed, or says "Not needed because …" and Holger saw why.
 - Nothing in the file steers the build or a later agent the wrong way (anchoring): no lists of past bugs, examples or rules handed to a reviewer or judge that should look with fresh eyes, no dropped plans left in, no example that would be copied instead of thought about.
