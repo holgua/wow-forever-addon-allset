@@ -13,3 +13,5 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: make the experience bar taller and fit it better into the panel.
 - [ ] Party panel: align the equipment slots better, to the outside of the column.
 - [ ] Party panel: improve the design of the collapsible category headers.
+
+- [ ] Shared engineering repository: pick up the paused plan (14 Dec 2026) to move how the work is done (workflows, versioning, changelog machinery, test kit, self-test machinery, scheduled jobs, skills) into one shared repository that each add-on pins by version, so a second add-on copies nothing. Next: refine it (name, account or organization for the one CurseForge token, version scheme). Also two small leaks between AllSet and AllSet-Tests to fix: `SelfTest.lua` reads `_G.AllSetCharacterButton` around the interface, and `.luacheckrc` allows four AllSet-Tests-only game functions for AllSet. Findings: `shared-ops/findings.md` in the project files; plan https://claude.ai/artifact/K2oEzzC2z9Yyske4eB92w9; split map https://claude.ai/artifact/3stQJTx4gUTAVvSnzo2jsY
