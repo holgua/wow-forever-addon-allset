@@ -32,7 +32,7 @@ Say when Claude's first idea may be anchoring the choice, and show a real altern
 
 ## The steps
 
-Keep the checklist (`update_progress_checklist`) to these steps. Holger can stop at any point: the task file keeps what was decided, and the next session resumes it from its open sections.
+Keep the checklist (`update_progress_checklist`) to these steps. Holger can stop at any point; the next session resumes the task file from its open sections.
 
 ### 0. Read first (no questions yet)
 
@@ -84,7 +84,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 ### 7. Ready check
 
-Don't ask "ready" to find out what's missing. First read the task file from the top as the build thread will, with no other context, and post the check as a list, each item marked done or not, naming what fails. Fix what fails, then ask. The task is ready when every item holds:
+Don't ask "ready" to find out what's missing. When Holger asks what is left, and before any "ready", read the task file from the top as the build thread will, with no other context, and answer with the check as a list, each item marked done or not, naming what fails. Fix what fails, then ask. The task is ready when every item holds:
 
 - Every step was gone through with Holger: every section is agreed, or says "Not needed because …" and Holger saw why.
 - Nothing in the file steers the build or a later agent the wrong way (anchoring): no lists of past bugs, examples or rules handed to a reviewer or judge that should look with fresh eyes, no dropped plans left in, no example that would be copied instead of thought about.
@@ -94,7 +94,7 @@ Don't ask "ready" to find out what's missing. First read the task file from the 
 - Nothing in it breaks a rule in `CLAUDE.md`, or the break is Holger's dated decision.
 - Holger says "ready" in this thread (ask with a `request_decision` card, "Ready to build" / "One more round", only after the list above is all done and in its own reply, never in the reply that changes the task).
 
-When he says ready: mark the task "Ready to build", write `/mnt/project-files/refine/<slug>/brief.md` from `docs/BRIEF_TEMPLATE.md` (decision, files with line ranges you checked, tests, model and effort with a reason, `Follows: #N`), and ask the coordinator (`message_coordinator`) for the build thread with the paths of the brief and the task file. Building happens there, never in the refinement thread.
+When he says ready: mark the task "Ready to build", write `/mnt/project-files/refine/<slug>/brief.md` from `docs/BRIEF_TEMPLATE.md` (decision, files with line ranges you checked, tests, model and effort with a reason, `Follows: #N`), and ask the coordinator (`message_coordinator`) for the build thread with the paths of the brief and the task file.
 
 ## The refined task file
 
