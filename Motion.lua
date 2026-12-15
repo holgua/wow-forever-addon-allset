@@ -327,12 +327,15 @@ end
 
 -- Where the game breaks `text` (its characters in B) into lines in a font string as wide as fs: each character's
 -- line in lineOf (0 is the first); the number of lines. A space where a line breaks takes no width (zero[i]).
+local wholeW                       -- the whole text's width, as Wrap last measured it (nil when it didn't)
 local function Wrap(fs, B, n, lineOf, zero)
     for i = 1, n do lineOf[i] = 0; zero[i] = false end
+    wholeW = nil
     local w = fs:GetWidth()
     if not w or w <= 0 then return 1 end
     measure:SetText(table.concat(B, "", 1, n))
-    if measure:GetStringWidth() <= w + 0.5 then return 1 end
+    wholeW = measure:GetStringWidth()
+    if wholeW <= w + 0.5 then return 1 end
     FontFrom(wrapMeasure, fs)
     wrapMeasure:SetWidth(w)
     measure:SetText("0")
@@ -367,6 +370,29 @@ local function Numbers(t, out)
     end
     for x = #out, n + 1, -1 do out[x] = nil end
     return n
+end
+
+-- The characters' widths measured one by one add up to a little more or less than the whole text (kerning and the
+-- game's rounding): the text that lands would then be a little wider or narrower than the glyphs were, a squeeze on
+-- the last frame. On one line, the difference is shared among the cells that show at the end (the start is the text as
+-- it was drawn).
+local function FitWidths(c)
+    if c.lines ~= 1 then return end
+    local sum, shown = 0, 0
+    for i = 1, c.n do
+        local w = c.cells[i].wb
+        sum = sum + w
+        if w > 0 then shown = shown + 1 end
+    end
+    if shown == 0 or c.to == "" then return end
+    local whole = wholeW
+    if not whole then measure:SetText(c.to); whole = measure:GetStringWidth() end
+    local d = (whole - sum) / shown
+    if d == 0 then return end
+    for i = 1, c.n do
+        local cell = c.cells[i]
+        if cell.wb > 0 then cell.wb = cell.wb + d end
+    end
 end
 
 -- Lay a text channel out from the text drawn (from) to its target (c.to): its cells, lines and widths. old: the
@@ -423,6 +449,7 @@ local function Layout(c, from, now, old, oldN)
                 i = i + 1
             end
         end
+        FitWidths(c)
         return
     end
     local n = max(na, nb)
@@ -440,6 +467,7 @@ local function Layout(c, from, now, old, oldN)
         cell.w = cell.wa
         cell.line = i <= nb and LINE_[i] or LINE_[nb] or 0
     end
+    FitWidths(c)
 end
 
 local LINE_W = {}
