@@ -1,7 +1,9 @@
-# AllSet 312-alpha
+# AllSet 313-alpha
 
 ## Every change since 291
 
+- **Hovers in their colours again.** The readiness hover's Consumables and Equipment rows show red and orange again (they were white), quest panel lines keep their colour when they change, and the party panel's section lines are sharp at any UI scale.
+- **Hovers beside what they describe.** A side tab's or a row's hover near the screen's right edge opens to its left instead of over it.
 - **Room above Basics in the party panel.** The Basics line no longer sits against the header.
 - **Even gaps between the lamps.** The folded rows' lamps have the same gap on screen between each pair, at any UI scale.
 - **Bars' words no longer jump when they stop moving.** While a bar's words count (Framerate, Network, Bags), every character is drawn exactly as the words that land.
