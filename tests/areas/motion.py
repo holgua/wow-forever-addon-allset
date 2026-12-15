@@ -906,3 +906,17 @@ local ca = select(4, a:GetShadowColor())
 return x .. "," .. y .. "," .. tostring(ca)
 """)
 check(look == "0,0,0", "motion E: a moving glyph takes its font string's shadow, not its font object's", look)
+
+# the glyphs' widths add up to the whole text's at the end, so the text that lands isn't squeezed on the last frame
+fit = lua.execute(r"""
+local fs = OWNER:CreateFontString(nil, "OVERLAY")
+fs:SetWidth(200)
+PR.Motion.Text(OWNER, "fitw", fs, "44 ms", "text")
+PR.Motion.Text(OWNER, "fitw", fs, "61 ms", "text")
+local c = PR.Motion.Channel(OWNER, "fitw", "text")
+local sum = 0
+for i = 1, c.n do sum = sum + c.cells[i].wb end
+fs:SetText("61 ms")
+return math.abs(sum - fs:GetStringWidth()) < 0.01
+""")
+check(fit, "motion E: the glyphs' end widths add up to the whole text's width (no squeeze on the last frame)")
