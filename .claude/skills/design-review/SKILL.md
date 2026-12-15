@@ -11,7 +11,7 @@ Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md
 
 **No reference pictures**: no template, no golden picture, no earlier run to compare with. Each screen is its own reference: its grid, its rhythm, and the game's own frames around it. The test client's pictures (`tests/visual/`) are never the reference: only the in-game screenshots count.
 
-This skill carries the method only: no examples of findings, no list of past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4), never given to the reviewer.
+This skill carries the method only: no examples of findings, no list of past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4).
 
 ## 1. Get the run
 
