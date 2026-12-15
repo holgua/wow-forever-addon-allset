@@ -17,6 +17,12 @@
   "character-window-open": {
     "skip": "a way into the details panel, which the Why card shows"
   },
+  "details-pointer-row": {
+    "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
+  },
+  "details-pointer-tab": {
+    "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
+  },
   "details-repair-hammers": {
     "skip": "the repair hammer is on every details panel card that shows a worn item; this picture checks it alone"
   },
@@ -73,6 +79,9 @@
   },
   "party-panel-pointed": {
     "card": "images/10-party-quests.png"
+  },
+  "party-panel-pointer-bags": {
+    "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
   },
   "party-panel-quest-lit": {
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"

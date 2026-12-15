@@ -59,7 +59,7 @@ local groups = {
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- tooltips as drawn (the game's and AllSet's own, the hovers' overlay and measurements)
-    Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "ScreenRect", "TooltipLines", "TooltipTextRect",
+    Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "MouseLight", "MouseLights", "ScreenRect", "TooltipLines", "TooltipTextRect",
                      "ShownTip", "HideTips", "TipOwnedBy", "HoverTip", "HoverOverlay", "HoverFonts", "HOVER" }),
     -- This client's framerate and latency
     Performance = Group({ "PerfReport" }),

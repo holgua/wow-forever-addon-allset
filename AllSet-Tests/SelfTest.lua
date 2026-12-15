@@ -372,9 +372,9 @@ local function N(n, one, many) return ("%d %s"):format(n, n == 1 and one or many
 local function CheckMouse(name, frame, opts)
     local res = Tests.MouseSweep(frame, opts)
     if #res.faults == 0 then
-        Report(true, ("%s: %s, each reached; %s, %s"):format(name,
+        Report(true, ("%s: %s, each reached; %s, %s lit under the pointer, %s"):format(name,
             N(res.n, "place that takes the mouse", "places that take the mouse"), N(res.tips, "tooltip", "tooltips"),
-            N(res.clicks, "click", "clicks")))
+            res.lit, N(res.clicks, "click", "clicks")))
     else
         Report(false, ("%s: %s"):format(name, List(res.faults)))
     end
@@ -1451,6 +1451,10 @@ Step({ name = "Party panel quest pointed",
                 end
                 Report(#said == 0, #said == 0 and "Party panel quest pointed: no text written"
                        or ("Party panel quest pointed: written on pointing, %s"):format(List(said)))
+                -- its own line lit too, in its quest's colour (the pointer's light, Holger, 15 Dec 2026)
+                Report(Places.MouseLight(q) == "line", Places.MouseLight(q) == "line"
+                       and "Party panel quest pointed: its own line lit in its quest's colour"
+                       or "Party panel quest pointed: its own line not lit")
                 CheckFrame("Party panel quest pointed", f)
                 Screen("Party panel, a quest pointed", f)
                 q:GetScript("OnLeave")(q)

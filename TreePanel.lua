@@ -495,6 +495,13 @@ function PR.NewTreePanel(o)
                      return o.click ~= nil and self.tip ~= nil and o.clickable ~= nil and o.clickable(self.tip)
                  end,
                  state = function(self) return o.selected ~= nil and o.selected(self.tip, f.guid) or false end,
+                 -- the whole row lights, from its bar too; its key and its value or bar's number drop on the press
+                 lightOn = function(self) return self.line and self.line.keyHover or self end,
+                 press = function(self)
+                     local l = self.line
+                     if not l then return nil end
+                     return { l.key, l.bar and l.bar:IsShown() and l.bar.text or l.value }
+                 end,
                  name = function() local a, b = name(); return a and (PR.PlainText(a) .. b) end }
     end
 
@@ -1408,6 +1415,7 @@ function PR.NewTreePanel(o)
         b.allsetTabOf = f
         b.frame = b
         PR.Mouse(b, { click = TabClick, enter = TabEnter, leave = TipLeave, does = "select", agree = TabAgree,
+                      light = "tab", press = function(self) return { self.crest } end,
                       tip = function(self) return self.name ~= nil end,
                       name = function(self) return (self.name or "a player") .. "'s side tab" end,
                       state = function(self) return f.guid == self.guid end,

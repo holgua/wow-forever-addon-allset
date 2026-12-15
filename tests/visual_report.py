@@ -177,9 +177,39 @@ class Canvas:
                 d.line([i, b[1], i, b[3]], fill=tuple(min(255, round(x * k)) for x in c))
         self.layer(grad, n.get("alpha", 1))
 
+    def added(self, n, b, a):
+        """A texture added on top (SetBlendMode "ADD": the pointer's light, Mouse.lua): its colour times its alphas
+        added to what is below; the game's glow textures (ButtonHilight-Square, CheckButtonHilight) as a bright edge
+        or a soft round glow"""
+        w, h = b[2] - b[0] + 1, b[3] - b[1] + 1
+        c = rgb(n["vertex"]) if n.get("vertex") else WHITE
+        k = a * (n["va"] if n.get("va") is not None else 1)
+        low = str(n.get("tex") or "").lower()
+        lay = Image.new("RGB", (w, h), (0, 0, 0))
+        if "white8x8" in low:
+            gr = n.get("gradient")
+            for i in range(w):
+                f = k
+                if gr:                                  # HORIZONTAL: from the first colour's alpha to the second's
+                    f = a * (gr[1] + (gr[2] - gr[1]) * (i / max(1, w - 1)))
+                ImageDraw.Draw(lay).line([i, 0, i, h - 1], fill=tuple(round(x * f) for x in c))
+        elif "checkbuttonhilight" in low:               # a soft round glow
+            ImageDraw.Draw(lay).ellipse([0, 0, w - 1, h - 1], fill=tuple(round(x * k * 0.45) for x in c))
+        else:                                           # a bright inner edge over a faint fill
+            d = ImageDraw.Draw(lay)
+            d.rectangle([0, 0, w - 1, h - 1], fill=tuple(round(x * k * 0.12) for x in c))
+            d.rectangle([0, 0, w - 1, h - 1], outline=tuple(round(x * k * 0.75) for x in c), width=S)
+        base = self.img.crop((b[0], b[1], b[0] + w, b[1] + h))
+        rgb_ = ImageChops.add(base.convert("RGB"), lay)
+        rgb_.putalpha(base.getchannel("A"))
+        self.img.paste(rgb_, (b[0], b[1]))
+
     def tex(self, n):
         b, a = self.box(n["rect"]), n.get("alpha", 1)
         if b[2] < b[0] or b[3] < b[1]:
+            return
+        if n.get("blend") == "ADD":
+            self.added(n, b, a)
             return
         tex, atlas = n.get("tex"), n.get("atlas")
         vert = rgb(n.get("vertex")) if n.get("vertex") else None

@@ -131,7 +131,7 @@
 .wow-row.alt { background: var(--wow-stripe); }
 .wow-row > .k { color: var(--wow-gold); }
 .wow-row > .v { text-align: right; }
-.wow-row[data-tip]:hover, .wow-row.selected { outline-color: var(--wow-gold); }
+.wow-row.selected { outline-color: var(--wow-gold); }   /* only the click's outline: a row lights under the pointer only when a click does something (the game's HIGHLIGHT layer) */
 .wow-row[data-tip] { cursor: default; }
 
 /* ---- A bar (PR.BAR_H 14): black track, flat fill in a grade's colour, white number centred; the fill glides ---- */
@@ -299,3 +299,18 @@
 .wow-guide.box{outline:1px dashed rgba(0,229,192,.8);background:rgba(0,229,192,.08)}
 .wow-guide.label{font:600 10px Inter,Arial,sans-serif;color:#001;background:#00e5c0;padding:0 3px;border-radius:2px;white-space:nowrap}
 .wow-guide.label.off{background:#ff4d6a;color:#fff}
+/* The pointer's light (Mouse.lua, Holger, 15 Dec 2026, refine/hover-light): what a click acts on carries .wow-clk and
+   lights under the pointer, on and off at once as the game's HIGHLIGHT layer; what only has a tooltip stays dark. A row
+   or cell: a soft warm bar fading at both ends, added on top; .wow-tab: the game's tab glow; .wow-glow: a small round
+   glow (the quest filter's funnel); .wow-line: a quest line, its own text colour at 30%. .selected and an open tab take
+   no light. Held, what it shows drops 1 px right and down (the game's PushedTextOffset). */
+.wow-clk{position:relative}
+.wow-clk::before{content:"";position:absolute;inset:calc(var(--u) * -1) calc(var(--u) * -4);pointer-events:none;opacity:0;z-index:2;mix-blend-mode:screen;
+ background:linear-gradient(90deg,rgba(255,236,170,0) 0,rgba(255,236,170,.16) 12%,rgba(255,236,170,.16) 88%,rgba(255,236,170,0) 100%)}
+.wow-clk:hover::before{opacity:1}
+.wow-clk.wow-line::before{inset:0 calc(var(--u) * -2);background:color-mix(in srgb,currentColor 30%,transparent)}
+.wow-clk.wow-tab::before{inset:calc(var(--u) * -1);border-radius:calc(var(--u) * 3);
+ background:radial-gradient(circle,rgba(255,255,255,.35),rgba(255,255,255,.08) 70%);box-shadow:inset 0 0 0 calc(var(--u) * 1.5) rgba(255,240,200,.75)}
+.wow-clk.wow-glow::before{inset:calc(var(--u) * -3);border-radius:50%;background:radial-gradient(circle,rgba(255,236,170,.4),rgba(255,236,170,0) 70%)}
+.wow-clk.selected::before,.wow-tab.on.wow-clk::before{opacity:0 !important}
+.wow-clk:active > *{transform:translate(var(--u),var(--u))}
