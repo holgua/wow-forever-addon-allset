@@ -941,8 +941,20 @@ Step({ name = "Talent window",
                 for _, tree in ipairs(row.trees) do
                     if names and tree.groupID and names[tree.groupID] then named = named + 1 end
                 end
-                Report(named == #row.trees, ("Talent tabs of another class (%s) in this client's language: %d of %d")
-                    :format(class, named, #row.trees))
+                -- the simulated party's trees are the tests' (scripts/simulated_party.py): a tree ID this game has no
+                -- tabs for can't be named, which says nothing about AllSet (in game, 15 Dec 2026: the druid's 798)
+                local get, foreign = C_Traits and C_Traits.GetGroupDisplayInfoByTreeID, nil
+                if named == 0 and Tests.Simulating() and get then
+                    local ok, groups = pcall(get, row.trees[1].treeID)
+                    if not (ok and type(groups) == "table" and groups[1]) then foreign = row.trees[1].treeID end
+                end
+                if foreign then
+                    Skip(("Talent tabs of another class (%s): the simulated tree %s isn't one this game knows")
+                        :format(class, tostring(foreign)))
+                else
+                    Report(named == #row.trees, ("Talent tabs of another class (%s) in this client's language: %d of %d")
+                        :format(class, named, #row.trees))
+                end
             end
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end

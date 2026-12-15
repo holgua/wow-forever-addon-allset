@@ -139,6 +139,7 @@ function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
 -- list never clipped in its checks: Holger's run on 265-alpha)
 function SHARED.DoesClipChildren(self) return self.clips end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
+function SHARED.SetVerticalScroll(self, v) self.vscroll = v end
 function SHARED.SetJustifyH(self, j) self.justifyH = j end
 -- A line of a font up to 10 is 11 high in the game (math.ceil(GetStringHeight()), the 12 Dec 2026 self test), a larger
 -- one 12 here: the font string keeps its line height when its font is set
@@ -146,9 +147,12 @@ local function SmallFont(font)
     if type(font) == "table" then return (rawget(font, "fontSize") or 12) <= 10 end
     return type(font) == "string" and font:find("Small", 1, true) ~= nil
 end
+-- As in the game, a font object brings its colour along (FontColor): a text coloured before its font is set takes the
+-- font's colour (in game, 15 Dec 2026: the hovers' small rows came out white)
 function SHARED.SetFontObject(self, font)
     if RECORD then self.fontObject = font end
     self.lineH = SmallFont(font) and 11 or nil
+    if rawget(self, "r") ~= nil then self.r, self.g, self.b = FontColor(font) end
 end
 function SHARED.SetDesaturated(self, v) self.desaturated = v end
 function SHARED.GetTexCoord(self)
@@ -732,6 +736,15 @@ function CreateFont(name)
     if name then _G[name] = f end
     return f
 end
+-- A font object's colour, which a font string takes when its font is set (FontString:SetFontObject): its own, set
+-- with SetTextColor, else white (the game's tooltip fonts)
+function FontColor(font)
+    if type(font) == "table" and rawget(font, "r") then return font.r, font.g, font.b end
+    local name = type(font) == "table" and rawget(font, "name") or type(font) == "string" and font or ""
+    if name:find("Disable") then return 0.5, 0.5, 0.5 end
+    if name:find("Normal") then return 1, 0.82, 0 end
+    return 1, 1, 1
+end
 TOOLTIP_METHODS = {}
 local TT = TOOLTIP_METHODS
 -- A tooltip as the game makes one (GameTooltip, or CreateFrame("GameTooltip", name, parent, "GameTooltipTemplate")):
@@ -771,7 +784,18 @@ function NEW_TOOLTIP(name, parent)
             IsVisible = function() return T.lines[i] ~= nil and T.shown end,
             IsTruncated = function() return rawget(T, "cutLine") == i end,     -- a test says so
             -- its font: the game keeps it on the line until it is set again, whatever the tooltip shows next
-            SetFontObject = function(_, font) T.fonts[i] = font ~= GameTooltipText and font or nil end,
+            -- as in the game, a font object brings its own colour (the game's tooltip fonts white): a line coloured
+            -- before its font is set reads white after (in game, 15 Dec 2026: every part row of a hover came out white)
+            SetFontObject = function(_, font)
+                T.fonts[i] = font ~= GameTooltipText and font or nil
+                local r, g, b = FontColor(font)
+                local d = T.doubles[i]
+                if d then d[3], d[4], d[5] = r, g, b elseif T.lines[i] then T.colors[i] = { r, g, b } end
+            end,
+            SetTextColor = function(_, r, g, b)
+                local d = T.doubles[i]
+                if d then d[3], d[4], d[5] = r, g, b elseif T.lines[i] then T.colors[i] = { r, g, b } end
+            end,
             GetFontObject = function() return T.fonts[i] or (i == 1 and GameTooltipHeaderText or GameTooltipText) end,
             SetAlpha = function(_, a) T.alphas[i] = a ~= 1 and a or nil end,
             GetAlpha = function() return T.alphas[i] or 1 end,
@@ -795,7 +819,11 @@ function NEW_TOOLTIP(name, parent)
             end,
             IsShown = function() return T.doubles[i] ~= nil end,
             IsVisible = function() return T.doubles[i] ~= nil and T.shown end,
-            SetFontObject = function(_, font) T.rfonts[i] = font ~= GameTooltipText and font or nil end,
+            SetFontObject = function(_, font)
+                T.rfonts[i] = font ~= GameTooltipText and font or nil
+                if T.doubles[i] then T.colors[i] = { FontColor(font) } end
+            end,
+            SetTextColor = function(_, r, g, b) if T.doubles[i] then T.colors[i] = { r, g, b } end end,
             GetFontObject = function() return T.rfonts[i] or (i == 1 and GameTooltipHeaderText or GameTooltipText) end,
             SetAlpha = function(_, a) T.ralphas[i] = a ~= 1 and a or nil end,
             GetAlpha = function() return T.ralphas[i] or 1 end,

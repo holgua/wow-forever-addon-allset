@@ -258,8 +258,7 @@ end
 -- the middle solid; one unit high on whole pixels (PixelUtil), never blurred over two. Its width: FOLD.ApplyRule
 function FOLD.Rule(row)
     local r = CreateFrame("Frame", nil, row)
-    PixelUtil.SetHeight(r, 1, 1)
-    PixelUtil.SetPoint(r, "BOTTOMLEFT", row, "BOTTOMLEFT", KEY_X, 0)
+    r.row = row
     local c = FOLD.ruleColor
     r.left, r.mid, r.right = r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK"),
                              r:CreateTexture(nil, "ARTWORK")
@@ -274,9 +273,16 @@ function FOLD.Rule(row)
     return r
 end
 -- A rule w wide (the window's width less the keys' edge at both ends), its ends FOLD.ruleFade of it, whole units
+-- Its height and place on whole pixels at the scale it shows at, so here and not when it is made: PixelUtil reads the
+-- scale when called, and the window's isn't the game's yet at load (in game, 15 Dec 2026: the rules came out 0.66 px
+-- high at 1.86 px a unit); again when the scale changes (the draw checks it)
 function FOLD.ApplyRule(r, w)
     w = math.max(2, math.floor(w))
     local e = math.floor(w * FOLD.ruleFade + 0.5)
+    r.w, r.scale = w, r:GetEffectiveScale()
+    PixelUtil.SetHeight(r, 1, 1)
+    r:ClearAllPoints()
+    PixelUtil.SetPoint(r, "BOTTOMLEFT", r.row, "BOTTOMLEFT", KEY_X, 0)
     PixelUtil.SetWidth(r, w)
     r.left:SetWidth(e)
     r.right:SetWidth(e)
@@ -1647,6 +1653,10 @@ local function Layout()
     end
     local w, h = COL0 + nPlaced * COL_W, y
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
+    for _, b in ipairs(BANDS) do          -- the rules on whole pixels again when the scale changed since they were set
+        local r = b.rule
+        if r and r.w and r.scale ~= r:GetEffectiveScale() then FOLD.ApplyRule(r, r.w) end
+    end
     Motion.To(f, "window", "h", h, "layout", ApplyHeight)
     Motion.To(f, "window", "inset", TOP + BAND.head.height, "layout", ApplyInset)
     f.height = TOP + h + PAD
