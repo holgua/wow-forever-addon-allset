@@ -239,6 +239,14 @@ local function FontFrom(m, fs)
 end
 
 local function Width(ch)
+    if ch == " " then
+        -- a space as it is inside a text: a lone space is measured by itself (the game may give it more than it takes
+        -- between two letters, which showed as two spaces between a number and its unit)
+        measure:SetText("aa")
+        local without = measure:GetStringWidth()
+        measure:SetText("a a")
+        return measure:GetStringWidth() - without
+    end
     measure:SetText(ch)
     return measure:GetStringWidth()
 end
