@@ -1,5 +1,9 @@
 # AllSet
 
+## 311-alpha
+
+- **Bars' words no longer jump when they stop moving.** While a bar's words count (Framerate, Network, Bags), every character is drawn exactly as the words that land.
+
 ## 310-alpha
 
 - **Quests line up better in the party panel.** "None" sits on the same baseline as its label, and on a folded Quests row the three number boxes are as big as the lamps above them, their digits in the middle.
