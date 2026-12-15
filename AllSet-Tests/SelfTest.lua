@@ -1987,8 +1987,9 @@ end
 
 -- The party panel's section headers on the real frames, in screen pixels (Holger's S6, 15 Dec 2026, section-headers/
 -- in the project files): every key and every section name starting on one x (the fold's keyX, 23, within 1 px); each
--- header's rule a whole number of the screen's pixels high (PixelUtil's factor), at most one unit rounded up (never blurred over two), on its header row's
--- foot, from the keys' edge (10) to as far in from the body's right, and shown folded or open; each header row 8 below
+-- header's rule a whole number of the screen's pixels high (PixelUtil's factor), at most one unit rounded up (never
+-- blurred over two), on its header row's foot, from the keys' edge (10) to as far in from the body's right, and shown
+-- folded or open; each header row 8 below
 -- its band's top (Basics' on it, the inset's top), so a header never moves when its section folds or opens
 function Tests.PartyHeaders(f, report, name)
     local F, br = f.fold, f.body and Rect(f.body)
