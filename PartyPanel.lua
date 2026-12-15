@@ -12,16 +12,17 @@
 -- bar (Holger, 15 Dec 2026, calm-party-rows: Framerate, Network, Unspent talent points and Spells to learn too), lit
 -- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar). "Highlight problems" draws every
 -- fine word, green slot, slot with no bar and quest every known player has in the same section at 30% (bars, which
--- have their light, and lamps no longer since 15 Dec 2026). Pointing at a quest lights it in every column; a quest that moves while the panel is open is lit gold for 3 s, then fades.
+-- have their light, and lamps no longer since 15 Dec 2026). Pointing at a quest lights it in every column; a quest
+-- that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
 -- (PR.OthersTooltip); a quest line has none. Which quests are fine and which the party is on is the rules'
 -- (PR.PartyQuests, Checks.lua); everything else that is "fine" is a green grade. A player's state is said once, in the
 -- header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row still on its way says
 -- "Checking..." in its cell alone; a quest section with no quest says "None" (Holger's pick A, 9 Dec 2026) and Others
--- with neither a reagent nor pet food the details panel's words ("No class reagent"), in grey, dimmed as fine. Every row is as tall as its tallest cell,
--- so a key sits on the same line for every player. Reads only the cache; draws again only the column whose player (or
--- Not on list) changed.
+-- with neither a reagent nor pet food the details panel's words ("No class reagent"), in grey, dimmed as fine. Every
+-- row is as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws
+-- again only the column whose player (or Not on list) changed.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
 -- It moves (Holger, 9 Dec 2026, value change animations, PR 3 of 4; Motion.lua): what changes while it is open goes
 -- to its new state instead of jumping there. A bar's fill and colour glide and its words count or flip; a text counts
@@ -1277,13 +1278,13 @@ local function DrawColumn(col, now)
     local nOther = 0
     local others = col.others
     for k = #others, 1, -1 do others[k] = nil end
-    local word
+    local othersWord
     col.otherList:Begin()
     if content then
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
         for _, key in ipairs({ def and def.label or "Others", "Pet food" }) do
             local r = Row(col, key)
-            if r and PR.OTHERS_WORDS[r.text or ""] then word = r.text
+            if r and PR.OTHERS_WORDS[r.text or ""] then othersWord = r.text
             elseif r and nOther < 2 then
                 nOther = nOther + 1
                 local c = col.otherList:Use(key)
@@ -1311,9 +1312,9 @@ local function DrawColumn(col, now)
         end
     end
     col.otherList:End()
-    if nOther > 0 then word = nil end
-    Word(col.otherNone, Key(col, "Others none"), word, PR.WORDS_GREY, true, FOLD.Off("others"))
-    if word then Need("others", H(col.otherNone.text)) end
+    if nOther > 0 then othersWord = nil end
+    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, true, FOLD.Off("others"))
+    if othersWord then Need("others", H(col.otherNone.text)) end
     -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
     for k = #dc, 1, -1 do dc[k] = nil end
