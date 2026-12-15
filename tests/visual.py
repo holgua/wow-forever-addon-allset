@@ -1312,6 +1312,28 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: a stage header that doesn't close its stage is a failure %s" % fails(lines))
     add("selftest-results", "Self test results window: a run with one Fail, the whole run selected to copy",
         dump(w, LEAD, g.AllSetSelfTestWindow))
+    sw_ = g.AllSetSelfTestWindow
+    ok(not sw_.scrolls and not sw_.list.ScrollBar.IsShown(sw_.list.ScrollBar),
+       "self test window: one Fail, no scroll bar on the list")
+    # 60 Fails (Holger, 15 Dec 2026: 50 Fails made the window taller than the screen, its copy box out of reach): the
+    # window fits the screen, the list scrolls, the copy box and its hint on the screen with the whole run in it
+    c.execute("""
+        local saved = { counts = { pass = 1, fail = 60, skip = 0 }, header = {}, results = {} }
+        for i = 1, 60 do
+            saved.results[i] = { status = "fail", text = "Fail number " .. i .. ": a long line that wraps over the "
+                .. "width of the results window so each one takes two lines in it" }
+        end
+        LOAD_TESTS().ShowSelfTestResults(saved)""")
+    sh_, uh_ = sw_.GetHeight(sw_), g.UIParent.GetHeight(g.UIParent)
+    rects_ = c.eval("function() local f = AllSetSelfTestWindow; local R = AllSet.Places.ScreenRect; "
+                    "return R(f.scroll), R(f.hint), R(f) end")()
+    box_r, hint_r, win_r = (list(r.values()) if r else None for r in rects_)
+    ok(sh_ <= uh_ - 40 + 0.5 and sw_.scrolls and sw_.list.ScrollBar.IsShown(sw_.list.ScrollBar)
+       and box_r and hint_r and win_r and all(r[1] >= 0 and r[3] <= uh_ for r in (box_r, hint_r, win_r))
+       and "Fail number 60:" in sw_.box.GetText(sw_.box),
+       "self test window: 60 Fails fit the screen (%.0f of %.0f high), the list scrolls, the copy box %r on screen "
+       "with the whole run" % (sh_, uh_, box_r))
+    sw_.Hide(sw_)
     # The 32 px tab of 0.96-alpha and before, smaller than Forever's (Holger's screenshot, 4 Dec 2026), fails
     c.execute("AllSetCharacterTab:SetSize(32, 32)")
     lines = selftest()
@@ -2010,6 +2032,19 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         dump(wsim, sp_.YOU, gsim.AllSetDetailsPanel))
     gsim.PR.HideDetailsPanel()
     wsim.tests(sp_.YOU).SimulationEnd()
+    # The self test alone, on the simulated party (Holger's run on 312-alpha, 15 Dec 2026: 50 Fails the test client
+    # never saw, Brakka's maximum level among them): every check passes, the group frames skipped
+    wst = World([dict(sp_.world_members()[0], record=True, window=True, slot_frames="forever", spells=[198, 199, 9116])])
+    settle(wst, [sp_.YOU])
+    gst = wst.g(sp_.YOU)
+    gst.CharacterFrame.Show(gst.CharacterFrame)           # the character window open, as the run asks a tester
+    wst.clients[sp_.YOU].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+    wst.run(1)
+    lines_sim = selftest(wst, sp_.YOU)
+    ok(counts(lines_sim) and counts(lines_sim)[0] > 150 and not fails(lines_sim)
+       and any(l.startswith("Pass Brakka-Ironhide's panel") for l in lines_sim),
+       "/allset-tests alone with the simulated party: every check passes, Brakka's panel among them %s"
+       % (fails(lines_sim) or lines_sim[:1]))
 
     # The screen list (AllSet-Tests/Screens.lua, Holger, 8 Dec 2026): every screen drawn here is on it, with the self
     # test's step that takes it, or left out with a reason; nothing on it that isn't drawn here

@@ -95,6 +95,15 @@ function PR.Percent(part, total)
     return pct
 end
 
+-- A font string's font, its colour kept: the game gives a font string its font object's colour when the font is set
+-- (in game, 15 Dec 2026: the hovers' small rows came out white, and a quest panel line redrawn lost its ink, as
+-- Motion draws nothing for a colour it already set)
+function PR.SetFontKeepColor(fs, font)
+    local r, g, b, a = fs:GetTextColor()
+    fs:SetFontObject(font)
+    if r then fs:SetTextColor(r, g, b, a) end
+end
+
 -- Work that waits: fn runs once, delay seconds from now, however often it is asked for meanwhile under the same key
 -- (a burst of events in one frame, five talent points spent one after the other). Returns true when this call
 -- scheduled it, false when it was waiting already. PR.timers: [key] = when it runs, for the tests.

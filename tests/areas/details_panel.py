@@ -565,6 +565,28 @@ check(dc_["name"] == "Cira Moonwhisper" and [t.open for t in tabs_(w47, LEAD)] =
 tb[2].sc.OnEnter(tb[2])
 check(g47.SHOWN_TIP().doubles[1][1] == "Cira Moonwhisper", "details: a tab's tooltip names the player")
 tb[2].sc.OnLeave(tb[2])
+# A hover left of its tab or row where the screen has no room right of it (in game, 15 Dec 2026: Maelwyn's tab hover
+# and the AddOns hover pushed back over what they describe by the game, a panel at the screen's right)
+anchors_ = w47.clients[LEAD].eval("""function(tab)
+    local out, fits = {}, PR.TooltipFitsRight
+    local T = PR.HoverTip()
+    local keep = T.SetOwner
+    T.SetOwner = function(self, o, a) out[#out + 1] = a; return keep(self, o, a) end
+    PR.TooltipFitsRight = function() return false end
+    tab.sc.OnEnter(tab); tab.sc.OnLeave(tab)
+    local tabs = table.concat(out, " ")
+    out = {}
+    local f, row = AllSetDetailsPanel, nil
+    for i = 1, f.drawnCount do
+        local d = f.drawn[i]
+        if d.kind == "row" and d.obj.key:GetText() == "AddOns" then row = rawget(d.obj, "bar") end
+    end
+    if row then row.sc.OnEnter(row); row.sc.OnLeave(row) end
+    PR.TooltipFitsRight, T.SetOwner = fits, keep
+    return tabs, table.concat(out, " "), row ~= nil
+end""")(tb[2])
+check(list(anchors_) == ["ANCHOR_RIGHT ANCHOR_LEFT", "ANCHOR_RIGHT ANCHOR_LEFT", True],
+      "details: a tab's and a row's hover go left of them where the screen has no room on the right: %r" % (list(anchors_),))
 tb[0].sc.OnClick(tb[0], "LeftButton")
 check(w47.details(LEAD)["name"] == LEAD, "details: and back")
 # The tabs follow the game's party frames (Holger, 9 Dec 2026): Edit Mode's Sort By, Role (tanks, healers, damage) or

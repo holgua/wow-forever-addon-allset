@@ -384,7 +384,7 @@ f.track = Button(WORDS.track, {
 -- A line of the sheet at y: its text in its font and colour, faded in when it comes; returns its height
 local function Put(key, y, font, text, c, kind)
     local r, s = f.lines:Use(key)
-    r.text:SetFontObject(_G[font] or font)         -- snap: the line's font, before its text and height are drawn
+    PR.SetFontKeepColor(r.text, _G[font] or font)  -- snap: the line's font, before its text and height are drawn
     r.text:SetWidth(TEXT_W)                        -- snap: a text line spans the sheet
     r.track:Hide()
     r.fill:Hide()
@@ -403,7 +403,7 @@ end
 -- A player's line under an objective: name, bar and count; dimmed when done
 local function PutPlayer(key, y, p)
     local r, s = f.lines:Use(key)
-    r.text:SetFontObject(_G[SMALL_FONT] or SMALL_FONT)   -- snap: the line's font
+    PR.SetFontKeepColor(r.text, _G[SMALL_FONT] or SMALL_FONT)   -- snap: the line's font
     r.text:SetWidth(NAME_W - 4)                          -- snap: the name's column
     r.track:Show()
     r.fill:SetShown(r.fill:GetWidth() > 0.01)          -- snap: its bar back as it was drawn last, from a text line

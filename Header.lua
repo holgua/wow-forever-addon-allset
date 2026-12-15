@@ -493,7 +493,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     -- its one line, and a header without a title bar, the first line instead
     local titled = large and m.titleW ~= nil and m.name ~= nil   -- a party column copies the details panel's head
     if titled then
-        h.name:SetFontObject(S.titleFont)
+        PR.SetFontKeepColor(h.name, S.titleFont)
         h.name:SetJustifyH("CENTER")
         h.name:SetWidth(m.titleW)                                -- snap: the title bar's width, the window's
         Say(owner, key .. "name", h.name, m.name, "text", GOLD)
@@ -518,7 +518,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         -- without a portrait the name keeps room for the envelope on both sides, so it stays centred
         local nameW = P == 0 and math.max(40, lineW - 2 * (S.mail + 3)) or lineW
         local nameX = lineX + math.floor((lineW - nameW) / 2)
-        h.name:SetFontObject(S.name)
+        PR.SetFontKeepColor(h.name, S.name)
         h.name:SetJustifyH(centred and "CENTER" or "LEFT")
         h.name:SetWidth(nameW)                                   -- snap: the header's width, the window's
         h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", nameX, -y)     -- snap: the header's top, the window's

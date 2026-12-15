@@ -947,6 +947,24 @@ check(said[0].startswith("Fail Party panel: headers off:") and "basics's rule fr
       "self test headers: a rule 30 short and a key on x 10 are faults: %r" % said)
 rb_.rule.SetWidth(rb_.rule, rw_)
 sk_.label.SetPoint(sk_.label, *kpt_)
+# The rules on whole pixels at the scale they show at (in game, 15 Dec 2026: 0.66 px high at 1.86 px a unit, as PixelUtil
+# read the scale at load): their height set when drawn, not when made, and again when the scale changes
+rule_px_ = w.clients[LEAD].eval("""function(rule)
+    if not AllSetPartyPanel:IsShown() then PR.ShowPartyPanel() end
+    local calls, keep, keepScale = 0, PixelUtil.SetHeight, rule.GetEffectiveScale
+    PixelUtil.SetHeight = function(r, ...) if r == rule then calls = calls + 1 end; return keep(r, ...) end
+    AllSetPartyPanel.Refresh()
+    local same = calls
+    rule.GetEffectiveScale = function() return 1.86 end
+    AllSetPartyPanel.Refresh()
+    local again, at = calls, rule.scale
+    PixelUtil.SetHeight, rule.GetEffectiveScale = keep, keepScale
+    AllSetPartyPanel.Refresh()
+    return same, again, at
+end""")(rb_.rule)
+check(list(rule_px_) == [0, 1, 1.86],
+      "party panel rules: on whole pixels again when the scale changes, not on every redraw (redraw, scale change, "
+      "scale): %r" % (list(rule_px_),))
 doll_.SetPoint(doll_, *dpt_)
 check(grid_said(pf)[3].startswith("Pass"), "self test grid: the doll back on the edges")
 bags_ = next(b for b in pf.bands.values() if b.id == "bags")

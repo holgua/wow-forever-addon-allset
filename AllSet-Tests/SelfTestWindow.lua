@@ -8,6 +8,10 @@ local Tests = ns.Tests
 local Places = AllSet.Places
 
 local WIDTH, PAD, BOX_H, TITLE_H = 520, 14, 190, 30
+-- The Fails and Skips scroll once they would take the window off the screen (Holger, 15 Dec 2026: 50 Fails made it
+-- taller than the screen, its copy box out of reach): the window at most the screen's height less MARGIN, the list at
+-- least LIST_MIN high; BAR_W the scroll bar's room on the list's right while it scrolls
+local MARGIN, LIST_MIN, BAR_W = 40, 60, 24
 local STATUS = { pass = "Pass", fail = "Fail", skip = "Skipped" }
 local COLOUR = { pass = "|cff40ff40", fail = "|cffff4040", skip = "|cffaaaaaa" }
 
@@ -68,6 +72,13 @@ local function Make()
     f.counts:SetWidth(WIDTH - 2 * PAD)
     f.counts:SetJustifyH("LEFT")
     f.tags, f.items = {}, {}
+    -- the Fails and Skips: a list that scrolls when the screen has no room for all of them
+    f.list = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    f.list:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TITLE_H - 26)
+    Places.MouseScrollBar(f.list)
+    f.listChild = CreateFrame("Frame", nil, f.list)
+    f.listChild:SetSize(WIDTH - 2 * PAD, 1)
+    f.list:SetScrollChild(f.listChild)
     -- the whole run, selected: a multi-line edit box in a scroll frame
     f.scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     f.scroll:SetSize(WIDTH - 2 * PAD - 24, BOX_H)
@@ -100,11 +111,10 @@ end
 
 local function Item(i)
     if not f.items[i] then
-        f.tags[i] = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.tags[i] = f.listChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         f.tags[i]:SetWidth(56)
         f.tags[i]:SetJustifyH("LEFT")
-        f.items[i] = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        f.items[i]:SetWidth(WIDTH - 2 * PAD - 60)
+        f.items[i] = f.listChild:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         f.items[i]:SetJustifyH("LEFT")
         f.items[i]:SetWordWrap(true)
     end
@@ -117,26 +127,44 @@ function Tests.ShowSelfTestResults(saved)
     local c = saved.counts
     f.counts:SetText(("%s%d passed|r, %s%d failed|r, %s%d skipped|r"):format(COLOUR.pass, c.pass, COLOUR.fail, c.fail,
         COLOUR.skip, c.skip))
-    local y, n = -TITLE_H - 26, 0
-    for _, r in ipairs(saved.results) do
-        if r.status ~= "pass" then
-            n = n + 1
-            local tag, item = Item(n)
-            tag:SetText(COLOUR[r.status] .. STATUS[r.status] .. "|r")
-            item:SetText(r.text)
-            tag:ClearAllPoints(); tag:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y)
-            item:ClearAllPoints(); item:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 60, y)
-            tag:Show(); item:Show()
-            y = y - math.max(14, item:GetStringHeight()) - 4
+    -- the room the list has: the screen's height less the margin and the rest of the window
+    local top = TITLE_H + 26
+    local room = math.max(LIST_MIN, (UIParent:GetHeight() or 768) - MARGIN - top - 8 - BOX_H - 36)
+    local listH
+    for pass = 1, 2 do                 -- again with the scroll bar's room taken when the list is taller than its room
+        local w = WIDTH - 2 * PAD - (pass == 2 and BAR_W or 0)
+        local y, n = 0, 0
+        for _, r in ipairs(saved.results) do
+            if r.status ~= "pass" then
+                n = n + 1
+                local tag, item = Item(n)
+                item:SetWidth(w - 60)
+                tag:SetText(COLOUR[r.status] .. STATUS[r.status] .. "|r")
+                item:SetText(r.text)
+                tag:ClearAllPoints(); tag:SetPoint("TOPLEFT", f.listChild, "TOPLEFT", 0, y)
+                item:ClearAllPoints(); item:SetPoint("TOPLEFT", f.listChild, "TOPLEFT", 60, y)
+                tag:Show(); item:Show()
+                y = y - math.max(14, item:GetStringHeight()) - 4
+            end
         end
+        for i = n + 1, #f.items do f.tags[i]:Hide(); f.items[i]:Hide() end
+        f.listChild:SetSize(w, math.max(1, -y))
+        f.list:SetWidth(w)
+        listH = math.min(-y, room)
+        f.scrolls = -y > room
+        if not f.scrolls then break end
     end
-    for i = n + 1, #f.items do f.tags[i]:Hide(); f.items[i]:Hide() end
-    y = y - 8
+    f.list:SetHeight(math.max(1, listH))
+    f.list.ScrollBar:SetShown(f.scrolls)
+    f.list:SetVerticalScroll(0)
+    local y = -top - listH - 8
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + 4, y)
     f.hint:ClearAllPoints()
     f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - BOX_H - 10)
     f:SetHeight(-y + BOX_H + 36)
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", UIParent, "CENTER", 0, 0)       -- on the screen whole, wherever it was dragged before
     f.text = Tests.SelfTestText(saved)
     f.box:SetText(f.text)
     f:Show()

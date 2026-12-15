@@ -224,12 +224,14 @@ local function State(T)
     return st
 end
 
+-- A line's font, its colour kept (the game gives it the font's own: white for the tooltip's fonts)
+local Refont = PR.SetFontKeepColor
 local function SetFont(T, st, i, font, both)
     local L = Line(T, "Left", i)
-    if L and L.SetFontObject then L:SetFontObject(font); st.fonts[#st.fonts + 1] = L end
+    if L and L.SetFontObject then Refont(L, font); st.fonts[#st.fonts + 1] = L end
     if both then
         local R = Line(T, "Right", i)
-        if R and R.SetFontObject then R:SetFontObject(font); st.fonts[#st.fonts + 1] = R end
+        if R and R.SetFontObject then Refont(R, font); st.fonts[#st.fonts + 1] = R end
     end
 end
 

@@ -469,7 +469,9 @@ local function Plain0(s) return (s or ""):gsub(",", "") end
 function agree.experience(ctx, Fault)
     local h = ctx.head
     if not (h and h.xp) then Fault("the overlay shows with no experience bar drawn"); return end
-    local maxLine = Find(ctx.lines, "Maximum level")
+    -- "Level  Maximum level" (the one hover, 13 Dec 2026: the words are the value, right of their key)
+    local _, ex = Find(ctx.lines, "Level")
+    local maxLine = ex and ex.right == "Maximum level" or nil
     local golden = h.xpColor and h.xpColor[1] > 0.8 and h.xpColor[2] > 0.6
     if (maxLine ~= nil) ~= (golden and h.xp >= 0.999 or false) then
         Fault(maxLine and "says Maximum level, the bar isn't full and golden" or "the bar is full and golden, no Maximum level")

@@ -453,11 +453,18 @@ function PR.NewTreePanel(o)
         if not (o.tooltip and self.tip ~= nil and GameTooltip) then return end
         local T = TipFrame(self.tip)
         PR.HideTips()
-        T:SetOwner(self, self.place and "ANCHOR_NONE" or self.anchor or "ANCHOR_RIGHT")
+        local anchor = self.place and "ANCHOR_NONE" or self.anchor or "ANCHOR_RIGHT"
         if o.tipStamp then self.stampA, self.stampB = o.tipStamp(self.tip, f.guid) end
-        o.tooltip(self.tip, f.guid)
-        T:Show()
-        PR.FitTooltip(T)       -- the game sizes a wrapped line's box a few px short of its text (Ranged slot, 223-alpha)
+        for _ = 1, 2 do
+            T:SetOwner(self, anchor)
+            o.tooltip(self.tip, f.guid)
+            T:Show()
+            PR.FitTooltip(T)   -- the game sizes a wrapped line's box a few px short of its text (Ranged slot, 223-alpha)
+            -- left of the row where the screen has no room right of it: the game would push it back over the row
+            -- (in game, 15 Dec 2026: the AddOns hover over the AddOns row of a panel at the screen's right)
+            if anchor ~= "ANCHOR_RIGHT" or PR.TooltipFitsRight(self, nil, T) then break end
+            anchor = "ANCHOR_LEFT"
+        end
         if self.place then self.place(T) end      -- placed once it is filled: its size decides where
         PR.HoverLayout(T)
     end
@@ -1408,15 +1415,17 @@ function PR.NewTreePanel(o)
         local c = RAID_CLASS_COLORS and b.class and RAID_CLASS_COLORS[b.class]
         local T = TT and PR.HoverTip() or GameTooltip
         PR.HideTips()
-        T:SetOwner(b, "ANCHOR_RIGHT")
-        if TT and b.guid then
-            b.tabStamp = TT.stamp and TT.stamp(b.guid)
-            TT.show(b.guid, b.name, c and { c.r, c.g, c.b } or nil, T)
-        else
-            local d = PR.HoverNew(b.name, c and { c.r, c.g, c.b } or nil)
-            PR.Hover(T, d)
-        end
-        PR.HoverShow(T)
+        -- right of the tab, or left of it where the screen has no room on the right (in game, 15 Dec 2026: Maelwyn's
+        -- long hover pushed back over her tab by the game)
+        PR.TooltipBeside(b, function()
+            if TT and b.guid then
+                b.tabStamp = TT.stamp and TT.stamp(b.guid)
+                TT.show(b.guid, b.name, c and { c.r, c.g, c.b } or nil, T)
+            else
+                local d = PR.HoverNew(b.name, c and { c.r, c.g, c.b } or nil)
+                PR.Hover(T, d)
+            end
+        end, T)
     end
     -- The tooltip checks for the open player's tab only: its hover against the rows the panel draws for them
     -- (o.tabTip.kind(guid): what they compare it by, nil for a hover they don't read)
