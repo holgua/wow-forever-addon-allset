@@ -5,13 +5,13 @@ description: Review AllSet's look like a designer, on Holger's in-game /allset-t
 
 # Design review on the in-game screenshots
 
-Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md` in the project files): the self test takes every screenshot, and the review finds the problems on them the way a designer does, by drawing mental lines and grids.
+Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md` in the project files): the self test takes every screenshot, and the review finds the problems on them as a designer does, by mental lines and grids.
 
 **Only when Holger asks.** Never at a merge, a deploy or an alpha on your own.
 
 **No reference pictures**: no template, no golden picture, no earlier run to compare with. Each screen is its own reference: its grid, its rhythm, and the game's own frames around it. The test client's pictures (`tests/visual/`) are never the reference: only the in-game screenshots count.
 
-This skill carries the method only: no examples of findings, no list of past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4), never given to the reviewer.
+This skill carries the method only: no examples of findings, no list of past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4).
 
 ## 1. Get the run
 
@@ -20,7 +20,7 @@ Holger runs `/allset-tests screenshot` alone and then in a party (each about 2 t
 - `list_devices`; his `_forever_` folder, approved once, is used again (`device_request_folder_access` only when none is approved). Nothing else on his computer is read.
 - Stage `WTF/Account/<account>/SavedVariables/AllSet-Tests.lua`. List `Screenshots/` (and `Screenshots/AllSet-Tests/*/`, where earlier reviews moved runs) with `device_list_dir`, write the names to a file, run `python scripts/selftest_report.py <staged AllSet-Tests.lua> --names <names file>` and stage only the names it prints. Staging keeps the folders, so the staged `_forever_` copy has `WTF/` and `Screenshots/` side by side.
 - Run `python scripts/selftest_report.py <staged _forever_> --out /tmp/review`. It writes `/tmp/review/screens/`, every screenshot cut at full size to its screen and named by screen, kind, state and phase (a hover's or click's place outlined on a `-outline` copy: the game's screenshots carry no pointer and no outline), and `/tmp/review/measurements.txt`, each screen's shared edges, pieces a few units off one, and the steps between its rows, from the boxes the self test saved (UI units; the crops are in screen pixels, the header's UI size and screen size give the scale).
-- The run's results (`report.txt`) end with the screens not taken and why, and the states no screenshot met: say in the summary what the review could not see. Screenshots listed under "Taken at the wrong moment" or "nothing drawn" are a self test problem, reported apart, never a design finding.
+- The run's results (`report.txt`) end with the screens not taken and why, and the states no screenshot met: step 5's message names them. Screenshots listed under "Taken at the wrong moment" or "nothing drawn" are a self test problem, reported apart, never a design finding.
 
 ## 2. Review in a fresh agent
 
@@ -43,7 +43,7 @@ Each finding: the screen (file name), what the player sees, why it matters to th
 
 ## 3. Findings
 
-For each finding the agent kept:
+For each finding:
 
 - **A picture**: its crop, with the spot marked (a box or the grid lines that show it, drawn with Pillow on a copy), at full size. One composed picture of all findings, ranked, each with its number, is what Holger sees first.
 - **In words**: the screen, what the player sees, why it matters to them, the rank. No fixing advice in the finding; an obvious fix goes in a separate line.
@@ -57,7 +57,7 @@ Only after the agent's findings are in, the main thread:
 
 ## 5. Report and ask
 
-One message to Holger: how many screens were reviewed and what the runs could not see (screens not taken, states not met), then the composed picture of the findings, ranked, attached, and one line each. **Ask before fixing**: a `request_decision` card for which findings to fix (each fix its own thread, bug report and fix, Holger, 8 Dec 2026), never a fix started from the review itself. Put the picture and the crops of the findings in the project files under `design-review/<date>/`.
+One message to Holger: how many screens were reviewed and what the runs could not see (screens not taken, states not met), then the composed picture of the findings, ranked, attached, and one line each. **Ask before fixing**: a `request_decision` card for which findings to fix (each fix its own thread, bug report and fix, Holger, 8 Dec 2026), never a fix started from the review itself. Put the picture and the findings' crops in the project files under `design-review/<date>/`.
 
 ## 6. Tidy his Screenshots folder
 
