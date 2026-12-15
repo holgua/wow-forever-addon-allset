@@ -104,8 +104,8 @@ function Tests.GameNames()
 end
 
 -- Checks every frame below root that takes the mouse. Returns a table: n (frames on the list that were looked at), tips
--- (tooltips shown), lit (frames lit under the pointer, Mouse.lua's light), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each); drawn
--- (tooltips whose place the game gave) and drawFaults, agreed (tooltips compared with their window, spec.agree) and
+-- (tooltips shown), lit (frames lit under the pointer, Mouse.lua's light), clicks (clicks run), outOfView (scrolled out
+-- of their window), and faults (one text each); drawn (tooltips whose place the game gave) and drawFaults, agreed (tooltips compared with their window, spec.agree) and
 -- agreeFaults (TooltipChecks.lua).
 -- opts.noClicks: hover only (a window the sweep must not change).
 function Tests.MouseSweep(root, opts)
