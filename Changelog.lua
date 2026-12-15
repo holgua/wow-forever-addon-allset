@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "307-alpha", {
+        { "A taller experience bar in the party panel.", "Each player's experience bar is taller and lines up with the rows below it." },
+    } },
     { "306-alpha", {
         { "What a click opens lights up.", "As in the game's lists, the Bags and Unspent talent points rows, other players' side tabs, the party panel's quest lines (in the quest's colour), its Bags and Unspent talent points cells and the quest filter light while the pointer is on them, and drop a little while held; what only has a tooltip stays dark." },
     } },
