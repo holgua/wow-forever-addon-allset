@@ -213,6 +213,12 @@ local function Vertex(o)
     if r then return { r, rawget(o, "vg"), rawget(o, "vb") } end
 end
 
+-- A colour running across a texture (SetGradient): its direction and the two colours' alphas
+local function Gradient(o)
+    local gr = rawget(o, "gradient")
+    if gr then return { gr[1], gr[2].a, gr[3].a } end
+end
+
 -- Where one end of a line is on screen: { x, y } from SetStartPoint/SetEndPoint's { point, frame, x, y }
 local LINE_X = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, TOP = 0.5, CENTER = 0.5, BOTTOM = 0.5, RIGHT = 1, TOPRIGHT = 1,
                  BOTTOMRIGHT = 1 }
@@ -309,7 +315,8 @@ function DUMP(root)
                     Node(c, { t = "tex", layer = rawget(c, "layer"), tex = rawget(c, "tex"), atlas = rawget(c, "atlasName"),
                               color = Color(c), vertex = Vertex(c), masked = rawget(c, "mask") and true or nil,
                               portrait = rawget(c, "portraitUnit"), desaturated = rawget(c, "desaturated"),
-                              rotation = rawget(c, "rotation"),
+                              rotation = rawget(c, "rotation"), blend = rawget(c, "blend"), va = rawget(c, "va"),
+                              gradient = Gradient(c),
                               tc = rawget(c, "tcL") and { c.tcL, c.tcR, c.tcT, c.tcB } or nil })
                 else
                     local text = rawget(c, "text")

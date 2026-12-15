@@ -35,8 +35,9 @@ check(tc.verdict(["PartyPanel.lua", "tests/areas/party_panel.py", "AllSet-Tests/
 check(tc.verdict(["DetailsPanel.lua", "tests/areas/details_panel.py"], ["no-screenshot-needed"])[0]
       and tc.verdict(["DetailsPanel.lua"], ["no-tests-needed"])[0],
       "tests changed: no-screenshot-needed lets a UI change through that no picture shows, no-tests-needed a refactor")
-check(tc.verdict(["Rules.lua", "Chat.lua", "Mouse.lua", "tests/areas/readiness.py"])[0],
-      "tests changed: rules, chat words and the mouse list draw nothing: no picture needed")
+check(tc.verdict(["Rules.lua", "Chat.lua", "tests/areas/readiness.py"])[0],
+      "tests changed: rules and chat words draw nothing: no picture needed")
+check(tc.is_ui("Mouse.lua"), "tests changed: the mouse list draws the pointer's light (15 Dec 2026): UI, a picture needed")
 check(tc.is_ui("Badges.lua") and tc.is_ui("TreePanel.lua") and not tc.is_ui("Changelog.lua")
       and not tc.is_ui("AllSet-Tests/SelfTest.lua") and not tc.is_ui("Gone.lua"),
       "tests changed: UI files are the presentation files that draw, by their layer line; AllSet-Tests and a deleted "

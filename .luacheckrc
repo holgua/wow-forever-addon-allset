@@ -31,7 +31,7 @@ globals = {
 
 -- The game's API that AllSet reads. A name missing here is a typo or a new API: add it on purpose.
 read_globals = {
-    "BackdropTemplateMixin", "CreateScrollBoxListTreeListView", "CreateTreeDataProvider", "ScrollUtil",
+    "BackdropTemplateMixin", "CreateColor", "CreateScrollBoxListTreeListView", "CreateTreeDataProvider", "ScrollUtil",
     "TreeDataProviderConstants", "ScrollBoxConstants", "C_AddOns", "C_Container", "C_Item", "C_PetInfo", "C_SpellBook", "C_Spell", "C_TooltipInfo", "GameTooltipText", "GameTooltipTextSmall", "CreateFont", "STANDARD_TEXT_FONT", "C_QuestLog", "GetServerTime", "MAX_QUESTLOG_QUESTS", "GetInventoryItemCount",
     "LOCALIZED_CLASS_NAMES_MALE", "LOCALIZED_CLASS_NAMES_FEMALE", "C_TradeSkillUI", "GetNumSkillLines", "GetSkillLineInfo",
     "GetLocale", "GetQuestLogQuestText", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo", "GetNumQuestLogRewards",

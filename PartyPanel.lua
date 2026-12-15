@@ -266,7 +266,7 @@ for i, b in ipairs(BANDS) do
             enter = function(self) self.band.label:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end,  -- snap: the pointer's light
             leave = function(self) self.band.label:SetTextColor(1, 1, 1) end,                   -- snap: the pointer's light
             -- "press": the click sweep leaves it alone (its folding has a step of its own)
-            does = "press", tip = function() return false end,
+            does = "press", tip = function() return false end, light = "own",
             state = function(self) return folded[self.band.id] == true end,
             name = function(self) return self.band.cat .. " category" end })
         b.line = b.frame:CreateTexture(nil, "ARTWORK")
@@ -783,7 +783,12 @@ QuestLine = function(col)
     q.who, q.column = col.who, col
     q.text:ClearAllPoints()
     q.text:SetPoint("TOPLEFT", q, "TOPLEFT", 0, -QUEST_TEXT_DOWN)
+    -- its own light in its text's colour, over the gold pointing light that lights the quest in every column
     PR.Mouse(q, { enter = PointEnter, leave = PointLeave, up = QuestClick, tip = NO_TIP, does = "opens",
+                  light = "line", lightColor = function(self)
+                      local c = self.color or WHITE
+                      return c[1], c[2], c[3]
+                  end,
                   clickable = function(self) return self.quest ~= nil end,
                   name = function(self) return (self.who and self.who() or "") .. "quest line" end })
     -- the quest the quest panel shows: a gold edge on its left and a light, in every column (not the pointing light,
@@ -1345,6 +1350,7 @@ local function DrawColumn(col, now)
             local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
             if sec == "turnedIn" then c = TURNED_IN_GREY end         -- Holger, 13 Dec 2026: turned in last, light grey
             Say(q.text, qk, LineText(e), "text", c)
+            q.color = c                                             -- its light's colour (Mouse.lua)
             q.guid, q.quest, q.sec = guid, e.id, sec
             local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
@@ -2016,7 +2022,7 @@ local function MenuItem(id, parent, label, on, flip)
     b.label:SetText(label)
     b.id, b.on = id, on
     PR.Mouse(b, { click = function(self) flip(self); f.Refresh() end,
-                  does = "toggle", tip = NO_MENU_TIP,
+                  does = "toggle", tip = NO_MENU_TIP, light = "own",
                   state = function(self) return self.on(self) and true or false end,
                   name = function() return label end })
     return b
@@ -2142,6 +2148,7 @@ PR.Mouse(f.funnel, { click = function(self)
                      end,
                      enter = FunnelTip, leave = function() PR.HideTips() end,
                      does = "toggle", tip = function() return not menu:IsShown() end,
+                     light = "glow", press = function(self) return self.rows end,
                      state = function() return menu:IsShown() end,
                      agree = function()
                          return { kind = "filter", hidden = party and #party.hidden or 0,
@@ -2216,7 +2223,7 @@ function VIEW.Command(id, label, fold)
         return any
     end
     PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold) end end,
-                  does = "press", tip = NO_MENU_TIP,
+                  does = "press", tip = NO_MENU_TIP, light = "own",
                   clickable = function(self) return self.Live() end,
                   name = function() return label end })
     m[id] = b
@@ -2260,7 +2267,7 @@ PR.Mouse(f.view, { click = function()
                        local m = VIEW.menu
                        if m:IsShown() then m:Hide() else m:Show(); f.PaintView() end
                    end,
-                   does = "toggle", tip = NO_MENU_TIP,
+                   does = "toggle", tip = NO_MENU_TIP, light = "own",
                    state = function() return VIEW.menu:IsShown() end,
                    name = function() return "View" end })
 f:HookScript("OnHide", function() VIEW.menu:Hide() end)
