@@ -359,6 +359,7 @@ local function Button(word, spec)
     -- no tooltip: the word on the game's button says it (the game's template has an OnEnter of its own that shows
     -- nothing, which the sweep took for a hover that should draw one; Holger's run on 290-alpha)
     spec.tip = spec.tip or function() return false end
+    spec.light = "own"                       -- the game's button lights itself
     PR.Mouse(b, spec)
     f.buttons[#f.buttons + 1] = b
     return b

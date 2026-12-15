@@ -11,6 +11,189 @@ local PR = ns.PR
 local listed = setmetatable({}, { __mode = "k" })
 PR.mouseListed = listed
 
+-- The pointer's light (Holger, 15 Dec 2026, project files refine/hover-light/brief.md; mockup variant A,
+-- https://claude.ai/artifact/SFxbtjJ5aHDr8N8kG6AwCd): as in the game, what a click acts on lights while the pointer is
+-- on it (the game's HIGHLIGHT layer: on and off at once, no fade) and what it shows drops 1 px right and down while a
+-- mouse button is held (the game's PushedTextOffset); what only has a tooltip stays dark, and the pointer never changes.
+-- Every listed frame with a click (spec.click or spec.up) gets it here, so a new one can't forget it. spec.light: nil
+-- the list light (a soft warm bar over the frame's box, fading at both ends, added on top so a bar's colours stay true),
+-- "line" (a quest line: one bar in its text's colour, lightColor(frame) gives it), "tab" (the game's tab glow), "glow"
+-- (a small glow, the quest filter's funnel), "own" (a light of its own: the game's button templates, the menus' blue
+-- bar, the View button, the fold names). spec.lightOn(frame): the frame whose box lights (a row's bar lights its whole
+-- row); spec.press(frame): what drops (default its text, or its bar's). Lit while clickable(frame) is not false and the
+-- frame isn't selected (state(frame) of a "toggle" or "select"): the open side tab, a menu line that is grey and a cell
+-- with nothing to open stay dark.
+local LIGHT = { 1, 0.925, 0.667, 0.16 }        -- the mockup's rgba(255, 236, 170, .16)
+local FADE = 0.12                              -- the list light fades over the outer 12% of each end
+local LINE_ALPHA = 0.3                         -- a quest line's light: its text's colour at 30%
+local PAD = { list = { 4, 1 }, line = { 2, 0 }, tab = { 1, 1 }, glow = { 3, 3 } }
+local ART = { tab = "Interface\\Buttons\\ButtonHilight-Square", glow = "Interface\\Buttons\\CheckButtonHilight" }
+
+local function Clicks(spec) return spec.click ~= nil or spec.up ~= nil end
+local function Lights(spec) return Clicks(spec) and spec.light ~= "own" end
+-- true when a click on it does something now
+local function Wanted(frame, spec)
+    if spec.clickable and not spec.clickable(frame) then return false end
+    if (spec.does == "toggle" or spec.does == "select") and spec.state and spec.state(frame) then return false end
+    return true
+end
+local function Target(frame, spec) return spec.lightOn and spec.lightOn(frame) or frame end
+
+local function Tex(l)
+    local t = l:CreateTexture(nil, "OVERLAY")
+    t:SetTexture("Interface\\Buttons\\WHITE8x8")
+    t:SetBlendMode("ADD")
+    return t
+end
+-- The light of a frame's box, made the first time it lights: a frame of its own above the box's (a row's light goes
+-- over its bar), no mouse
+local function Build(on, kind)
+    local l = CreateFrame("Frame", nil, on)
+    l:SetFrameLevel((on:GetFrameLevel() or 0) + 10)
+    local pad = PAD[kind]
+    l:SetPoint("TOPLEFT", on, "TOPLEFT", -pad[1], pad[2])
+    l:SetPoint("BOTTOMRIGHT", on, "BOTTOMRIGHT", pad[1], -pad[2])
+    l.kind = kind
+    local r, g, b, a = LIGHT[1], LIGHT[2], LIGHT[3], LIGHT[4]
+    if kind == "list" then
+        l.left, l.mid, l.right = Tex(l), Tex(l), Tex(l)
+        l.left:SetPoint("TOPLEFT"); l.left:SetPoint("BOTTOMLEFT")
+        l.right:SetPoint("TOPRIGHT"); l.right:SetPoint("BOTTOMRIGHT")
+        l.mid:SetPoint("TOPLEFT", l.left, "TOPRIGHT"); l.mid:SetPoint("BOTTOMRIGHT", l.right, "BOTTOMLEFT")
+        l.mid:SetVertexColor(r, g, b, a)
+        l.left:SetGradient("HORIZONTAL", CreateColor(r, g, b, 0), CreateColor(r, g, b, a))
+        l.right:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
+    elseif kind == "line" then
+        l.bar = Tex(l)
+        l.bar:SetAllPoints()
+    else
+        local t = l:CreateTexture(nil, "OVERLAY")
+        t:SetTexture(ART[kind])
+        t:SetBlendMode("ADD")
+        t:SetAllPoints()
+    end
+    l:Hide()
+    return l
+end
+-- Lights frame's box, or puts it out (on false, or when a click does nothing now)
+local function Light(frame, spec, on)
+    local box = Target(frame, spec)
+    local l = box.allsetLight
+    if on and Wanted(frame, spec) then
+        local kind = spec.light or "list"
+        if not (l and l.kind == kind) then
+            if l then l:Hide() end
+            l = Build(box, kind)
+            box.allsetLight = l
+        end
+        if kind == "list" then
+            local w = math.max(2, math.floor(((box:GetWidth() or 0) + 2 * PAD.list[1]) * FADE + 0.5))
+            l.left:SetWidth(w); l.right:SetWidth(w)
+        elseif kind == "line" then
+            local r, g, b = 1, 1, 1
+            if spec.lightColor then r, g, b = spec.lightColor(frame) end
+            l.bar:SetVertexColor(r or 1, g or 1, b or 1, LINE_ALPHA)
+        end
+        l:Show()                                                    -- snap: the pointer's light
+    elseif l then
+        l:Hide()                                                    -- snap: the pointer's light
+    end
+end
+
+-- The press: what the frame shows, 1 px right and down while a button is held, put back on release (unless a redraw
+-- placed it again meanwhile)
+local function Pressed(frame, spec)
+    if spec.press then return spec.press(frame) or {} end
+    return { frame.text or frame.bar and frame.bar.text }
+end
+local function Points(r)
+    local out = {}
+    for i = 1, r:GetNumPoints() do
+        local p, rel, rp, x, y = r:GetPoint(i)
+        if type(rel) == "number" then rel, rp, x, y = r:GetParent(), p, rel, rp end   -- SetPoint(point, x, y)
+        out[i] = { p, rel, rp, x or 0, y or 0 }
+    end
+    return out
+end
+local function Place(r, pts, dx, dy)
+    r:ClearAllPoints()
+    for _, p in ipairs(pts) do r:SetPoint(p[1], p[2], p[3], p[4] + dx, p[5] + dy) end   -- snap: the press
+end
+local function Same(a, b)
+    if #a ~= #b then return false end
+    for i = 1, #a do
+        for k = 1, 5 do if a[i][k] ~= b[i][k] then return false end end
+    end
+    return true
+end
+local function Press(frame, spec, down)
+    if down then
+        if frame.allsetPressed or not Wanted(frame, spec) then return end
+        local held = {}
+        for _, r in pairs(Pressed(frame, spec)) do
+            if r and r.GetNumPoints and r:GetNumPoints() > 0 then
+                local pts = Points(r)
+                Place(r, pts, 1, -1)
+                held[#held + 1] = { r = r, pts = pts, now = Points(r) }
+            end
+        end
+        frame.allsetPressed = held
+    elseif frame.allsetPressed then
+        for _, h in ipairs(frame.allsetPressed) do
+            if Same(Points(h.r), h.now) then Place(h.r, h.pts, 0, 0) end
+        end
+        frame.allsetPressed = nil
+    end
+end
+
+-- The light frame's box carries now, or nil (the sweep's check that what is clicked lights, and nothing else does)
+function PR.MouseLight(frame)
+    local spec = listed[frame]
+    local l = spec and Target(frame, spec).allsetLight
+    return l and l:IsShown() and l.kind or nil
+end
+-- true when the frame's click gets AllSet's light (a click, and no light of its own)
+function PR.MouseLights(frame)
+    local spec = listed[frame]
+    return spec ~= nil and Lights(spec)
+end
+
+-- The scripts of a frame that lights: the light and the press around its own handlers
+local function Hooked(spec)
+    local enter, leave, click, down, up = spec.enter, spec.leave, spec.click, spec.down, spec.up
+    local s = {}
+    s.OnEnter = function(self, ...)
+        Light(self, spec, true)
+        if enter then return enter(self, ...) end
+    end
+    s.OnLeave = function(self, ...)
+        Press(self, spec, false)
+        Light(self, spec, false)
+        if leave then return leave(self, ...) end
+    end
+    s.OnMouseDown = function(self, ...)
+        Press(self, spec, true)
+        if down then return down(self, ...) end
+    end
+    -- after a click: a click that selects it puts its light out
+    local function Again(self)
+        local l = Target(self, spec).allsetLight
+        if l and l:IsShown() then Light(self, spec, true) end
+    end
+    s.OnMouseUp = function(self, ...)
+        Press(self, spec, false)
+        if up then up(self, ...) end
+        Again(self)
+    end
+    if click then
+        s.OnClick = function(self, ...)
+            click(self, ...)
+            Again(self)
+        end
+    end
+    return s
+end
+
 -- spec: enter, leave (OnEnter, OnLeave), click (OnClick), down, up (OnMouseDown, OnMouseUp), dragStart, dragStop;
 -- name(frame): what a player calls it ("Bags bar"); tip(frame): true when its hover should show a tooltip (default: it
 -- has an OnEnter); does: what a click does, for the sweep: "toggle" (clicked twice, state(frame) must change and come
@@ -19,13 +202,15 @@ PR.mouseListed = listed
 -- click does nothing now (a row without anything to open); agree(frame): what its tooltip is compared with (the
 -- window's rows as drawn), or nil; anywhere: true when any free spot of it takes the press and the game moves its own
 -- child over it (a scroll bar's track and its thumb, which covers nearly all of it when the list is only a little longer
--- than its window)
+-- than its window); light,
+-- lightOn, lightColor, press: the pointer's light and the press (above)
 function PR.Mouse(frame, spec)
-    if spec.enter then frame:SetScript("OnEnter", spec.enter) end
-    if spec.leave then frame:SetScript("OnLeave", spec.leave) end
-    if spec.click then frame:SetScript("OnClick", spec.click) end
-    if spec.down then frame:SetScript("OnMouseDown", spec.down) end
-    if spec.up then frame:SetScript("OnMouseUp", spec.up) end
+    local s = Lights(spec) and Hooked(spec) or {}
+    if s.OnEnter or spec.enter then frame:SetScript("OnEnter", s.OnEnter or spec.enter) end
+    if s.OnLeave or spec.leave then frame:SetScript("OnLeave", s.OnLeave or spec.leave) end
+    if s.OnClick or spec.click then frame:SetScript("OnClick", s.OnClick or spec.click) end
+    if s.OnMouseDown or spec.down then frame:SetScript("OnMouseDown", s.OnMouseDown or spec.down) end
+    if s.OnMouseUp or spec.up then frame:SetScript("OnMouseUp", s.OnMouseUp or spec.up) end
     if spec.dragStart then frame:SetScript("OnDragStart", spec.dragStart) end
     if spec.dragStop then frame:SetScript("OnDragStop", spec.dragStop) end
     listed[frame] = spec

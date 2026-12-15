@@ -3,7 +3,8 @@
 -- Tests.MouseSweep checks a window against AllSet's list of everything that takes the mouse (Mouse.lua), the same way in
 -- the fake client (the visual tests) and in the game (`/allset-tests`): every shown frame that takes the mouse is on
 -- the list, the pointer at its centre would reach it (no frame of AllSet's above it), its tooltip shows and reads right,
--- and its click does what it should and is undone.
+-- it lights exactly when a click on it does something (Holger, 15 Dec 2026, the game's rule), and its click does what
+-- it should and is undone.
 local _, ns = ...
 local Tests = ns.Tests
 local Places, Players, Text = AllSet.Places, AllSet.Players, AllSet.Text
@@ -103,13 +104,13 @@ function Tests.GameNames()
 end
 
 -- Checks every frame below root that takes the mouse. Returns a table: n (frames on the list that were looked at), tips
--- (tooltips shown), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each); drawn
+-- (tooltips shown), lit (frames lit under the pointer, Mouse.lua's light), clicks (clicks run), outOfView (scrolled out of their window), and faults (one text each); drawn
 -- (tooltips whose place the game gave) and drawFaults, agreed (tooltips compared with their window, spec.agree) and
 -- agreeFaults (TooltipChecks.lua).
 -- opts.noClicks: hover only (a window the sweep must not change).
 function Tests.MouseSweep(root, opts)
     opts = opts or {}
-    local res = { n = 0, tips = 0, clicks = 0, outOfView = 0, faults = {}, drawn = 0, drawFaults = {}, agreed = 0,
+    local res = { n = 0, tips = 0, lit = 0, clicks = 0, outOfView = 0, faults = {}, drawn = 0, drawFaults = {}, agreed = 0,
                   agreeFaults = {} }
     local function Fault(text) res.faults[#res.faults + 1] = text end
     local agreedIds = {}
@@ -156,10 +157,22 @@ function Tests.MouseSweep(root, opts)
                 end
                 -- its hover: a tooltip owned by it, every line readable; gone again on leave
                 local enter, leave = f:GetScript("OnEnter"), f:GetScript("OnLeave")
-                local wantTip = spec.tip == nil and enter ~= nil or (spec.tip and spec.tip(f))
+                -- its own hover (the pointer's light gives every clickable an OnEnter of its own, Mouse.lua)
+                local wantTip = spec.tip == nil and spec.enter ~= nil or (spec.tip and spec.tip(f))
+                -- the pointer's light (Holger, 15 Dec 2026): lit while the pointer is on what a click acts on now,
+                -- never on what only has a tooltip
+                local wantLight = Places.MouseLights(f) and not (spec.clickable and not spec.clickable(f))
+                                  and not ((spec.does == "toggle" or spec.does == "select") and spec.state and spec.state(f))
                 if enter and GameTooltip then
                     Places.HideTips()
                     local ok, err = pcall(enter, f)
+                    local lit = ok and Places.MouseLight(f) ~= nil
+                    if ok and lit ~= (wantLight and true or false) then
+                        Fault(wantLight and ("%s: a click does something, but it doesn't light"):format(name)
+                              or ("%s lights, but a click does nothing"):format(name))
+                    elseif lit then
+                        res.lit = res.lit + 1
+                    end
                     if not ok then
                         Fault(("%s: its hover stopped, %s"):format(name, tostring(err)))
                     elseif wantTip then
@@ -189,6 +202,7 @@ function Tests.MouseSweep(root, opts)
                         end
                     end
                     if leave then pcall(leave, f) end
+                    if Places.MouseLight(f) then Fault(("%s: its light stays after the pointer leaves"):format(name)) end
                     if wantTip and Places.TipOwnedBy(f) then
                         Fault(("%s: its tooltip stays after the pointer leaves"):format(name))
                     end

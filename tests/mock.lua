@@ -154,6 +154,8 @@ function SHARED.SetHighlightTexture(self, t) self.highlight = t end
 function SHARED.GetHighlightTexture(self) return rawget(self, "highlight") end
 function SHARED.SetCheckedTexture(self, t) self.checkedTex = t end
 function SHARED.SetBlendMode(self, m) self.blend = m end
+-- A texture's colour running across it (the pointer's light, Mouse.lua): from one colour (CreateColor) to the other
+function SHARED.SetGradient(self, orientation, from, to) self.gradient = { orientation, from, to } end
 function SHARED.GetBlendMode(self) return rawget(self, "blend") or "BLEND" end
 function SHARED.GetCheckedTexture(self) return rawget(self, "checkedTex") end
 function SHARED.SetChecked(self, v) self.checked = v and true or false end
@@ -309,7 +311,7 @@ local function Obj(kind, parent)
     function o:SetColorTexture(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end
     function o:SetTexture(t) self.tex = t; self.atlasName = nil end
     function o:SetAtlas(a) self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1 end
-    function o:SetVertexColor(r, g, b) self.vr, self.vg, self.vb = r, g, b end
+    function o:SetVertexColor(r, g, b, a) self.vr, self.vg, self.vb = r, g, b; if a then self.va = a end end
     function o:SetAlpha(a) self.alpha = a end
     function o:AddMaskTexture(m) self.mask = m end
     function o:SetTexCoord(l, r, t, b, ...)
@@ -687,6 +689,11 @@ UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI 
 GameTooltipText = { name = "GameTooltipText" }
 GameTooltipTextSmall = { name = "GameTooltipTextSmall" }
 GameTooltipHeaderText = { name = "GameTooltipHeaderText" }
+-- A colour (the game's ColorMixin): its parts and GetRGBA
+function CreateColor(r, g, b, a)
+    return { r = r, g = g, b = b, a = a or 1, GetRGBA = function(c) return c.r, c.g, c.b, c.a end }
+end
+
 -- A font object an add-on makes (CreateFont): its size as SetFont sets it, which the pictures draw a line in
 function CreateFont(name)
     local f = { name = name, fontSize = 12 }
@@ -2089,6 +2096,13 @@ function DEBUG_PANEL(frameName)
 end
 -- Put the mouse on a row's key (index 0), its bar ("bar") or a paper doll slot (-n) in the panel named; returns
 -- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
+-- What the pointer stays on (DEBUG_HOVER with stay): it leaves when the pointer goes to another place (its light goes
+-- out, Mouse.lua), as in the game
+local POINTED
+local function POINT(target)
+    if POINTED and POINTED ~= target and POINTED.sc.OnLeave then POINTED.sc.OnLeave(POINTED) end
+    POINTED = target
+end
 function DEBUG_HOVER(rowPath, index, frameName, stay)
     local f = _G[frameName or "AllSetDetailsPanel"]
     for i = 1, f.drawnCount do
@@ -2099,10 +2113,14 @@ function DEBUG_HOVER(rowPath, index, frameName, stay)
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
             if not (target and target.shown and target.sc.OnEnter) then return nil end
             CLEAR_TIPS()
+            POINT(target)
             target.sc.OnEnter(target)
             local T = SHOWN_TIP()
             local out = { lines = T.lines, colors = T.colors, doubles = T.doubles, tip = T }
-            if target.sc.OnLeave and not stay then target.sc.OnLeave(target) end
+            if not stay then
+                if target.sc.OnLeave then target.sc.OnLeave(target) end
+                POINTED = nil
+            end
             return out
         end
     end
@@ -2116,6 +2134,7 @@ function DEBUG_CLICK(rowPath, index, frameName)
             local l = d.obj
             local target = index == "bar" and rawget(l, "bar") or rawget(l, "keyHover")
             if not (target and target.shown and target.sc.OnMouseUp) then return false end
+            if POINTED ~= target then POINT(nil) end     -- the pointer goes to it from elsewhere
             target.sc.OnMouseUp(target, "LeftButton")
             return true
         end

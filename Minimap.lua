@@ -113,7 +113,7 @@ local function Make()
                       self:SetScript("OnUpdate", FollowCursor)
                   end,
                   dragStop = function(self) self:SetScript("OnUpdate", nil) end,
-                  does = "opens", name = function() return "Minimap button" end })
+                  does = "opens", light = "own", name = function() return "Minimap button" end })
     return b
 end
 

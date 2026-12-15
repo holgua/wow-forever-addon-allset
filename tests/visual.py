@@ -465,7 +465,20 @@ def run(ns):
     bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]
     bt.sc.OnEnter(bt)
     add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
+    # The pointer's light (Holger, 15 Dec 2026, refine/hover-light): what a click acts on lights under the pointer,
+    # the side tab with the game's tab glow, a Bags row whole from its bar, a soft bar fading at both ends
+    add("details-pointer-tab", "Details panel: the pointer on Borin's side tab, lit with the game's tab glow",
+        dump(w, LEAD, g.AllSetDetailsPanel))
     bt.sc.OnLeave(bt)
+    g.HIDE_TIPS()
+    if g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True) is None:
+        ok(False, "the details panel's Bags row has a tooltip")
+    else:
+        ok(g.PR.MouseLight(g.AllSetDetailsPanel.lineLists["Bags"].Get(g.AllSetDetailsPanel.lineLists["Bags"], "Bags").bar)
+           == "list", "the pointer on Cira's Bags bar lights her Bags row")
+        add("details-pointer-row", "Details panel: the pointer on Cira's Bags bar, the whole row lit (a soft warm bar "
+            "fading at both ends)", dump(w, LEAD, g.AllSetDetailsPanel))
+    g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel")
     g.HIDE_TIPS()
     g.PR.RefreshDetailsPanel()
     doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
@@ -714,9 +727,17 @@ def run(ns):
         land(w, LEAD)
         ok(not g.TIP_SHOWN(), "party panel: a quest line shows no tooltip")
         add("party-panel-pointed", "Party panel: the pointer on Red Leather Bandanas, lit in every column (Borin's Not on "
-            "line too), the name in the middle of its light", dump(w, LEAD, pp))
+            "line too), the name in the middle of its light, its own line lit in its difficulty colour", dump(w, LEAD, pp))
         qline.sc.OnLeave(qline)
         land(w, LEAD)
+    # The pointer's light on a cell (Holger, 15 Dec 2026): Cira's Bags bar, its cell alone
+    cb = pp.columns[3].bags
+    cb.sc.OnEnter(cb)
+    ok(g.PR.MouseLight(cb) == "list", "party panel: the pointer on Cira's Bags bar lights its cell")
+    add("party-panel-pointer-bags", "Party panel: the pointer on Cira's Bags bar, its cell lit (not the cells beside it)",
+        dump(w, LEAD, pp))
+    cb.sc.OnLeave(cb)
+    g.HIDE_TIPS()
     # The quest panel (Holger, 11 Dec 2026, refine/quest-panel): a click on a quest line opens it beside the party panel
     def quest_line(qid):
         for col_ in pp.columns.values():
@@ -1241,10 +1262,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(l.startswith("Pass ") and "Details panel: no text cut short" in l for l in lines),
        "/allset-tests: asks the game whether a text was cut short")
     mouse = [l for l in lines if re.search("takes? the mouse", l)]
-    ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) clicks?", l)
+    ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) lit under the pointer, (\d+) clicks?", l)
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
+           and int(re.search(r"(\d+) lit", l).group(1)) >= 2
            for l in mouse),
-       "/allset-tests: hovers every place of the details panel that takes the mouse and runs its clicks %r" % mouse)
+       "/allset-tests: hovers every place of the details panel that takes the mouse, sees what a click acts on light up, "
+       "and runs its clicks %r" % mouse)
     ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 6,
        "/allset-tests: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
        "changelog) %r"

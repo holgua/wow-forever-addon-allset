@@ -208,7 +208,7 @@ local function Make(window, model)
             PR.Hover(T, PR.HoverNew("AllSet"))
             PR.HoverShow(T)
         end,
-        leave = function() PR.HideTips() end,
+        leave = function() PR.HideTips() end, light = "own",
         does = "toggle", state = function() return OwnPanelOpen() and true or false end,
         name = function() return "AllSet's side tab" end })
     -- Lit while your own details panel is open, however it was opened or closed: at once when the panel shows or

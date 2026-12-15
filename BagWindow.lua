@@ -94,7 +94,7 @@ f.title:SetPoint("TOP", f, "TOP", 0, -9)
 f.title:SetWidth(WIDTH - 2 * PAD - 40)
 f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
 f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
-PR.Mouse(f.close, { click = function() f:Hide() end, does = "closes", name = function() return "Bag window's close button" end })
+PR.Mouse(f.close, { click = function() f:Hide() end, does = "closes", light = "own", name = function() return "Bag window's close button" end })
 f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 f.status:SetPoint("TOP", f, "TOP", 0, -TITLE_H - 14)
 f.heads, f.slots = {}, {}
