@@ -49,8 +49,9 @@ check(dp["groups"][0] == "System: AddOns = 1/1; Framerate = Measuring...; Networ
       "details: AllSet alone, nothing else required: AddOns 1/1; framerate and network before their first 15 s: %r"
       % dp["groups"][0])
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
-      "Weapon skills = 0/7" and dp["textColors"].get("Talents/Unspent talent points") == (0.25, 0.9, 0.25),
-      "details: no unspent talent points: None, in green: %r" % dp["groups"][1])
+      "Weapon skills = 0/7" and dp["bars"].get("Talents/Unspent talent points") == (0, 12, (0.38, 0.56, 0.22)),
+      "details: no unspent talent points: None, an empty green bar of the 12 points level 21 gives: %r %r"
+      % (dp["groups"][1], dp["bars"].get("Talents/Unspent talent points")))
 # No empty band under Unspent talent points (Holger, 8 Dec 2026, 229 look fix 13): the test client measured the key at
 # 5.5 px a character, so "Unspent talent points" (21 characters, 110 px wide) wrapped into two lines and the row ran 12 px
 # tall; the game draws it on one line
@@ -63,10 +64,13 @@ check(dp["groups"][2] == "Bags: Bags = 12/36 free; Reagent Bag = 4/6 free",
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
 check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
-      "Healing potions = 2 left; Mana potions = 13 left",
-      "details: Consumables: buff food, drinks, health and mana potions left, no plain food: " + dp["groups"][3])
+      "Healing potions = 2 left; Mana potions = 13 left; Others = No class reagent"
+      and dp["textColors"].get("Consumables/Others") == (0.66, 0.66, 0.66),
+      "details: Consumables: buff food, drinks, health and mana potions left, no plain food; a Paladin's Others: No class "
+      "reagent in grey (15 Dec 2026, calm-party-rows): " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
-NEUTRAL = (0.4, 0.45, 0.5)      # blue-tinted gun metal #66737f (Holger, 8 Dec 2026; light gun metal #8a99a4, gun metal, then 45% grey before)
+NEUTRAL = (0.353, 0.333, 0.306)  # warm grey #5a554e (Holger, 15 Dec 2026, calm-party-rows round 13; blue-tinted gun metal #66737f from 8 Dec 2026, light gun metal #8a99a4, gun metal, then 45% grey before)
+QUEST_TAIL = (0.4, 0.45, 0.5)   # the Quest log's quests not yet ready: blue-tinted gun metal
 # a grade in a tooltip's words: the text colours (PR.GRADE_TEXT; the bars' colours, too dark for words since 8 Dec 2026)
 GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
 check(dp["groups"][4] == "Quests: Quest log = 0/35",
@@ -75,9 +79,12 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Consumables/Buff food": (20, 20, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
-                     "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN)},
+                     "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN),
+                     "Talents/Unspent talent points": (0, 12, GREEN), "Talents/Spells to learn": (0, 1, NEUTRAL),
+                     "System/Framerate": (0, 1, NEUTRAL), "System/Network": (0, 1, NEUTRAL)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
-      "still the free ones; buff food and drinks by what is left up to 20, potions up to 5: %r" % dp["bars"])
+      "still the free ones; buff food and drinks by what is left up to 20, potions up to 5; Unspent talent points of the "
+      "points the level gives; no trainer visit and Measuring... an empty grey bar: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
 GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
 pc = lambda n: g47.PR.Grade("potions", n)
@@ -92,15 +99,38 @@ fc = lambda u, t: g47.PR.Grade("bags", u, t)
 check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == ["good", "good", "warn", "warn", "bad", "bad"]
       and fc(0, 0) == "good" and fc(3, 5) == "good" and fc(4, 5) == "bad",
       "grades: bags good up to 60% full, warn below 80%, bad from 80%")
+# The bars of 15 Dec 2026 (calm-party-rows), unit by unit: where each is full (Framerate 60 fps, Network 600 ms, Spells
+# to learn 10 left; supply and potions as before), the points a level gives (level - 9, at least the unspent ones), how
+# lit a track is (yellow and red 62%, green 24%, no grade 68% of its grey) and the track's colour over the ground
+check([g47.PR.GradeFull(k) for k in ("framerate", "network", "spells", "supply", "potions")] == [60, 600, 10, 20, 5],
+      "bars: Framerate full at 60 fps, Network at 600 ms, Spells to learn at 10 left, food at 20, potions at 5")
+_tg = w47.guid("Borin Stonehand")
+check(g47.PR.TalentPointsGiven(_tg, 0) == 11 and g47.PR.TalentPointsGiven(_tg, 2) == 11
+      and g47.PR.TalentPointsGiven("no such player", 3) == 3 and g47.PR.TalentPointsGiven("no such player", 0) == 1,
+      "bars: Unspent talent points of the points level 20 gives (11); with no level known, the unspent ones fill it")
+_bl = [g47.PR.BarLight(c) for c in (g47.PR.GRADE_BAR.good, g47.PR.GRADE_BAR.warn, g47.PR.GRADE_BAR.bad,
+                                     g47.PR.BAR_NEUTRAL)]
+check([round(l, 2) for l, _ in _bl] == [0.24, 0.62, 0.62, 0.68] and [gr for _, gr in _bl] == [True, True, True, False],
+      "bars: a green track unlit (24%%), a yellow or red one lit (62%%), one with no grade 68%% of its grey: %r" % (_bl,))
+_tr = tuple(round(x, 3) for x in g47.PR.BarTrack(w47.clients[LEAD].table_from([1, 0, 0.5]), 0.5).values())
+check(_tr == (0.521, 0.019, 0.268), "bars: a track is its colour at its light over the ground #0b0a09: %r" % (_tr,))
+_TT = g47.LOAD_TESTS()
+check(_TT.BarFault("41 fps", 0, 60, 41) is None and _TT.BarFault("85 ms", 0, 600, 85) is None
+      and _TT.BarFault("700 ms", 0, 600, 600) is None and _TT.BarFault("2 unspent", 0, 11, 2) is None
+      and _TT.BarFault("12, 2 new", 0, 10, 10) is None and _TT.BarFault("2", 0, 10, 2) is None
+      and _TT.BarFault("Measuring...", 0, 1, 0) is None and _TT.BarFault("Seeds from level 20", 0, 1, 0) is None
+      and _TT.BarFault("41 fps", 0, 60, 60) is not None and _TT.BarFault("2 unspent", 0, 11, 0) is not None,
+      "self test rule: the new bars' words read against their fill, a wrong fill is a fault")
 # The UI works with no rules (the layer rule): without grades every bar is neutral grey, every value white, no scale
 _c47 = w47.clients[LEAD]
 # (taking the file out while the panel is open changes no state, so the panel is redrawn by hand, as opening it does)
 _c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade, PR.GradeScale = nil, nil; "
              "PR.detailsPanel.Refresh()")
 _dn = w47.details(LEAD)
-_nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}
-check(_nobars and all(c == NEUTRAL for c in _nobars.values()) and not _dn["textColors"],
-      "grades: without Grades.lua the panel still draws, every graded bar gun metal and no text coloured: %r %r"
+_nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}   # always green
+check(_nobars and all(c == NEUTRAL for c in _nobars.values())
+      and _dn["textColors"] == {"Consumables/Others": (0.66, 0.66, 0.66)},
+      "grades: without Grades.lua the panel still draws, every graded bar the grey of no grade, no text coloured: %r %r"
       % (_nobars, _dn["textColors"]))
 _tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
 check(_tn is not None and tip_scale(g47) is None,
@@ -1031,14 +1061,14 @@ check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumable
       "details: no Drinks and no Mana potions row for a player without mana: %r" % db["groups"][2])
 check(db["doll"][16]["icon"] == 130016 and db["doll"][1]["icon"] == 130001, "details: network equipment row")
 # "0 left" with no grade (Holger, 9 Dec 2026: a level 6 rogue's bars read as missing, their gun metal shade too dark):
-# below level 10 Borin's empty Buff food and Healing potions keep "0 left", their track in a visible grey (EMPTY_GREY);
-# from 10 the dark red shade again
-EMPTY_GREY = (0.3, 0.32, 0.35)
+# below level 10 Borin's empty Buff food and Healing potions keep "0 left", their track in a visible grey (the no-grade
+# lamp's, 0.25, 0.24, 0.22, since 15 Dec 2026; 0.3, 0.32, 0.35 until then); from 10 the red track again
+EMPTY_GREY = (0.25, 0.24, 0.22)
 w47.members[1]["level"] = 8; w47.sync_roster(frames=False)
 db = w47.details(LEAD)
 check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"][2] == NEUTRAL
-      and db["empties"]["Consumables/Buff food"] == EMPTY_GREY
-      and db["empties"]["Consumables/Healing potions"] == EMPTY_GREY,
+      and tuple(round(x, 2) for x in db["empties"]["Consumables/Buff food"]) == EMPTY_GREY
+      and tuple(round(x, 2) for x in db["empties"]["Consumables/Healing potions"]) == EMPTY_GREY,
       "details: an ungraded 0 left (level 8) draws its track in a visible grey, not the gun metal's dark shade: %r"
       % db["empties"])
 TT = g47.LOAD_TESTS()
@@ -1048,9 +1078,9 @@ check(TT.EmptyTrackFault(w47.clients[LEAD].table_from([0.18, 0.2, 0.225])) is no
       "self test rule: an empty track as dark as the old gun metal shade is a fault, the grey and the dark red are not")
 w47.members[1]["level"] = 20; w47.sync_roster(frames=False)
 db = w47.details(LEAD)
-check(db["empties"]["Consumables/Buff food"] == tuple(round(x * 0.45, 4) for x in RED)
-      or tuple(round(x, 4) for x in db["empties"]["Consumables/Buff food"]) == tuple(round(x * 0.45, 4) for x in RED),
-      "details: back at level 20 the empty Buff food is graded again, its track the dark red shade: %r"
+LIT_RED = tuple(round(x * 0.62 + gr_ * 0.38, 3) for x, gr_ in zip(RED, (0.043, 0.039, 0.035)))
+check(tuple(round(x, 3) for x in db["empties"]["Consumables/Buff food"]) == LIT_RED,
+      "details: back at level 20 the empty Buff food is graded again, its track red, lit (62%%, 15 Dec 2026): %r"
       % (db["empties"]["Consumables/Buff food"],))
 dax47 = w47.guid("Dax Ironfoot")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
@@ -1070,8 +1100,9 @@ wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, ma
 click_minimap(wt, SOLO)
 t = wt.details(SOLO)
 check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
-      and t["textColors"]["Talents/Unspent talent points"] == (1, 0.3, 0.3),
-      "details: unspent talent points: \"2 unspent\" in red")
+      and t["bars"]["Talents/Unspent talent points"] == (2, 11, RED),
+      "details: unspent talent points: \"2 unspent\", a red bar of the 11 points level 20 gives: %r"
+      % (t["bars"].get("Talents/Unspent talent points"),))
 
 # Where it opens: below and left of the minimap button; dragged, it keeps its place
 o = click_minimap(w47, LEAD)
@@ -1166,7 +1197,7 @@ check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and p.k
 rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
 stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
 check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
-      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True]
+      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True, False]
       and [x[2] for x in stripes if x[0] == "Equipment"] == [False, True, False],
       "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
 check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside the plate (10 px into their row)")
@@ -2386,6 +2417,29 @@ check(dtoward(dfills, DM.Target(DF, dkey, "fill") * dtotal),
 dframes(1.5, lambda: None, lambda: DP.MotionIdle())
 check(mid_rows == drawn_rows() and DP.MotionIdle(),
       "details readers: mid-glide the rows the tooltip checks read are the ones it lands on (the target)")
+
+# Borin gets two talent points to spend (15 Dec 2026, calm-party-rows: Unspent talent points a bar): the bar glides to
+# its unspent share and lands, its colour glides from green to red and its track lights up (24% to 62%), and so back
+DP.ShowDetailsPanel(DB); play(dw, LEAD, 3)
+ul = dline("Talents", "Unspent talent points")
+ubar, ukey = ul.bar, ul.kBar
+light0 = ubar.drawnLight
+gbd.UNSPENT = 2; dw.fire(BORIN, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
+dframes(5, lambda: None, lambda: DM.Channel(DF, ukey, "fill") is not None)
+_, utotal = ubar.GetMinMaxValues(ubar)
+ulights = []
+ufills = dframes(1.2, lambda: (ulights.append(ubar.drawnLight), ubar.value)[1],
+                 lambda: DM.Channel(DF, ukey, "fill") is None and DM.Channel(DF, ukey, "light") is None)
+check(ubar.text.GetText(ubar.text) == "2 unspent" and abs(light0 - 0.24) < 1e-6 and abs(ubar.drawnLight - 0.62) < 1e-6
+      and dtoward(ufills, DM.Target(DF, ukey, "fill") * utotal) and dtoward(ulights, 0.62)
+      and abs(ubar.r - 0.6) < 1e-6,
+      "details motion: Unspent talent points glides to 2 of %d and lands red, its track lighting up from 24%% to 62%%: %r"
+      % (utotal, [round(v, 2) for v in ulights[:6]]))
+gbd.UNSPENT = 0; dw.fire(BORIN, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
+dframes(5, lambda: None, lambda: DM.Channel(DF, ukey, "fill") is not None)
+dframes(1.5, lambda: None, lambda: DP.MotionIdle())
+check(ubar.value == 0 and abs(ubar.drawnLight - 0.24) < 1e-6 and ubar.text.GetText(ubar.text) == "None",
+      "details motion: spent again, the bar glides back to None, green and unlit")
 
 # The header: Borin walks into another zone, his location flips (Flip-through), the font string holds the target
 dw.members[1]["map"] = "Elwynn Forest"; dw.sync_roster(frames=False)

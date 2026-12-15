@@ -28,7 +28,7 @@ Holger, 15 Dec 2026: mock-ups were often far off the game in alignment and spaci
 CSS flow and line boxes. Now the details panel's pieces sit where the game puts them:
 
 - `WoW.column(groups)` places each category's plate and rows by the game's rules (`WoW.LAYOUT`, from TreePanel.lua and
-  the 12 Dec 2026 self test): a text row 11 high (the game's line height of a 10 font), a bar row 14, each followed by
+  the 12 Dec 2026 self test): a text row 11 high (the game's line height of a 10 font), a bar row 16, each followed by
   8; a plate 24 high (its art 18, 3 below its top, 4 to 6 in from its sides), its rows 6 below it, the next plate 4 below
   the last row's 8; the stripe behind every second row 4 above it and 7 taller. It returns `{ html, layout, height }`.
   `WoW.panel({ groups })` and `WoW.category` use it. `tests/visual.py` checks `WoW.LAYOUT` against the test client's
@@ -46,7 +46,7 @@ CSS flow and line boxes. Now the details panel's pieces sit where the game puts 
   text boxes (dotted) and the baselines its letters stand on (magenta), with the `KEY_W` and `VALUE_W` labels; they
   show while an ancestor has the class `wow-guides`. Offer it in every mock-up's Guides option.
 
-Sizes are game units, the numbers AllSet's Lua uses (`KEY_W` 110, `VALUE_W` 136, `PR.BAR_H` 14): a mock-up can copy
+Sizes are game units, the numbers AllSet's Lua uses (`KEY_W` 110, `VALUE_W` 136, `PR.BAR_H` 16): a mock-up can copy
 them from the code. `--u` is one unit in CSS pixels (1 by default, game units; 1.86 is the size on Holger's screenshots).
 
 The quest panel's pieces (11 Dec 2026): `.wow-quest-sheet` (the parchment, with `.q-title`, `.q-soft`, `.q-from`), `.wow-quest-player` (name, `.wow-quest-bar` with an `<i>` fill, `.q-count`; `.done` dims it), `.wow-quest-plate` (the dark Rewards plate, its `.q-band` header, `.wow-quest-boxes` of `.wow-quest-box`, the icon a `<b>` in the item's quality colour) and `.wow-redbutton` (the game's button, `disabled` greyed out).

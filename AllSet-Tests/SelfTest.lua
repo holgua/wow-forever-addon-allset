@@ -229,21 +229,21 @@ local function CheckFrame(name, frame, report)
             if fault then barFaults[#barFaults + 1] = fault end
         end
         -- every bar the same shape, full, part, empty ("0 left", "Broken") or with a tail: its height AllSet's BAR_H,
-        -- the empty layer over the whole bar, the fill and the tail its whole height (Tests.BarShapeFault)
+        -- the track over the whole bar, the fill and the tail its whole height (Tests.BarShapeFault)
         local br = Rect(b)
         if br then
             local s = b.GetEffectiveScale and b:GetEffectiveScale() or 1
             local fillTex = b.GetStatusBarTexture and b:GetStatusBarTexture()
             local shape = Tests.BarShapeFault(text, br, Windows.BAR_H and Windows.BAR_H * s, {
-                { name = "empty layer", rect = Visible(b.empty) and Rect(b.empty) or nil, whole = true },
+                { name = "track", rect = Visible(b.track) and Rect(b.track) or nil, whole = true },
                 { name = "fill", rect = (v or 0) > (lo or 0) and Visible(fillTex) and Rect(fillTex) or nil },
                 { name = "tail", rect = Visible(b.tail) and Rect(b.tail) or nil } })
             if shape then shapeFaults[#shapeFaults + 1] = shape end
         end
         -- an empty supply bar's ("0 left") track stands out from the black behind it (Holger's screenshot, 9 Dec 2026: a rogue's "0 left"
         -- on a gun metal shade too dark to see read as a missing bar)
-        local es = b.emptyShade
-        if es and b.empty and b.empty:IsShown() and Plain(text or ""):find(" left$") and Tests.EmptyTrackFault(es) then
+        local es = b.trackColor
+        if es and (v or 0) <= (lo or 0) and Plain(text or ""):find(" left$") and Tests.EmptyTrackFault(es) then
             colourFaults[#colourFaults + 1] = ("\"%s\": %s"):format(Plain(text or ""), Tests.EmptyTrackFault(es))
         end
         -- drawn in the colour the panel gave it (its grade, Grades.lua)
@@ -1233,7 +1233,7 @@ Step({ name = "Party panel",
                or "Party panel: one column per player, one line per quest in each column")
         -- no key with nothing beside it (Holger, 9 Dec 2026: a character with no quests showed the three quest keys
         -- bare): every quest section of a column with content has its quests or a word ("None", "Checking..." in the
-        -- first), Others its cells or "None needed"
+        -- first), Others its cells or the details panel's words ("No class reagent")
         local bare
         for _, col in ipairs(f.columns) do
             if col.guid and col.content then
@@ -2017,7 +2017,8 @@ end
 -- The party panel's grid on the real frames, in screen pixels (Holger's pick B, 11 Dec 2026, the 11 Dec design review's
 -- findings 2, 3, 7, 8 and todo T1): every band's top and height a whole number of 12-unit steps from System's top and
 -- every row's middle on the half step, so the steps between rows are equal (within 1 px); every cell inside its
--- column's content box (0 to 160 units), its left edge (an icon's, before a bar) at 0, 55, 84 or 110; and the words'
+-- column's content box (0 to 160 units), its left edge at 0, 55, 84 or 110 (an icon in its bar's words since 15 Dec
+-- 2026, calm-party-rows I2, inside the bar: its bar's rect), its bar 16 high; and the words'
 -- drop measured on the game's font: its box as much taller than its letters' size below as above, GRID.drop each side
 function Tests.PartyGrid(f, report)
     local G, br = f.grid, f.body and Rect(f.body)
@@ -2047,10 +2048,14 @@ function Tests.PartyGrid(f, report)
            or ("Party panel: off the 12-unit grid: " .. table.concat(off, "; ")))
     off = {}
     local left, cells = { 0, 55, 84, 110 }, 0
-    local function In(what, o, icon, x0)
-        local r = o and o.IsVisible and o:IsVisible() and Rect(icon or o)
-        local rr = r and icon and Rect(o) or r
+    local function In(what, o, x0)
+        local r = o and o.IsVisible and o:IsVisible() and Rect(o)
+        local rr = r
         if not r then return end
+        local ir = o.icon and o.icon:IsVisible() and Rect(o.icon)
+        if ir and (ir[1] < r[1] - 1 / s or ir[3] > r[3] + 1 / s) then
+            off[#off + 1] = ("%s's icon outside its bar"):format(what)
+        end
         cells = cells + 1
         local l, e = (r[1] - x0) / s, (rr[3] - x0) / s
         local on = false
@@ -2061,11 +2066,11 @@ function Tests.PartyGrid(f, report)
     for _, col in ipairs(f.columns) do
         if col.guid and col.content and col.drawX then
             local x0 = br[1] + col.drawX * s
-            for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, c.icon, x0) end
+            for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, x0) end
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-                for _, q in ipairs(col.lines[sec]) do In("a quest line", q, nil, x0) end
+                for _, q in ipairs(col.lines[sec]) do In("a quest line", q, x0) end
             end
-            In("the experience bar", col.hd.barEdge, nil, x0)
+            In("the experience bar", col.hd.barEdge, x0)
         end
     end
     report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)

@@ -51,8 +51,8 @@ g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
       "Weapon skills = 0/4"
-      and "Talents/Spells to learn" not in dp["textColors"],
-      "trainer: not seen at a class trainer yet: one row, Spells to learn, says so, no colour (Holger's pick A, 6 Dec "
+      and dp["bars"].get("Talents/Spells to learn") == (0, 1, (0.353, 0.333, 0.306)),
+      "trainer: not seen at a class trainer yet: one row, Spells to learn, says so on an empty grey bar, no grade (Holger's pick A, 6 Dec "
       "2026: no Last class trainer visit row; 7 Dec 2026: the words instead of Unknown): %r" % dp["groups"][1])
 # No visit seen is unknown (Holger's pick, 7 Dec 2026: Born ready needs every row to count): with every other check
 # green the score stays at 99
@@ -151,8 +151,9 @@ check(any(is_kind(m, "F") and fps_of(m).get("trainer") == "2_18_-_0" for s_, m, 
       "trainer: the group hears the visit at once (F message)")
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 2; Weapon skills = 0/4"
-      and "Talents/Spells to learn" not in dp["textColors"],
-      "trainer: 2 to learn in white (left on purpose), none new: %r %r" % (dp["groups"][1], dp["textColors"]))
+      and dp["bars"].get("Talents/Spells to learn") == (2, 10, (0.353, 0.333, 0.306)),
+      "trainer: 2 to learn, none new: a grey bar, no grade (left on purpose), 2 of the 10 that fill it: %r %r"
+      % (dp["groups"][1], dp["bars"].get("Talents/Spells to learn")))
 
 # Learns Frost Nova at the trainer: one fewer
 gc48.BOOK[len(MAGE_BOOK) + 1] = w48.clients[C48].table_from(["Frost Nova", "Rank 1"])
@@ -172,8 +173,9 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20_2",
 w48.check(LEAD)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, 2 new; Weapon skills = 0/4"
-      and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
-      "trainer: spells came in after the visit: \"3, 2 new\" in red, the words say it, not the colour alone "
+      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.6, 0.17, 0.14)),
+      "trainer: spells came in after the visit: \"3, 2 new\" on a red bar, 3 of the 10 that fill it (15 Dec 2026), the "
+      "words say it, not the colour alone "
       "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 # Red means not ready (test coverage audit, 9 Dec 2026: no test reached the rule's own result): the spells-to-learn
@@ -187,8 +189,8 @@ g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "n
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0/4"
-      and dp["textColors"].get("Talents/Spells to learn") == (1, 0.3, 0.3),
-      "trainer: from an older AllSet without the count: \"3, new spells\" in red: %r" % dp["groups"][1])
+      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.6, 0.17, 0.14)),
+      "trainer: from an older AllSet without the count: \"3, new spells\" on a red bar: %r" % dp["groups"][1])
 g48.PR.PutRow(C, "trainer", "3_18_20_2", g48.PR.DecodeTrainer("3_18_20_2"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 

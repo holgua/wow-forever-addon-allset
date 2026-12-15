@@ -2054,8 +2054,9 @@ function DEBUG_PANEL(frameName)
                 text = bar.text:GetText()
                 bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
                                                   tail = rawget(bar, "tailPart"),
-                                                  empty = bar.empty and bar.empty.shown
-                                                      and { bar.empty.r, bar.empty.g, bar.empty.b } or false }
+                                                  empty = bar.track and bar.track.shown and (rawget(bar, "drawnFill") or 0) <= 0
+                                                      and { bar.track.r, bar.track.g, bar.track.b } or false,
+                                                  track = bar.track and { bar.track.r, bar.track.g, bar.track.b } or false }
             end
             local dl = rawget(l, "doll")
             if dl and dl.shown then

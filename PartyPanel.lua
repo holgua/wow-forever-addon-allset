@@ -8,16 +8,18 @@
 -- Others: the class reagent and pet food, each a bar with its icon), Quests (Recently turned in, Ready to turn in,
 -- Open: each player's, by level, Recently turned in the last 24 hours; Not on: the quests the party is on that this player
 -- isn't, a row only while a player misses one, "-" for one who doesn't), Equipment (Durability &
--- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). "Highlight
--- problems" draws every green value, green slot, slot with no bar and quest every known player has in the same section
--- at 30%. Pointing at a quest lights it in every column; a quest that moves while the panel is open is lit gold for 3 s, then fades.
+-- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). Every value a
+-- bar (Holger, 15 Dec 2026, calm-party-rows: Framerate, Network, Unspent talent points and Spells to learn too), lit
+-- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar). "Highlight problems" draws every
+-- fine word, green slot, slot with no bar and quest every known player has in the same section at 30% (bars, which
+-- have their light, and lamps no longer since 15 Dec 2026). Pointing at a quest lights it in every column; a quest that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
 -- (PR.OthersTooltip); a quest line has none. Which quests are fine and which the party is on is the rules'
 -- (PR.PartyQuests, Checks.lua); everything else that is "fine" is a green grade. A player's state is said once, in the
 -- header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row still on its way says
--- "Checking..." in its cell alone; a quest section with no quest says "None" and Others with neither a reagent nor pet
--- food "None needed", in grey, dimmed as fine (Holger's pick A, 9 Dec 2026). Every row is as tall as its tallest cell,
+-- "Checking..." in its cell alone; a quest section with no quest says "None" (Holger's pick A, 9 Dec 2026) and Others
+-- with neither a reagent nor pet food the details panel's words ("No class reagent"), in grey, dimmed as fine. Every row is as tall as its tallest cell,
 -- so a key sits on the same line for every player. Reads only the cache; draws again only the column whose player (or
 -- Not on list) changed.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
@@ -60,8 +62,9 @@ local COL_IN = 5                         -- a column's content box: its left edg
 local GRID = {
     box = 160,                           -- a column's content box: 0 to 160 (Bags, quest lines, words, the header)
     thirds = { 0, 55, 110 }, third = 50, -- System, Talents: three cells of 50, 5 apart (no "|" between them)
-    halves = { 0, 84 }, icon = 12, iconGap = 2, halfBar = 62,   -- two of 76: an icon, 2, a bar of 62 (Food & Drinks,
-                                                                -- Potions, Others, Durability & Fit)
+    halves = { 0, 84 }, halfBar = 76,    -- two bars of 76, each the whole half (Food & Drinks, Potions, Others,
+                                         -- Durability & Fit; an icon of 12 and 2 before a bar of 62 until 15 Dec 2026)
+    icon = 10, iconGap = 3,              -- the icon in a bar's words, 3 before its number (Holger, 15 Dec 2026, I2)
     unit = 12,                           -- the beat down the rows: a key row 24, one with a two-line value 36, a
                                          -- category line 24, a quest section 12 per line plus 12
     pad = 6,                             -- a quest section's first line (and its key) below its top; its foot below the
@@ -71,11 +74,11 @@ local GRID = {
                                          -- the game's font in the game)
 }
 local CELL_W = GRID.box
--- A bar after its icon in a half: where the bar starts
-local function HalfBar(k) return GRID.halves[k] + GRID.icon + GRID.iconGap end
--- Whole steps of the grid for something h tall: a line of words (12, 13 in the game's font) or a bar (14) is one, two
+-- Where a half's bar starts
+local function HalfBar(k) return GRID.halves[k] end
+-- Whole steps of the grid for something h tall: a line of words (12, 13 in the game's font) or a bar (16) is one, two
 -- lines (24 to 27) two
-local function Steps(h) return math.max(1, math.ceil((h - 3) / GRID.unit)) end
+local function Steps(h) return math.max(1, math.ceil((h - 4) / GRID.unit)) end
 local LINE_H = 12                        -- a quest line (the small font)
 local DIM = 0.3                          -- "Highlight problems": what's fine at 30%
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
@@ -87,7 +90,7 @@ local QUEST_TEXT_DOWN = 1
 local WHITE = { 1, 1, 1 }
 local STATE_GREY = { 0.62, 0.62, 0.62 }
 local TURNED_IN_GREY = { 0.81, 0.81, 0.81 }   -- #cfcfcf: the turned-in quest lines (Holger, 13 Dec 2026, mockup round 2, A)
-local NONE, NONE_NEEDED = "None", "None needed"   -- an empty quest section; Others for a player with neither
+local NONE = "None"                      -- an empty quest section
 -- Not on for a player who is on every quest the party is on, while another isn't (Holger, 10 Dec 2026); with no player
 -- missing one, the Not on row doesn't show (f.notOnShown)
 local NOT_ON_NONE = "-"
@@ -433,7 +436,32 @@ local function BarCell(name, w, parent)
     c.bar:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
     return c
 end
--- A word in place of a cell's values ("None", "None needed", a quest section's "Checking..."): a frame that takes no
+-- The icon in a bar's words (Holger, 15 Dec 2026, calm-party-rows I2: "icon behaves like another character in the
+-- text"): 10 by 10 right before the number, 3 apart, the two centred together over the bar, so the icon moves with the
+-- number's width and hides no fill; cropped 7% in (the painted rim gone), a black edge 1 round it, corners rounded by
+-- the cooldown icons' mask where the game has it, full colour. Food & Drinks, Potions, Others, Durability & Fit
+local ICON_MASK = "UI-HUD-CoolDownManager-Mask"
+local function BarIcon(c)
+    local b = c.bar
+    b.text:ClearAllPoints()
+    b.text:SetPoint("CENTER", b, "CENTER", math.floor((GRID.icon + GRID.iconGap) / 2), 0)
+    c.icon = b:CreateTexture(nil, "OVERLAY")
+    c.icon:SetSize(GRID.icon, GRID.icon)
+    c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    c.icon:SetPoint("RIGHT", b.text, "LEFT", -GRID.iconGap, 0)
+    c.iconEdge = b:CreateTexture(nil, "OVERLAY", nil, -1)
+    c.iconEdge:SetColorTexture(0, 0, 0, 1)
+    c.iconEdge:SetPoint("TOPLEFT", c.icon, "TOPLEFT", -1, 1)
+    c.iconEdge:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", 1, -1)
+    if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(ICON_MASK) and b.CreateMaskTexture then
+        local m = b:CreateMaskTexture()
+        m:SetAtlas(ICON_MASK)
+        m:SetAllPoints(c.icon)
+        c.icon:AddMaskTexture(m)
+    end
+    return c
+end
+-- A word in place of a cell's values ("None", "No class reagent", a quest section's "Checking..."): a frame that takes no
 -- mouse (there is nothing more to say), its text inside, so the frame fades while the text flips
 local function WordCell(parent)
     local w = CreateFrame("Frame", nil, parent)
@@ -448,7 +476,9 @@ end
 -- and click are its value's (the cell it stands for, l.src)
 FOLD.h, FOLD.gap = 16, 3                 -- a lamp's height; between two lamps (whole units, the spare to the first)
 FOLD.top = (FOLD.row - FOLD.h) / 2       -- a lamp's and a quest number's top in its header row (below b.above)
-FOLD.none = { 0.23, 0.21, 0.20 }         -- a value with no grade (no trainer visit, not yet, checking)
+-- a value with no grade (no trainer visit, not yet, checking): a no-grade bar's track, so folding only shrinks a bar
+-- into its lamp (0.23, 0.21, 0.20 until 15 Dec 2026; now 0.25, 0.24, 0.22)
+FOLD.none = PR.BarTrack(PR.BAR_NEUTRAL, PR.BAR_NONE_LIGHT)
 function FOLD.Lamp(key, parent)
     local c = Cell(key .. " lamp", GRID.third, FOLD.h, parent)
     c.edge = c:CreateTexture(nil, "BACKGROUND")
@@ -644,13 +674,13 @@ local function NewColumn()
     local third = GRID.third
     col.addons = Mark(BarCell("AddOns bar", third, cf))
     col.addons.band = "system"
-    col.fps = Mark(TextCell("Framerate", third, nil, nil, cf))
-    col.ms = Mark(TextCell("Network", third, nil, nil, cf))
+    col.fps = Mark(BarCell("Framerate bar", third, cf))
+    col.ms = Mark(BarCell("Network bar", third, cf))
     col.fps.band, col.ms.band = "system", "system"
-    col.unspent = Mark(TextCell("Unspent talent points", third, nil, nil, cf))
+    col.unspent = Mark(BarCell("Unspent talent points bar", third, cf))
     col.unspent.click = function(g) PR.ToggleTalentWindow(f, g) end
     col.unspent.selected = function(g) return PR.TalentWindowShows(f, g) end
-    col.spells = Mark(TextCell("Spells to learn", third, nil, nil, cf))
+    col.spells = Mark(BarCell("Spells to learn bar", third, cf))
     col.weapons = Mark(BarCell("Weapon skills bar", third, cf))
     col.unspent.band, col.spells.band, col.weapons.band = "talents", "talents", "talents"
     col.bags = Mark(BarCell("Bags bar", GRID.box, cf))
@@ -659,25 +689,19 @@ local function NewColumn()
     col.bags.selected = function(g) return PR.BagWindowShows("", f, g) end
     col.food = {}
     for k, key in ipairs({ "Buff food", "Drinks", "Healing potions", "Mana potions" }) do
-        local c = Mark(BarCell(key .. " bar", GRID.halfBar, cf))
-        c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(GRID.icon, GRID.icon)
-        c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
+        local c = Mark(BarIcon(BarCell(key .. " bar", GRID.halfBar, cf)))
         c.band = k <= 2 and "food" or "potions"
         col.food[k] = c
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
-    -- "None needed" for a player with neither (a class AllSet tracks no reagent for, or below its level)
+    -- the details panel's grey words for a player with neither ("No class reagent", "Soul Shards from level 18")
     col.otherNone = WordCell(cf)
     col.otherNone.band = "others"
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
-    -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon before the bars
+    -- Durability & Fit (Holger, 9 Dec 2026): two cells like Food & Drinks, a hammer and a chest icon in the bars
     col.equip = {}
     for k, key in ipairs(EQUIP_KEY) do
-        local c = Mark(BarCell(key .. " bar", GRID.halfBar, cf))
-        c.icon = c:CreateTexture(nil, "ARTWORK")
-        c.icon:SetSize(GRID.icon, GRID.icon)
-        c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
+        local c = Mark(BarIcon(BarCell(key .. " bar", GRID.halfBar, cf)))
         c.icon:SetTexture(EQUIP_ICON[k])
         c.band = "equip"
         col.equip[k] = c
@@ -792,14 +816,11 @@ local function PlaceColumn(col, i)
     return true
 end
 
--- An Others cell: a bar with its icon before it, as Food & Drinks (Holger, 9 Dec 2026: the rebirth seeds aligned
+-- An Others cell: a bar with its icon in it, as Food & Drinks (Holger, 9 Dec 2026: the rebirth seeds aligned
 -- like the ammo, the same component)
 OtherCell = function(col)
-    local c = BarCell("Others bar", GRID.halfBar, col.frame)
+    local c = BarIcon(BarCell("Others bar", GRID.halfBar, col.frame))
     c.who, c.col = col.who, col
-    c.icon = c:CreateTexture(nil, "ARTWORK")
-    c.icon:SetSize(GRID.icon, GRID.icon)
-    c.icon:SetPoint("RIGHT", c, "LEFT", -GRID.iconGap, 0)
     c.band = "others"
     return c
 end
@@ -968,7 +989,6 @@ local function Show(c, k, a, noMouse)
     FOLD.Alpha(c, k, off and 0 or a)
 end
 function FOLD.Gone(c) c.folded, c.painted = nil, nil; c:Hide() end
--- A text cell: its words count or flip in their row's kind (PR.ROW_MOTION), its dimming fades
 -- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
 -- would wrap, the full ones kept for the cell's hover. Spells to learn without a grade (some to learn, none new: the
 -- player's choice) in grey too, as the panel's other words without a judgement (Holger's pick A, 11 Dec 2026, design
@@ -979,30 +999,26 @@ local function Words1(c, r)
     c.full = short and r.text or nil
     return short or r.text or "", r.tcolor or ((short or UNGRADED_GREY[r.key]) and STATE_GREY) or WHITE
 end
-local function PaintText(col, c, r, guid)
-    if not r then FOLD.Gone(c); return 0 end
-    local k = Key(col, r.key)
-    local text, color = Words1(c, r)
-    Say(c.text, k, text, PR.TextMotion(r.key, r.tip), color)
-    c.tip, c.guid, c.key = r.tip, guid, r.key
-    c:SetHeight(math.max(LINE_H, H(c.text)))         -- snap: the hover's height, not drawn
-    CenterWords(c, c.text, H(c.text))
-    c.painted, c.grade = true, r.tcolor
-    Show(c, k, Alpha(Green(r.tcolor)))
-    return H(c.text)
-end
-local function PaintBarCell(col, c, r, guid, wide)
+-- A bar cell: its bar (in a narrow cell with the short words, PR.ShortText, the full ones kept for its hover), never
+-- dimmed (Holger, 15 Dec 2026, calm-party-rows round 16: "Highlight problems" fades only words, a bar's track has its
+-- light); empty: a row with words only drawn as an empty grey bar (a reagent no spell uses yet)
+local function PaintBarCell(col, c, r, guid, wide, empty)
     if not r then FOLD.Gone(c); return 0 end
     local k = Key(col, r.key)
     c.full = nil
-    if r.part then
+    if r.part or empty then
         c.bar:Show()
-        PR.PaintBar(c.bar, r.text or "", r.part, r.total or 1, r.color, r.tail, r.tailColor, f, k, r.emptyColor)
+        local text = r.text or ""
+        local short = not wide and PR.ShortText(text)
+        if short then text, c.full = short, r.text end
+        local color = r.part and r.color or PR.BAR_NEUTRAL
+        local kind = PR.TextMotion(r.key, r.tip)
+        PR.PaintBar(c.bar, text, r.part or 0, r.total or 1, color, r.tail, r.tailColor, f, k, kind)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
         c.tip, c.guid, c.key = r.tip, guid, r.key
-        c.painted, c.grade = true, r.color
-        Show(c, k, Alpha(Green(r.color)))
+        c.painted, c.grade = true, color
+        Show(c, k, 1)
         return PR.BAR_H
     end
     -- no bar: the row's words where the bar would be ("Checking...", "Unknown")
@@ -1137,8 +1153,8 @@ end
 local function ApplySlotFill(c, h) c.fill:SetHeight(h) end
 local function ApplyHammer(c, a) c.hammer:SetAlpha(a) end
 
--- The folded rows (Holger, 13 Dec 2026, party-collapse round 4). A lamp's colour: its value's grade as a bar's colour
--- (the cell's own colour is the grades'), dark grey with none
+-- The folded rows (Holger, 13 Dec 2026, party-collapse round 4). A lamp's grade: its value's (the cell's own colour is
+-- the grades'), none for dark grey
 FOLD.grades = { "bad", "warn", "good" }
 function FOLD.Grade(c)
     for _, g in ipairs(FOLD.grades) do
@@ -1147,6 +1163,15 @@ function FOLD.Grade(c)
     return nil
 end
 FOLD.rank = { bad = 1, warn = 2, good = 3 }
+-- A lamp's colour (Holger, 15 Dec 2026, calm-party-rows L-A): lit, its bar's colour, only when yellow or red; a green
+-- lamp unlit, the dimmed green of a green bar's track (PR.BarTrack at PR.BAR_UNLIT); no grade, the dark grey
+function FOLD.Color(grade)
+    if grade == "good" then
+        FOLD.unlit = FOLD.unlit or PR.BarTrack(PR.GRADE_BAR.good, PR.BAR_UNLIT)
+        return FOLD.unlit
+    end
+    return grade and PR.GRADE_BAR[grade] or FOLD.none
+end
 -- Each category's lamps of a column: one per value its open rows show (no Drinks or Mana potions without mana, no Others
 -- without a class reagent or pet food), standing for that cell (its hover, its click); Others for the worst of its
 -- cells. Their places and alphas: PlaceLamps (Layout), which knows where the cells are
@@ -1171,7 +1196,7 @@ function FOLD.Lamps(col, content, guid)
                     l.other, l.otherText, l.otherColor = src.other, src.otherText, src.otherColor
                     l.click, l.selected = src.click, src.selected
                     l.grade = FOLD.Grade(src.grade)
-                    local c = l.grade and PR.GRADE_BAR[l.grade] or FOLD.none
+                    local c = FOLD.Color(l.grade)
                     local lk = Key(col, key .. " lamp")
                     Motion.To(f, lk, "red", c[1], "color", FOLD.ApplyRed, l)
                     Motion.To(f, lk, "green", c[2], "color", FOLD.ApplyGreen, l)
@@ -1223,19 +1248,19 @@ local function DrawColumn(col, now)
     local function Shown(c) if content then return true end; FOLD.Gone(c); return false end
     -- System
     if Shown(col.addons) then Need("system", PaintBarCell(col, col.addons, Row(col, "AddOns"), guid)) end
-    if Shown(col.fps) then Need("system", PaintText(col, col.fps, Row(col, "Framerate"), guid)) end
-    if Shown(col.ms) then Need("system", PaintText(col, col.ms, Row(col, "Network"), guid)) end
+    if Shown(col.fps) then Need("system", PaintBarCell(col, col.fps, Row(col, "Framerate"), guid)) end
+    if Shown(col.ms) then Need("system", PaintBarCell(col, col.ms, Row(col, "Network"), guid)) end
     -- Talents: Unspent talent points opens the talent window
     if Shown(col.unspent) then
-        Need("talents", PaintText(col, col.unspent, Row(col, "Unspent talent points"), guid))
+        Need("talents", PaintBarCell(col, col.unspent, Row(col, "Unspent talent points"), guid))
     end
-    if Shown(col.spells) then Need("talents", PaintText(col, col.spells, Row(col, "Spells to learn"), guid)) end
+    if Shown(col.spells) then Need("talents", PaintBarCell(col, col.spells, Row(col, "Spells to learn"), guid)) end
     if Shown(col.weapons) then Need("talents", PaintBarCell(col, col.weapons, Row(col, "Weapon skills"), guid)) end
     -- Bags: the bar opens the bag window
     if Shown(col.bags) then
         Need("bags", PaintBarCell(col, col.bags, Row(col, "Bags"), guid, true))
     end
-    -- Food & Drinks, Potions: an icon before each bar
+    -- Food & Drinks, Potions: an icon in each bar
     for k, c in ipairs(col.food) do
         if Shown(c) then
             local r = Row(col, FOOD_KEY[k])
@@ -1246,27 +1271,37 @@ local function DrawColumn(col, now)
             end
         end
     end
-    -- Others: the class reagent, pet food, each a bar with its icon, as Food & Drinks; "not yet" (a reagent no spell
-    -- uses yet) where the bar would be
+    -- Others: the class reagent, pet food, each a bar with its icon, as Food & Drinks; a reagent no spell uses yet an
+    -- empty grey bar with its words and icon across the whole row ("Ankh with Reincarnation"); grey words alone in
+    -- place of them for a player with neither ("No class reagent", "Soul Shards from level 18": PR.OTHERS_WORDS)
     local nOther = 0
     local others = col.others
     for k = #others, 1, -1 do others[k] = nil end
+    local word
     col.otherList:Begin()
     if content then
         local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-        for _, key in ipairs({ def and def.label or false, "Pet food" }) do
-            local r = key and Row(col, key)
-            if r and nOther < 2 then
+        for _, key in ipairs({ def and def.label or "Others", "Pet food" }) do
+            local r = Row(col, key)
+            if r and PR.OTHERS_WORDS[r.text or ""] then word = r.text
+            elseif r and nOther < 2 then
                 nOther = nOther + 1
                 local c = col.otherList:Use(key)
                 others[nOther] = c
-                c.dx = HalfBar(nOther)
+                local notYet = not r.part and r.tcolor == PR.WORDS_GREY
+                local w = notYet and GRID.box or GRID.halfBar
+                if c.bar.width ~= w then
+                    c:SetWidth(w)                    -- snap: a not-yet reagent's whole row, a pooled cell's new width
+                    c.bar:SetWidth(w)                -- snap: the same
+                    c.bar.width = w
+                end
+                c.dx = notYet and 0 or HalfBar(nOther)
                 ApplyAt(c, "others", col.drawX or col.x, c.dx)
-                local tc = r.tcolor or (r.part and r.color) or (r.text == PR.NO_SPELL_TEXT and STATE_GREY) or WHITE
+                local tc = r.tcolor or (r.part and r.color) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
                     or r.color == PR.GRADE_BAR.bad and PR.GRADE_TEXT.bad
                     or r.color == PR.GRADE_BAR.warn and PR.GRADE_TEXT.warn or WHITE end
-                local h = PaintBarCell(col, c, r, guid)
+                local h = PaintBarCell(col, c, r, guid, notYet, notYet)
                 c.icon:SetTexture(OthersIcon(guid, key))
                 -- its hover is the Others tooltip (PR.OthersTooltip), not the row's short words
                 c.full, c.tip = nil, nil
@@ -1276,9 +1311,9 @@ local function DrawColumn(col, now)
         end
     end
     col.otherList:End()
-    local noOthers = content and nOther == 0
-    Word(col.otherNone, Key(col, "Others none"), noOthers and NONE_NEEDED or nil, STATE_GREY, true, FOLD.Off("others"))
-    if noOthers then Need("others", H(col.otherNone.text)) end
+    if nOther > 0 then word = nil end
+    Word(col.otherNone, Key(col, "Others none"), word, PR.WORDS_GREY, true, FOLD.Off("others"))
+    if word then Need("others", H(col.otherNone.text)) end
     -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
     for k = #dc, 1, -1 do dc[k] = nil end
@@ -1538,7 +1573,7 @@ function FOLD.PlaceLamps(col)
             if on then
                 l:Show()
                 local x, w = FOLD.Place(i, #lit)
-                FOLD.To(l, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, Alpha(l.grade == "good"))
+                FOLD.To(l, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, 1)     -- a green lamp is unlit, not dimmed
             else
                 local src = l.src
                 local b = BAND[src.band]

@@ -335,7 +335,7 @@ g.PR.HideDetailsPanel()
 # the paper doll's arrows), and the panel colours that row with the check's grade, the one the score, the phrase's
 # tooltip and the rules read. Walked for every player with a panel: Borin, Cira and yourself.
 BAR_RGB = {"good": (0.38, 0.56, 0.22), "warn": (0.68, 0.54, 0.15), "bad": (0.6, 0.17, 0.14)}
-NEUTRAL_RGB = (0.4, 0.45, 0.5)
+NEUTRAL_RGB = (0.353, 0.333, 0.306)    # a bar with no grade: warm grey (15 Dec 2026; gun metal before)
 TEXT_RGB = {k: tuple(round(x, 2) for x in v.values()) for k, v in g.PR.GRADE_TEXT.items()}
 bad_rows = []
 seen_ids = set()
@@ -483,10 +483,12 @@ for who in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper"):
 B_ = wr.guid("Borin Stonehand")
 gr.PR.ShowDetailsPanel(B_)
 _db = wr.details(LEAD)
-check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in v) == tuple(round(x * 0.45, 2) for x in RED_BAR))
+LIT_RED_ = tuple(round(x * 0.62 + g_ * 0.38, 2) for x, g_ in zip(RED_BAR, (0.043, 0.039, 0.035)))
+check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in v) == LIT_RED_)
       == ["Consumables/Buff food", "Consumables/Healing potions"]
       and _db["bars"]["Consumables/Buff food"][0] == 0,
-      "red means not ready: an empty red bar (0 left) is drawn in a dark shade of red, not black: %r" % _db["empties"])
+      "red means not ready: an empty red bar (0 left) shows its track, red and lit (62%%, 15 Dec 2026), not black: %r"
+      % _db["empties"])
 # The new reasons as violations: the value and the limit it breaks
 _vb = [(v.rule, v.label, v.count, v.min) for v in gr.PR.Violations(B_).values() if v.rule != "items"]
 check(_vb == [("buff-food", "Buff food", 0, 5), ("healing-potions", "Healing potions", 0, 1)]
@@ -594,7 +596,7 @@ for fixture_, name_, rows_, score_, fails_ in [
     # Level 8 Druid: 6 drinks (orange below 10), the visit at level 6 listed no spell for a later level
     ("selftest-201-alpha-druid.txt", "Elan Fernsap",
      {"Talents/Spells to learn": "None", "Talents/Weapon skills": "2/5", "Consumables/Drinks": "6 left",
-      "Consumables/Rebirth seeds": "No spell uses it yet"},
+      "Consumables/Rebirth seeds": "Seeds from level 20"},
      90, [("drinks", "warn"), ("items", "warn")]),
 ]:
     text_, rows, score, phrase, fails, look = rebuilt(fixture_, name_)

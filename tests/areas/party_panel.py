@@ -288,7 +288,7 @@ check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 3
       "CenterFault: a text 1 px off the middle of its row passes, 2 px off fails, says which way")
 
 # The grid (Holger's pick B, 11 Dec 2026, the design review's findings 2, 3, 7, 8, todos T1 and T3): every cell inside
-# its column's content box, 0 to 160, its left edge (an icon's, before a bar) at 0, 55, 84 or 110; every band's top and
+# its column's content box, 0 to 160, its left edge at 0, 55, 84 or 110 (an icon is in its bar since 15 Dec 2026); every band's top and
 # height a whole number of 12-unit steps from System's top; no "|" between the values. With five columns, and again
 # with a value that wraps in one column: that row one step taller (36), every row below one step lower, still on the beat
 GRID_CHECK = """function()
@@ -305,9 +305,9 @@ GRID_CHECK = """function()
         end
     end
     local left = { [0] = true, [55] = true, [84] = true, [110] = true }
-    local function In(what, c, x0, w, icon)
+    local function In(what, c, x0, w)
         n = n + 1
-        local l = x0 - (icon and (G.icon + G.iconGap) or 0)
+        local l = x0
         if not left[l] then bad[#bad + 1] = what .. " starts at " .. l end
         if x0 + w > G.box then bad[#bad + 1] = what .. " ends at " .. (x0 + w) end
     end
@@ -315,14 +315,14 @@ GRID_CHECK = """function()
         if col.guid and col.content then
             local x = col.drawX
             for _, c in ipairs(col.drawnCells) do
-                if c.shown then In(tostring(c.key), c, c.x - x, c:GetWidth(), c.icon ~= nil) end
+                if c.shown then In(tostring(c.key), c, c.x - x, c:GetWidth()) end
             end
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                 for _, q in ipairs(col.lines[sec]) do In("quest line", q, q.x - x, q:GetWidth()) end
                 local st = col.status[sec]
                 if st.shown then In(sec .. " word", st, st.x - x, st:GetWidth()) end
             end
-            if col.otherNone.shown then In("None needed", col.otherNone, col.otherNone.x - x, col.otherNone:GetWidth()) end
+            if col.otherNone.shown then In("Others words", col.otherNone, col.otherNone.x - x, col.otherNone:GetWidth()) end
             In("experience bar", col.hd.barEdge, col.hd.barEdge.x, col.hd.barEdge:GetWidth())
             if col.seps then bad[#bad + 1] = "separators" end
         end
@@ -338,7 +338,7 @@ check(gr.n > 60 and gr.bad == "" and gr.heights["system"] == 24 and gr.heights["
 most_ = max(len(c["quests"]["open"]) for c in snap(w, LEAD))
 check(most_ > 1 and gr.heights["open"] == 12 * most_ + 12,
       "grid: a quest section is 12 per line plus 12 (6 above, 6 below): %d lines, %r" % (most_, gr.heights["open"]))
-# Cira's "Spells to learn" says "12, 5 new spells": two lines in its 50-wide cell
+# Cira's "Spells to learn" says "12, 5 new spells" in words, no bar: two lines in its 50-wide cell
 w.clients[LEAD].execute("""
     local model = PR.DetailsPanelModel
     WRAP_GUID = %r
@@ -346,7 +346,9 @@ w.clients[LEAD].execute("""
         local m = model(guid)
         if m and guid == WRAP_GUID then
             for _, gr in ipairs(m.groups) do
-                for _, e in ipairs(gr.rows) do if e[1] == "Spells to learn" then e[2] = "12, 5 new spells" end end
+                for _, e in ipairs(gr.rows) do
+                    if e[1] == "Spells to learn" then e[2], e[3] = "12, 5 new spells", nil end
+                end
             end
         end
         return m
@@ -397,8 +399,8 @@ s = snap(w, LEAD)
 check(P.Setting("dimFine") is True, "dim: on after a click")
 check(s[0]["alpha"][135] == 0.3 and s[2]["alpha"][65] == 1 and s[2]["alpha"][153] == 1,
       "dim: a quest the whole party shares at 30 %%, a quest some lack at full: %r" % s[2]["alpha"])
-check(s[0]["durability"] in (0.3, 1) and s[0]["fit"] in (0.3, 1) and any(c["addons"] == 0.3 for c in s[:3]),
-      "dim: a green row dims: %r" % [c["addons"] for c in s[:3]])
+check(all(c["addons"] == 1 and c["durability"] == 1 and c["fit"] == 1 for c in s[:3]),
+      "dim: bars never dim, a green one is unlit instead (15 Dec 2026, calm-party-rows): %r" % [c["addons"] for c in s[:3]])
 dim.sc.OnClick(dim, "LeftButton")
 play(w, LEAD, 1)
 s = snap(w, LEAD)
@@ -411,16 +413,16 @@ check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "d
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Empty cells (Holger's pick A, 9 Dec 2026, bug: a character with no quests showed the three quest keys with nothing
-# beside them): "None" in grey under a quest section with no quest, "None needed" under Others for a player with
-# neither a class reagent nor pet food; dimmed as fine; nothing for a player whose state the header says
+# beside them): "None" in grey under a quest section with no quest, the details panel's words under Others for a player
+# with neither a class reagent nor pet food ("No class reagent" since 15 Dec 2026, "None needed" before); dimmed as fine; nothing for a player whose state the header says
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
 check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None, "noton": "-"},
       "empty: Arin's Recently turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
 check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None, "noton": None} and not s[1]["quests"]["ready"],
       "empty: Borin, no quest ready to turn in: None there: %r" % s[1]["words"])
-check(s[0]["otherNone"] == "None needed" and s[1]["otherNone"] == "None needed" and s[2]["otherNone"] is None,
-      "empty: Others says None needed for the Paladin and the Warrior, nothing in its place for the Druid's seeds: %r"
+check(s[0]["otherNone"] == "No class reagent" and s[1]["otherNone"] == "No class reagent" and s[2]["otherNone"] is None,
+      "empty: Others says No class reagent for the Paladin and the Warrior, nothing in its place for the Druid's seeds: %r"
       % [c["otherNone"] for c in s[:3]])
 check(all(c["otherNone"] is None and not any(c["words"].values()) for c in s[3:]),
       "empty: no word in the columns of a player with no AllSet or offline (the header says it): %r" % s[3:])
@@ -429,19 +431,20 @@ bw_ = next(c for c in pf_.columns.values() if c.guid == B)
 nw_ = bw_.status["ready"]
 check(abs(g.rawget(nw_, "alpha") - 0.3) < 1e-6 and abs(g.rawget(bw_.otherNone, "alpha") - 0.3) < 1e-6
       and tuple(round(x, 2) for x in nw_.text.GetTextColor(nw_.text)[:3]) == (0.62, 0.62, 0.62),
-      "empty: None and None needed in grey, dimmed at 30 %% as fine: %r" % g.rawget(nw_, "alpha"))
+      "empty: None and No class reagent in grey, dimmed at 30 %% as fine: %r" % g.rawget(nw_, "alpha"))
 dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
 check(g.rawget(nw_, "alpha") == 1 and g.rawget(bw_.otherNone, "alpha") == 1, "empty: dim off, at full")
 dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
 
-# Others' words start where its bar would (Holger, 10 Dec 2026: Cira's Rebirth seeds "Not yet", centred in the cell, sat
-# 12 right of the bars above it), as every cell with an icon before its bar; the others' words stay centred
+# A reagent no spell uses yet (Holger, 15 Dec 2026, calm-party-rows round 16; "Not yet" in words until then): Cira's
+# Rebirth seeds an empty grey bar across the whole row, "Seeds from level 20" with the seed's icon in its words
 ccol_ = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == C)
-ny_ = [c_ for c_ in ccol_.otherList["items"].values() if c_.shown and g.rawget(c_, "text") and c_.text.shown]
-check(ny_ and all(c_.text.GetText(c_.text) == "Not yet" and g.rawget(c_.text, "justifyH") == "LEFT"
-                  and c_.text.point == "TOPLEFT" and c_.text.x == 0 for c_ in ny_),
-      "others: Cira's \"Not yet\" from the cell's left edge, where the bars start: %r"
-      % [(c_.text.GetText(c_.text), g.rawget(c_.text, "justifyH")) for c_ in ny_])
+ny_ = [c_ for c_ in ccol_.otherList["items"].values() if c_.shown]
+check(len(ny_) == 1 and all(c_.bar.shown and c_.bar.text.GetText(c_.bar.text) == "Seeds from level 20"
+                            and c_.bar.value == 0 and c_.GetWidth(c_) == 160 and c_.x - ccol_.drawX == 0
+                            and c_.icon.shown and round(g.rawget(c_.bar.text, "r"), 2) == 0.66 for c_ in ny_),
+      "others: Cira's Rebirth seeds an empty grey bar across the row, Seeds from level 20, its icon: %r"
+      % [(c_.bar.text.GetText(c_.bar.text), c_.GetWidth(c_)) for c_ in ny_])
 
 # ---------------------------------------------------------------------------------------------------------------------
 # A turn-in: the quest moves to Turned in within 3 s, lit for 3 s; the leader's panel follows with nobody asking
@@ -705,9 +708,9 @@ check(len(s) == 1 and s[0]["name"] == SOLO and s[0]["content"], "solo: one colum
 spf_ = sw.g(SOLO).AllSetPartyPanel
 snb_ = next(b for b in spf_.bands.values() if b.id == "noton")
 check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None", "noton": None}
-      and s[0]["otherNone"] == "None needed" and snb_.height == 0 and sw.g(SOLO).rawget(snb_.label, "alpha") == 0,
+      and s[0]["otherNone"] == "No class reagent" and snb_.height == 0 and sw.g(SOLO).rawget(snb_.label, "alpha") == 0,
       "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, no Not on row "
-      "(Holger, 10 Dec 2026), None needed under Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
+      "(Holger, 10 Dec 2026), No class reagent under Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
 
 # The minimap button: left-click your details panel, right-click the party panel; its tooltip says so
 mb = sw.g(SOLO).PR.MinimapButton()
@@ -741,14 +744,18 @@ check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
       "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
       "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
 # "0 left" with no grade (Holger, 9 Dec 2026, his screenshot: a low level rogue's bars read as missing): below level
-# 10 an empty food or potion cell keeps "0 left" on a track in a visible grey, the same bar as the details panel's
+# 10 an empty food or potion cell keeps "0 left" on a track in grey, the same bar as the details panel's: since 15 Dec
+# 2026 (calm-party-rows round 13) every bar with no grade is one grey bar, its track the no-grade lamp's dark grey
+# (0.25, 0.24, 0.22), its words grey
 w.members[1]["level"] = 8; w.sync_roster(frames=False); play(w, LEAD, 3)
 bcol_ = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
-greys_ = [(f_.bar.text.GetText(f_.bar.text), (f_.bar.empty.r, f_.bar.empty.g, f_.bar.empty.b))
+greys_ = [(f_.bar.text.GetText(f_.bar.text), (f_.bar.track.r, f_.bar.track.g, f_.bar.track.b),
+           round(g.rawget(f_.bar.text, "r") or 1, 2))
           for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0]
-check(greys_ and all(t == "0 left" and tuple(round(x, 2) for x in c) == (0.3, 0.32, 0.35) for t, c in greys_)
-      and all(f_.bar.empty.shown for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0),
-      "party panel: an ungraded 0 left cell shows its track in a visible grey: %r" % greys_)
+check(greys_ and all(t == "0 left" and all(abs(x - y) <= 0.012 for x, y in zip(c, (0.25, 0.24, 0.22))) and wc == 0.66
+                     for t, c, wc in greys_)
+      and all(f_.bar.track.shown for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0),
+      "party panel: an ungraded 0 left cell is the grey bar: the no-grade lamp's grey track, grey words: %r" % greys_)
 w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
@@ -761,14 +768,14 @@ check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0/99 fre
       "party panel tooltips: a Bags bar that disagrees with its tooltip is a fault naming the player %r" % faults)
 bcol.bags.bar.text.SetText(bcol.bags.bar.text, was)
 # and a red row left out of the readiness tooltip: Borin's Framerate cell drawn red, his tooltip doesn't list it
-fps = bcol.fps.text
-fps_text, fps_col = fps.GetText(fps), list(fps.GetTextColor(fps))
-fps.SetText(fps, "9 fps"); fps.SetTextColor(fps, *list(P.GRADE_TEXT.bad.values()))
+fps = bcol.fps.bar
+fps_text, fps_col = fps.text.GetText(fps.text), list(fps.GetStatusBarColor(fps))
+fps.text.SetText(fps.text, "9 fps"); fps.SetStatusBarColor(fps, *list(P.GRADE_BAR.bad.values()))
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
 check(any("header tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
       "party panel tooltips: a red cell the header's readiness leaves out is a fault %r" % faults)
-fps.SetText(fps, fps_text); fps.SetTextColor(fps, *fps_col)
+fps.text.SetText(fps.text, fps_text); fps.SetStatusBarColor(fps, *fps_col)
 # and a phrase drawn in another colour than its score's (Holger's pick C, 11 Dec 2026): every phrase painted green
 w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = function(g) local p = _G.SAVED_RP(g) "
                         "if p then p.grade = 'good' end return p end")
@@ -991,8 +998,9 @@ pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop -
 check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 14 and Fit at
-# x 98, 62 wide, each after its 12 px icon (the repair hammer, a chest), saying what the details panel's rows say; on
+# Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 0 and Fit at
+# x 84, 76 wide, each with its 10 px icon in its bar's words (the repair hammer, a chest; 15 Dec 2026, calm-party-rows
+# I2: 14 and 98, 62 wide after a 12 px icon until then), saying what the details panel's rows say; on
 # the doll the repair hammer marks a worn item (orange below 50%, red below the durability minimum), fades in and out
 # ---------------------------------------------------------------------------------------------------------------------
 EQ = """function(guid)
@@ -1017,10 +1025,10 @@ for who in (A, B, C):
     e = eq(who)
     P.detailsPanel.ShowFor(P.detailsPanel, who)
     d = w.details(LEAD)
-    check(e[1].shown and e[2].shown and (e[1].x, e[2].x) == (14, 98) and e[1].w == e[2].w == 62
-          and e[1].iconW == e[2].iconW == 12 and e[1].icon == P.REPAIR_ICON and "Chest" in str(e[2].icon)
+    check(e[1].shown and e[2].shown and (e[1].x, e[2].x) == (0, 84) and e[1].w == e[2].w == 76
+          and e[1].iconW == e[2].iconW == 10 and e[1].icon == P.REPAIR_ICON and "Chest" in str(e[2].icon)
           and e[1].text == d["rows"]["Equipment/Durability"] and e[2].text == d["rows"]["Equipment/Fit"],
-          "party panel: Durability & Fit cells at 14 and 98, 62 wide, a 12 px hammer and chest, saying what the details "
+          "party panel: Durability & Fit cells at 0 and 84, 76 wide, a 10 px hammer and chest in the bars, saying what the details "
           "panel says: %r %r" % ((e[1].x, e[2].x, e[1].w, e[1].text, e[2].text),
                                  (d["rows"].get("Equipment/Durability"), d["rows"].get("Equipment/Fit"))))
 P.HideDetailsPanel()
@@ -1220,6 +1228,22 @@ check(MF.insetTop == 30 + max(heads_) and MF.insetTop < top0 and len(set(tops)) 
       and toward([top0] + tops, MF.insetTop),
       "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
       % (top0, MF.insetTop, len(tops)))
+
+# Framerate and Network as bars (15 Dec 2026, calm-party-rows): their kind is still perf, so a bar of theirs moves at
+# most once every 2 s: 30 fps drawn, 45 comes and glides, 55 half a second later waits its turn, then glides and lands
+pb_ = MP.NewBar(MF, 50)
+MP.PaintBar(pb_, "30 fps", 30, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+v0_ = pb_.value
+MP.PaintBar(pb_, "45 fps", 45, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+early_ = frames(0.5, lambda: pb_.value)
+MP.PaintBar(pb_, "55 fps", 55, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+late_ = frames(4, lambda: pb_.value, lambda: M.Channel(MF, "test perf bar", "fill") is None and pb_.value == 55)
+first2_ = early_ + late_[:int(1.4 * 60)]
+check(v0_ == 30 and max(first2_) <= 45 + 1e-9 and abs(late_[-1] - 55) < 1e-6 and toward(early_ + late_, 55)
+      and pb_.text.GetText(pb_.text) == "55 fps",
+      "motion: a Framerate bar moves at most once every 2 s: 45 first, 55 after its turn, landing there (%r ... %r)"
+      % ([round(v, 1) for v in first2_[::20]], round(late_[-1], 2)))
+M.Forget(MF, "test perf bar"); pb_.Hide(pb_)
 
 # Borin's bags fill: the bar glides there over about 0.65 s, its words already say the new numbers (readers see the
 # target), frame by frame it only moves toward it
@@ -1452,8 +1476,8 @@ for name_, text_, lines_, inside_ in (
 S_ = P.ShortText
 check((S_("None before level 10"), S_("No trainer visit seen"), S_("Measuring..."), S_("Unknown, older AllSet"),
        S_("Unknown, newer AllSet"), S_("Unknown, the game didn't say"), S_("7, new spells"), S_("12, new spells"),
-       S_("2 unspent"), S_("12 unspent"), S_("No spell uses it yet"), S_("12, 5 new"), S_("3, 2 new"))
-      == ("Not yet", "No visit", "Soon...", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12", "Not yet",
+       S_("2 unspent"), S_("12 unspent"), S_("12, 5 new"), S_("3, 2 new"))
+      == ("Not yet", "No visit", "Soon...", "Unknown", "Unknown", "Unknown", "7, new", "12, new", "2", "12",
           "5 new", "2 new"),
       "short words: each long corner case has its short words; spells with new ones only the new (finding 5)")
 check(all(S_(t) is None for t in ("None", "7", "Checking...", "62 fps", "Unknown", "5 new")),
@@ -1471,8 +1495,9 @@ SHORT_SNAP = """function()
             for _, k in ipairs({ "fps", "ms", "unspent", "spells" }) do
                 local c = col[k]
                 if c.shown then
-                    out[#out + 1] = { guid = col.guid, k = k, text = c.text:GetText(), full = c.full,
-                                      h = c.text:GetStringHeight(), r = c.text.r, g = c.text.g, b = c.text.b }
+                    local t = c.bar.shown and c.bar.text or c.text
+                    out[#out + 1] = { guid = col.guid, k = k, text = t:GetText(), full = c.full,
+                                      h = t:GetStringHeight(), r = t.r, g = t.g, b = t.b }
                 end
             end
         end
@@ -1484,7 +1509,7 @@ cells_ = [dict(guid=c.guid, k=c.k, text=c.text, full=c.full, h=c.h, color=(c.r, 
 bguid = sw.guid(BORIN)
 b_un = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "unspent"), None)
 check(b_un is not None and b_un["text"] == "Not yet" and b_un["full"] == "None before level 10"
-      and all(abs(x - 0.62) < 0.01 for x in b_un["color"]),
+      and all(abs(x - 0.66) < 0.01 for x in b_un["color"]),
       "short words: Borin at level 6, Unspent talent points says Not yet in grey, not None before level 10: %r" % b_un)
 b_sp = next((c for c in cells_ if c["guid"] == bguid and c["k"] == "spells"), None)
 check(b_sp is not None and b_sp["text"] == "No visit" and b_sp["full"] == "No trainer visit seen",

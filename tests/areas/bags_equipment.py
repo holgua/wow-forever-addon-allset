@@ -597,8 +597,10 @@ check(reagent_count(w40b, LEAD, "Borin Stonehand") == "No spell uses it yet" and
       and fps_of([m for s_, m, _ in w40b.sent if is_answer(m) and s_ == "Borin Stonehand"][0]).get("reagents") == "1_-",
       "Reincarnation not learned: \"-\" on the wire, No spell uses it yet")
 w40b.details(LEAD)
-check(w40b.details(LEAD)["rows"].get("Consumables/Ankh") == "No spell uses it yet",
-      "details: before Reincarnation the Ankh row says no spell uses it yet: %r" % w40b.details(LEAD)["rows"])
+check(w40b.details(LEAD)["rows"].get("Consumables/Ankh") == "Ankh with Reincarnation"
+      and w40b.details(LEAD)["textColors"].get("Consumables/Ankh") == (0.66, 0.66, 0.66),
+      "details: before Reincarnation the Ankh row says Ankh with Reincarnation, in grey (15 Dec 2026, calm-party-rows; "
+      "No spell uses it yet until then): %r" % w40b.details(LEAD)["rows"])
 w40b.g("Borin Stonehand").SPELLS[20608] = True
 w40b.fire("Borin Stonehand", "SPELLS_CHANGED"); w40b.run(2)
 check(reagent_count(w40b, LEAD, "Borin Stonehand") == "3", "Reincarnation learned: the Ankh count: " + reagent_count(w40b, LEAD, "Borin Stonehand"))
@@ -851,14 +853,16 @@ def consumables41(who):
 
 
 d41, c41 = consumables41("Wren Duskmantle")
-check("Soul Shard" not in c41, "details: no Soul Shard row for a Warlock below 18: %r" % list(c41))
+check(c41.get("Soul Shard") == "Soul Shards from level 18" and "Consumables/Soul Shard" not in d41["bars"],
+      "details: a Warlock below 18: Soul Shards from level 18, words, no bar (15 Dec 2026, calm-party-rows; no row until "
+      "then): %r" % c41)
 fails41 = [f.key for f in (g41.PR.ReadinessFails(wren41) or {}).values()]
 check("reagents" not in fails41, "readiness: no Soul Shard check below 18: %r" % fails41)
 d41, c41 = consumables41("Hana Swiftwind")
 check(c41.get("Pet food") == "10 left" and "Consumables/Pet food" in d41["bars"],
       "details: a Hunter's Pet food row, a bar of what the pet still likes (both meats): %r" % c41)
 d41, c41 = consumables41("Pip Ashwick")
-NEUTRAL41 = (0.4, 0.45, 0.5)      # no grade: light gun metal (the Others bar's colour, read from it until 7 Dec 2026)
+NEUTRAL41 = (0.353, 0.333, 0.306)  # no grade: warm grey (15 Dec 2026; light gun metal, the Others bar's colour, before)
 check(d41["rows"].get("Talents/Unspent talent points") == "None before level 10",
       "details: below level 10 the talents row says there are none yet: %r" % d41["rows"].get("Talents/Unspent talent points"))
 check(d41["bars"]["Consumables/Healing potions"][2] == NEUTRAL41 and d41["bars"]["Consumables/Mana potions"][2] == NEUTRAL41,

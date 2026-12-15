@@ -27,12 +27,12 @@
   }
 
   // ---- The game's layout (TreePanel.lua; measured on the 12 Dec 2026 self test, WoWScrnShot_121226_161120) ----
-  // Every number in game units. A text row is the game's line height of a 10 font (11), a bar row PR.BAR_H (14), each
+  // Every number in game units. A text row is the game's line height of a 10 font (11), a bar row PR.BAR_H (16), each
   // followed by 8; a category's plate is a 24 high frame (its art 18 high, 3 below its top, 4 to 6 in from its sides),
   // its rows 6 below it, the next plate 4 more below its last row's 8. The stripe behind every second row of a category
   // starts 4 above the row and is 7 taller. tests/visual.py checks these against the test client's details panel.
   const LAYOUT = { width: 276, plate: 24, plateArtTop: 3, plateArt: 18, plateArtLeft: 4, plateArtRight: 6, afterPlate: 6,
-                   text: 11, bar: 14, gap: 8, afterCategory: 4, stripeAbove: 4, stripeMore: 7,
+                   text: 11, bar: 16, gap: 8, afterCategory: 4, stripeAbove: 4, stripeMore: 7,
                    keyX: 10, keyW: 110, valueX: 132, valueW: 136, labelX: 22, labelW: 232 };
   // Where the game's letters stand, measured on the screenshot: each text's cap line from its row's (or plate's) centre,
   // and the cap height of a 10 and a 12 font; a text's baseline is its cap line plus its cap height
