@@ -13,6 +13,12 @@
   /* MEASURED: Friz Quadrata runs wider than the lookalike: "Unspent talent points" is 200 px on the screenshot, 170 px in
      Quattrocento Sans at the same size, so every text is drawn this much larger */
   --wow-font-scale: 1.15;
+  /* MEASURED, WoWScrnShot_121226_161120 (details panel, 12 Dec 2026, 291-alpha): the texts the kit places in the game's
+     boxes (WoW.fs, keys, values, bar numbers, plate labels) are drawn at the game's letter height instead: Friz
+     Quadrata's capitals are 6.8 high in a 10 font (7.8 in a 12), Quattrocento Sans's 0.66 em, so this size; and
+     stretched to the game's width ("Unspent talent points" 107 units): 1.15 / 1.03 */
+  --wow-cap-scale: 1.03;
+  --wow-stretch: 1.12;
 
   /* MEASURED, WoWScrnShot_120826_115536 (details panel, Darnassus, 8 Dec 2026) */
   --wow-panel: #101010;          /* the panel's ground */
@@ -113,26 +119,41 @@
 .wow-xp > i.fill { background: #940a8c; } .wow-xp.rested > i.fill { background: #0063e0; } .wow-xp.rested > i.stretch { background: #00316e; }
 .wow-xp.max > i.fill { background: #e6b326; }
 
-/* ---- A category: the brown header plate with ornamented ends, then its rows ---- */
-.wow-plate { position: relative; height: calc(var(--u) * 17);  /* MEASURED: 30 px on the screenshot */ margin: calc(var(--u) * 8) 0 calc(var(--u) * 4);
-  display: flex; align-items: center; justify-content: center; font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff;
+/* ---- The details panel's layout (TreePanel.lua; the numbers in kit.js, WoW.LAYOUT): WoW.column places plates and rows
+   at the game's places in a .wow-col (276 wide); in the flow (WoW.row, WoW.plate alone) they keep the same sizes ---- */
+.wow-col { position: relative; width: calc(var(--u) * 276); }
+.wow-col > .at { position: absolute; left: 0; width: calc(var(--u) * 276); margin: 0; }
+
+/* A category's header plate: a 24 high frame, its brown art 18 high 3 below its top and 4 to 6 in from its sides, the
+   white label (12) centred, 232 wide */
+.wow-plate { position: relative; height: calc(var(--u) * 24); margin: calc(var(--u) * 4) 0 calc(var(--u) * 6); }
+.wow-plate:first-child { margin-top: 0; }
+.wow-plate > i { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 6); top: calc(var(--u) * 3); height: calc(var(--u) * 18);
   background: linear-gradient(var(--wow-plate-dark), var(--wow-plate) 30%, var(--wow-plate) 70%, var(--wow-plate-dark));
   border-top: calc(var(--u) * 1) solid var(--wow-plate-rim); border-bottom: calc(var(--u) * 1) solid #0f0600;
-  border-radius: calc(var(--u) * 10); box-shadow: 0 0 0 calc(var(--u) * .7) #000; }
-.wow-plate::before, .wow-plate::after { content: ""; position: absolute; top: 50%; width: calc(var(--u) * 7); height: calc(var(--u) * 7);
+  border-radius: calc(var(--u) * 9); box-shadow: 0 0 0 calc(var(--u) * .7) #000; }
+.wow-plate > i::before, .wow-plate > i::after { content: ""; position: absolute; top: 50%; width: calc(var(--u) * 7); height: calc(var(--u) * 7);
   margin-top: calc(var(--u) * -3.5); transform: rotate(45deg); border: calc(var(--u) * 1.2) solid var(--wow-plate-rim); background: var(--wow-plate-dark); }
-.wow-plate::before { left: calc(var(--u) * 5); } .wow-plate::after { right: calc(var(--u) * 5); }
-.wow-plate:first-child { margin-top: 0; }
+.wow-plate > i::before { left: calc(var(--u) * 5); } .wow-plate > i::after { right: calc(var(--u) * 5); }
 
-/* A row: the gold key left, the value or the bar right (KEY_W 110, VALUE_W 136; the step is the row's height + 8) */
-.wow-row { display: grid; grid-template-columns: calc(var(--u) * 110) calc(var(--u) * 136); column-gap: calc(var(--u) * 12);
-  align-items: center; min-height: calc(var(--u) * 22); padding: 0 calc(var(--u) * 8) 0 calc(var(--u) * 10); font-size: calc(var(--u) * 10 * var(--wow-font-scale));
-  outline: calc(var(--u) * 1) solid transparent; outline-offset: calc(var(--u) * -1); }
-.wow-row.alt { background: var(--wow-stripe); }
-.wow-row > .k { color: var(--wow-gold); }
-.wow-row > .v { text-align: right; }
-.wow-row.selected { outline-color: var(--wow-gold); }   /* only the click's outline: a row lights under the pointer only when a click does something (the game's HIGHLIGHT layer) */
+/* A row: as high as the game draws it (a text row 11, a bar row 14), then 8; the gold key (KEY_W 110 from 10) and the
+   value or bar (VALUE_W 136 from 132); every second row of a category on a stripe from 4 above it, 7 taller */
+.wow-row { position: relative; width: calc(var(--u) * 276); margin-bottom: calc(var(--u) * 8); }
+.wow-row.alt::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--u) * -4); bottom: calc(var(--u) * -3);
+  background: var(--wow-stripe); }
+.wow-row.selected::after { content: ""; position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * -4);
+  bottom: calc(var(--u) * -3); outline: calc(var(--u) * 1.3) solid var(--wow-gold); pointer-events: none; }   /* only the click's outline: a row lights under the pointer only when a click does something (the game's HIGHLIGHT layer) */
 .wow-row[data-tip] { cursor: default; }
+.wow-rowbar { position: absolute; top: 0; }
+
+/* A FontString (WoW.fs): its box where the game puts it, the letters standing on the game's baseline (--base, from the
+   box's top). The lookalike is drawn at the game's cap height and stretched to the game's width. */
+.wow-fs { position: absolute; white-space: nowrap; }
+.wow-fs > b { position: absolute; left: 0; right: 0; display: block; font-weight: 400; text-box: trim-both cap alphabetic;
+  top: calc(var(--base) - 1cap); transform: scaleX(var(--wow-stretch)); transform-origin: left; }
+.wow-fs.r > b { text-align: right; transform-origin: right; } .wow-fs.c > b { text-align: center; transform-origin: center; }
+.wow-fs.s10 { font-size: calc(var(--u) * 10 * var(--wow-cap-scale)); }
+.wow-fs.s12 { font-size: calc(var(--u) * 12 * var(--wow-cap-scale)); }
 
 /* ---- A bar (PR.BAR_H 14): black track, flat fill in a grade's colour, white number centred; the fill glides ---- */
 /* the rim is drawn under the fill (an inset shadow): the fill, the tail and an empty bar's shade run edge to edge over
@@ -142,7 +163,10 @@
 .wow-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--grade-bar-none);
   transition: width .45s cubic-bezier(.45,0,.55,1), background-color .45s; }
 .wow-bar.empty { background: color-mix(in srgb, var(--fill, var(--grade-bar-none)) 45%, #000); box-shadow: none; }  /* a bar at 0: its colour at 45%, edge to edge */
-.wow-bar > span { position: relative; display: block; text-align: center; line-height: calc(var(--u) * 14); color: #fff; white-space: nowrap; }
+/* its number centred, standing on the game's baseline: cap line 3.6 above the bar's centre (1 lower than a key's) */
+.wow-bar > span { position: absolute; left: 0; right: 0; display: block; text-align: center; color: #fff; white-space: nowrap;
+  font-size: calc(var(--u) * 10 * var(--wow-cap-scale)); text-box: trim-both cap alphabetic;
+  top: calc(var(--u) * (7 - 3.6 + 6.8) - 1cap); transform: scaleX(var(--wow-stretch)); }
 .wow-bar.good > i { background: var(--grade-bar-good); } .wow-bar.warn > i { background: var(--grade-bar-warn); }
 .wow-bar.bad > i { background: var(--grade-bar-bad); }
 .wow-bar.good { --fill: var(--grade-bar-good); } .wow-bar.warn { --fill: var(--grade-bar-warn); } .wow-bar.bad { --fill: var(--grade-bar-bad); }
@@ -305,6 +329,13 @@
 .wow-guide.box{outline:1px dashed rgba(0,229,192,.8);background:rgba(0,229,192,.08)}
 .wow-guide.label{font:600 10px Inter,Arial,sans-serif;color:#001;background:#00e5c0;padding:0 3px;border-radius:2px;white-space:nowrap}
 .wow-guide.label.off{background:#ff4d6a;color:#fff}
+/* WoW.guides(layout): the game's frame boxes (dashed), text boxes (dotted) and baselines (magenta) over a column, shown
+   while an ancestor has .wow-guides */
+.wow-gd{position:absolute;inset:0;pointer-events:none;display:none;z-index:6}.wow-guides .wow-gd{display:block}
+.wow-gd i{position:absolute;display:block}
+.wow-gd .fr{outline:1px dashed rgba(0,229,192,.9)}.wow-gd .tb{outline:1px dotted rgba(255,214,0,.8)}
+.wow-gd .bl{height:0 !important;border-top:1px solid #ff4dd2}
+.wow-gd .lab{width:auto !important;height:auto !important;font:600 10px Inter,Arial,sans-serif;color:#001;background:#00e5c0;padding:0 3px;border-radius:2px;white-space:nowrap}
 /* The pointer's light (Mouse.lua, Holger, 15 Dec 2026, refine/hover-light): what a click acts on carries .wow-clk and
    lights under the pointer, on and off at once as the game's HIGHLIGHT layer; what only has a tooltip stays dark. A row
    or cell: a soft warm bar fading at both ends, added on top; .wow-tab: the game's tab glow; .wow-glow: a small round

@@ -2024,6 +2024,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # the quest titles the game gives with their own ellipsis ("What Comes Around...") are names, not AllSet's words
     titles_ = "{ %s }" % ", ".join('["%s"] = true' % t.replace('"', '\\"') for t in sp_.QUEST_TITLES.values() if "..." in t)
     _checks(screens, ok, g.LOAD_TESTS(), w.clients[LEAD].eval(titles_))
+    _kit_layout(screens, ok)
     os.makedirs(OUT, exist_ok=True)
     try:
         commit = subprocess.run(["git", "-C", HERE, "log", "-1", "--format=%h %s"], capture_output=True, text=True).stdout.strip()
@@ -2031,6 +2032,57 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         commit = ""
     with open(os.path.join(OUT, "screens.json"), "w") as f:
         json.dump({"commit": commit, "screens": screens, "checks": results}, f)
+
+
+def kit_layout_numbers():
+    """The mock-up kit's layout of the details panel (docs/mockup-kit/kit.js, WoW.LAYOUT), in game units"""
+    js = open(os.path.join(REPO_, "docs", "mockup-kit", "kit.js"), encoding="utf-8").read()
+    body = re.search(r"const LAYOUT = \{(.*?)\};", js, re.S).group(1)
+    return {k: float(v) for k, v in re.findall(r"(\w+): ([\d.]+)", body)}
+
+
+def kit_layout_faults(nodes, L):
+    """Where the kit's layout (WoW.column) puts the details panel's plates, rows and stripes against where the test
+    client draws them (its left column): the faults, more than 0.5 unit off"""
+    sc = next(n for n in nodes if n["name"].endswith(".scroll.scrollChild"))
+    x0, top = sc["rect"][0], sc["rect"][3]
+    kids = [n for n in nodes if n["parent"] == sc["name"] and n["t"] == "frame" and abs(n["rect"][0] - x0) < 0.5
+            and abs(n["rect"][2] - n["rect"][0] - L["width"]) < 0.5]
+    kids.sort(key=lambda n: -n["rect"][3])
+    faults, y, first, stripe = [], 0.0, True, 0
+    off = lambda a, b: abs(a - b) > 0.5
+    for n in kids:
+        at, h = top - n["rect"][3], n["rect"][3] - n["rect"][1]
+        if n.get("backdrop"):
+            if not first:
+                y += L["afterCategory"]
+            first, stripe = False, 0
+            if off(at, y) or off(h, L["plate"]):
+                faults.append("plate %s at %.1f, %.1f high: the kit %.1f, %.1f" % (n["name"], at, h, y, L["plate"]))
+            y += L["plate"] + L["afterPlate"]
+            continue
+        kind = h if abs(h - L["bar"]) < 0.5 else L["text"] * max(1, round(h / L["text"]))
+        if off(at, y) or off(h, kind):
+            faults.append("row %s at %.1f, %.1f high: the kit %.1f, %.1f" % (n["name"], at, h, y, kind))
+        st = [t for t in nodes if t["parent"] == n["name"] and t["t"] == "tex" and (t.get("color") or [0, 0, 0, 0])[3] == 0.05]
+        if (stripe % 2 == 1) != bool(st):
+            faults.append("row %s: stripe %s, the kit %s" % (n["name"], bool(st), stripe % 2 == 1))
+        for t in st:
+            if off(top - t["rect"][3], y - L["stripeAbove"]) or off(t["rect"][3] - t["rect"][1], h + L["stripeMore"]):
+                faults.append("stripe of %s at %.1f, %.1f high: the kit %.1f, %.1f" % (
+                    n["name"], top - t["rect"][3], t["rect"][3] - t["rect"][1], y - L["stripeAbove"], h + L["stripeMore"]))
+        stripe += 1
+        y += h + L["gap"]
+    return faults, len(kids)
+
+
+def _kit_layout(screens, ok):
+    # The mock-up kit (docs/mockup-kit/, Holger, 15 Dec 2026: mock-ups lay out as the game does): its layout numbers
+    # put every plate, row and stripe of your own details panel where the test client draws them
+    nodes = next(s["nodes"] for s in screens if s["id"] == "party-details-own")
+    faults, n = kit_layout_faults(nodes, kit_layout_numbers())
+    ok(not faults and n >= 15, "mock-up kit: WoW.LAYOUT (kit.js) places the details panel's %d plates, rows and stripes "
+       "where the test client draws them, within 0.5 unit: %r" % (n, faults))
 
 
 def _cells(g):

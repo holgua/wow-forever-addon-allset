@@ -30,11 +30,12 @@ button:focus-visible,[data-tip]:focus-visible{outline:3px solid #33ccff;outline-
 </style></head><body>
 <section class="band">
 <h1>The game's look, in CSS</h1>
-<p>Every piece here comes from <code>kit.css</code> and <code>kit.js</code> in <code>docs/mockup-kit/</code>: no game art, no game font. Point at a row, the readiness phrase or a party frame for its tooltip. "Drink one" moves the Drinks bar the way AllSet's panels move.</p>
+<p>Every piece here comes from <code>kit.css</code> and <code>kit.js</code> in <code>docs/mockup-kit/</code>: no game art, no game font. Point at a row, the readiness phrase or a party frame for its tooltip. The categories sit where the game puts them (<code>WoW.column</code>); Guides draws the game's frame boxes, text boxes and the baselines its letters stand on. "Drink one" moves the Drinks bar the way AllSet's panels move.</p>
 <div class="ctl" role="group" aria-label="Font"><span>Font</span>
  <button data-font='"Quattrocento Sans"' aria-pressed="true">Quattrocento Sans</button><button data-font="Philosopher" aria-pressed="false">Philosopher</button><button data-font="Marcellus" aria-pressed="false">Marcellus</button></div>
 <div class="ctl" role="group" aria-label="Size"><span>Size</span>
  <button data-u="1" aria-pressed="true">Game units (1)</button><button data-u="1.5" aria-pressed="false">Larger (1.5)</button><button data-u="1.86" aria-pressed="false">As on the screenshot (1.86)</button></div>
+<div class="ctl"><span>Guides</span><button id="guides" aria-pressed="false">The game's boxes and baselines</button></div>
 <div class="ctl"><span>Motion</span><button id="drink">Drink one</button><button id="restock">Buy 20 drinks</button><button id="off">Borin goes offline</button></div>
 </section>
 <div class="stage" id="stage"></div>
@@ -53,9 +54,8 @@ const READY = [{ t: "As ready as it gets", c: "bad" }, { l: "Score", r: "83%", r
   { wrap: "How ready this player is for a dungeon run: 100% when every row in their details panel is green. A red row makes them not ready. Each orange or red row lowers the score, the important ones more." }];
 let drinks = 14;
 const drinkBar = n => [Math.min(1, n / 20), n + " left", n < 5 ? "bad" : n < 10 ? "warn" : "good"];
-const panel = W.panel({ title: "", width: 300, tabs: [{ on: true }, {}, {}, {}],
-  head: { level: 10, cls: "Druid", classFile: "DRUID", zone: "Darnassus", phrase: ["As ready as it gets", "bad", READY] },
-  groups: [
+// The categories laid out as the game lays them out (WoW.column), the game's boxes and baselines over them (WoW.guides)
+const col = W.column([
     ["System", [{ key: "AddOns", bar: [1, "3 / 3", "good"], tip: [{ t: "AddOns" }, { l: "Required", r: "3 / 3", rc: "good" }] },
                 { key: "Framerate", value: "60 fps", grade: "good", tip: [{ t: "Framerate" }, { l: "Min", r: "41 fps" }, { l: "Avg", r: "60 fps", rc: "good" }, { l: "Max", r: "62 fps" }] },
                 { key: "Network", value: "43 ms", grade: "good" }]],
@@ -67,8 +67,10 @@ const panel = W.panel({ title: "", width: 300, tabs: [{ on: true }, {}, {}, {}],
                      { key: "Drinks", id: "drinks", bar: drinkBar(drinks), tip: [{ t: "Drinks" }, { l: "Left", r: "14" }] },
                      { key: "Healing potions", bar: [0.6, "3 left", "good"] },
                      { key: "Mana potions", bar: [0, "0 left", "bad"] },
-                     { key: "Rebirth seeds", value: "No spell uses it yet" }]]],
-  body: '<div class="slots">' + [W.slot({ quality: "uncommon" }), W.slot({ quality: "rare" }), W.slot({ empty: true, opens: 25 })].join("") + "</div>" });
+                     { key: "Rebirth seeds", value: "No spell uses it yet" }]]]);
+const panel = W.panel({ title: "", width: 300, tabs: [{ on: true }, {}, {}, {}],
+  head: { level: 10, cls: "Druid", classFile: "DRUID", zone: "Darnassus", phrase: ["As ready as it gets", "bad", READY] },
+  body: '<div style="position:relative">' + col.html + W.guides(col.layout) + '</div><div class="slots">' + [W.slot({ quality: "uncommon" }), W.slot({ quality: "rare" }), W.slot({ empty: true, opens: 25 })].join("") + "</div>" });
 const party = [{ name: "Arin", classFile: "PALADIN", role: "T", badge: "has", health: 1 },
   { name: "Borin", classFile: "WARRIOR", role: "D", badge: "has", health: .72 },
   { name: "Cira", classFile: "DRUID", role: "H", badge: "has", health: .9 },
@@ -88,6 +90,7 @@ document.getElementById("off").onclick = () => { party[1].offline = !party[1].of
 const pick = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(sel).forEach(x => x.setAttribute("aria-pressed", x === b)); fn(b); }));
 pick("[data-font]", b => document.documentElement.style.setProperty("--wow-font", b.dataset.font + ", Georgia, serif"));
+document.getElementById("guides").onclick = e => e.currentTarget.setAttribute("aria-pressed", document.body.classList.toggle("wow-guides"));
 pick("[data-u]", b => document.documentElement.style.setProperty("--u", b.dataset.u + "px"));
 }
 </script>

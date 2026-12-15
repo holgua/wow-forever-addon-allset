@@ -451,7 +451,7 @@ for word in "Ready enough, I suppose".split(" "):
     else:
         cur = (cur + " " + word) if cur else word
 want.append(cur)
-check(got == want and len(got) == fs.GetStringHeight(fs) // 12,
+check(got == want and len(got) == fs.GetStringHeight(fs) // 11,
       "motion E: wrapping text breaks where the finished text breaks (checked against the final layout)", (got, want))
 # a new text mid-way goes on from the characters on screen
 fs = g.TEXTFS("mid")
@@ -496,7 +496,7 @@ check(started_color == 1 and M.starts - same_color == 1,
 
 # The baseline (Holger, 9 Dec 2026: "some texts baselines moves up and down, when animated ... must not happen"):
 # every glyph at rest sits on its line's baseline on every frame; a moving one only by its own travel, and lands on it
-def baseline_faults(seen, lh=12):
+def baseline_faults(seen, lh=11):
     faults = []
     for n, gl in enumerate(seen):
         for c in gl:
