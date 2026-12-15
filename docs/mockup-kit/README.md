@@ -22,6 +22,30 @@ it, loaded by relative path (`<link rel="stylesheet" href="kit.css">`, `<script 
 Google Fonts link from `sample.html` for the lookalike font. Put game pieces inside an element with the class `wow` (the
 builders do it). A new piece a mock-up needs goes into the kit in the same thread's pull request, not into the page.
 
+## Lay it out as the game does (15 Dec 2026)
+
+Holger, 15 Dec 2026: mock-ups were often far off the game in alignment and spacing, because the kit laid pieces out by
+CSS flow and line boxes. Now the details panel's pieces sit where the game puts them:
+
+- `WoW.column(groups)` places each category's plate and rows by the game's rules (`WoW.LAYOUT`, from TreePanel.lua and
+  the 12 Dec 2026 self test): a text row 11 high (the game's line height of a 10 font), a bar row 14, each followed by
+  8; a plate 24 high (its art 18, 3 below its top, 4 to 6 in from its sides), its rows 6 below it, the next plate 4 below
+  the last row's 8; the stripe behind every second row 4 above it and 7 taller. It returns `{ html, layout, height }`.
+  `WoW.panel({ groups })` and `WoW.category` use it. `tests/visual.py` checks `WoW.LAYOUT` against the test client's
+  details panel (`party-details-own`): change the code's layout and the kit's numbers together.
+- Texts are FontStrings (`WoW.fs(text, { x, y, w, h, size, justify, cap })`): a box where the game puts it, the letters
+  standing on the game's baseline (`--base`; CSS `text-box: trim-both cap alphabetic`, then `top: calc(base - 1cap)`).
+  `WoW.LETTERS` holds where the game's letters sit: the cap line 4.6 above a row's centre for keys and values, 3.6 for a
+  bar's number (1 lower), 4.6 for a plate's label; a cap height of 6.8 for a 10 font, 7.8 for 12.
+- Letter height: these texts draw the lookalike at the game's capital height (`--wow-cap-scale` 1.03) and stretch it
+  to the game's width (`--wow-stretch` 1.12). The flow pieces (header, tooltip, party and quest panel pieces) still use
+  `--wow-font-scale` 1.15 and their own layout; measure them the same way before relying on their spacing.
+- `WoW.place({ point, relativePoint, x, y, w, h, parent: { w, h } })` is `SetPoint` for a piece of your own: the
+  game's anchor names and offsets (y up), giving its box from the parent's top left and its CSS (`style`).
+- Guides: `WoW.guides(layout)` over a column (in the same positioned parent) draws the game's frame boxes (dashed),
+  text boxes (dotted) and the baselines its letters stand on (magenta), with the `KEY_W` and `VALUE_W` labels; they
+  show while an ancestor has the class `wow-guides`. Offer it in every mock-up's Guides option.
+
 Sizes are game units, the numbers AllSet's Lua uses (`KEY_W` 110, `VALUE_W` 136, `PR.BAR_H` 14): a mock-up can copy
 them from the code. `--u` is one unit in CSS pixels (1 by default, game units; 1.86 is the size on Holger's screenshots).
 
@@ -36,7 +60,7 @@ The one hover (Hover.lua, 13 Dec 2026, look A): every AllSet hover is built from
 - **No game art, no game font.** The game's textures may not be extracted from its files and changed, and Friz
   Quadrata is a paid font licensed to Blizzard; a page carries everything it shows, so sharing one would spread them.
   The font is a free lookalike (Quattrocento Sans, picked from six and kept by Holger on 9 Dec 2026), drawn 15% larger because Friz
-  runs wider. Icons are stand-ins: an item is its quality colour, a portrait a grey disc.
+  runs wider; the texts placed in the game's boxes are drawn at Friz's capital height instead and stretched to its width. Icons are stand-ins: an item is its quality colour, a portrait a grey disc.
 - **Screenshots of the game** may sit beside a mock-up to compare (Blizzard allows screenshots for non-commercial fan
   use), as files of the artifact only: never in this repository, never on a page shared outside the project.
 
@@ -51,6 +75,13 @@ Every value in the `MEASURED` block at the top of `kit.css` says which screensho
 3. Measure one unit: a bar's width in pixels divided by `VALUE_W` (136). Measure the font's width: a key's width on the
    screenshot against the same key in `sample.html` at that `--u`; their ratio is `--wow-font-scale`.
 4. Open `sample.html` at that `--u` beside the cut screenshot and compare (the published sample shows them together).
+5. Measure the letters: on the cut panel, find a key's ink rows (the rows of pixels with gold in them, Pillow: a row
+   whose brightest pixel is over half bright); its top row is the cap line (a key without tall lower case letters,
+   "AddOns" works), its last row above any descender the baseline. Divide by the unit and take them from the row's
+   centre (the test client's layout of the same screen, `tests/visual/out/screens.json`, gives each row's place): they
+   are `WoW.LETTERS`. The cap height over the font size is Friz's; Quattrocento Sans's capitals are 0.66 em, so
+   `--wow-cap-scale` is cap height / (size x 0.66). `--wow-stretch` is a key's width on the screenshot over its width in
+   the kit at that cap scale.
 
 AllSet's own colours (grades, gold) are copied from its code, not measured; `tests/areas/repo_checks.py` fails when
 the code's colours change and the kit's don't.

@@ -140,7 +140,16 @@ function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
 function SHARED.DoesClipChildren(self) return self.clips end
 function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
 function SHARED.SetJustifyH(self, j) self.justifyH = j end
-function SHARED.SetFontObject(self, font) if RECORD then self.fontObject = font end end
+-- A line of a font up to 10 is 11 high in the game (math.ceil(GetStringHeight()), the 12 Dec 2026 self test), a larger
+-- one 12 here: the font string keeps its line height when its font is set
+local function SmallFont(font)
+    if type(font) == "table" then return (rawget(font, "fontSize") or 12) <= 10 end
+    return type(font) == "string" and font:find("Small", 1, true) ~= nil
+end
+function SHARED.SetFontObject(self, font)
+    if RECORD then self.fontObject = font end
+    self.lineH = SmallFont(font) and 11 or nil
+end
 function SHARED.SetDesaturated(self, v) self.desaturated = v end
 function SHARED.GetTexCoord(self)
     local l, r, t, b = rawget(self, "tcL") or 0, rawget(self, "tcR") or 1, rawget(self, "tcT") or 0, rawget(self, "tcB") or 1
@@ -265,8 +274,12 @@ local function Obj(kind, parent)
     function o:SetFrameLevel(l) self.level = l end
     function o:SetParent(p) self.parent = p end
     function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
-    function o:SetFont(file, size, flags) self.font, self.fontSize, self.fontFlags = file, size, flags end
-    -- 12 per line, about 5.5 wide per character: a line holds as much as the width set allows (30 characters without one);
+    function o:SetFont(file, size, flags)
+        self.font, self.fontSize, self.fontFlags = file, size, flags
+        self.lineH = size and size <= 10 and 11 or nil
+    end
+    -- 11 per line for a font up to 10 (the game's line height, measured 12 Dec 2026), 12 for a larger one; about 5.5
+    -- wide per character: a line holds as much as the width set allows (30 characters without one);
     -- colour codes left out, as the game draws none of them
     function o:GetStringHeight()
         local text, w = rawget(self, "text") or "", rawget(self, "w")
@@ -279,14 +292,15 @@ local function Obj(kind, parent)
         end
         if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
         local per = w and math.max(1, math.floor(w / 5)) or 30
-        if not text:find("\n", 1, true) then return 12 * WrapLines(text, 1, #text, per) end   -- no garbage
+        local lh = rawget(self, "lineH") or 12
+        if not text:find("\n", 1, true) then return lh * WrapLines(text, 1, #text, per) end   -- no garbage
         local lines, at = 0, 1
         while at <= #text + 1 do
             local nl = text:find("\n", at, true) or (#text + 1)
             lines = lines + WrapLines(text, at, nl - 1, per)
             at = nl + 1
         end
-        return 12 * lines
+        return lh * lines
     end
     -- the text on one line, colour codes left out: 5.5 per character, as above
     function o:GetStringWidth()
@@ -332,6 +346,7 @@ local function Obj(kind, parent)
     function o:CreateFontString(_, layer, font)
         local fs = Obj("FontString", self); self.children[#self.children + 1] = fs
         if RECORD then fs.layer, fs.fontObject = layer, font end
+        if SmallFont(font) then fs.lineH = 11 end
         return fs
     end
     function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
