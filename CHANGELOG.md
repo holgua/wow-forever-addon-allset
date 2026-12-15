@@ -1,5 +1,9 @@
 # AllSet
 
+## 310-alpha
+
+- **Quests line up better in the party panel.** "None" sits on the same baseline as its label, and on a folded Quests row the three number boxes are as big as the lamps above them, their digits in the middle.
+
 ## 309-alpha
 
 - **Calmer bars that light up where to look.** Every bar in the party panel and the details panel looks like a folded lamp: a yellow or red bar lights up, a green one stays dim, a value with no grade is one grey bar. Framerate, Network, Unspent talent points and Spells to learn are bars too, and the party panel's icons sit in the bars beside their numbers.
