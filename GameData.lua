@@ -84,11 +84,14 @@ PR.INVTYPE_SLOTS = {
 PR.SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 693, 20752, 20755, 20756, 20757,
                     2362, 17727, 17728, 698, 17877, 18867, 18868, 18869, 18870, 18871, 6353, 17924, 1098, 11725,
                     11726, 691, 713, 712, 697 }
+-- The words for a reagent before it counts (Holger, 15 Dec 2026, calm-party-rows round 16): below   below its level
+-- (from), words only; before  before a spell uses it, a grey bar in the party panel
 PR.REAGENTS = {
     HUNTER = { label = "Ammo", ammo = true },
-    WARLOCK = { label = "Soul Shard", from = 18, counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
-    SHAMAN = { label = "Ankh", counts = { { item = 17030, spells = { 20608, 21169 } } } },
-    DRUID = { label = "Rebirth seeds", counts = {
+    WARLOCK = { label = "Soul Shard", from = 18, below = "Soul Shards from level 18",
+                counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
+    SHAMAN = { label = "Ankh", before = "Ankh with Reincarnation", counts = { { item = 17030, spells = { 20608, 21169 } } } },
+    DRUID = { label = "Rebirth seeds", before = "Seeds from level 20", counts = {
         { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)
         { item = 17035, spells = { 20739 } },     -- Stranglethorn Seed, rank 2 (30)
         { item = 17036, spells = { 20742 } },     -- Ashwood Seed, rank 3 (40)

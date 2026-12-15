@@ -8,6 +8,7 @@ from harness import *  # noqa: F401,F403
 
 B = "Borin Stonehand"
 GREEN_T, ORANGE_T, RED_T = (0.25, 0.9, 0.25), (1, 0.6, 0.2), (1, 0.3, 0.3)
+GREEN_B, YELLOW_B, RED_B = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)    # the bars' colours
 
 # ---------------------------------------------------------------------------
 # Unit: the percentiles, the value on the wire, the grades
@@ -191,9 +192,12 @@ check(d["groups"][0] == "System: AddOns = 1/1; Framerate = Measuring...; Network
       "perf: before the first 15 s: Measuring... (the waiting rule), where the value goes: %r" % d["groups"][0])
 w.run(160)
 d = w.details(LEAD)
+# a bar since 15 Dec 2026 (calm-party-rows round 12): Framerate fills up over 0 to 60 fps, Network with the ms over 0
+# to 600, in the grade's colour
 check(d["groups"][0] == "System: AddOns = 1/1; Framerate = 57 fps; Network = 85 ms"
-      and d["textColors"]["System/Framerate"] == GREEN_T and d["textColors"]["System/Network"] == GREEN_T,
-      "perf: the Avg in its grade's colour: %r %r" % (d["groups"][0], d["textColors"].get("System/Framerate")))
+      and d["bars"]["System/Framerate"] == (57, 60, GREEN_B) and d["bars"]["System/Network"] == (85, 600, GREEN_B),
+      "perf: the Avg on a bar in its grade's colour, filled over 60 fps and 600 ms: %r %r"
+      % (d["groups"][0], d["bars"].get("System/Framerate")))
 t = w.hover(LEAD, "System/Framerate", 0)
 # one hover (13 Dec 2026): Avg on the title's badge, the set of three, the minutes in the footer
 check(t is not None and t[0] == ["Framerate  57 fps", " ", "Min  9 fps", "Avg  57 fps", "Max  61 fps", " ", "Min, Avg and Max over the last 3 min."]
@@ -204,9 +208,9 @@ check(t is not None and t[0] == ["Network  85 ms", " ", "Min  62 ms", "Avg  85 m
       and t[1][4] == ORANGE_T, "perf: the Network tooltip, 310 ms orange: %r" % (t,))
 w.open(LEAD, "Cira Moonwhisper")
 d = w.details(LEAD)
-check(d["rows"]["System/Framerate"] == "24 fps" and d["textColors"]["System/Framerate"] == ORANGE_T
-      and d["rows"]["System/Network"] == "500 ms" and d["textColors"]["System/Network"] == RED_T,
-      "perf: 24 fps orange, 500 ms red: %r" % d["groups"][0])
+check(d["rows"]["System/Framerate"] == "24 fps" and d["bars"]["System/Framerate"] == (24, 60, YELLOW_B)
+      and d["rows"]["System/Network"] == "500 ms" and d["bars"]["System/Network"] == (500, 600, RED_B),
+      "perf: 24 fps yellow, 500 ms red: %r %r" % (d["groups"][0], d["bars"]))
 w.open(LEAD, "Dax Ironfoot")
 d = w.details(LEAD)
 check(d["rows"]["System/Framerate"] == "Unknown" and d["rows"]["System/Network"] == "Unknown",

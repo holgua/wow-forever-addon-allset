@@ -41,7 +41,8 @@
   --grade-bar-good: #618f38;     /* DetailsPanel.lua GREEN  0.38, 0.56, 0.22 */
   --grade-bar-warn: #ad8a26;     /* DetailsPanel.lua YELLOW 0.68, 0.54, 0.15 */
   --grade-bar-bad: #992b24;      /* DetailsPanel.lua RED    0.6, 0.17, 0.14 */
-  --grade-bar-none: #667380;     /* DetailsPanel.lua NEUTRAL 0.4, 0.45, 0.5 */
+  --grade-bar-none: #5a554e;     /* DetailsPanel.lua NEUTRAL 0.353, 0.333, 0.306 (a bar with no grade) */
+  --grade-bar-tail: #667380;     /* DetailsPanel.lua QUEST_TAIL 0.4, 0.45, 0.5 (the Quest log's open quests) */
   --grade-text-good: #40e640;    /* Badges.lua GRADE_TEXT.good 0.25, 0.9, 0.25 */
   --grade-text-warn: #ff9933;    /* Badges.lua GRADE_TEXT.warn 1, 0.6, 0.2 */
   --grade-text-bad: #ff4d4d;     /* Badges.lua GRADE_TEXT.bad  1, 0.3, 0.3 */
@@ -155,21 +156,31 @@
 .wow-fs.s10 { font-size: calc(var(--u) * 10 * var(--wow-cap-scale)); }
 .wow-fs.s12 { font-size: calc(var(--u) * 12 * var(--wow-cap-scale)); }
 
-/* ---- A bar (PR.BAR_H 14): black track, flat fill in a grade's colour, white number centred; the fill glides ---- */
-/* the rim is drawn under the fill (an inset shadow): the fill, the tail and an empty bar's shade run edge to edge over
-   it, 14 high, as in the game (Holger, 10 Dec 2026: every bar one shape, "0 left" and "Broken" too) */
-.wow-bar { position: relative; height: calc(var(--u) * 14); background: rgba(0,0,0,.9); box-shadow: inset 0 0 0 calc(var(--u) * 1) #000;
-  font-size: calc(var(--u) * 10 * var(--wow-font-scale)); overflow: hidden; }
-.wow-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--grade-bar-none);
+/* ---- A bar (PR.BAR_H 16): the lamp (Holger, 15 Dec 2026, calm-party-rows L3): the track the grade's colour dimmed,
+   the fill the same colour lit, a light along the top, a shade along the foot, a black edge outside, a dark seam where the
+   fill ends; a yellow or red track lit (62%), a green one dim (24%); no grade one grey bar with grey words ---- */
+.wow-bar { position: relative; height: calc(var(--u) * 16); --fill: var(--grade-bar-none);
+  background: color-mix(in srgb, var(--fill) 68%, #0b0a09);
+  box-shadow: inset 0 calc(var(--u) * 1) 0 rgba(255,255,255,.12), inset 0 calc(var(--u) * -1) 0 rgba(0,0,0,.35), 0 0 0 calc(var(--u) * 1) #000;
+  font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+.wow-bar > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--fill);
+  box-shadow: inset 0 calc(var(--u) * 1) 0 rgba(255,255,255,.22), inset 0 calc(var(--u) * -1) 0 rgba(0,0,0,.35);
+  border-right: calc(var(--u) * 1) solid rgba(0,0,0,.55); box-sizing: border-box;
   transition: width .45s cubic-bezier(.45,0,.55,1), background-color .45s; }
-.wow-bar.empty { background: color-mix(in srgb, var(--fill, var(--grade-bar-none)) 45%, #000); box-shadow: none; }  /* a bar at 0: its colour at 45%, edge to edge */
+.wow-bar > i[style*="width:100%"], .wow-bar > i[style*="width: 100%"], .wow-bar.empty > i { border-right: 0; }
 /* its number centred, standing on the game's baseline: cap line 3.6 above the bar's centre (1 lower than a key's) */
-.wow-bar > span { position: absolute; left: 0; right: 0; display: block; text-align: center; color: #fff; white-space: nowrap;
+.wow-bar > span { position: absolute; left: 0; right: 0; display: block; text-align: center; color: #a8a8a8; white-space: nowrap;
   font-size: calc(var(--u) * 10 * var(--wow-cap-scale)); text-box: trim-both cap alphabetic;
-  top: calc(var(--u) * (7 - 3.6 + 6.8) - 1cap); transform: scaleX(var(--wow-stretch)); }
-.wow-bar.good > i { background: var(--grade-bar-good); } .wow-bar.warn > i { background: var(--grade-bar-warn); }
-.wow-bar.bad > i { background: var(--grade-bar-bad); }
-.wow-bar.good { --fill: var(--grade-bar-good); } .wow-bar.warn { --fill: var(--grade-bar-warn); } .wow-bar.bad { --fill: var(--grade-bar-bad); }
+  top: calc(var(--u) * (8 - 3.6 + 6.8) - 1cap); transform: scaleX(var(--wow-stretch)); }
+.wow-bar.good > span, .wow-bar.warn > span, .wow-bar.bad > span { color: #fff; }
+.wow-bar.good { --fill: var(--grade-bar-good); background: color-mix(in srgb, var(--fill) 24%, #0b0a09); }
+.wow-bar.warn { --fill: var(--grade-bar-warn); background: color-mix(in srgb, var(--fill) 62%, #0b0a09); }
+.wow-bar.bad { --fill: var(--grade-bar-bad); background: color-mix(in srgb, var(--fill) 62%, #0b0a09); }
+/* the icon in a bar's words (the party panel's Food & Drinks, Potions, Others, Durability & Fit): 10 x 10, 3 before
+   the number, a black edge 1, corners 1.5, cropped 7% in */
+.wow-bar > span > .wow-bar-icon { display: inline-block; width: calc(var(--u) * 10); height: calc(var(--u) * 10);
+  margin-right: calc(var(--u) * 3); vertical-align: middle; border-radius: calc(var(--u) * 1.5);
+  box-shadow: 0 0 0 calc(var(--u) * 1) #000; background-size: 116% 116%; background-position: center; }
 
 /* ---- The game's tooltip (GameTooltip): dark blue-black, grey rim; lines left and right ---- */
 /* MEASURED, the 229 gallery card: AllSet's tooltip lines are as tall as the panel's rows (10), the first line 12 */
@@ -278,13 +289,13 @@
   color: var(--wow-gold); font-family: var(--wow-font); font-size: calc(var(--u) * 12 * var(--wow-font-scale)); cursor: pointer; }
 .wow-redbutton:disabled { background: #46423e; border-color: #787064; color: #808080; cursor: default; }
 
-/* The party panel's folded categories (13 Dec 2026, party-collapse): a lamp in its value's grade colour (.good, .warn,
-   .bad; .none dark grey with no grade), 16 units high, a black edge, a light along its top and a shade along its foot;
+/* The party panel's folded categories (13 Dec 2026, party-collapse): a lamp in its value's grade colour, lit only when
+   .warn or .bad (15 Dec 2026), .good unlit as a green bar's track, .none dark grey with no grade, 16 units high, a black edge, a light along its top and a shade along its foot;
    a quest number on its dark plate (.zero grey); the arrow before a category's name (.shut points right) */
-.wow-lamp{height:calc(var(--u) * 16);border-radius:calc(var(--u) * 1.5);background-color:#3a3632;
+.wow-lamp{height:calc(var(--u) * 16);border-radius:calc(var(--u) * 1.5);background-color:#413d38;
   box-shadow:inset 0 calc(var(--u) * 1) 0 rgba(255,255,255,.22),inset 0 calc(var(--u) * -1.5) 0 rgba(0,0,0,.35),0 0 0 calc(var(--u) * .8) #000}
-.wow-lamp.good{background-color:var(--grade-bar-good)}.wow-lamp.warn{background-color:var(--grade-bar-warn)}
-.wow-lamp.bad{background-color:var(--grade-bar-bad)}.wow-lamp.none{background-color:#3a3632}
+.wow-lamp.good{background-color:color-mix(in srgb,var(--grade-bar-good) 24%,#0b0a09)}.wow-lamp.warn{background-color:var(--grade-bar-warn)}
+.wow-lamp.bad{background-color:var(--grade-bar-bad)}.wow-lamp.none{background-color:#413d38}
 .wow-num{display:flex;align-items:center;justify-content:center;height:calc(var(--u) * 16);background:#0a0a0a;
   box-shadow:inset 0 0 0 calc(var(--u) * 1) #4a4036;color:#fff;font-size:calc(var(--u) * 10 * var(--wow-font-scale));border-radius:calc(var(--u) * 1.5)}
 .wow-num.zero{color:var(--wow-grey)}

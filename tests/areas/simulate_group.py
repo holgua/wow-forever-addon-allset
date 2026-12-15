@@ -135,8 +135,9 @@ check_eq(dict(three), {sp.GUIDS[sp.ALDRIC]: "ready", sp.GUIDS[sp.BRAKKA]: "open"
                        "states": "Not on quest: Maelwyn Silverbrook-Featherstone; No AllSet: Tobin Ashgrove"},
          "simulated party: The Defias Brotherhood [18] ready for Aldric, in Brakka's log, Maelwyn not on it")
 # The party panel's value formats (design review, 11 Dec 2026, Holger's picks): Maelwyn's spells with new ones say only
-# the new, "2 new", in red, the hover keeping "3, 2 new" (finding 5); Brakka's one spell to learn, no grade, in grey
-# (finding 9); his Ammo a bar like his Pet food, full and green while any is left (finding 4)
+# the new, "2 new", on a red bar (a bar since 15 Dec 2026, calm-party-rows), the hover keeping "3, 2 new" (finding 5);
+# Brakka's one spell to learn, no grade, a grey bar with grey words (finding 9); his Ammo a bar like his Pet food, full
+# and green while any is left (finding 4)
 CELLS = """function()
     local out = {}
     for _, col in ipairs(AllSetPartyPanel.columns) do
@@ -145,18 +146,21 @@ CELLS = """function()
             for _, c in ipairs(col.others) do
                 o[c.key] = { shown = c.bar.shown, text = c.bar.text:GetText(), value = c.bar.value, r = c.bar.r, g = c.bar.g }
             end
-            out[col.guid] = { text = s.text:GetText(), full = s.full, r = s.text.r, g = s.text.g, b = s.text.b, others = o }
+            out[col.guid] = { text = s.bar.text:GetText(), full = s.full, r = s.bar.r, g = s.bar.g, b = s.bar.b,
+                              wr = s.bar.text.r, others = o }
         end
     end
     return out
 end"""
 cells = wb.clients[YOU].eval(CELLS)()
 mae, bra = cells[sp.GUIDS[sp.MAELWYN]], cells[sp.GUIDS[sp.BRAKKA]]
-check(mae.text == "2 new" and mae.full == "3, 2 new" and mae.r == 1 and abs(mae.g - 0.3) < 0.01,
-      "party panel: spells with new ones say only the new, \"2 new\" in red, the hover the details panel's words: %r"
-      % ((mae.text, mae.full, mae.r, mae.g),))
-check(bra.text == "1" and bra.full is None and all(abs(x - 0.62) < 0.01 for x in (bra.r, bra.g, bra.b)),
-      "party panel: a spell to learn with no grade in grey, not white: %r" % ((bra.text, bra.r, bra.g, bra.b),))
+check(mae.text == "2 new" and mae.full == "3, 2 new" and abs(mae.r - 0.6) < 0.01 and abs(mae.g - 0.17) < 0.01
+      and mae.wr == 1,
+      "party panel: spells with new ones say only the new, \"2 new\" on a red bar, the hover the details panel's words: "
+      "%r" % ((mae.text, mae.full, mae.r, mae.g),))
+check(bra.text == "1" and bra.full is None and abs(bra.r - 0.353) < 0.01 and abs(bra.wr - 0.66) < 0.01,
+      "party panel: a spell to learn with no grade a grey bar, its words grey, not white: %r"
+      % ((bra.text, bra.r, bra.g, bra.b, bra.wr),))
 am = bra.others["Ammo"]
 check(am and am.shown and am.text == "1200 left" and am.value == 1 and abs(am.g - 0.56) < 0.01,
       "party panel: Ammo a bar like Pet food, full and green while any is left: %r"

@@ -181,13 +181,20 @@ for guid, name in ((A, LEAD), (B, BORIN), (C, CIRA)):
                                     "Weapon skills", "Bags"], "lamps: %s's in the brief's order" % name)
 check(not lamps(col(D), "basics") and not lamps(col(E), "basics"),
       "lamps: none in a column whose header says the player's state (Dax no AllSet, Eli offline)")
+# Lit only when yellow or red (Holger, 15 Dec 2026, calm-party-rows L-A): a yellow or red lamp in its bar's colour, a
+# green one unlit, the dimmed green of a green bar's track (24% of the green over the ground #0b0a09), no grade the
+# no-grade bar's track (0.25, 0.24, 0.22)
 grade_bar = {k: tuple(round(x, 3) for x in v.values()) for k, v in P.GRADE_BAR.items()}
+GROUND = (0.043, 0.039, 0.035)
+grade_bar["good"] = tuple(round(x * 0.24 + g_ * 0.76, 3) for x, g_ in zip(grade_bar["good"], GROUND))
+NONE_LAMP = tuple(round(x * 0.68 + g_ * 0.32, 3) for x, g_ in zip((0.353, 0.333, 0.306), GROUND))
 wrong = []
 for l in lamps(bc, "basics"):
-    want = grade_bar.get(l.grade) if l.grade else (0.23, 0.21, 0.2)
+    want = grade_bar.get(l.grade) if l.grade else NONE_LAMP
     if (round(l.r, 3), round(l.g, 3), round(l.b, 3)) != want:
         wrong.append((l.lamp, l.grade, l.r, l.g, l.b))
-check(not wrong, "lamps: each in its value's bar grade colour, dark grey with no grade: %r" % wrong)
+check(not wrong and any(l.grade == "good" for l in lamps(bc, "basics")),
+      "lamps: lit in their bar's colour only when yellow or red, a green one unlit, dark grey with no grade: %r" % wrong)
 # the lamp's hover is the details panel's hover of its value, as the open cell showed it
 bl = {l.lamp: l for l in lamps(bc, "basics")}
 diff = {k: (hover(bl[k]), open_tips[k]) for k in ("AddOns", "Framerate", "Network", "Unspent talent points",
@@ -198,12 +205,12 @@ bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 check(P.BagWindowShows("", F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 
-# Highlight problems dims a green lamp as it dims a green cell
+# Highlight problems fades only words (15 Dec 2026, calm-party-rows): a green lamp is unlit, never dimmed (it dimmed to
+# 30% as a green cell did until then)
 P.SetSetting("dimFine", True); P.RefreshPartyPanel(); F.Refresh(); land()
 greens = [l for l in lamps(bc, "basics") if l.grade == "good"]
-check(greens and all(abs(alpha(l) - 0.3) < 1e-6 for l in greens)
-      and all(alpha(l) == 1 for l in lamps(bc, "basics") if l.grade != "good"),
-      "lamps: Highlight problems dims the green ones to 30%%, the others stay at full")
+check(greens and all(alpha(l) == 1 for l in lamps(bc, "basics")),
+      "lamps: Highlight problems leaves every lamp at full, a green one unlit instead")
 
 # Consumables and Equipment: a lamp only where the open panel shows a value
 click("consumables"); click("equipment"); land()

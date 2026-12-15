@@ -570,8 +570,9 @@ class World:
             return None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
         tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
-        # an empty bar's dark shade (0 left), its colour: the bar's colour at 0.45
+        # an empty bar's track (0 left), its colour; every bar's track (15 Dec 2026: the grade's colour dimmed or lit)
         empties = {k: tuple(v.empty.values()) for k, v in d.bars.items() if v.empty}
+        tracks = {k: tuple(v.track.values()) for k, v in d.bars.items() if v.track}
         tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
         f = g.AllSetDetailsPanel
         doll = {}
@@ -589,7 +590,7 @@ class World:
                               "fillW": c.fillW,
                               "hammer": tuple(round(x, 2) for x in c.hammer.values()) if c.hammer else None}
         return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "tails": tails, "empties": empties, "textColors": tcolors,
+                "bars": bars, "tails": tails, "empties": empties, "tracks": tracks, "textColors": tcolors,
                 "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",
                 "sub3": f.sub3.text if f.sub3.shown else "", "titleColor": (f.title.r, f.title.g, f.title.b),
                 "level": f.head.Drawn().level, "head": head_drawn(f.head)}

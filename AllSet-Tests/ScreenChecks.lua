@@ -94,6 +94,16 @@ function Tests.BarShare(text, hi, value)
     local left = t:match("^(%d+) left$")
     if left then return hi > 0 and math.min(left + 0, hi) / hi or 0 end
     if (t:match("^%d+$") or t == "None") and value and hi and value >= hi then return "label" end
+    -- the bars of 15 Dec 2026 (calm-party-rows): Framerate and Network ("41 fps", "85 ms", full at the bar's maximum),
+    -- Unspent talent points ("2 unspent", "2": of the points the level gives) and Spells to learn ("12, 2 new", "2": the
+    -- spells left, full at 10); words on an empty bar: nothing to count yet ("None", "Measuring...", "No trainer visit
+    -- seen", "None before level 10", the party panel's "Not yet", "Soon...", "Seeds from level 20")
+    local n = t:match("^(%d+) fps$") or t:match("^(%d+) ms$") or t:match("^(%d+) unspent$") or t:match("^(%d+)$")
+        or t:match("^(%d+), %d+ new$") or t:match("^(%d+), new spells$")
+    if n then return hi > 0 and math.min(n + 0, hi) / hi or 0 end
+    if value == 0 and (not t:find("%d") or t:find("level %d+$")) then return 0 end
+    -- the party panel's short words for Spells to learn ("5 new" for "12, 5 new", "7, new"): the count is the hover's
+    if t:match("^%d+ new$") or t:match("^%d+, new$") then return "label" end
 end
 
 -- What is wrong with an empty bar's track ({ r, g, b }, drawn while the fill is 0), or nil: too dark to tell from the
@@ -111,7 +121,7 @@ end
 -- component and same design, whether they show a value, or 0 left, or broken"; an empty bar's layer sat 1 unit inside
 -- the rim until then, 12 high in a black frame beside 14-high fills). bar: the bar's screen rect { left, bottom, right,
 -- top }; height: the height every bar has (AllSet's BAR_H, times the scale); parts: { { name, rect, whole } } the
--- parts shown: a whole part (the empty layer) covers the bar edge to edge, the others (fill, tail) its full height.
+-- parts shown: a whole part (the track) covers the bar edge to edge, the others (fill, tail) its full height.
 Tests.BAR_SLACK = 0.5
 function Tests.BarShapeFault(text, bar, height, parts)
     if not bar then return nil end

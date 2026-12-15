@@ -134,8 +134,11 @@ function PR.GradeScale(kind)
     end
     return s
 end
--- Where a bar of this kind is full: SUPPLY_FULL food, POTIONS_FULL potions
-function PR.GradeFull(kind) return scales[kind] and scales[kind].max end
+-- Where a bar of this kind is full: SUPPLY_FULL food, POTIONS_FULL potions; and the bars with no colour scale (Holger,
+-- 15 Dec 2026, calm-party-rows rounds 12 and 16, the directions players expect): Framerate at 60 fps (more is full),
+-- Network at 600 ms (more is full), Spells to learn at 10 left (a fixed scale: the trainer row knows no total)
+local FULL = { framerate = 60, network = 600, spells = 10 }
+function PR.GradeFull(kind) return FULL[kind] or scales[kind] and scales[kind].max end
 
 -- How hard a quest is for a player, as the game colours it: "trivial" (grey: no experience), "standard" (green),
 -- "difficult" (yellow, within 2 levels), "verydifficult" (orange, 3 or 4 above), "impossible" (red, 5 or more above).
