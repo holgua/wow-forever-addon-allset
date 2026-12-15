@@ -9,7 +9,6 @@ Work planned for after the first stable version. One line per item, with a short
 - [ ] Party panel: show the quest filter options also in the "View" dropdown.
 - [ ] Framerate and Network: develop the coloring of their charts.
 - [ ] Party panel: calm the busy area (Basics, Consumables, Durability & Fit rows) so it is less complex to the eye (colors, icons, numbers).
-- [ ] Party panel: make the experience bar taller and fit it better into the panel.
 - [ ] Party panel: align the equipment slots better, to the outside of the column.
 - [ ] Party panel: improve the design of the collapsible category headers.
 

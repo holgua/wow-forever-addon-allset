@@ -1942,6 +1942,18 @@ function Tests.PartyHeaderGround(f, report)
     report(above, above and "Party panel: every header on the bright ground, above the inset"
            or ("Party panel: a header's %s on the inset, %.1f below its top"):format(lowName or "?",
                                                                                     (insetTop - (low or insetTop)) / s))
+    -- the experience bar 10 tall, its frame on the inset's top (Holger's pick A at 10, 15 Dec 2026: 6 tall until then)
+    local bar
+    for _, col in ipairs(f.columns) do
+        local e = col.guid and col.hd and col.hd.barEdge
+        local er = e and e:IsVisible() and Rect(e)
+        if er and not bar then bar = { (er[4] - er[2]) / s, (er[2] - insetTop) / s } end
+    end
+    if bar then
+        local ok = math.abs(bar[1] - 10) <= 1 and math.abs(bar[2]) <= 1
+        report(ok, ("Party panel: the experience bar %.1f tall, its lowest pixel %.1f from the inset's top")
+               :format(bar[1], bar[2]))
+    end
     local dr = f.view and Rect(f.view)
     if dr then
         local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
@@ -2004,7 +2016,7 @@ function Tests.PartyGrid(f, report)
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
                 for _, q in ipairs(col.lines[sec]) do In("a quest line", q, nil, x0) end
             end
-            In("the experience bar", col.hd.track, nil, x0)
+            In("the experience bar", col.hd.barEdge, nil, x0)
         end
     end
     report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)
