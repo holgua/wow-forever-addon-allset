@@ -1,7 +1,8 @@
-# AllSet 304-alpha
+# AllSet 305-alpha
 
 ## Every change since 291
 
+- **Party panel: the paper doll lines up with the row above.** The left slots start under the Durability icon, the right slots end where the Fit bar ends, and the figure, crest and weapons sit in the middle of each column.
 - **AllSet's website in add-on managers.** An add-on manager that shows AllSet's website now opens its one-page website, made for players a leader sends AllSet to.
 - **Recently turned in goes last.** In the party panel's Quests, Ready to turn in, Open and Not on come first, and the quests turned in lately sit at the bottom in light grey.
 - **Every hover in one shape.** The header's Experience, Location and Mail hovers, a party column's header (now in sections: Fix these, Hearthstone, Experience, Mail), the quest numbers and the quest filter, the badge's line, the minimap button, the character button and tab, and a talent's rank all share the details panel's hover look. Long values wrap instead of making a hover wider than 250.

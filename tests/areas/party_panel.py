@@ -879,10 +879,29 @@ def grid_said(f):
 
 
 said = grid_said(pf)
-check(len(said) == 3 and re.fullmatch(r"Pass Party panel: \d+ rows on the 12-unit grid, their middles equal steps apart", said[0])
+check(len(said) == 4 and re.fullmatch(r"Pass Party panel: \d+ rows on the 12-unit grid, their middles equal steps apart", said[0])
       and re.fullmatch(r"Pass Party panel: \d+ cells inside their columns' 160 units, on 0, 55, 84 or 110", said[1])
-      and said[2].startswith("Pass Party panel: the words' box fits the font"),
-      "self test grid: rows on the beat, cells on the grid, the words' box fits the font: %r" % said)
+      and said[2].startswith("Pass Party panel: the words' box fits the font")
+      and re.fullmatch(r"Pass Party panel: \d+ paper doll slots on their columns' edges, 0 and 160, the weapons on 80", said[3]),
+      "self test grid: rows on the beat, cells on the grid, the words' box fits the font, the doll on the edges: %r" % said)
+# The paper doll on the columns' edges (Holger's pick A, 15 Dec 2026): a head slot 7 in (where the doll started until
+# then) and a doll 7 to the right are faults
+doll_ = [c for c in pf.columns.values() if c.guid and c.content and c.doll.shown][0].doll
+head_ = doll_.slots[1]
+pt_ = list(head_.GetPoint(head_, 1))
+head_.SetPoint(head_, pt_[0], pt_[1], pt_[2], pt_[3] + 7, pt_[4])
+said = grid_said(pf)
+check(said[3].startswith("Fail Party panel: the paper doll off the columns' edges:") and "slot 1 starts at 7.0" in said[3]
+      and "ends at" not in said[3],
+      "self test grid: a head slot 7 in is a fault, the right slots still end at 160: %r" % said[3])
+head_.SetPoint(head_, *pt_)
+dpt_ = list(doll_.GetPoint(doll_, 1))
+doll_.SetPoint(doll_, dpt_[0], dpt_[1], dpt_[2], dpt_[3] + 7, dpt_[4])
+said = grid_said(pf)
+check("ends at 167.0" in said[3] and "weapons centred on 87.0" in said[3],
+      "self test grid: a doll 7 to the right puts its right slots at 167 and its weapons on 87: %r" % said[3])
+doll_.SetPoint(doll_, *dpt_)
+check(grid_said(pf)[3].startswith("Pass"), "self test grid: the doll back on the edges")
 bags_ = next(b for b in pf.bands.values() if b.id == "bags")
 was_y = bags_.frame.y
 bags_.frame.SetPoint(bags_.frame, "TOPLEFT", pf.body, "TOPLEFT", 0, was_y - 5)
