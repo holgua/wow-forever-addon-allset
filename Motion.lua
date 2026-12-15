@@ -229,6 +229,13 @@ local function FontFrom(m, fs)
     if fo then m:SetFontObject(fo) end
     local file, size, flags = fs:GetFont()
     if file then m:SetFont(file, size, flags) end
+    -- what a SetFont on the font string may have left different from its font object (shadow, line spacing), so a
+    -- moving glyph is drawn exactly as the text that lands (15 Dec 2026: the bars' words jumped when they landed)
+    if fs.GetShadowOffset and m.SetShadowOffset then
+        m:SetShadowOffset(fs:GetShadowOffset())
+        m:SetShadowColor(fs:GetShadowColor())
+    end
+    if fs.GetSpacing and m.SetSpacing then m:SetSpacing(fs:GetSpacing() or 0) end
 end
 
 local function Width(ch)
