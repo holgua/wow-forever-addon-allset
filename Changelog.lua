@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "305-alpha", {
+        { "Party panel: the paper doll lines up with the row above.", "The left slots start under the Durability icon, the right slots end where the Fit bar ends, and the figure, crest and weapons sit in the middle of each column." },
+        { "", "No change for players." },
+    } },
     { "304-alpha", {
         { "AllSet's website in add-on managers.", "An add-on manager that shows AllSet's website now opens its one-page website, made for players a leader sends AllSet to." },
     } },
