@@ -711,6 +711,7 @@ end
 -- The game's PixelUtil: sizes and places on whole pixels (at least minPixels); the fake client is at scale 1, so one
 -- unit is one pixel and a size stays as it is, rounded
 PixelUtil = {
+    GetPixelToUIUnitFactor = function() return 1 end,
     SetWidth = function(r, w, minPixels) r:SetWidth(math.max(minPixels or 0, math.floor(w + 0.5))) end,
     SetHeight = function(r, h, minPixels) r:SetHeight(math.max(minPixels or 0, math.floor(h + 0.5))) end,
     SetPoint = function(r, point, rel, relPoint, x, y)

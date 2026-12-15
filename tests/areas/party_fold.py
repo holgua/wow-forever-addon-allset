@@ -128,8 +128,8 @@ check(open_tips["Framerate"] and open_tips["Framerate"][0].startswith("Framerate
 # the section above, 24 high, 4 under its rule while open: a block of 36; the rule on the row's foot from the keys' edge
 # (10) to as far in from the right, fading in and out at both ends
 heads_open = {i: band(i).frame.y for i in cats}
-check(band("basics").height == 28 and all(band(i).height == 36 for i in cats[1:]),
-      "headers: open, a block of 36 (8, the row 24, 4), Basics' 28 (on the inset's top): %r" % [band(i).height for i in cats])
+check(band("basics").height == 32 and all(band(i).height == 36 for i in cats[1:]),
+      "headers: open, a block of 36 (8, the row 24, 4), Basics' 32 (4 under the inset's top, not glued to the header): %r" % [band(i).height for i in cats])
 body_w = F.body.GetWidth(F.body)
 ru = band("basics").rule
 RC = F.fold.ruleColor
@@ -146,17 +146,17 @@ check(e == round((body_w - 20) * 0.18) and ru.right.GetWidth(ru.right) == e
 # Basics folds: its rows close, their keys and cells fade out and take no mouse, seven lamps on its line per player
 click("basics")
 land()
-check(band("basics").frame.y == heads_open["basics"] and band("basics").row.y == 0,
-      "headers: a header stays where it was when its section folds (Basics' on the inset's top)")
+check(band("basics").frame.y == heads_open["basics"] and band("basics").row.y == -4,
+      "headers: a header stays where it was when its section folds (Basics' 4 under the inset's top)")
 check(dict(saved(g, "partyFolded").items()) == {"basics": True}, "fold: saved for every column (partyFolded)")
-check(all(band(i).height == 0 for i in ("system", "talents", "bags")) and band("basics").height == 24,
-      "fold: Basics folded, its three rows close, its header block 24 (the row, nothing below): %r"
+check(all(band(i).height == 0 for i in ("system", "talents", "bags")) and band("basics").height == 28,
+      "fold: Basics folded, its three rows close, its header block 28 (4 above, the row, nothing below): %r"
       % [band(i).height for i in ("system", "talents", "bags")])
 check(not any(band(i).label.shown for i in ("system", "talents", "bags")), "fold: its keys fade out, then hide")
 check(not any(bc[k].shown or bc[k].IsMouseEnabled(bc[k]) for k in ("addons", "fps", "ms", "unspent", "spells", "weapons",
                                                                     "bags")),
       "fold: its cells fade out, hide and take no mouse")
-check(band("consumables").frame.y == band("basics").frame.y - 24,
+check(band("consumables").frame.y == band("basics").frame.y - 28,
       "fold: the rows below glide up, Consumables' header 8 under Basics' rule")
 check(band("basics").rule.shown and alpha(band("basics").rule) == 1,
       "fold: the category's rule stays (its lamps above it, on the header row)")
@@ -177,7 +177,22 @@ for guid, name in ((A, LEAD), (B, BORIN), (C, CIRA)):
           and max(ws) - min(ws) <= 1 and ws == sorted(ws, reverse=True),
           "lamps: %s's seven lamps share the column's 160 units, 3 apart, whole units, the spare ones to the first, "
           "16 high: %r %r" % (name, xs, ws))
-    check([l.lamp for l in ls] == ["AddOns", "Framerate", "Network", "Unspent talent points", "Spells to learn",
+    # At 1.86 pixels a unit (Holger, 15 Dec 2026: the gaps between the lamps looked unequal) every gap is the same whole
+# number of pixels, and the lamps' widths differ by at most one pixel
+scaled = w.clients[LEAD].eval("""function()
+    local pf, es = PixelUtil.GetPixelToUIUnitFactor, AllSetPartyPanel.GetEffectiveScale
+    PixelUtil.GetPixelToUIUnitFactor = function() return 1 end
+    AllSetPartyPanel.GetEffectiveScale = function() return 1.86 end
+    local out = {}
+    for i = 1, 7 do local x, w = AllSetPartyPanel.fold.Place(i, 7); out[i] = { x, w } end
+    PixelUtil.GetPixelToUIUnitFactor, AllSetPartyPanel.GetEffectiveScale = pf, es
+    return out
+end""")()
+sl = [(round(scaled[i][1] * 1.86), round(scaled[i][2] * 1.86)) for i in range(1, 8)]
+gaps = {sl[k + 1][0] - (sl[k][0] + sl[k][1]) for k in range(6)}
+check(len(gaps) == 1 and max(b for _, b in sl) - min(b for _, b in sl) <= 1 and sl[-1][0] + sl[-1][1] == round(160 * 1.86),
+      "lamps: at 1.86 px a unit the seven gaps are one whole number of pixels: %r" % sl)
+check([l.lamp for l in ls] == ["AddOns", "Framerate", "Network", "Unspent talent points", "Spells to learn",
                                     "Weapon skills", "Bags"], "lamps: %s's in the brief's order" % name)
 check(not lamps(col(D), "basics") and not lamps(col(E), "basics"),
       "lamps: none in a column whose header says the player's state (Dax no AllSet, Eli offline)")
