@@ -43,7 +43,7 @@ Each finding: the screen (file name), what the player sees, why it matters to th
 
 ## 3. Findings
 
-For each finding the agent kept:
+For each finding:
 
 - **A picture**: its crop, with the spot marked (a box or the grid lines that show it, drawn with Pillow on a copy), at full size. One composed picture of all findings, ranked, each with its number, is what Holger sees first.
 - **In words**: the screen, what the player sees, why it matters to them, the rank. No fixing advice in the finding; an obvious fix goes in a separate line.
