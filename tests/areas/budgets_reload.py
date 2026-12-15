@@ -5,16 +5,6 @@ Run alone: python tests/run_tests.py budgets_reload   (the harness: tests/harnes
 from harness import *  # noqa: F401,F403
 
 
-def counts(w, name):
-    return dict(w.g(name).COUNT.items())
-
-
-def reset_counts(w, name):
-    g = w.g(name)
-    for k in list(g.COUNT.keys()):
-        g.COUNT[k] = 0
-
-
 # P3. Everyone in a raid of 40 goes through a loading screen at once (hellos) with a required list: rows unchanged,
 # nothing asked
 wp3 = World(big_raid(), raid=True)

@@ -7,7 +7,6 @@ Run alone: python tests/run_tests.py motion   (the harness: tests/harness.py)
 Nothing in AllSet moves with Motion.lua yet (the panels use only its keyed lists): every check drives it by hand, on one client, with the fake clock (NOW) and the
 driver's OnUpdate called as the game would call it each frame.
 """
-import math
 import random
 
 from harness import *  # noqa: F401,F403

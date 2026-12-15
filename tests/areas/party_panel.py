@@ -164,10 +164,17 @@ def quest_world():
     return p
 
 
-w = World(quest_world())
-for n_ in w.clients:
-    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w.check(LEAD); w.settle(); w.run(70)
+def settled_party(w, leader=LEAD, wait=70):
+    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds"""
+    for n_ in w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    w.check(leader)
+    w.settle()
+    w.run(wait)
+    return w
+
+
+w = settled_party(World(quest_world()))
 g = w.g(LEAD)
 P = g.PR
 A, B, C, D, E = (w.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
@@ -621,10 +628,7 @@ check(len(ws) == 1 and ws[0]["ids"] == "" and not gb.PR.Watched() and not gc.PR.
 
 # An AllSet before 9 Dec 2026 reads the ids as one player's: a list isn't its id, so it isn't watched and keeps its usual
 # 30 s; the panel still shows its changes within 30 s
-ow = World(quest_world())
-for n_ in ow.clients:
-    ow.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-ow.check(LEAD); ow.settle(); ow.run(70)
+ow = settled_party(World(quest_world()))
 ob = ow.clients[BORIN]
 ob.execute("""local on = PR.OnWatch
 PR.OnWatch = function(guid, ids, keys)
@@ -667,10 +671,7 @@ check(not P.TalentWindowShows(pf, C), "windows: closing the party panel closes t
 # ---------------------------------------------------------------------------------------------------------------------
 # Stale while revalidate: a row on its way keeps the old value on screen; a list never fetched says "Checking..."
 # ---------------------------------------------------------------------------------------------------------------------
-fw = World(quest_world())
-for n_ in fw.clients:
-    fw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-fw.check(LEAD); fw.settle(); fw.run(70)
+fw = settled_party(World(quest_world()))
 fg = fw.g(LEAD)
 fw.suspend(CIRA)
 fg.PR.ShowPartyPanel(); play(fw, LEAD, 1)
@@ -719,10 +720,7 @@ check(lines[-1].startswith("Right-click") and "Party panel" in lines[-1],
 # ---------------------------------------------------------------------------------------------------------------------
 pw_ = quest_world()
 pw_[0].update(record=True, window=True)     # frames placed on screen, as the visual tests do
-w = World(pw_)
-for n_ in w.clients:
-    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w.check(LEAD); w.settle(); w.run(70)
+w = settled_party(World(pw_))
 g = w.g(LEAD)
 P = g.PR
 P.ShowPartyPanel(); play(w, LEAD, 6)
@@ -1036,10 +1034,7 @@ bags.sc.OnLeave(bags)
 # players leaving and joining again, and the same session with motion on and off
 # ---------------------------------------------------------------------------------------------------------------------
 def keyed_session(motion):
-    kw = World(quest_world())
-    for n_ in kw.clients:
-        kw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-    kw.check(LEAD); kw.settle(); kw.run(70)
+    kw = settled_party(World(quest_world()))
     kg = kw.g(LEAD)
     kg.PR.SetSetting("motion", motion)
     kg.PR.ShowPartyPanel(); play(kw, LEAD, 6)
@@ -1101,10 +1096,7 @@ check(pic_on == pic_off and pic_on.count("\n") > 60,
 # groups D, F, H, J and K): opening draws in place; a change glides, counts or flies, frame by frame never past its
 # target; whatever reads the panel reads the target; what goes takes no mouse; motion off snaps
 # ---------------------------------------------------------------------------------------------------------------------
-mw = World(quest_world())
-for n_ in mw.clients:
-    mw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-mw.check(LEAD); mw.settle(); mw.run(70)
+mw = settled_party(World(quest_world()))
 mg = mw.g(LEAD)
 MP, MF, M = mg.PR, mg.AllSetPartyPanel, mg.PR.Motion
 starts = M.starts
@@ -1398,10 +1390,7 @@ check(all(S_(t) is None for t in ("None", "7", "Checking...", "62 fps", "Unknown
 
 sp = party()
 sp[1]["level"] = 6                          # Borin below level 10: no talents yet
-sw = World(sp)
-for n_ in sw.clients:
-    sw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-sw.check(LEAD); sw.settle(); sw.run(70)
+sw = settled_party(World(sp))
 sg = sw.g(LEAD)
 sg.PR.ShowPartyPanel(); play(sw, LEAD, 3)
 SHORT_SNAP = """function()
@@ -1459,10 +1448,7 @@ check(d_["rows"].get("Talents/Unspent talent points") == "None before level 10"
 # front (DIALOG, every layer of it), the other behind (HIGH); opening one or a press anywhere on it brings it to the
 # front; a window opened from a panel goes with it (Mouse.lua, PR.ToFront)
 # ---------------------------------------------------------------------------------------------------------------------
-zw = World(quest_world())
-for n_ in zw.clients:
-    zw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-zw.check(LEAD); zw.settle(); zw.run(10)
+zw = settled_party(World(quest_world()), wait=10)
 zg = zw.g(LEAD)
 ZP, ZD = zg.AllSetPartyPanel, zg.AllSetDetailsPanel
 
@@ -1548,9 +1534,7 @@ fw = World(filter_party())
 for who_, done_ in ((AL, "{ id = 116, level = 18, at = GetServerTime() - 300 }, { id = 112, level = 18, at = GetServerTime() - 600 }"),
                     (BR, "{ id = 108, level = 58, at = GetServerTime() - 7200 }")):
     fw.clients[who_].execute('PR.SetSetting("turnedIn", { [UnitGUID("player")] = { %s } })' % done_)
-for n_ in fw.clients:
-    fw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-fw.check(AL); fw.settle(); fw.run(10)
+settled_party(fw, leader=AL, wait=10)
 fg = fw.g(AL)
 FP = fg.PR
 FA, FM, FB, FT = (fw.guid(n) for n in (AL, MA, BR, TO))
