@@ -274,6 +274,10 @@ local function Obj(kind, parent)
     function o:SetFrameLevel(l) self.level = l end
     function o:SetParent(p) self.parent = p end
     function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
+    function o:SetShadowOffset(x, y) self.shadowX, self.shadowY = x, y end
+    function o:GetShadowOffset() return self.shadowX or 1, self.shadowY or -1 end
+    function o:SetShadowColor(r, g, b, a) self.shadowC = { r, g, b, a } end
+    function o:GetShadowColor() local c = self.shadowC or { 0, 0, 0, 1 }; return c[1], c[2], c[3], c[4] end
     function o:SetFont(file, size, flags)
         self.font, self.fontSize, self.fontFlags = file, size, flags
         self.lineH = size and size <= 10 and 11 or nil
