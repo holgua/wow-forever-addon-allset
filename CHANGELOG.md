@@ -1,5 +1,10 @@
 # AllSet
 
+## 312-alpha
+
+- **Room above Basics in the party panel.** The Basics line no longer sits against the header.
+- **Even gaps between the lamps.** The folded rows' lamps have the same gap on screen between each pair, at any UI scale.
+
 ## 311-alpha
 
 - **Bars' words no longer jump when they stop moving.** While a bar's words count (Framerate, Network, Bags), every character is drawn exactly as the words that land.
