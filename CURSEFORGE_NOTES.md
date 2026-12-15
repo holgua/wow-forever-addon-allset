@@ -1,7 +1,8 @@
-# AllSet 307-alpha
+# AllSet 308-alpha
 
 ## Every change since 291
 
+- **Clearer section headers in the party panel.** A thin gold rule fading in and out runs under each section's header row, with even space above every header, and the keys line up under the section names.
 - **A taller experience bar in the party panel.** Each player's experience bar is taller and lines up with the rows below it.
 - **What a click opens lights up.** As in the game's lists, the Bags and Unspent talent points rows, other players' side tabs, the party panel's quest lines (in the quest's colour), its Bags and Unspent talent points cells and the quest filter light while the pointer is on them, and drop a little while held; what only has a tooltip stays dark.
 - **Party panel: the paper doll lines up with the row above.** The left slots start under the Durability icon, the right slots end where the Fit bar ends, and the figure, crest and weapons sit in the middle of each column.
