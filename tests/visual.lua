@@ -231,7 +231,7 @@ function LINE_END(e)
 end
 
 -- root's objects as the game draws them: frames by level (a frame without one is one above its parent), each frame's
--- backdrop, bar fill, then its textures and font strings by layer
+-- backdrop, then its textures and font strings by layer, a bar's fill on ARTWORK
 function DUMP(root)
     rects, busy, names, globals = {}, {}, {}, {}
     for k, v in pairs(_G) do if type(k) == "string" and type(v) == "table" and not globals[v] then globals[v] = k end end
@@ -287,7 +287,12 @@ function DUMP(root)
                                       justify = "LEFT", valign = "TOP", width = w, rect = { r[1], r[4] - used, r[1] + (w or 0), r[4] } }
                 end
             end
-            if rawget(o, "kind") == "StatusBar" then
+            -- a bar's fill on its draw layer, ARTWORK (as the game draws a StatusBar's texture): over a BACKGROUND track
+            -- (the lamp bars' since 15 Dec 2026), under its ARTWORK and OVERLAY regions
+            local fillDrawn = rawget(o, "kind") ~= "StatusBar"
+            local function Fill()
+                if fillDrawn then return end
+                fillDrawn = true
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
                           color = Color(o), tex = rawget(o, "barTexture"), tail = rawget(o, "tailPart") })
             end
@@ -302,6 +307,7 @@ function DUMP(root)
             table.sort(regions, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.i < b.i end)
             for _, rg in ipairs(regions) do
                 local c = rg.c
+                if rg.l >= LAYER.ARTWORK then Fill() end
                 if rawget(c, "kind") == "Line" then        -- a line (CreateLine): its two ends on screen
                     local a, b = LINE_END(rawget(c, "from")), LINE_END(rawget(c, "to"))
                     if a and b then
@@ -331,6 +337,7 @@ function DUMP(root)
                     end
                 end
             end
+            Fill()                                      -- a bar with no region on ARTWORK or above
         end
     end
     return out
