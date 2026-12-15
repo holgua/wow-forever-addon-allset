@@ -945,8 +945,8 @@ Step({ name = "Talent window",
                 -- tabs for can't be named, which says nothing about AllSet (in game, 15 Dec 2026: the druid's 798)
                 local get, foreign = C_Traits and C_Traits.GetGroupDisplayInfoByTreeID, nil
                 if named == 0 and Tests.Simulating() and get then
-                    local ok, groups = pcall(get, row.trees[1].treeID)
-                    if not (ok and type(groups) == "table" and groups[1]) then foreign = row.trees[1].treeID end
+                    local got, groups = pcall(get, row.trees[1].treeID)
+                    if not (got and type(groups) == "table" and groups[1]) then foreign = row.trees[1].treeID end
                 end
                 if foreign then
                     Skip(("Talent tabs of another class (%s): the simulated tree %s isn't one this game knows")
