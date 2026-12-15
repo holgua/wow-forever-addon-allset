@@ -4,16 +4,28 @@ Run alone: python tests/run_tests.py details_panel   (the harness: tests/harness
 """
 from harness import *  # noqa: F401,F403
 
+
+def logged_in(w, *names):
+    """The members named (every member when none is) log in, and the world goes on for 4 seconds"""
+    for n_ in names or w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    w.run(4)
+    return w
+
+
+def own_level(w, member, level):
+    """The member's own game says the player is at `level`, every other unit at 1"""
+    w.g(member).PR.GameAPI.UnitLevel = w.clients[member].eval(
+        "function(u) if u == 'player' then return %d end return 1 end" % level)
+
+
 # ---------------------------------------------------------------------------
 # 47. The details panel: what a player needs to know, from the cache, without sources, ages or versions. The minimap
 # button opens it.
 # ---------------------------------------------------------------------------
 
 
-w47 = World(details_party())
-for n_ in (LEAD, "Borin Stonehand"):
-    w47.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w47.run(4)
+w47 = logged_in(World(details_party()), LEAD, "Borin Stonehand")
 w47.check(LEAD)
 g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
@@ -1315,10 +1327,7 @@ def tip_lines(w, viewer, row):
 
 
 
-w47b = World(tips_party())
-for n_ in (LEAD, "Borin Stonehand"):
-    w47b.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w47b.run(4)
+w47b = logged_in(World(tips_party()), LEAD, "Borin Stonehand")
 gb47b = w47b.g("Borin Stonehand")
 check(gb47b.PR.OwnRow("foodList").value == "3220:3:b:15,4542:14:f:15,4540:20:f:1,118:5:h:1:80,929:2:h:12:320,5512:1:s:1,"
       "1710:1:h:21:520", "tooltips: the food list: every food, drink, potion and Healthstone with its count, kinds, "
@@ -1442,7 +1451,7 @@ p_pot[1]["contents"] = {0: {1: [929, 1], 2: [858, 5], 3: [118, 3], 4: [2455, 2]}
 p_pot[1]["level"] = 22                  # the leader sees him at 22 too: its rules count with its own view (1030 health)
 w_pot = World(p_pot)
 g_pot = w_pot.g("Borin Stonehand")
-g_pot.PR.GameAPI.UnitLevel = w_pot.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+own_level(w_pot, "Borin Stonehand", 22)
 g_pot.PR.RefreshOwnRows("food")
 check(own_food_counts(w_pot.clients["Borin Stonehand"]) == "0,-,6,-"
       and g_pot.PR.OwnRow("foodList").value == "929:1:h:12:320,858:5:h:3:160,118:3:h:1:80",
@@ -1456,7 +1465,7 @@ check(g_pot.PR.OwnRow("food").value == _raw_pot, "potions: maximum health secret
 g_pot.HEALTH_SECRET = None
 w_pot2 = World(p_pot)
 g_pot2 = w_pot2.g("Borin Stonehand")
-g_pot2.PR.GameAPI.UnitLevel = w_pot2.clients["Borin Stonehand"].eval("function(u) if u == 'player' then return 22 end return 1 end")
+own_level(w_pot2, "Borin Stonehand", 22)
 g_pot2.PR.GameAPI.UnitHealthMax = None
 g_pot2.PR.RefreshOwnRows("food")
 check(g_pot2.PR.OwnRow("food").value == _raw_pot,
@@ -1489,7 +1498,7 @@ p_mana = party()[:3]
 p_mana[2]["contents"] = {0: {1: [3385, 2], 2: [2455, 4], 3: [5512, 1], 4: [1205, 3], 5: [159, 5]}}   # 159: water, level 1
 w_mana = World(p_mana)
 _cira = p_mana[2]["name"]
-w_mana.g(_cira).PR.GameAPI.UnitLevel = w_mana.clients[_cira].eval("function(u) if u == 'player' then return 20 end return 1 end")
+own_level(w_mana, _cira, 20)
 w_mana.g(_cira).PR.RefreshOwnRows("food")
 w_mana.check(LEAD)
 gm = w_mana.g(LEAD)
@@ -1586,10 +1595,7 @@ g47c.HIDE_TIPS()
 # 47d. The bag window (Holger, 4 Dec 2026): a click on a Bags row shows that player's bags of that type, with what is
 # in them. The contents are a row of their own (bagContents), fetched only while the window shows them
 BC = "0:0:16=3220x3,4542x10,1205x5,4540x20,118x5,1251x10,929x2,5512,1710/1:?:20=4542x4/5:35000:6:1.11="
-w47d = World(tips_party())
-for n_ in (LEAD, "Borin Stonehand"):
-    w47d.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w47d.run(4)
+w47d = logged_in(World(tips_party()), LEAD, "Borin Stonehand")
 gb47d = w47d.g("Borin Stonehand")
 check(gb47d.PR.OwnRow("bagContents").value == BC,
       "bag window: the row: each bag, its item ID, slots and type, then every slot in order, a stack's count, "
@@ -1786,10 +1792,7 @@ def talents_party():
     return p
 
 
-w47g = World(talents_party())
-for n_ in (LEAD, "Borin Stonehand"):
-    w47g.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w47g.run(4)
+w47g = logged_in(World(talents_party()), LEAD, "Borin Stonehand")
 gb47g = w47g.g("Borin Stonehand")
 check(gb47g.PR.OwnRow("talents").value == TV,
       "talent window: the row: each tab's points, icon and name, then every talent by tier and column: tier, column, "
@@ -2003,10 +2006,7 @@ check(not dec(None).known and not dec("unknown-api").known and len(list(dec("gar
 # game doesn't name), the owner's name stays
 pde = party()
 pde[2]["locale"] = "deDE"
-wtd = World(pde)
-for n_ in wtd.clients:
-    wtd.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-wtd.run(4)
+wtd = logged_in(World(pde))
 gtd, gtl = wtd.g("Cira Moonwhisper"), wtd.g(LEAD)
 check("Heilig" in gtd.PR.OwnRow("talents").value, "talent tabs, mixed languages: the German client's row has its own "
       "name as a fallback: %s" % gtd.PR.OwnRow("talents").value[:40])

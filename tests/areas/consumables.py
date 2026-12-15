@@ -4,6 +4,15 @@ Run alone: python tests/run_tests.py consumables   (the harness: tests/harness.p
 """
 from harness import *  # noqa: F401,F403
 
+
+def logged_in(w, *names):
+    """The members named (every member when none is) log in, and the world goes on for 4 seconds"""
+    for n_ in names or w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    w.run(4)
+    return w
+
+
 # 41. Consumables: buff food, plain food and drinks that fit each player's level, counted on their own client
 def food_party():
     p = party()
@@ -20,10 +29,7 @@ def food_row(w, member):
     return next((m for s_, m, _ in reversed(w.sent) if is_kind(m, "I", "food") and s_ == member), None)
 
 
-w41 = World(food_party())
-for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
-    w41.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w41.run(4)
+w41 = logged_in(World(food_party()), "Borin Stonehand", "Cira Moonwhisper")
 w41.check(LEAD)
 answer = next(m for s_, m, _ in w41.sent if is_answer(m) and s_ == "Borin Stonehand")
 check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " + answer)
@@ -196,7 +202,7 @@ check(own_food_counts(w_de.clients["Cira Moonwhisper"]) == "3,12,0,4",
       "German client at level 45: Muschelette Surprise (\"werdet Ihr satt\") is buff food, Sprudelwasser a drink, "
       "Großer Manatrank a mana potion (\"Stellt ... Mana wieder her\"): %r" % own_food_counts(w_de.clients["Cira Moonwhisper"]))
 g_de.UnitLevel = g_de.PR.GameAPI.UnitLevel = _lvl(10)
-w_de.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", True, False); w_de.run(4)
+logged_in(w_de, "Cira Moonwhisper")
 w_de.check(LEAD)
 check(food_counts(w_de, LEAD, "Cira Moonwhisper") == "0,8,2,0",
       "German client: the leader counts the same from the row on the wire: %r"
@@ -280,10 +286,7 @@ check(w43.details(LEAD)["rows"].get("Consumables/Buff food") == "Unknown, older 
 # 44. Hunter pet food: what the hunter's pet eats and still likes, in the Consumables branch
 
 
-w44 = World(pet_party())
-for n_ in w44.clients:
-    w44.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w44.run(4)
+w44 = logged_in(World(pet_party()))
 w44.check(LEAD)
 answers = {s_: m for s_, m, _ in w44.sent if is_answer(m)}
 check(len(fps_of(answers["Dax Ironfoot"]).get("petFood") or "") == 6
@@ -358,10 +361,7 @@ check(V(w45.open(LEAD, "Dax Ironfoot"), "Consumables/Pet food") == "Unknown, the
 # Only buff food counts (Holger, 7 Dec 2026: "we will, from now on, only count buff foods. nothing else. readiness is
 # about being able to get buffed by food"): plain food has no row, no check and no rule; 20 plain food and no buff food
 # leave the Buff food bar empty, and the plain food lifts nothing
-wpf = World(details_party())
-for n_ in (LEAD, "Borin Stonehand"):
-    wpf.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-wpf.run(4)
+wpf = logged_in(World(details_party()), LEAD, "Borin Stonehand")
 wpf.check(LEAD)
 gpf, cpf = wpf.g(LEAD), wpf.clients["Borin Stonehand"]
 
@@ -392,10 +392,7 @@ check(gpf.PR.Check("food") is None and not any(r.name == "plain-food" for r in g
 # numbers"). Before, a level the game hid (a secret value, in combat or an encounter) held the row until after combat.
 # Now a secret level changes nothing: the new row goes out as usual, never as unknown-secret, nothing is held, and
 # the leader counts it with its own view of the player.
-ws = World(food_party())
-for n_ in ("Borin Stonehand", "Cira Moonwhisper"):
-    ws.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-ws.run(4)
+ws = logged_in(World(food_party()), "Borin Stonehand", "Cira Moonwhisper")
 ws.slash(LEAD, ""); ws.run(3.5)
 check(food_counts(ws, LEAD, "Borin Stonehand") == "3,-,0,-", "secret: the counts before the fight",
       food_counts(ws, LEAD, "Borin Stonehand"))
@@ -434,7 +431,7 @@ PR.GameAPI.UnitPowerMax = function(u, p) if u == "player" then return SAVED_POWE
 _b = w_mx.guid("Borin Stonehand")
 gl_mx = w_mx.g(LEAD)
 gl_mx.PR.Put(_b, "game.healthMax", None, "local")     # read before the game turned secret: forgotten
-w_mx.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w_mx.run(4)
+logged_in(w_mx, "Borin Stonehand")
 w_mx.check(LEAD)
 check(w_mx.g("Borin Stonehand").PR.OwnRow("maxima").value == "q4_0" and gl_mx.PR.Get(_b, "game.healthMax") is None,
       "maxima: Borin sends his own, 940 health and no mana; the leader's game keeps his secret: %r" %

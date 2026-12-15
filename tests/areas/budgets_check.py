@@ -5,14 +5,13 @@ Run alone: python tests/run_tests.py budgets_check   (the harness: tests/harness
 from harness import *  # noqa: F401,F403
 
 
-def counts(w, name):
-    return dict(w.g(name).COUNT.items())
-
-
-def reset_counts(w, name):
-    g = w.g(name)
-    for k in list(g.COUNT.keys()):
-        g.COUNT[k] = 0
+def tally(msgs):
+    """The messages counted by kind and by sender"""
+    kinds, per_sender = {}, {}
+    for sender, m, _ in msgs:
+        kinds[kind_letter(m)] = kinds.get(kind_letter(m), 0) + 1
+        per_sender[sender] = per_sender.get(sender, 0) + 1
+    return kinds, per_sender
 
 
 # P1. Message budget in a raid of 40 with ten long add-ons each (11 with AllSet)
@@ -23,11 +22,7 @@ wp1.run(15)
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(10)
 msgs = wp1.sent[start:]
-kinds = {}
-per_sender = {}
-for sender, m, _ in msgs:
-    kinds[kind_letter(m)] = kinds.get(kind_letter(m), 0) + 1
-    per_sender[sender] = per_sender.get(sender, 0) + 1
+kinds, per_sender = tally(msgs)
 check(kinds == {"Q": 1, "A": 39, "K": 15, "I": 284},
       "budget: the first check of a session is 40 messages plus 15 asks (2 per item for the others' rows, 1 per item for "
       "the checker's) and 40 add-on rows in 3 parts, 40 space rows, 40 equipment rows, 40 food rows, 40 Hearthstone "
@@ -43,11 +38,7 @@ check(sum(len(m) for _, m, _ in msgs) <= 42900, "budget: first check in a raid o
 start = len(wp1.sent)
 wp1.slash(RL, ""); wp1.run(4)
 msgs = wp1.sent[start:]
-kinds = {}
-per_sender = {}
-for sender, m, _ in msgs:
-    kinds[kind_letter(m)] = kinds.get(kind_letter(m), 0) + 1
-    per_sender[sender] = per_sender.get(sender, 0) + 1
+kinds, per_sender = tally(msgs)
 check(kinds == {"Q": 1, "A": 39}, "budget: every later check in a raid of 40 is 40 messages %r" % kinds)
 check(max(per_sender.values()) == 1, "budget: every player sends one message per check")
 check(sum(len(m) for _, m, _ in msgs) <= 9500, "budget: a later check is at most 9.5 KB (9.2 KB until 11 Dec 2026: the language, L=enUS, in every answer, 7 bytes, 0.3 KB for 40 (Holger, 11 Dec 2026: the quest panel names the player whose page comes in the leader's language); 8.8 KB until 10 Dec 2026: the done quests' fingerprint, D, in every answer, about 7 bytes, 0.3 KB for 40 (Holger, 10 Dec 2026: the party panel's quest filter); 7.7 KB until 9 Dec 2026: the inline experience and mail values and the hearthstone fingerprint in every answer, about 22 bytes, 1 KB for 40 (Holger, 9 Dec 2026: header A); 7.4 KB until 8 Dec 2026: the inline maxima value, m=<health>_<mana>, about 7 bytes in every answer, 0.3 KB for 40 (8 Dec 2026, the 216-alpha self test: the game keeps another player's maximum health secret, so each player's AllSet sends its own for the potions' share); 6.4 KB until 7 Dec 2026: the "

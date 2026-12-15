@@ -5,6 +5,14 @@ Run alone: python tests/run_tests.py bags_equipment   (the harness: tests/harnes
 from harness import *  # noqa: F401,F403
 
 
+def logged_in(w, *names):
+    """The members named (every member when none is) log in, and the world goes on for 4 seconds"""
+    for n_ in names or w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    w.run(4)
+    return w
+
+
 # What the leader holds about a player, read from the decoded rows (the details panel draws bags as bars and the
 # equipment as a paper doll; these read the values under them)
 def bags(w, viewer, member):
@@ -78,8 +86,7 @@ def reagent_label(w, viewer, member):
 # 34. Bag space: normal bags together, each special bag type on its own line
 
 
-w34 = World(bag_party())
-w34.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w34.run(4)
+w34 = logged_in(World(bag_party()), "Borin Stonehand")
 w34.check(LEAD)
 borin = w34.guid("Borin Stonehand")
 answer = next(m for s_, m, _ in w34.sent if is_answer(m) and s_ == "Borin Stonehand")
@@ -150,8 +157,7 @@ def durability_party():
     return p
 
 
-w36 = World(durability_party())
-w36.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w36.run(4)
+w36 = logged_in(World(durability_party()), "Borin Stonehand")
 w36.check(LEAD)
 borin, cira = w36.guid("Borin Stonehand"), w36.guid("Cira Moonwhisper")
 answer = next(m for s_, m, _ in w36.sent if is_answer(m) and s_ == "Borin Stonehand")
@@ -428,8 +434,7 @@ p39b = party()[:4]
 p39b[1]["equipped"] = {1: 24, 3: 22, 5: 27, 16: 31, 17: 19, 19: 1}
 p39b[1]["durability"] = {1: [60, 60], 5: [90, 100], 16: [80, 105]}      # shoulders, off hand and tabard without
 p39b[2]["no_item_level"] = True
-w39b = World(p39b)
-w39b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w39b.run(4)
+w39b = logged_in(World(p39b), "Borin Stonehand")
 w39b.check(LEAD)
 rows = [m for s_, m, _ in w39b.sent if is_kind(m, "I", "equipment")]
 check(any(m.endswith(";1:50001:24,3:50003:22,5:50005:27,16:50016:31,17:50017:19,19:50019:1")
@@ -511,10 +516,7 @@ def reagent_party():
                  items={6265: 14})])
 
 
-w40 = World(reagent_party())
-for n in w40.clients:
-    w40.fire(n, "PLAYER_ENTERING_WORLD", True, False)
-w40.run(4)
+w40 = logged_in(World(reagent_party()))
 w40.check(LEAD)
 answers = {s_: m for s_, m, _ in w40.sent if is_answer(m)}
 check(fps_of(answers["Borin Stonehand"]).get("reagents") == "1_0" and fps_of(answers["Cira Moonwhisper"]).get("reagents") == "1_5"
@@ -588,8 +590,7 @@ check(reagent_count(w40, LEAD, "Borin Stonehand") == "5" and w40.g(LEAD).PR.Look
 p40 = reagent_party()[:2]
 p40[1]["spells"] = []
 p40[1]["items"] = {17030: 3}
-w40b = World(p40)
-w40b.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); w40b.run(4)
+w40b = logged_in(World(p40), "Borin Stonehand")
 w40b.check(LEAD)
 o = w40b.open(LEAD, "Borin Stonehand")
 check(reagent_count(w40b, LEAD, "Borin Stonehand") == "No spell uses it yet" and w40b.g(LEAD).PR.Get(w40b.guid("Borin Stonehand"), "reagents") is not None
@@ -784,10 +785,7 @@ def low_party():
                  contents={0: {1: [769, 6], 2: [3220, 4]}}, **full_gear(12))]
 
 
-w41 = World(low_party())
-for n in w41.clients:
-    w41.fire(n, "PLAYER_ENTERING_WORLD", True, False)
-w41.run(4)
+w41 = logged_in(World(low_party()))
 w41.check(LEAD)
 g41 = w41.g(LEAD)
 pip41, rook41, wren41, hana41 = (w41.guid(n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle",
