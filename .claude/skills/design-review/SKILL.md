@@ -5,7 +5,7 @@ description: Review AllSet's look like a designer, on Holger's in-game /allset-t
 
 # Design review on the in-game screenshots
 
-Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md` in the project files): the self test takes every screenshot, and the review finds the problems on them the way a designer does, by drawing mental lines and grids.
+Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md` in the project files): the self test takes every screenshot, and the review finds the problems on them as a designer does, by mental lines and grids.
 
 **Only when Holger asks.** Never at a merge, a deploy or an alpha on your own.
 
@@ -57,7 +57,7 @@ Only after the agent's findings are in, the main thread:
 
 ## 5. Report and ask
 
-One message to Holger: how many screens were reviewed and what the runs could not see (screens not taken, states not met), then the composed picture of the findings, ranked, attached, and one line each. **Ask before fixing**: a `request_decision` card for which findings to fix (each fix its own thread, bug report and fix, Holger, 8 Dec 2026), never a fix started from the review itself. Put the picture and the crops of the findings in the project files under `design-review/<date>/`.
+One message to Holger: how many screens were reviewed and what the runs could not see (screens not taken, states not met), then the composed picture of the findings, ranked, attached, and one line each. **Ask before fixing**: a `request_decision` card for which findings to fix (each fix its own thread, bug report and fix, Holger, 8 Dec 2026), never a fix started from the review itself. Put the picture and the findings' crops in the project files under `design-review/<date>/`.
 
 ## 6. Tidy his Screenshots folder
 
