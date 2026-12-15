@@ -834,9 +834,10 @@ def run(ns):
     land(w, LEAD)
     rect = g.PR.ScreenRect(pp)
     box_ = _box(rect) if rect is not None else None
-    # 1020 wide; its height follows the longest quest log (here 13 quests): at most 900
-    ok(box_ is not None and box_[2] - box_[0] <= 1020 and box_[3] - box_[1] <= 900,
-       "party panel: a party of 5 fits Holger's screen, at most 1020 x 900 with 13 quests in a log (%r)" % (box_,))
+    # 1033 wide (the key column 13 wider for the keys under the section names, Holger, 15 Dec 2026); its height follows
+    # the longest quest log (here 13 quests): at most 900
+    ok(box_ is not None and box_[2] - box_[0] <= 1033 and box_[3] - box_[1] <= 900,
+       "party panel: a party of 5 fits Holger's screen, at most 1033 x 900 with 13 quests in a log (%r)" % (box_,))
     g.PR.HidePartyPanel()
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks

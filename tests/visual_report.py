@@ -219,6 +219,18 @@ class Canvas:
         if color is not None and not tex and not atlas:
             ca = color[3] if len(color) > 3 and color[3] is not None else 1
             fill = rgb(color) + (round(255 * float(ca)),)
+            gr = n.get("gradient")
+            if gr and len(gr) > 3:                  # a colour running across it (the party panel's rule's ends):
+                k = [x / 255 for x in rgb(gr[3])]   # the texture's colour times the gradient's, its alpha from one
+                c_ = tuple(round(x * y) for x, y in zip(rgb(color), k))   # end's to the other's, column by column
+                w_ = max(1, b[2] - b[0])
+
+                def across(d):
+                    for i in range(b[0], b[2] + 1):
+                        f_ = float(ca) * (gr[1] + (gr[2] - gr[1]) * (i - b[0]) / w_)
+                        d.line([i, b[1], i, b[3]], fill=c_ + (round(255 * f_),))
+                self.layer(across, a)
+                return
             if n.get("masked"):                     # a colour cut round (header A's level disc)
                 self.layer(lambda d: d.ellipse(b, fill=fill), a)
             elif n.get("rotation"):                   # turned a quarter: a diamond (the changelog's)

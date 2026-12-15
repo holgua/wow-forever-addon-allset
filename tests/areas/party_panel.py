@@ -240,7 +240,18 @@ CENTRE = """function()
     end
     for _, b in ipairs(f.bands) do
         if b.label and b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame height" end
-        if b.label and b.quests then
+        if b.label and (b.key or b.cat) and b.label.x ~= f.fold.keyX then bad[#bad + 1] = b.id .. " key at x " .. b.label.x end
+        if b.cat then
+            -- a section's header row 8 below its band's top, the arrow and the name on its middle by their letters
+            -- (Holger's S6, 15 Dec 2026), the names on the keys' x (23)
+            n = n + 1
+            local r = b.row
+            if not (r.rel == b.frame and r.point == "TOPLEFT" and r.y == -b.above and b.above == (b.id == "basics" and 0 or f.fold.above) and r:GetHeight() == f.fold.row
+                    and b.label.rel == r and b.label.point == "LEFT" and b.label.y == -f.grid.drop
+                    and b.arrow.rel == r and b.arrow.point == "LEFT" and b.arrow.y == -f.grid.drop) then
+                bad[#bad + 1] = b.id .. " header"
+            end
+        elseif b.label and b.quests then
             -- a quest section's key at the top of its band, on its first quest (Holger, 9 Dec 2026), the same top as
             -- the first line (Holger, 10 Dec 2026)
             n = n + 1
@@ -269,7 +280,7 @@ CENTRE = """function()
 end"""
 r = w.clients[LEAD].eval(CENTRE)()
 check(r.n > 20 and r.bad == "", "party panel rows: every key and every cell centred on its row, a quest section's key "
-      "at its top (%d checked): %s" % (r.n, r.bad))
+      "at its top, every key and section name at x 23, every header row 8 down its band, Basics' on the inset's top (%d checked): %s" % (r.n, r.bad))
 
 CF = g.LOAD_TESTS().CenterFault
 check(CF(10, 24, 0, 34) is None and CF(11, 25, 0, 34) is None and CF(9, 23, 0, 34) is None
@@ -287,7 +298,7 @@ GRID_CHECK = """function()
     for _, b in ipairs(f.bands) do if b.id == "system" then sys = -b.frame.y end end
     for _, b in ipairs(f.bands) do
         out.tops[b.id], out.heights[b.id] = -b.frame.y - sys, b.height
-        if not b.head then
+        if not b.head and -b.frame.y - sys >= 0 then   -- from System down: Basics' header sits above where it starts
             local top = -b.frame.y - sys
             if top % G.unit ~= 0 or b.height % G.unit ~= 0 then bad[#bad + 1] = b.id .. " at " .. top .. ", " .. b.height end
             if b.frame:GetHeight() ~= b.height then bad[#bad + 1] = b.id .. " frame" end
@@ -321,7 +332,7 @@ GRID_CHECK = """function()
 end"""
 gr = w.clients[LEAD].eval(GRID_CHECK)()
 check(gr.n > 60 and gr.bad == "" and gr.heights["system"] == 24 and gr.heights["talents"] == 24
-      and gr.heights["consumables"] == 24 and gr.heights["food"] == 24,
+      and gr.heights["consumables"] == 36 and gr.heights["basics"] == 28 and gr.heights["food"] == 24,
       "grid: five columns, every cell inside 0 to 160 of its column, left edges at 0, 55, 84 or 110, every band on the "
       "12-unit beat (%d cells): %s" % (gr.n, gr.bad))
 most_ = max(len(c["quests"]["open"]) for c in snap(w, LEAD))
@@ -530,7 +541,7 @@ if line is not None:
           and not any(t in ("Ready to turn in", "Not on it", "Open", "No AllSet") or t.startswith("Turned in ")
                       for t in texts_after),
           "point: no stage written anywhere, the columns' texts the same: %r" % sorted(set(texts_after) ^ set(texts_before)))
-    check(abs((g.rawget(qband.line, "alpha") or 1) - 1) < 1e-6, "point: the Quests category's line stays")
+    check(abs((g.rawget(qband.rule, "alpha") or 1) - 1) < 1e-6, "point: the Quests category's rule stays")
     pl_ = line.pointLight
     check(pl_.shown and pl_.point == "BOTTOMRIGHT" and pl_.x == 2 and pl_.y == 0,
           "point: the light ends on the line's foot: %r" % ((pl_.point, pl_.x, pl_.y),))
@@ -557,7 +568,7 @@ if line is not None:
     line.sc.OnLeave(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)
-    check(all(not c["lit"] for c in s) and abs((g.rawget(qband.line, "alpha") or 1) - 1) < 1e-6,
+    check(all(not c["lit"] for c in s) and abs((g.rawget(qband.rule, "alpha") or 1) - 1) < 1e-6,
           "point: the pointer off, no light, the line as it was")
 
 # Not on only while a player misses a quest the party is on (Holger, 10 Dec 2026): Borin takes quest 153, nobody misses
@@ -902,6 +913,33 @@ doll_.SetPoint(doll_, dpt_[0], dpt_[1], dpt_[2], dpt_[3] + 7, dpt_[4])
 said = grid_said(pf)
 check("ends at 167.0" in said[3] and "weapons centred on 87.0" in said[3],
       "self test grid: a doll 7 to the right puts its right slots at 167 and its weapons on 87: %r" % said[3])
+doll_.SetPoint(doll_, *dpt_)
+# The section headers on the placed frames (Tests.PartyHeaders, Holger's S6, 15 Dec 2026): keys and names on one x, the
+# rules from 10 to 10 in on their rows' feet; a rule cut short and a key moved back to x 10 are faults
+
+
+def heads_said(f):
+    out, rep = REPORT()
+    TS.PartyHeaders(f, rep, "Party panel")
+    return list(out.values())
+
+
+said = heads_said(pf)
+check(len(said) == 1 and re.fullmatch(r"Pass Party panel: \d+ keys and section names on one x, 4 rules from 10 to 10 in "
+                                      r"on their rows' feet", said[0]),
+      "self test headers: keys and names on one x, four rules from 10 to 10 in: %r" % said)
+rb_ = next(b for b in pf.bands.values() if b.id == "basics")
+rw_ = rb_.rule.GetWidth(rb_.rule)
+rb_.rule.SetWidth(rb_.rule, rw_ - 30)
+sk_ = next(b for b in pf.bands.values() if b.id == "system")
+kpt_ = list(sk_.label.GetPoint(sk_.label, 1))
+sk_.label.SetPoint(sk_.label, kpt_[0], kpt_[1], kpt_[2], 10, kpt_[4])
+said = heads_said(pf)
+check(said[0].startswith("Fail Party panel: headers off:") and "basics's rule from 10.0 to 40.0 in from the right" in said[0]
+      and "system starts at 10.0" in said[0],
+      "self test headers: a rule 30 short and a key on x 10 are faults: %r" % said)
+rb_.rule.SetWidth(rb_.rule, rw_)
+sk_.label.SetPoint(sk_.label, *kpt_)
 doll_.SetPoint(doll_, *dpt_)
 check(grid_said(pf)[3].startswith("Pass"), "self test grid: the doll back on the edges")
 bags_ = next(b for b in pf.bands.values() if b.id == "bags")

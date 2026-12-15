@@ -36,15 +36,18 @@ local PAD, TOP = 12, 30                  -- the window's edge to the body; the t
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
 -- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
 -- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
--- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"), and System starts INSET_IN inside the inset
+-- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row right on the
+-- inset's top (b.above 0, so a party with long quest logs still fits a 900 high screen)
 local TITLE_H = 21
 local HEAD_TOP = 7
-local INSET_IN = 10
 -- The View dropdown (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): its button, centred on the bright
 -- ground at the keys' left edge, and its menu's smallest width
 local VIEW = { w = 90, h = 22, arrow = 9, minW = 120 }
-local KEY_X, KEY_W = 10, 110             -- the keys
-local COL0, COL_W = 120, 175             -- where the first column starts, a column's width
+-- The headers' edge (the fold arrow, the rule's left end, the View button); the keys start under the section names
+-- (FOLD.keyX, 23), 110 wide, so the key column is 13 wider than the keys' edge and the width (Holger, 15 Dec 2026,
+-- section-headers/ in the project files)
+local KEY_X, KEY_W = 10, 110
+local COL0, COL_W = 133, 175             -- where the first column starts (FOLD.keyX + KEY_W), a column's width
 local COL_IN = 5                         -- a column's content box: its left edge inside the column
 -- The grid (Holger's pick B, 11 Dec 2026, the 11 Dec design review's findings 2, 3, 7, 8 and todos T1, T3; mock-up
 -- party-panel-alignment/ in the project files): every place in a column comes from here, none typed where it is used.
@@ -160,7 +163,7 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
 local FUNNEL = 14                        -- the quest filter's funnel on the Quests line, square
-local FUNNEL_GAP = 4                     -- between the word Quests and the funnel, and the funnel and the line
+local FUNNEL_GAP = 4                     -- between the word Quests and the funnel
 local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticked; any
 -- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
 -- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
@@ -180,7 +183,7 @@ local function Funnel(parent)
     return b
 end
 local BANDS = {
-    { id = "head", head = true, gapAfter = INSET_IN },        -- header A (Header.lua)
+    { id = "head", head = true },                             -- header A (Header.lua)
     { id = "basics", cat = "Basics" },
     { id = "system", key = "System" }, { id = "talents", key = "Talents" },
     { id = "bags", key = "Bags" },
@@ -214,6 +217,16 @@ FOLD.lamps = {
 FOLD.arrow = 9                           -- the fold arrow before a category's name, square
 FOLD.arrowGap = 4                        -- between the arrow and the name
 FOLD.arrowRows = { 9, 7, 5, 3, 1 }       -- the triangle, row by row (down: open) or column by column (right: folded)
+FOLD.keyX = KEY_X + FOLD.arrow + FOLD.arrowGap   -- every key under the section names (23)
+-- A category's header block (Holger's S6, 15 Dec 2026, section-headers/ in the project files): FOLD.above (8) from the
+-- last row of the section above (none for the first, on the inset's top: b.above), the header row FOLD.row (24) with
+-- its rule on its foot, FOLD.below (4) under the rule while open: 36 in all, so every row below stays on the 12 grid.
+-- Folded, the same 8 above and no 4 below, so a header never moves when its section opens or folds
+FOLD.above, FOLD.row, FOLD.below = 8, 2 * GRID.unit, 4
+-- The rule: one unit of gold (the kit's --wow-ring) on the header row's foot, from the keys' edge to as far in from the
+-- right, fading in and out over FOLD.ruleFade of its length at both ends (a gradient on its two end pieces)
+FOLD.ruleColor = { 0.62, 0.52, 0.30, 0.95 }
+FOLD.ruleFade = 0.18
 -- The arrow, drawn in rows of one unit (no game art): pointing down while open, right while folded
 function FOLD.Arrow(parent)
     local a = CreateFrame("Frame", nil, parent)
@@ -234,6 +247,33 @@ function FOLD.Arrow(parent)
     end
     return a
 end
+-- The rule on a header row's foot (FOLD.ruleColor): a frame from the keys' edge, its two ends fading (a gradient each),
+-- the middle solid; one unit high on whole pixels (PixelUtil), never blurred over two. Its width: FOLD.ApplyRule
+function FOLD.Rule(row)
+    local r = CreateFrame("Frame", nil, row)
+    PixelUtil.SetHeight(r, 1, 1)
+    PixelUtil.SetPoint(r, "BOTTOMLEFT", row, "BOTTOMLEFT", KEY_X, 0)
+    local c = FOLD.ruleColor
+    r.left, r.mid, r.right = r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK"),
+                             r:CreateTexture(nil, "ARTWORK")
+    r.left:SetColorTexture(1, 1, 1, 1)
+    r.right:SetColorTexture(1, 1, 1, 1)
+    r.mid:SetColorTexture(c[1], c[2], c[3], c[4])
+    r.left:SetPoint("TOPLEFT"); r.left:SetPoint("BOTTOMLEFT")
+    r.right:SetPoint("TOPRIGHT"); r.right:SetPoint("BOTTOMRIGHT")
+    r.mid:SetPoint("TOPLEFT", r.left, "TOPRIGHT"); r.mid:SetPoint("BOTTOMRIGHT", r.right, "BOTTOMLEFT")
+    r.left:SetGradient("HORIZONTAL", CreateColor(c[1], c[2], c[3], 0), CreateColor(c[1], c[2], c[3], c[4]))
+    r.right:SetGradient("HORIZONTAL", CreateColor(c[1], c[2], c[3], c[4]), CreateColor(c[1], c[2], c[3], 0))
+    return r
+end
+-- A rule w wide (the window's width less the keys' edge at both ends), its ends FOLD.ruleFade of it, whole units
+function FOLD.ApplyRule(r, w)
+    w = math.max(2, math.floor(w))
+    local e = math.floor(w * FOLD.ruleFade + 0.5)
+    PixelUtil.SetWidth(r, w)
+    r.left:SetWidth(e)
+    r.right:SetWidth(e)
+end
 local folded = {}              -- [category] = true while folded (the setting partyFolded, read on every redraw)
 -- Whether a band's rows are folded away
 function FOLD.Off(band)
@@ -242,24 +282,30 @@ function FOLD.Off(band)
 end
 for i, b in ipairs(BANDS) do
     BAND[b.id] = b
-    if b.cat then b.fold = b.id; FOLD.inCat = b.id elseif not b.head then b.inFold = FOLD.inCat end
+    if b.cat then b.above = FOLD.inCat and FOLD.above or 0; b.fold = b.id; FOLD.inCat = b.id elseif not b.head then b.inFold = FOLD.inCat end
     b.frame = CreateFrame("Frame", nil, f.cellLayer)
     b.frame:SetSize(1, 1)
     if b.key then
         b.label = Text(b.frame, "GameFontNormal", KEY_W)
-        if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", KEY_X, -QUEST_Y)   -- on the first quest
-        else b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X, -GRID.drop) end   -- on its band's middle by its letters
+        if b.quests then b.label:SetPoint("TOPLEFT", b.frame, "TOPLEFT", FOLD.keyX, -QUEST_Y)   -- on the first quest
+        else b.label:SetPoint("LEFT", b.frame, "LEFT", FOLD.keyX, -GRID.drop) end   -- on its band's middle by its letters
         b.label:SetText(b.key)
     elseif b.cat then
-        b.arrow = FOLD.Arrow(b.frame)
-        b.arrow:SetPoint("LEFT", b.frame, "LEFT", KEY_X, 0)
-        b.label = Text(b.frame, "GameFontHighlight")
-        b.label:SetPoint("LEFT", b.frame, "LEFT", KEY_X + FOLD.arrow + FOLD.arrowGap, -GRID.drop)
+        -- the header row, b.above below the band's top; the arrow and the name on its middle by their letters
+        -- (both GRID.drop below it, as every key and word), the rule on its foot
+        b.row = CreateFrame("Frame", nil, b.frame)
+        b.row:SetSize(1, FOLD.row)
+        b.row:SetPoint("TOPLEFT", b.frame, "TOPLEFT", 0, -b.above)
+        b.arrow = FOLD.Arrow(b.row)
+        b.arrow:SetPoint("LEFT", b.row, "LEFT", KEY_X, -GRID.drop)
+        b.label = Text(b.row, "GameFontHighlight")
+        b.label:SetPoint("LEFT", b.row, "LEFT", FOLD.keyX, -GRID.drop)
         b.label:SetText(b.cat)
+        b.rule = FOLD.Rule(b.row)
         -- the arrow and the name take the click: the category folds or opens; the name gold under the pointer
-        b.toggle = CreateFrame("Button", nil, b.frame)
-        b.toggle:SetPoint("LEFT", b.frame, "LEFT", KEY_X - 2, 0)
-        b.toggle:SetSize(FOLD.arrow + FOLD.arrowGap + math.ceil(b.label:GetStringWidth() or 60) + 4, 2 * GRID.unit - 4)
+        b.toggle = CreateFrame("Button", nil, b.row)
+        b.toggle:SetPoint("LEFT", b.row, "LEFT", KEY_X - 2, 0)
+        b.toggle:SetSize(FOLD.arrow + FOLD.arrowGap + math.ceil(b.label:GetStringWidth() or 60) + 4, FOLD.row - 4)
         b.toggle.band = b
         PR.Mouse(b.toggle, {
             click = function(self) FOLD.Toggle(self.band.id) end,
@@ -269,17 +315,10 @@ for i, b in ipairs(BANDS) do
             does = "press", tip = function() return false end, light = "own",
             state = function(self) return folded[self.band.id] == true end,
             name = function(self) return self.band.cat .. " category" end })
-        b.line = b.frame:CreateTexture(nil, "ARTWORK")
-        b.line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
-        b.line:SetHeight(1)
-        b.line:SetPoint("LEFT", b.label, "RIGHT", 8, 0)
-        b.lineGap = 8 + FOLD.arrow + FOLD.arrowGap          -- the arrow before the name too
         if b.id == "quests" then
-            -- the quest filter's funnel right after the word, its middle on the word's middle; the line after it
-            b.funnel = Funnel(b.frame)
+            -- the quest filter's funnel right after the word, its middle on the word's middle
+            b.funnel = Funnel(b.row)
             b.funnel:SetPoint("LEFT", b.label, "RIGHT", FUNNEL_GAP, 0)
-            b.line:SetPoint("LEFT", b.funnel, "RIGHT", FUNNEL_GAP, 0)
-            b.lineGap = 2 * FUNNEL_GAP + FUNNEL + FOLD.arrow + FOLD.arrowGap
         end
     end
     b.index = i
@@ -288,6 +327,7 @@ end
 
 f.bands = BANDS            -- the rows, for the tests (every text sits in the middle of its row)
 f.grid = GRID              -- the grid, for the tests (every cell on it)
+f.fold = FOLD              -- the headers' places, for the tests (keys under the names, the rule's ends)
 
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
@@ -404,7 +444,7 @@ end
 -- no grade), a black edge round it, a light along its top and a shade along its foot; colour only, no marks. Its hover
 -- and click are its value's (the cell it stands for, l.src)
 FOLD.h, FOLD.gap = 16, 3                 -- a lamp's height; between two lamps (whole units, the spare to the first)
-FOLD.top = (2 * GRID.unit - FOLD.h) / 2  -- a lamp's and a quest number's top on its category's line
+FOLD.top = (FOLD.row - FOLD.h) / 2       -- a lamp's and a quest number's top in its header row (below b.above)
 FOLD.none = { 0.23, 0.21, 0.20 }         -- a value with no grade (no trainer visit, not yet, checking)
 function FOLD.Lamp(key, parent)
     local c = Cell(key .. " lamp", GRID.third, FOLD.h, parent)
@@ -1409,12 +1449,12 @@ local guids = {}               -- the players shown, in column order
 -- A band at its top and its height as drawn (every cell in it follows)
 local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
 local function ApplyBandH(b, h) b.frame:SetHeight(h) end
--- The window as wide and as tall as drawn: the body and the categories' lines with it
+-- The window as wide and as tall as drawn: the body and the categories' rules with it
 local function ApplyWidth(_, w)
     f.body:SetWidth(w)
     f:SetWidth(w + 2 * PAD)
     for _, b in ipairs(BANDS) do
-        if b.line then b.line:SetWidth(math.max(10, w - KEY_X - (b.label:GetStringWidth() or 0) - b.lineGap)) end
+        if b.rule then FOLD.ApplyRule(b.rule, w - 2 * KEY_X) end
     end
 end
 local function ApplyHeight(_, h)
@@ -1495,7 +1535,7 @@ function FOLD.PlaceLamps(col)
             if on then
                 l:Show()
                 local x, w = FOLD.Place(i, #lit)
-                FOLD.To(l, k, x, FOLD.top, w, FOLD.h, Alpha(l.grade == "good"))
+                FOLD.To(l, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, Alpha(l.grade == "good"))
             else
                 local src = l.src
                 local b = BAND[src.band]
@@ -1516,7 +1556,7 @@ function FOLD.PlaceLamps(col)
         n:EnableMouse(shut)
         if shut then n:Show() end
         local key = Key(col, n.qcount .. " quests")
-        if shut then FOLD.To(n, key, GRID.thirds[k], FOLD.top, GRID.third, FOLD.h, 1)
+        if shut then FOLD.To(n, key, GRID.thirds[k], BAND.quests.above + FOLD.top, GRID.third, FOLD.h, 1)
         else FOLD.To(n, key, 0, bandTop.ready - bandTop.quests + QUEST_Y, CELL_W, LINE_H, 0) end
     end
 end
@@ -1535,7 +1575,7 @@ local function Layout()
         local U = GRID.unit
         if b.quests then h = math.max(h, U) + 2 * QUEST_Y
         elseif b.key then h = (Steps(math.max(h, H(b.label))) + 1) * U
-        elseif b.cat then h = 2 * U
+        elseif b.cat then h = b.above + FOLD.row + (folded[b.fold] and 0 or FOLD.below)
         elseif b.doll then h = math.ceil(h / U) * U
         elseif b.head then h = math.max(h, 1) end
         -- Not on: no row while no player in the panel misses a quest the party is on; it closes, its key fades. A
@@ -1545,10 +1585,9 @@ local function Layout()
             if not shown then h = 0 end
             if b.label then Motion.To(f, b.motionKey, "alpha", shown and 1 or 0, "fade", ApplyWordAlpha, b.label) end
         end
-        -- a folded category's line goes (its lamps are on it), its arrow points right
+        -- a folded category's arrow points right (its rule stays, its lamps on the header row above it)
         if b.fold then
             local shut = folded[b.fold] == true
-            Motion.To(f, b.motionKey .. " line", "alpha", shut and 0 or 1, "fade", ApplyAlpha, b.line)
             for i = 1, #FOLD.arrowRows do b.arrow.down[i]:SetShown(not shut); b.arrow.right[i]:SetShown(shut) end
         end
         bandTop[b.id] = y
