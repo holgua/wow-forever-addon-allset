@@ -282,7 +282,10 @@ function FOLD.Off(band)
 end
 for i, b in ipairs(BANDS) do
     BAND[b.id] = b
-    if b.cat then b.above = FOLD.inCat and FOLD.above or 0; b.fold = b.id; FOLD.inCat = b.id elseif not b.head then b.inFold = FOLD.inCat end
+    if b.cat then
+        b.above = FOLD.inCat and FOLD.above or 0       -- none for the first category: on the inset's top
+        b.fold = b.id; FOLD.inCat = b.id
+    elseif not b.head then b.inFold = FOLD.inCat end
     b.frame = CreateFrame("Frame", nil, f.cellLayer)
     b.frame:SetSize(1, 1)
     if b.key then
