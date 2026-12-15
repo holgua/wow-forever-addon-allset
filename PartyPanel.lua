@@ -481,9 +481,12 @@ end
 -- The small paper doll: the details panel's slots (its cells: icon, the item button's own frame, the quality colour as
 -- the character window draws it, dashes round an empty slot to fill, the bar up the inner side, the level a slot opens
 -- at), 22 px, around the 3D character or the details panel's class crest (Holger, 9 Dec 2026: the flat colour squares
--- looked like neither the character window nor the details panel)
+-- looked like neither the character window nor the details panel). As wide as the content box (Holger's pick A, 15 Dec
+-- 2026: it was 150 wide, 7 in, so the left slots sat 7 right of the Durability icon, the right ones 3 short of the Fit
+-- bar's end and the figure, crest and weapons on 82): the left slots start at 0, the right ones end at 160, the rest
+-- centred on 80
 ---------------------------------------------------------------------------
-local SLOT, SLOT_GAP, DOLL_W = 22, 2, 150
+local SLOT, SLOT_GAP, DOLL_W = 22, 2, GRID.box
 local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6, 7, 8, 11, 12, 13, 14 }, { 16, 17, 18 }
 local WEAPONS_Y = 8 * (SLOT + SLOT_GAP) + 6
 local DOLL_H = WEAPONS_Y + SLOT
@@ -547,7 +550,7 @@ local function Slot(doll, slot)
     else
         c.arrow:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
     end
-    c.slot = slot
+    c.slot, c.side = slot, SLOT_SIDE[slot]          -- its side: left, right or bottom (the weapons)
     return c
 end
 local function Doll(col)
@@ -727,7 +730,7 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.food[1], "food", x, HalfBar(1)); ApplyAt(col.food[2], "food", x, HalfBar(2))
     ApplyAt(col.food[3], "potions", x, HalfBar(1)); ApplyAt(col.food[4], "potions", x, HalfBar(2))
     ApplyAt(col.equip[1], "equip", x, HalfBar(1)); ApplyAt(col.equip[2], "equip", x, HalfBar(2))
-    ApplyAt(col.doll, "doll", x, 7, 2)
+    ApplyAt(col.doll, "doll", x, 0, 2)
     for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y) end
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)

@@ -2037,6 +2037,40 @@ function Tests.PartyGrid(f, report)
     report(fits,
            ("Party panel: the words' box %s the font (%.1f for %s-unit letters, %.1f each side; the grid's drop %d, give or take 0.5)")
            :format(fits and "fits" or "doesn't fit", box, tostring(size), lead or 0, G.drop))
+    -- the paper doll on the columns' edges (Holger's pick A, 15 Dec 2026): the left slots start at 0 and the right
+    -- slots end at 160, under the Durability icon and the Fit bar's end; the weapon row centred on 80
+    off = {}
+    local slots = 0
+    for _, col in ipairs(f.columns) do
+        local d = col.guid and col.content and col.drawX and col.doll
+        if d and d:IsVisible() then
+            local x0, bottom = br[1] + col.drawX * s, {}
+            for _, c in pairs(d.slots) do
+                local r = Rect(c)
+                slots = slots + 1
+                local l, e = (r[1] - x0) / s, (r[3] - x0) / s
+                local name = (col.name or "a player") .. "'s slot " .. tostring(c.slot)
+                if c.side == "left" and math.abs(l) > 1 / s then off[#off + 1] = ("%s starts at %.1f"):format(name, l) end
+                if c.side == "right" and math.abs(e - G.box) > 1 / s then
+                    off[#off + 1] = ("%s ends at %.1f"):format(name, e)
+                end
+                if c.side == "bottom" then bottom[#bottom + 1] = { l, e } end
+            end
+            if #bottom > 0 then
+                local lo, hi = math.huge, -math.huge
+                for _, b in ipairs(bottom) do lo, hi = math.min(lo, b[1]), math.max(hi, b[2]) end
+                local mid = (lo + hi) / 2
+                if math.abs(mid - G.box / 2) > 1 / s then
+                    off[#off + 1] = ("%s's weapons centred on %.1f"):format(col.name or "a player", mid)
+                end
+            end
+        end
+    end
+    if slots > 0 then
+        report(#off == 0, #off == 0
+               and ("Party panel: %d paper doll slots on their columns' edges, 0 and %d, the weapons on %d"):format(slots, G.box, G.box / 2)
+               or ("Party panel: the paper doll off the columns' edges: " .. table.concat(off, "; ")))
+    end
 end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
