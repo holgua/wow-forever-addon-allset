@@ -947,6 +947,16 @@ check(said[0].startswith("Fail Party panel: headers off:") and "basics's rule fr
       "self test headers: a rule 30 short and a key on x 10 are faults: %r" % said)
 rb_.rule.SetWidth(rb_.rule, rw_)
 sk_.label.SetPoint(sk_.label, *kpt_)
+# The rule's height in the screen's own pixels (Holger's run on 313-alpha: 2 pixels at 1.86 a unit read "0.69 px"):
+# PixelUtil's factor 0.5, a unit 2 pixels, the 1-unit rule 2 pixels: no fault; 0.75, 1.33 pixels: a fault
+px_said_ = []
+for factor_ in (0.5, 0.75):
+    w.clients[LEAD].execute("KEPT_PX = PixelUtil.GetPixelToUIUnitFactor; "
+                            "PixelUtil.GetPixelToUIUnitFactor = function() return %s end" % factor_)
+    px_said_.append(heads_said(pf)[0])
+    w.clients[LEAD].execute("PixelUtil.GetPixelToUIUnitFactor = KEPT_PX")
+check(px_said_[0].startswith("Pass") and "basics's rule 1.33 px high" in px_said_[1],
+      "self test headers: a rule's height in the screen's pixels, whole: %r" % px_said_)
 # The rules on whole pixels at the scale they show at (in game, 15 Dec 2026: 0.66 px high at 1.86 px a unit, as PixelUtil
 # read the scale at load): their height set when drawn, not when made, and again when the scale changes
 rule_px_ = w.clients[LEAD].eval("""function(rule)
