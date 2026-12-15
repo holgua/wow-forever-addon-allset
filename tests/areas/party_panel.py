@@ -246,7 +246,7 @@ CENTRE = """function()
             -- (Holger's S6, 15 Dec 2026), the names on the keys' x (23)
             n = n + 1
             local r = b.row
-            if not (r.rel == b.frame and r.point == "TOPLEFT" and r.y == -b.above and b.above == (b.id == "basics" and 0 or f.fold.above) and r:GetHeight() == f.fold.row
+            if not (r.rel == b.frame and r.point == "TOPLEFT" and r.y == -b.above and b.above == (b.id == "basics" and f.fold.first or f.fold.above) and r:GetHeight() == f.fold.row
                     and b.label.rel == r and b.label.point == "LEFT" and b.label.y == -f.grid.drop
                     and b.arrow.rel == r and b.arrow.point == "LEFT" and b.arrow.y == -f.grid.drop) then
                 bad[#bad + 1] = b.id .. " header"
@@ -332,7 +332,7 @@ GRID_CHECK = """function()
 end"""
 gr = w.clients[LEAD].eval(GRID_CHECK)()
 check(gr.n > 60 and gr.bad == "" and gr.heights["system"] == 24 and gr.heights["talents"] == 24
-      and gr.heights["consumables"] == 36 and gr.heights["basics"] == 28 and gr.heights["food"] == 24,
+      and gr.heights["consumables"] == 36 and gr.heights["basics"] == 32 and gr.heights["food"] == 24,
       "grid: five columns, every cell inside 0 to 160 of its column, left edges at 0, 55, 84 or 110, every band on the "
       "12-unit beat (%d cells): %s" % (gr.n, gr.bad))
 most_ = max(len(c["quests"]["open"]) for c in snap(w, LEAD))

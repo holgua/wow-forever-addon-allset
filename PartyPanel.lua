@@ -39,8 +39,8 @@ local PAD, TOP = 12, 30                  -- the window's edge to the body; the t
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
 -- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
 -- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
--- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row right on the
--- inset's top (b.above 0, so a party with long quest logs still fits a 900 high screen)
+-- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row FOLD.first
+-- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
 local TITLE_H = 21
 local HEAD_TOP = 7
 -- The View dropdown (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): its button, centred on the bright
@@ -223,10 +223,13 @@ FOLD.arrowGap = 4                        -- between the arrow and the name
 FOLD.arrowRows = { 9, 7, 5, 3, 1 }       -- the triangle, row by row (down: open) or column by column (right: folded)
 FOLD.keyX = KEY_X + FOLD.arrow + FOLD.arrowGap   -- every key under the section names (23)
 -- A category's header block (Holger's S6, 15 Dec 2026, section-headers/ in the project files): FOLD.above (8) from the
--- last row of the section above (none for the first, on the inset's top: b.above), the header row FOLD.row (24) with
+-- last row of the section above (the first: FOLD.first under the inset's top; b.above), the header row FOLD.row (24) with
 -- its rule on its foot, FOLD.below (4) under the rule while open: 36 in all, so every row below stays on the 12 grid.
 -- Folded, the same 8 above and no 4 below, so a header never moves when its section opens or folds
 FOLD.above, FOLD.row, FOLD.below = 8, 2 * GRID.unit, 4
+-- The first category: 4 under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header; 8 would make a party of
+-- 5 with 13 quests in a log 904 high, past the 900 of Holger's screen)
+FOLD.first = 4
 -- The rule: one unit of gold (the kit's --wow-ring) on the header row's foot, from the keys' edge to as far in from the
 -- right, fading in and out over FOLD.ruleFade of its length at both ends (a gradient on its two end pieces)
 FOLD.ruleColor = { 0.62, 0.52, 0.30, 0.95 }
@@ -287,7 +290,7 @@ end
 for i, b in ipairs(BANDS) do
     BAND[b.id] = b
     if b.cat then
-        b.above = FOLD.inCat and FOLD.above or 0       -- none for the first category: on the inset's top
+        b.above = FOLD.inCat and FOLD.above or FOLD.first   -- the first category: FOLD.first under the inset's top
         b.fold = b.id; FOLD.inCat = b.id
     elseif not b.head then b.inFold = FOLD.inCat end
     b.frame = CreateFrame("Frame", nil, f.cellLayer)
@@ -1549,11 +1552,15 @@ end
 -- A lamp's places (Holger's variant C): the column's 160 units shared by its n lamps, FOLD.gap apart, whole units, the
 -- spare units to the first lamps; FOLD.h high, in the middle of the category's line
 function FOLD.Place(i, n)
-    local room = GRID.box - (n - 1) * FOLD.gap
+    -- in whole screen pixels, so the gaps between the lamps are the same on screen (3 units at 1.86 px a unit rounded to
+    -- 5 or 6 px lamp by lamp; Holger, 15 Dec 2026: "the spaces between the lamps don't seem equal")
+    local u = PixelUtil.GetPixelToUIUnitFactor() / f:GetEffectiveScale()      -- one pixel in units
+    local box, gap = math.floor(GRID.box / u + 0.5), math.floor(FOLD.gap / u + 0.5)
+    local room = box - (n - 1) * gap
     local base = math.floor(room / n)
     local spare = room - base * n
-    local x = (i - 1) * (base + FOLD.gap) + math.min(i - 1, spare)
-    return x, base + (i <= spare and 1 or 0)
+    local x = (i - 1) * (base + gap) + math.min(i - 1, spare)
+    return x * u, (base + (i <= spare and 1 or 0)) * u
 end
 -- One lamp (or quest number) to a place below its category's line: x, y, w, h, and its alpha
 function FOLD.To(l, k, x, y, w, h, a)
