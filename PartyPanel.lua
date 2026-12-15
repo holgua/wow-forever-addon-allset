@@ -801,7 +801,8 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.food[3], "potions", x, HalfBar(1)); ApplyAt(col.food[4], "potions", x, HalfBar(2))
     ApplyAt(col.equip[1], "equip", x, HalfBar(1)); ApplyAt(col.equip[2], "equip", x, HalfBar(2))
     ApplyAt(col.doll, "doll", x, 0, 2)
-    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN) end   -- on the quest lines' baseline (15 Dec 2026)
+    -- (a quest section's word on the quest lines' baseline, 15 Dec 2026)
+    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN) end
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
