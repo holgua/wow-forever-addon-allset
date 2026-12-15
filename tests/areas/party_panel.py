@@ -1845,6 +1845,9 @@ ALIGN = """function()
             for _, col in ipairs(f.columns) do
                 local lines = col.lines[b.id]
                 local first = lines[1]
+                local st = col.status[b.id]
+                -- "None" / "Checking..." on the quest lines' baseline: the same 1 below the line's top (15 Dec 2026)
+                if st and st.shown and st.y ~= -(f.grid.pad + 1) then bad[#bad + 1] = b.id .. " word baseline" end
                 if first then
                     if math.abs((first.drawY - bandTop) - (-b.label.y)) > 0.01 then bad[#bad + 1] = b.id .. " top" end
                     if math.abs(first.h - math.ceil(b.label:GetStringHeight())) > 0.01 then bad[#bad + 1] = b.id .. " height" end
@@ -1857,6 +1860,12 @@ ALIGN = """function()
             if foot and math.abs(-b.label.y - (b.height - foot)) > 1 then
                 bad[#bad + 1] = b.id .. " middle " .. (-b.label.y) .. "/" .. (b.height - foot)
             end
+        end
+    end
+    -- the folded Quests' number boxes the size of a lamp (their edge 1 outside the cell) and their digits on the middle
+    for _, col in ipairs(f.columns) do
+        for _, n in ipairs(col.nums) do
+            if n.text.y ~= 0 then bad[#bad + 1] = "number digits" end
         end
     end
     local q

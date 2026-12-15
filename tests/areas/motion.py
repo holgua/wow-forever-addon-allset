@@ -887,3 +887,22 @@ check(not M.WaitRuns(), "motion W: with motion off the word stands still (no tim
 P.SetSetting("motion", True)
 check(M.IsWaiting("Checking...") and M.IsWaiting("Loading...") and not M.IsWaiting("...") and not M.IsWaiting("41 fps"),
       "motion W: a waiting word ends in three dots")
+
+
+# ---------------------------------------------------------------------------
+# A moving glyph is drawn as the text that lands (15 Dec 2026: a bar's words jumped when they landed)
+# ---------------------------------------------------------------------------
+look = lua.execute(r"""
+local fs = OWNER:CreateFontString(nil, "OVERLAY")
+fs:SetFont("Fonts\\FRIZQT__.TTF", 10, "OUTLINE")
+fs:SetShadowOffset(0, 0)
+fs:SetShadowColor(0, 0, 0, 0)
+PR.Motion.Text(OWNER, "glyphlook", fs, "44 ms", "text")
+PR.Motion.Text(OWNER, "glyphlook", fs, "61 ms", "text")
+local c = PR.Motion.Channel(OWNER, "glyphlook", "text")
+local a = c.cells[1].a
+local x, y = a:GetShadowOffset()
+local ca = select(4, a:GetShadowColor())
+return x .. "," .. y .. "," .. tostring(ca)
+""")
+check(look == "0,0,0", "motion E: a moving glyph takes its font string's shadow, not its font object's", look)

@@ -513,14 +513,16 @@ FOLD.edge, FOLD.ground = { 0.29, 0.25, 0.21 }, { 0.04, 0.04, 0.04 }
 function FOLD.Number(kind, parent)
     local c = Cell(kind .. " quests", GRID.third, FOLD.h, parent)
     c.edge = c:CreateTexture(nil, "BACKGROUND")
-    c.edge:SetAllPoints()
+    -- its edge 1 outside the cell, as a lamp's black edge is, so the box and the lamps of the other folded rows are
+    -- the same size (15 Dec 2026: the box looked 2 shorter and narrower than a lamp)
+    c.edge:SetPoint("TOPLEFT", c, "TOPLEFT", -1, 1)
+    c.edge:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 1, -1)
     c.edge:SetColorTexture(FOLD.edge[1], FOLD.edge[2], FOLD.edge[3], 1)
     c.ground = c:CreateTexture(nil, "BACKGROUND", nil, 1)
-    c.ground:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
-    c.ground:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+    c.ground:SetAllPoints()
     c.ground:SetColorTexture(FOLD.ground[1], FOLD.ground[2], FOLD.ground[3], 1)
     c.text = Text(c, "GameFontHighlightSmall", GRID.third, "CENTER")
-    c.text:SetPoint("LEFT", c, "LEFT", 0, -GRID.drop)
+    c.text:SetPoint("LEFT", c, "LEFT", 0, 0)   -- digits have no descenders: the box's middle, not GRID.drop below it (15 Dec 2026)
     c.qcount = kind
     c:SetAlpha(0)
     c:EnableMouse(false)
@@ -802,7 +804,8 @@ local function ApplyColumnX(col, x)
     ApplyAt(col.food[3], "potions", x, HalfBar(1)); ApplyAt(col.food[4], "potions", x, HalfBar(2))
     ApplyAt(col.equip[1], "equip", x, HalfBar(1)); ApplyAt(col.equip[2], "equip", x, HalfBar(2))
     ApplyAt(col.doll, "doll", x, 0, 2)
-    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y) end
+    -- (a quest section's word on the quest lines' baseline, 15 Dec 2026)
+    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN) end
     for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
