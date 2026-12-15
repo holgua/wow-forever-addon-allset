@@ -1366,6 +1366,7 @@ Step({ name = "Party panel",
         Report(#off == 0, #off == 0 and ("Party panel: every key and cell centred on its row (%d checked)"):format(checked)
                or ("Party panel: off the middle of its row: " .. table.concat(off, "; ")))
         Tests.PartyGrid(f, Report)
+        Tests.PartyHeaders(f, Report, "Party panel")
         -- the narrow cells (System, Talents, Food & Drinks, Potions, Durability & Fit) on one line each: the details
         -- panel's long words ("None before level 10") wrapped there and pushed rows down (Holger, 9 Dec 2026, pick A:
         -- short grey words, the full ones in the hover)
@@ -1750,7 +1751,7 @@ local function FoldFaults(f)
             for cat, lit in pairs(col.lit) do
                 local band
                 for _, b in ipairs(f.bands) do if b.id == cat then band = b end end
-                local br = band and Rect(band.frame)
+                local br = band and Rect(band.row or band.frame)   -- the header row, where lamps and numbers sit
                 local last
                 for _, l in ipairs(lit) do
                     local r = l:IsVisible() and Rect(l)
@@ -1798,6 +1799,7 @@ Step({ name = "Party panel folded",
                             .. "columns, apart"):format(lamps, nums)
                        or ("Party panel folded: %s"):format(#off > 0 and List(off) or "no lamp shown"))
                 CheckFrame("Party panel folded", f)
+                Tests.PartyHeaders(f, Report, "Party panel folded")
                 Screen("Party panel, folded", f)
                 -- a lamp's hover, then a quest number's: each in a screenshot with the panel
                 local lamp, num
@@ -1902,6 +1904,7 @@ Step({ name = "Party panel View menu",
                 Report(#off == 0, #off == 0 and "Party panel View menu: below the View button, its words in one column inside it"
                        or ("Party panel View menu: %s"):format(List(off)))
                 CheckFrame("Party panel View menu", m)
+                Tests.PartyHeaders(f, Report, "Party panel View menu")
                 Screen("Party panel, View menu", f)
                 Click(f.view)
                 Report(not m:IsShown(), not m:IsShown() and "Party panel View menu: a click on View again closes it"
@@ -1970,6 +1973,47 @@ function Tests.PartyHeaderGround(f, report)
            or "Party panel: its title under the window's border art")
 end
 
+-- The party panel's section headers on the real frames, in screen pixels (Holger's S6, 15 Dec 2026, section-headers/
+-- in the project files): every key and every section name starting on one x (the fold's keyX, 23, within 1 px); each
+-- header's rule a whole number of pixels high, at most one unit rounded up (never blurred over two), on its header row's
+-- foot, from the keys' edge (10) to as far in from the body's right, and shown folded or open; each header row 8 below
+-- its band's top (Basics' on it, the inset's top), so a header never moves when its section folds or opens
+function Tests.PartyHeaders(f, report, name)
+    local F, br = f.fold, f.body and Rect(f.body)
+    if not (F and br) then return end
+    local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
+    local off, n, heads = {}, 0, 0
+    local x0 = br[1] + F.keyX * s
+    for _, b in ipairs(f.bands) do
+        local l = b.label and b.label:IsVisible() and Rect(b.label)
+        if l and (b.key or b.cat) then
+            n = n + 1
+            if math.abs(l[1] - x0) > 1 then off[#off + 1] = ("%s starts at %.1f"):format(b.id, (l[1] - br[1]) / s) end
+        end
+        local r, row, band = b.rule and Rect(b.rule), b.row and Rect(b.row), b.cat and b.frame:IsVisible() and Rect(b.frame)
+        if b.cat and not (r and row and band and b.rule:IsVisible()) then
+            off[#off + 1] = b.id .. "'s rule not shown"
+        elseif b.cat then
+            heads = heads + 1
+            local h = r[4] - r[2]
+            if h < 1 or h > math.ceil(s) + 0.01 or math.abs(h - math.floor(h + 0.5)) > 0.01 then
+                off[#off + 1] = ("%s's rule %.2f px high"):format(b.id, h)
+            end
+            if math.abs(r[2] - row[2]) > 1 then off[#off + 1] = b.id .. "'s rule off its row's foot" end
+            local l0, r0 = (r[1] - br[1]) / s, (br[3] - r[3]) / s
+            if math.abs(l0 - 10) > 1 / s or math.abs(r0 - 10) > 1 / s then
+                off[#off + 1] = ("%s's rule from %.1f to %.1f in from the right"):format(b.id, l0, r0)
+            end
+            if math.abs((band[4] - row[4]) / s - (b.above or F.above)) > 1 / s then
+                off[#off + 1] = ("%s's header not %d down"):format(b.id, b.above or F.above)
+            end
+        end
+    end
+    report(#off == 0 and heads == 4, #off == 0 and heads == 4
+           and ("%s: %d keys and section names on one x, 4 rules from 10 to 10 in on their rows' feet"):format(name, n)
+           or ("%s: headers off: %s"):format(name, #off > 0 and table.concat(off, "; ") or (heads .. " rules")))
+end
+
 -- The party panel's grid on the real frames, in screen pixels (Holger's pick B, 11 Dec 2026, the 11 Dec design review's
 -- findings 2, 3, 7, 8 and todo T1): every band's top and height a whole number of 12-unit steps from System's top and
 -- every row's middle on the half step, so the steps between rows are equal (within 1 px); every cell inside its
@@ -1988,6 +2032,7 @@ function Tests.PartyGrid(f, report)
     local bands = 0
     for _, b in ipairs(f.bands) do
         local r = not b.head and (b.height or 0) > 0 and b.frame:IsVisible() and Rect(b.frame)
+        if r and sys[4] - r[4] < -1 then r = nil end   -- above System, where the grid starts: Basics' header
         if r then
             bands = bands + 1
             local top, h = sys[4] - r[4], r[4] - r[2]

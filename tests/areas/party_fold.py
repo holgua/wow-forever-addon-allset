@@ -124,21 +124,42 @@ check(open_tips["Framerate"] and open_tips["Framerate"][0].startswith("Framerate
       and open_tips["Durability"] and open_tips["Durability"][0].startswith("Durability"),
       "hovers: a narrow cell shows the details panel's hover (Framerate: %r)" % open_tips["Framerate"])
 
+# The headers (Holger's S6, 15 Dec 2026, section-headers/ in the project files): every header row 8 below the last row of
+# the section above, 24 high, 4 under its rule while open: a block of 36; the rule on the row's foot from the keys' edge
+# (10) to as far in from the right, fading in and out at both ends
+heads_open = {i: band(i).frame.y for i in cats}
+check(band("basics").height == 28 and all(band(i).height == 36 for i in cats[1:]),
+      "headers: open, a block of 36 (8, the row 24, 4), Basics' 28 (on the inset's top): %r" % [band(i).height for i in cats])
+body_w = F.body.GetWidth(F.body)
+ru = band("basics").rule
+RC = F.fold.ruleColor
+check(all(band(i).rule.point == "BOTTOMLEFT" and g.rawequal(band(i).rule.rel, band(i).row) and band(i).rule.relPoint == "BOTTOMLEFT"
+          and band(i).rule.x == 10 and band(i).rule.y == 0 and band(i).rule.GetHeight(band(i).rule) == 1
+          and band(i).rule.GetWidth(band(i).rule) == body_w - 20 for i in cats),
+      "headers: each rule 1 high on its header row's foot, from x 10 to 10 in from the right (body %r)" % body_w)
+e = ru.left.GetWidth(ru.left)
+check(e == round((body_w - 20) * 0.18) and ru.right.GetWidth(ru.right) == e
+      and ru.left.gradient[2].a == 0 and abs(ru.left.gradient[3].a - RC[4]) < 1e-6
+      and abs(ru.right.gradient[2].a - RC[4]) < 1e-6 and ru.right.gradient[3].a == 0,
+      "headers: the rule fades in over its first 18%% and out over its last 18%%, solid between (%r wide ends)" % e)
+
 # Basics folds: its rows close, their keys and cells fade out and take no mouse, seven lamps on its line per player
 click("basics")
 land()
+check(band("basics").frame.y == heads_open["basics"] and band("basics").row.y == 0,
+      "headers: a header stays where it was when its section folds (Basics' on the inset's top)")
 check(dict(saved(g, "partyFolded").items()) == {"basics": True}, "fold: saved for every column (partyFolded)")
 check(all(band(i).height == 0 for i in ("system", "talents", "bags")) and band("basics").height == 24,
-      "fold: Basics folded, its three rows close, its line stays 24 high: %r"
+      "fold: Basics folded, its three rows close, its header block 24 (the row, nothing below): %r"
       % [band(i).height for i in ("system", "talents", "bags")])
 check(not any(band(i).label.shown for i in ("system", "talents", "bags")), "fold: its keys fade out, then hide")
 check(not any(bc[k].shown or bc[k].IsMouseEnabled(bc[k]) for k in ("addons", "fps", "ms", "unspent", "spells", "weapons",
                                                                     "bags")),
       "fold: its cells fade out, hide and take no mouse")
 check(band("consumables").frame.y == band("basics").frame.y - 24,
-      "fold: the rows below glide up, Consumables right under Basics' line")
-check(not band("basics").line.shown or alpha(band("basics").line) == 0,
-      "fold: the category's line goes (its lamps are on it)")
+      "fold: the rows below glide up, Consumables' header 8 under Basics' rule")
+check(band("basics").rule.shown and alpha(band("basics").rule) == 1,
+      "fold: the category's rule stays (its lamps above it, on the header row)")
 check(band("basics").arrow.right[1].shown and not band("basics").arrow.down[1].shown,
       "fold: the arrow points right while folded, down while open")
 

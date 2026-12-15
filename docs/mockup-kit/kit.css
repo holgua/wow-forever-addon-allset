@@ -224,9 +224,15 @@
 @media (prefers-reduced-motion: reduce) { .wow-bar > i, .wow-unit > i { transition: none; } }
 
 /* ---- The party panel's category: white title, a gold line to the window's edge (PartyPanel.lua) ---- */
-.wow-cat { display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 28); padding-left: calc(var(--u) * 10);
-  font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff; }
-.wow-cat::after { content: ""; flex: 1; height: 1px; background: rgba(153, 128, 64, .8); }
+/* Since 15 Dec 2026 (Holger's S6, section-headers/): a 24 high header row, the arrow (.wow-cat-arrow, 9 square) at x 10 and the
+   name at x 23 on its middle, a 1 unit gold rule (--wow-ring) on the row's foot from x 10 to as far in from the right,
+   fading in and out over 18% at both ends; 8 above (none for the first), 4 below while open */
+.wow-cat { position: relative; display: flex; align-items: center; gap: calc(var(--u) * 4); height: calc(var(--u) * 24);
+  margin: 0 calc(var(--u) * 10); font-size: calc(var(--u) * 12 * var(--wow-font-scale)); color: #fff; }
+.wow-cat-arrow { width: calc(var(--u) * 9); height: calc(var(--u) * 9); flex: none; }
+.wow-cat::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: round(calc(var(--u) * 1), 1px);
+  background: var(--wow-ring); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); }
 
 
 /* ---- A dropdown menu with checkboxes (the game's context menu: dark ground, grey rim, gold check) ---- */

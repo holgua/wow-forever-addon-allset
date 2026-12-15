@@ -5,7 +5,7 @@ artifacts look like the game"). Every UI mock-up uses it, so a design is judged 
 
 - `kit.css`: the pieces, drawn in CSS: a window (metal rim, title bar, red close button; `.grounded` gives it the game window's brighter ground, and a `.wow-inset` in it the darker inset the rows sit on), the details panel's header
   (portrait with the level, class in its colour, readiness phrase), category plates, rows (gold key, value or bar), bars in
-  the grades' colours, header A's pieces (`.wow-lvl`, `.wow-mail`, `.wow-pin`, `.wow-sep`, `.wow-hs`, `.wow-xp`), the game's tooltip, side tabs, equipment slots, party frames with AllSet's badge, a game button, the party panel's category title with its line (`.wow-cat`), a dropdown menu with tick boxes (`.wow-menu`) and a small icon button on a category line (`.wow-iconbtn`, the quest filter's funnel).
+  the grades' colours, header A's pieces (`.wow-lvl`, `.wow-mail`, `.wow-pin`, `.wow-sep`, `.wow-hs`, `.wow-xp`), the game's tooltip, side tabs, equipment slots, party frames with AllSet's badge, a game button, the party panel's section header with its fold arrow and fading gold rule (`.wow-cat`, `.wow-cat-arrow`), a dropdown menu with tick boxes (`.wow-menu`) and a small icon button on a category line (`.wow-iconbtn`, the quest filter's funnel).
 - The pointer's light (15 Dec 2026): put `.wow-clk` on what a click acts on and it lights under the pointer as the game
   does (`.wow-line` a quest line in its own colour, `.wow-tab` the tab glow, `.wow-glow` a small round glow), and drops
   1 px while held; a row that only has a tooltip stays dark (rows no longer get a gold outline on hover, only `.selected`).

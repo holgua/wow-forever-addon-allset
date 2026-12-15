@@ -213,10 +213,10 @@ local function Vertex(o)
     if r then return { r, rawget(o, "vg"), rawget(o, "vb") } end
 end
 
--- A colour running across a texture (SetGradient): its direction and the two colours' alphas
+-- A colour running across a texture (SetGradient): its direction, the two colours' alphas, and the first's colour
 local function Gradient(o)
     local gr = rawget(o, "gradient")
-    if gr then return { gr[1], gr[2].a, gr[3].a } end
+    if gr then return { gr[1], gr[2].a, gr[3].a, { gr[2].r, gr[2].g, gr[2].b } } end
 end
 
 -- Where one end of a line is on screen: { x, y } from SetStartPoint/SetEndPoint's { point, frame, x, y }

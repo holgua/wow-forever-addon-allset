@@ -1,5 +1,9 @@
 # AllSet
 
+## 308-alpha
+
+- **Clearer section headers in the party panel.** A thin gold rule fading in and out runs under each section's header row, with even space above every header, and the keys line up under the section names.
+
 ## 307-alpha
 
 - **A taller experience bar in the party panel.** Each player's experience bar is taller and lines up with the rows below it.
