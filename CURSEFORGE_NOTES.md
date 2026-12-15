@@ -1,7 +1,9 @@
-# AllSet 308-alpha
+# AllSet 309-alpha
 
 ## Every change since 291
 
+- **Calmer bars that light up where to look.** Every bar in the party panel and the details panel looks like a folded lamp: a yellow or red bar lights up, a green one stays dim, a value with no grade is one grey bar. Framerate, Network, Unspent talent points and Spells to learn are bars too, and the party panel's icons sit in the bars beside their numbers.
+- **Clearer Others.** Folded lamps light only for yellow and red, Highlight problems fades only words, and Others says "No class reagent", "Soul Shards from level 18", "Ankh with Reincarnation" or "Seeds from level 20".
 - **Clearer section headers in the party panel.** A thin gold rule fading in and out runs under each section's header row, with even space above every header, and the keys line up under the section names.
 - **A taller experience bar in the party panel.** Each player's experience bar is taller and lines up with the rows below it.
 - **What a click opens lights up.** As in the game's lists, the Bags and Unspent talent points rows, other players' side tabs, the party panel's quest lines (in the quest's colour), its Bags and Unspent talent points cells and the quest filter light while the pointer is on them, and drop a little while held; what only has a tooltip stays dark.

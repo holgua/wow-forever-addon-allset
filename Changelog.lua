@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "309-alpha", {
+        { "Calmer bars that light up where to look.", "Every bar in the party panel and the details panel looks like a folded lamp: a yellow or red bar lights up, a green one stays dim, a value with no grade is one grey bar. Framerate, Network, Unspent talent points and Spells to learn are bars too, and the party panel's icons sit in the bars beside their numbers." },
+        { "Clearer Others.", "Folded lamps light only for yellow and red, Highlight problems fades only words, and Others says \"No class reagent\", \"Soul Shards from level 18\", \"Ankh with Reincarnation\" or \"Seeds from level 20\"." },
+    } },
     { "308-alpha", {
         { "Clearer section headers in the party panel.", "A thin gold rule fading in and out runs under each section's header row, with even space above every header, and the keys line up under the section names." },
     } },
