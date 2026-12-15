@@ -1,5 +1,9 @@
 # AllSet
 
+## 314-alpha
+
+- No change for players.
+
 ## 313-alpha
 
 - **Hovers in their colours again.** The readiness hover's Consumables and Equipment rows show red and orange again (they were white), quest panel lines keep their colour when they change, and the party panel's section lines are sharp at any UI scale.
