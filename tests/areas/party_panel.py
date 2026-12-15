@@ -312,7 +312,7 @@ GRID_CHECK = """function()
                 if st.shown then In(sec .. " word", st, st.x - x, st:GetWidth()) end
             end
             if col.otherNone.shown then In("None needed", col.otherNone, col.otherNone.x - x, col.otherNone:GetWidth()) end
-            In("experience bar", col.hd.track, col.hd.track.x, col.hd.track:GetWidth())
+            In("experience bar", col.hd.barEdge, col.hd.barEdge.x, col.hd.barEdge:GetWidth())
             if col.seps then bad[#bad + 1] = "separators" end
         end
     end
@@ -865,9 +865,11 @@ def ground(f):
 
 said = ground(pf)
 check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
-      and re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?0\.\d off\)", said[1])
-      and said[2] == "Pass Party panel: its title above the window's border art" and len(said) == 3,
-      "party panel: every header above the inset, the View button centred on the bright ground, the title above the border %r" % said)
+      and said[1] == "Pass Party panel: the experience bar 10.0 tall, its lowest pixel 0.0 from the inset's top"
+      and re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?0\.\d off\)", said[2])
+      and said[3] == "Pass Party panel: its title above the window's border art" and len(said) == 4,
+      "party panel: every header above the inset, the experience bar 10 tall on the inset's top, the View button centred "
+      "on the bright ground, the title above the border %r" % said)
 # The grid on the placed frames, in pixels (Tests.PartyGrid): rows on the beat, cells in their boxes, the words' drop
 # measured on the font; and a band moved off the beat, a cell moved out of its box, are faults
 
@@ -918,6 +920,16 @@ cb_.SetPoint(cb_, "LEFT", bags_.frame, "LEFT", was_x, 0)
 heads = [c.hd.height for c in pf.columns.values() if c.guid and c.hd.name.shown]
 check(pf.insetTop == 30 + max(heads) and P.ScreenRect(pf.Inset)[4] == P.ScreenRect(pf)[4] - pf.insetTop,
       "party panel: the inset starts at the experience bars' lowest pixel (%r, headers %r)" % (pf.insetTop, heads))
+# Holger's pick A at 10, 15 Dec 2026 (party-xp-bar/ in the project files): each column's experience bar is 10 tall with
+# its frame inside the column's box, 0 to 160 like the cells below (6 tall with the frame 1 past both sides until
+# then), the track 8 inside it, and the inset starts right under the frame
+xpb_ = [(c.hd.barEdge.x, c.hd.barEdge.GetWidth(c.hd.barEdge), c.hd.barEdge.GetHeight(c.hd.barEdge),
+         c.hd.track.x, c.hd.track.GetWidth(c.hd.track), c.hd.track.GetHeight(c.hd.track),
+         c.hd.fill.GetHeight(c.hd.fill), -c.hd.barEdge.y + c.hd.barEdge.GetHeight(c.hd.barEdge), c.hd.height)
+        for c in pf.columns.values() if c.guid and c.hd.barEdge.shown]
+check(len(xpb_) >= 2 and all(b[:7] == (0, 160, 10, 1, 158, 8, 8) and b[7] == b[8] for b in xpb_),
+      "party panel: the experience bar's frame 0 to 160 and 10 tall, the track 1 inside it, the header ending at its "
+      "lowest pixel: %r" % xpb_)
 d_ = list(P.ScreenRect(pf.view).values())
 check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
       "party panel: the View button in the middle of the bright ground %r" % (d_,))
@@ -928,9 +940,11 @@ pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
 pf.view.ClearAllPoints(pf.view)
 pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -32)
 said = ground(pf)
-check(len(said) == 3 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
-      and said[1].startswith("Fail Party panel: the View button not centred on the bright ground"),
-      "party panel: an inset over the header and a View button off the middle are faults %r" % said)
+check(len(said) == 4 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
+      and said[1].startswith("Fail Party panel: the experience bar 10.0 tall, its lowest pixel -")
+      and said[2].startswith("Fail Party panel: the View button not centred on the bright ground"),
+      "party panel: an inset over the header, the experience bar off the inset's top and a View button off the middle "
+      "are faults %r" % said)
 pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
 pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)

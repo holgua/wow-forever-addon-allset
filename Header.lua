@@ -257,9 +257,11 @@ local SIZES = {
               titleFont = "GameFontNormal",
               top = 10, lineGap = 4, bar = 9, hover = 18, barGap = 10 },
     -- a party column: no portrait (Holger, 9 Dec 2026: "drop the portraits on this panel"), every line centred on the
-    -- column, the envelope right after the name
+    -- column, the envelope right after the name; frameIn: the bar's frame inside its width and height (bar 10 is the
+    -- frame, the track 8), so its edges are the cells' below (Holger's pick A at 10, 15 Dec 2026, party-xp-bar/ in the
+    -- project files: 6 tall with the frame 1 outside until then, a thin stripe 1 past the cells on the inset's rim)
     small = { portrait = 0, mail = 12, name = "GameFontNormal", line = "GameFontHighlightSmall",
-              top = 0, lineGap = 1, bar = 6, hover = 14, barGap = 5 },
+              top = 0, lineGap = 1, bar = 10, hover = 14, barGap = 5, frameIn = true },
 }
 
 local Text = PR.WrapText
@@ -393,14 +395,15 @@ function PR.NewHeader(parent, size, hover, portrait)
     h.stretch:SetTexture(BarArt())
     h.fill = fr:CreateTexture(nil, "ARTWORK", nil, 2)
     h.fill:SetTexture(BarArt())
-    for _, t in ipairs({ h.stretch, h.fill }) do t:SetHeight(S.bar) end
+    local trackH = S.frameIn and S.bar - 2 or S.bar     -- the track inside the frame (frameIn) or the frame around it
+    for _, t in ipairs({ h.stretch, h.fill }) do t:SetHeight(trackH) end
     -- a mark every tenth of the level across the bar, as the game's own experience bar has its marks (Holger's
     -- screenshot, 9 Dec 2026: without them it was a bare band)
     h.marks = {}
     for k = 1, MARKS - 1 do
         local t = fr:CreateTexture(nil, "ARTWORK", nil, 3)
         t:SetColorTexture(0, 0, 0, 0.7)
-        t:SetSize(1, S.bar)
+        t:SetSize(1, trackH)
         h.marks[k] = t
     end
     if not one then
@@ -417,7 +420,7 @@ function PR.NewHeader(parent, size, hover, portrait)
     if not one then
         h.mailHover:SetPoint("CENTER", h.mail, "CENTER", 0, 0)
         h.mailHover:SetSize(S.mail + 6, S.mail + 4)
-        h.xpHover:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, (S.hover - S.bar) / 2)
+        h.xpHover:SetPoint("TOPLEFT", h.track, "TOPLEFT", 0, (S.hover - trackH) / 2)
     end
 
     h.Draw = function(m, owner, key, width) return PR.DrawHeader(h, m, owner, key, width) end
@@ -576,6 +579,12 @@ function PR.DrawHeader(h, m, owner, key, width)
     -- keeps its height (the details panel's bright ground ends at its lowest pixel)
     local barX = large and (m.barX or 0) or 0
     local barW = large and (m.barW or width) or width
+    -- the frame 1 outside the track (the details panel), or the track 1 inside the frame (frameIn, a party column: the
+    -- frame is the column's width and S.bar tall); either way what comes below starts right under the frame
+    local rim = S.frameIn and 1 or 0
+    local frameX, frameW, frameH = barX - 1 + rim, barW + 2 - 2 * rim, S.bar + 2 - 2 * rim
+    barX, barW = barX + rim, barW - 2 * rim
+    local trackH = S.bar - 2 * rim
     y = math.max(y, P + 2) + S.barGap
     if h.barW ~= barW then
         -- a new width (the window's columns): the fill and stretch drawn again at the share they show
@@ -588,11 +597,11 @@ function PR.DrawHeader(h, m, owner, key, width)
     local by = y + (large and m.barDrop or 0)
     if m.xp then
         h.barEdge:ClearAllPoints()
-        h.barEdge:SetPoint("TOPLEFT", fr, "TOPLEFT", barX - 1, -by + 1)  -- snap: below the lines as they wrap
-        h.barEdge:SetSize(barW + 2, S.bar + 2)                           -- snap: the header's width, the window's
+        h.barEdge:SetPoint("TOPLEFT", fr, "TOPLEFT", frameX, -by + 1 - rim)   -- snap: below the lines as they wrap
+        h.barEdge:SetSize(frameW, frameH)                                -- snap: the header's width, the window's
         h.track:ClearAllPoints()
-        h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -by)            -- snap: below the lines as they wrap
-        h.track:SetSize(barW, S.bar)                                     -- snap: the header's width, the window's
+        h.track:SetPoint("TOPLEFT", fr, "TOPLEFT", barX, -by - rim)      -- snap: below the lines as they wrap
+        h.track:SetSize(barW, trackH)                                    -- snap: the header's width, the window's
         -- a bar hidden until now (offline, no AllSet, not known yet) shows its fill and stretch as Motion has them: the
         -- same share again starts nothing there, and its fill stayed hidden (design review, 11 Dec 2026: the simulated
         -- players' bars empty in game, Brakka's golden one too)
@@ -630,7 +639,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         if h.xpHover then h.xpHover:Hide() end
         h.barShown = false
     end
-    y = y + S.bar + 1
+    y = y + S.bar + 1 - rim
     h.height = y
     -- a party column's one hover: the whole header, from its top to below the experience bar (its place kept without
     -- the bar)
