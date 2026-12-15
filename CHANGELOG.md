@@ -1,5 +1,9 @@
 # AllSet
 
+## 306-alpha
+
+- **What a click opens lights up.** As in the game's lists, the Bags and Unspent talent points rows, other players' side tabs, the party panel's quest lines (in the quest's colour), its Bags and Unspent talent points cells and the quest filter light while the pointer is on them, and drop a little while held; what only has a tooltip stays dark.
+
 ## 305-alpha
 
 - **Party panel: the paper doll lines up with the row above.** The left slots start under the Durability icon, the right slots end where the Fit bar ends, and the figure, crest and weapons sit in the middle of each column.

@@ -1,7 +1,8 @@
-# AllSet 305-alpha
+# AllSet 306-alpha
 
 ## Every change since 291
 
+- **What a click opens lights up.** As in the game's lists, the Bags and Unspent talent points rows, other players' side tabs, the party panel's quest lines (in the quest's colour), its Bags and Unspent talent points cells and the quest filter light while the pointer is on them, and drop a little while held; what only has a tooltip stays dark.
 - **Party panel: the paper doll lines up with the row above.** The left slots start under the Durability icon, the right slots end where the Fit bar ends, and the figure, crest and weapons sit in the middle of each column.
 - **AllSet's website in add-on managers.** An add-on manager that shows AllSet's website now opens its one-page website, made for players a leader sends AllSet to.
 - **Recently turned in goes last.** In the party panel's Quests, Ready to turn in, Open and Not on come first, and the quests turned in lately sit at the bottom in light grey.
