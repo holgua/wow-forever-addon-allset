@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "315-alpha", {
+        { "Counting words no longer squeeze on the last frame.", "The characters of a counting label add up to exactly the width of the label that lands." },
+    } },
     { "314-alpha", {
         { "", "No change for players." },
     } },
