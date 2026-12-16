@@ -129,8 +129,8 @@ LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCat
         "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
 _d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
 _fields = [(c["field"], c.get("note", "")[:40]) for c in _d]
-check([c["field"] for c in _d if c["field"] != "gallery"] == ["unlisted", "sourceUrl", "defaultRelations", "description"],
-      "curseforge: the live page of 6 Dec 2026 (unlisted then) differs in Unlisted, Source, Default Relations and the "
+check([c["field"] for c in _d if c["field"] != "gallery"] == ["allowComments", "unlisted", "sourceUrl", "defaultRelations", "description"],
+      "curseforge: the live page of 6 Dec 2026 (unlisted, comments off then) differs in Allow Comments, Unlisted, Source, Default Relations and the "
       "description: %s"
       % _fields)
 _d_live_order = cp.diff(dict(PAGE, additionalCategories=list(reversed(PAGE["additionalCategories"]))), GALLERY, DESCRIPTION,
@@ -148,7 +148,7 @@ check(any(n.startswith("title of images/01-hero.png") for n in _gal)
               for g in GALLERY[1:] for n in _gal if n.startswith("upload " + g["file"] + ":")),
       "curseforge: the banner's title is matched by its live id and changed, every card is uploaded, those not "
       "made yet named so: %s" % _gal)
-_same = dict(LIVE, unlisted=PAGE["unlisted"], sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
+_same = dict(LIVE, unlisted=PAGE["unlisted"], allowComments=PAGE["allowComments"], sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
              gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
 _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
@@ -571,11 +571,11 @@ _p, _n = cp.ready("150", live=_files)
 check(not any("already" in p for p in _p) and any(n.startswith("Already uploaded: 150") for n in _n),
       "curseforge: a version already on CurseForge (an older one too) is a note, so a run cut off after the upload "
       "can still bring the page in step: %s %s" % (_p, _n))
-_alone = cp.diff(dict(PAGE, unlisted=True), GALLERY[:1], DESCRIPTION, dict(_same, unlisted=False, allowComments=True))
+_alone = cp.diff(dict(PAGE, unlisted=True), GALLERY[:1], DESCRIPTION, dict(_same, unlisted=False, allowComments=False))
 _md = cp.diff_markdown(_alone)
 check([c["note"] for c in _alone] == ["left alone", "left alone"]
       and _md.startswith("The live page matches the repo.\n\nLeft alone (only when Holger says): General: Allow "
-                         "Comments is true here, false in page.json"),
+                         "Comments is false here, true in page.json"),
       "curseforge: Unlisted and comments that differ are listed apart, never as a change to approve: %r" % _md)
 _unk = cp.diff(PAGE, GALLERY[:1], DESCRIPTION, dict(_same, defaultRelations=[{"slug": None, "type": None, "raw": {"id": 9}}]))
 check(len(_unk) == 1 and "can't read" in _unk[0]["note"],
