@@ -486,6 +486,11 @@ def browse(out=OUT):
                 shown = page.evaluate("[document.querySelector('#lb').open, document.querySelector('#lbimg').naturalWidth]")
                 if not (shown[0] and shown[1] > 0):
                     found.append("%s: a click on a screenshot doesn't show it in the lightbox: %s" % (where, shown))
+                box = page.evaluate("(() => { const r = document.querySelector('#lbimg').getBoundingClientRect();"
+                                    " return [r.width / innerWidth, r.height / innerHeight]; })()")
+                if max(box) < 0.8:   # the picture fills most of the window on its limiting side (95% wide, 86% high)
+                    found.append("%s: the lightbox picture fills only %d%% of the window's width and %d%% of its height"
+                                 % (where, box[0] * 100, box[1] * 100))
                 page.locator("#lbx").click()
                 if page.evaluate("document.querySelector('#lb').open"):
                     found.append("%s: the lightbox's close button doesn't close it" % where)
