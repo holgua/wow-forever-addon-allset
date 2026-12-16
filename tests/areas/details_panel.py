@@ -2482,6 +2482,50 @@ btab = next(t for t in DF.tabs.values() if t.shown and t.guid == DB)
 btab.sc.OnClick(btab, "LeftButton")
 check(DF.guid == DB and DM.starts == starts_, "details motion: and back, in place")
 
+# The whisper invite (Holger, 16 Dec 2026, project files whisper-invite/decision.md): without AllSet, the header's third
+# line reads "No AllSet" in the muted grey, placed like the lines above (empty until then); it is a click, lit like a
+# quest line, that opens your chat box with a whisper asking that player to install AllSet. Its hover: the name, "No
+# AllSet" and the click hint. When they install AllSet, the line flips to their readiness phrase (Motion).
+DD = dw.guid(DAX)
+DP.ShowDetailsPanel(DD); play(dw, LEAD, 1)
+dinv = DF.head.invite
+dtext = DF.sub3.GetText(DF.sub3)
+check(DF.guid == DD and dtext == "No AllSet" and DF.sub3.shown and dinv.shown and not DF.sub3Hover.shown
+      and dinv.point == ("TOP" if DF.sub3.justifyH == "CENTER" else "TOPLEFT")
+      and 10 < dinv.w <= DF.sub3.GetStringWidth(DF.sub3) + 1,
+      "whisper invite: Dax's details panel reads No AllSet on its third line, a click over its words %r"
+      % ((dtext, DF.sub3.shown, DF.sub3.justifyH, dinv.shown, DF.sub3Hover.shown, dinv.point),))
+check(DP.TextColor(dtext, DF.sub3.GetTextColor(DF.sub3)) is not None
+      and tuple(round(x, 2) for x in DF.sub3.GetTextColor(DF.sub3)[:3]) == (0.62, 0.62, 0.62),
+      "whisper invite: No AllSet in the header's muted grey %r" % (DF.sub3.GetTextColor(DF.sub3),))
+dg.HIDE_TIPS()
+dinv.sc.OnEnter(dinv)
+dlines = list(dg.SHOWN_TIP().lines.values())
+check(dlines == [DAX, " ", "No AllSet", " ", 'Click "No AllSet": your chat box opens with a whisper asking Dax to install AllSet.']
+      and DP.MouseLight(dinv) == "line",
+      "whisper invite: its hover the name, No AllSet and the click hint; lit like a quest line %r" % (dlines,))
+dinv.sc.OnLeave(dinv)
+nbox = len(list(dg.CHAT_BOX.values()))
+nsent = (len(dw.outbox), len(dw.chat), len(dw.prints(LEAD)))
+dinv.sc.OnMouseDown(dinv, "LeftButton"); dinv.sc.OnMouseUp(dinv, "LeftButton")
+dbox = list(dg.CHAT_BOX.values())[nbox:]
+check(dbox == ["/w %s %s" % (DP.Get(DD, "game.name"), DP.WHISPER_INVITE)]
+      and (len(dw.outbox), len(dw.chat), len(dw.prints(LEAD))) == nsent,
+      "whisper invite: a click on the details panel's No AllSet opens your chat box with the whisper, sends nothing %r"
+      % (dbox,))
+# Dax installs AllSet: the third line flips (Motion) to his readiness phrase, the click goes
+dw.members[3]["addon"] = True
+add_client(dw, DAX)
+dw.fire(DAX, "PLAYER_ENTERING_WORLD", True, False)
+dframes(6, lambda: None, lambda: DM.Channel(DF, "head phrase", "text") is not None)
+pch = DM.Channel(DF, "head phrase", "text")
+check(pch is not None and pch.mode == "flip",
+      "details motion: No AllSet flips to the readiness phrase once Dax has AllSet (%r)" % (pch and pch.mode,))
+dframes(4, lambda: None, lambda: DP.MotionIdle())
+check(DP.State(DD) == "installed" and DF.sub3.GetText(DF.sub3) != "No AllSet" and not dinv.shown,
+      "whisper invite: gone once Dax has AllSet, the phrase in its place (%r)" % DF.sub3.GetText(DF.sub3))
+DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
+
 # A row that goes and comes: your own reagent bag taken off. Its row keeps its place while it fades out, takes no
 # mouse and is no longer one of the rows read; then it is released and the window closes up; put back, it fades in
 # (a screen tall enough for one column: in two, the Equipment column is the taller one and sets the window's height)

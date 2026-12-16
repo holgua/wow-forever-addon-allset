@@ -23,6 +23,7 @@ local ADDON, ns = ...
 local Tests = ns.Tests
 local Checks, Data, Network, Performance = AllSet.Checks, AllSet.Data, AllSet.Network, AllSet.Performance
 local Places, Players, Session, Text, Windows = AllSet.Places, AllSet.Players, AllSet.Session, AllSet.Text, AllSet.Windows
+local Game = AllSet.Game
 
 -- AllSet-Tests' answers in chat, every one in one shape (Holger, 12 Dec 2026, mockup
 -- https://claude.ai/artifact/E2haKE3CbZJiCPC47QtgRs): "AllSet-Tests: <title>", an empty line, then blocks, each a label
@@ -1219,7 +1220,12 @@ Step({ name = "Party panel",
                 local hv, name = col.hd.hover, col.hd.name:GetText() or "?"
                 local hr, nr = hv and Rect(hv), Rect(col.hd.name)
                 local br = col.hd.track:IsShown() and Rect(col.hd.track)
-                if #col.head ~= 1 or not (hv and hv:IsShown() and hr) then badHead = name .. " has no one header hover"
+                -- and, for a player without AllSet, the whisper invite's click over "No AllSet" (16 Dec 2026)
+                local inv = col.hd.invite
+                if col.head[1] ~= hv or not (hv and hv:IsShown() and hr) then badHead = name .. " has no one header hover"
+                elseif inv and inv:IsShown() ~= (Checks.Look(col.guid) == "missing") then
+                    badHead = name .. (inv:IsShown() and " has AllSet, but \"No AllSet\" takes a click"
+                                       or " has no AllSet, but \"No AllSet\" takes no click")
                 elseif nr and not Inside(nr, hr, 1) then badHead = name .. "'s name outside the header hover"
                 elseif br and not Inside(br, hr, 1) then badHead = name .. "'s experience bar outside the header hover" end
             end
@@ -1401,6 +1407,72 @@ Step({ name = "Party panel",
         CheckMouse("Party panel", f)
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
+    end })
+
+-- The whisper invite (Holger, 16 Dec 2026, project files whisper-invite/decision.md): "No AllSet" in the column of a
+-- party member without AllSet (alone: Tobin) lights under the pointer, its hover says what a click does, and a click
+-- opens your chat box with the whisper asking them to install AllSet (the game's own chat box, through a stand-in on the
+-- game seam that notes the text); the chat box is emptied and closed again at once, nothing is ever sent
+local function ChatBox()
+    local util = rawget(_G, "ChatFrameUtil")
+    local get = util and util.GetActiveWindow or rawget(_G, "ChatEdit_GetActiveWindow")
+    return get and get() or nil
+end
+local function CloseChatBox()
+    local eb = ChatBox()
+    if not eb then return end
+    eb:SetText("")
+    local util = rawget(_G, "ChatFrameUtil")
+    local close = util and util.DeactivateChat or rawget(_G, "ChatEdit_DeactivateChat")
+    if close then pcall(close, eb) else eb:ClearFocus() end
+end
+local function GameOpenChat(text)
+    local util = rawget(_G, "ChatFrameUtil")
+    local open = util and util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
+    if open then open(text) end
+end
+local function InviteCell(f)
+    for _, col in ipairs(f.columns) do
+        local inv = col.guid and col.hd.invite
+        if inv and inv:IsVisible() and Checks.Look(col.guid) == "missing" then return inv, col.guid end
+    end
+end
+Step({ name = "Whisper invite",
+    prepare = PartyPanelAlone,
+    ready = function() return Visible(Windows.partyPanel) and InviteCell(Windows.partyPanel) ~= nil end,
+    limit = 3,
+    timeout = function() Skip("Whisper invite: nobody in the party without AllSet") end,
+    check = function()
+        local f = Windows.partyPanel
+        local inv, guid = InviteCell(f)
+        local want = Text.WhisperInviteText(guid)
+        Places.HideTips()
+        inv:GetScript("OnEnter")(inv)
+        Report(Places.MouseLight(inv) == "line", "Whisper invite: No AllSet lights under the pointer like a quest line")
+        Report(Places.TipOwnedBy(inv) and true or false, "Whisper invite: its hover shows")
+        local opened = {}
+        Game.SetGameAPI("OpenChat", function(text) opened[#opened + 1] = text; GameOpenChat(text) end)
+        local ok, err = pcall(inv:GetScript("OnMouseUp"), inv, "LeftButton")
+        Game.SetGameAPI("OpenChat", nil)
+        Report(ok and #opened == 1 and opened[1] == want and want ~= nil,
+               ok and ("Whisper invite: a click opens your chat box with \"%s\""):format(tostring(opened[1]))
+               or ("Whisper invite: the click stopped, %s"):format(tostring(err)))
+        local eb = ChatBox()
+        if eb then
+            local body = eb:GetText() or ""
+            Report(body:find(Text.WHISPER_INVITE, 1, true) ~= nil,
+                   ("Whisper invite: the game's chat box holds the text (\"%s\")"):format(body))
+        else
+            Skip("Whisper invite: no chat box of the game's to look at")
+        end
+        Screen("Whisper invite", f, { Places.ShownTip() })
+    end,
+    after = function()
+        CloseChatBox()
+        local inv = InviteCell(Windows.partyPanel)
+        if inv then pcall(inv:GetScript("OnLeave"), inv) end
+        Places.HideTips()
+        Windows.HidePartyPanel()
     end })
 
 -- Pointing at a quest on the party panel (Holger's pick F, 9 Dec 2026): the quest lit in every column that shows it,

@@ -793,9 +793,12 @@ check(any("header tooltip: the score" in t and "its colour is" in t for t in fau
 pp_ = g.AllSetPartyPanel
 cols_ = {c.guid: c for c in pp_.columns.values() if c.guid}
 heads_ = [len(list(c.head.values())) for c in cols_.values()]
-check(all(n == 1 for n in heads_) and all(c.hd.phraseHover is None and c.hd.mailHover is None and c.hd.xpHover is None
+check(all(n == 2 for n in heads_) and all(c.hd.phraseHover is None and c.hd.mailHover is None and c.hd.xpHover is None
                                           and c.hd.zoneHover is None for c in cols_.values()),
-      "header hover: one hover per column, none over the phrase, the zone, the envelope or the bar %r" % heads_)
+      "header hover: one hover per column (and the whisper invite's click), none over the phrase, the zone, the envelope "
+      "or the bar %r" % heads_)
+check(all(c.hd.invite.IsShown(c.hd.invite) == (P.State(gd) == "missing") for gd, c in cols_.items()),
+      "header hover: the whisper invite's click over \"No AllSet\" only, in the column of a player without AllSet")
 bh_ = cols_[B].hd
 hv_ = bh_.hover
 same_ = w.clients[LEAD].eval("function(a, b) return rawequal(a, b) end")
@@ -847,7 +850,52 @@ check(P.Readiness(B) is not None and bl_[0] == "%s  %d%%" % (BORIN, P.Readiness(
       "header overlay: the badge's number is the readiness score %r" % bl_[0])
 # without AllSet, and offline: the name and the state only
 dl_, _ = head_lines(D)
-check(dl_ == [DAX, " ", "No AllSet"], "header overlay: a player without AllSet, the name and No AllSet only %r" % dl_)
+check(dl_ == [DAX, " ", "No AllSet", " ", 'Click "No AllSet": your chat box opens with a whisper asking Dax to install AllSet.'],
+      "header overlay: a player without AllSet, the name, No AllSet and the whisper invite's click hint %r" % dl_)
+
+# The whisper invite (Holger, 16 Dec 2026, project files whisper-invite/decision.md): "No AllSet" in a column's header is
+# a click (lit like a quest line) that opens the leader's own chat box with a whisper asking that player to install
+# AllSet; the leader presses Enter or Escape. AllSet sends nothing (no add-on message, no chat line) and prints nothing.
+INVITE_ = "Please install AllSet from CurseForge so I can check if we're ready. Thanks!"
+inv_ = cols_[D].hd.invite
+dname_ = P.Get(D, "game.name")
+check(inv_.shown and inv_.tip.head == "header" and cols_[D].hd.phrase.GetText(cols_[D].hd.phrase) == "No AllSet"
+      and inv_.w > 10 and inv_.w <= cols_[D].hd.phrase.GetStringWidth(cols_[D].hd.phrase) + 1,
+      "whisper invite: over the words of \"No AllSet\" in Dax's header, its hover the header's overlay (%r wide)" % inv_.w)
+g.HIDE_TIPS()
+inv_.sc.OnEnter(inv_)
+il_ = list(g.SHOWN_TIP().lines.values())
+lit_ = P.MouseLight(inv_)
+check(il_ == dl_ and same_(g.TIP_OWNER(), inv_) and lit_ == "line",
+      "whisper invite: under the pointer it lights like a quest line and shows the header's overlay %r" % (il_,))
+inv_.sc.OnLeave(inv_)
+cl_ = w
+before_ = (len(list(g.CHAT_BOX.values())), len(cl_.outbox), len(w.chat), len(w.prints(LEAD)))
+inv_.sc.OnMouseDown(inv_, "RightButton"); inv_.sc.OnMouseUp(inv_, "RightButton")
+check(len(list(g.CHAT_BOX.values())) == before_[0], "whisper invite: a right click does nothing")
+inv_.sc.OnMouseDown(inv_, "LeftButton"); inv_.sc.OnMouseUp(inv_, "LeftButton")
+box_ = list(g.CHAT_BOX.values())[before_[0]:]
+check(dname_ and box_ == ["/w %s %s" % (dname_, INVITE_)],
+      "whisper invite: a click opens your chat box once with the whisper to Dax and the text %r" % (box_,))
+check((len(cl_.outbox), len(w.chat), len(w.prints(LEAD))) == before_[1:],
+      "whisper invite: nothing sent (no add-on message, no chat line) and nothing printed %r"
+      % (((len(cl_.outbox), len(w.chat), len(w.prints(LEAD))), before_[1:]),))
+check(not cols_[B].hd.invite.shown and not cols_[E].hd.invite.shown,
+      "whisper invite: no click on a player with AllSet or offline")
+# The text, built from the name whispers reach (unit tests): none without a name, nothing opened without a chat box
+check(P.WhisperInviteText(D) == "/w %s %s" % (dname_, INVITE_) and len(INVITE_) == 76 and P.WHISPER_INVITE == INVITE_,
+      "whisper invite: \"/w <name> \" and Holger's 76 letters %r" % P.WhisperInviteText(D))
+check(P.WhisperInviteText("Player-0-unknown") is None and P.WhisperInvite("Player-0-unknown") is False
+      and len(list(g.CHAT_BOX.values())) == before_[0] + 1,
+      "whisper invite: a player whose name isn't known (or is secret): nothing opened")
+open_ = P.GameAPI.OpenChat
+P.GameAPI.OpenChat = None
+check(P.WhisperInvite(D) is False and len(list(g.CHAT_BOX.values())) == before_[0] + 1,
+      "whisper invite: a client without a chat box opener: nothing happens, no error")
+P.GameAPI.OpenChat = open_
+check(P.WhisperInviteHint(D) == 'Click "No AllSet": your chat box opens with a whisper asking Dax to install AllSet.'
+      and P.WhisperInviteHint("Player-0-unknown").endswith("asking them to install AllSet."),
+      "whisper invite: the hover's hint names the player by their first name %r" % P.WhisperInviteHint(D))
 # the overlay fills again while open: Borin's mail arrives while the pointer stays on his header
 c_ = cols_[B].hd.hover
 c_.sc.OnEnter(c_)

@@ -605,7 +605,7 @@ function PR.NewTreePanel(o)
         T:SetPoint("TOPLEFT", f, "TOPRIGHT", (f.tabsW or 0) + 4, 0)
         self.placed = "right"
     end
-    local function HeadHover(name)
+    local function HeadHover(name, click)
         local h = CreateFrame("Frame", nil, f.titleLayer)
         h:EnableMouse(true)
         h:SetFrameLevel(f.titleLayer:GetFrameLevel() + 1)       -- above the template's title layer
@@ -614,6 +614,17 @@ function PR.NewTreePanel(o)
         h:Hide()
         if name == "Readiness" then                             -- named by its phrase
             PR.Mouse(h, RowSpec(function() return f.sub3:GetText(), "" end))
+        elseif click then                                       -- the whisper invite (Header.lua): a click, no toggle
+            h.headName = name
+            local spec = RowSpec(function() return name, "" end)
+            spec.up = function(self, button)
+                if f.guid and (button == nil or button == "LeftButton") then click(f.guid) end
+            end
+            spec.does, spec.state, spec.light = "whisper", nil, "line"
+            spec.clickable = function(self) return self.tip ~= nil and f.guid ~= nil end
+            spec.lightOn, spec.press = nil, function() return { f.sub3 } end
+            spec.lightColor = function() return f.sub3:GetTextColor() end
+            PR.Mouse(h, spec)
         else
             h.headName = name
             PR.Mouse(h, RowSpec(function() return name, "" end))

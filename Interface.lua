@@ -28,7 +28,7 @@ end
 
 local groups = {
     -- The helpers: a text without colour codes, a secret value (unknown)
-    Text = Group({ "PlainText", "Secret" }),
+    Text = Group({ "PlainText", "Secret", "WHISPER_INVITE", "WhisperInviteText" }),
     -- This session: who you are, whether you checked, the check running or the last one, combat, the game's
     -- restricted content, the roster, the group's chat channel, the saved settings
     Session = Group({ "myGUID", "hasChecked", "check", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",

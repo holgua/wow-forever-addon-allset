@@ -1831,6 +1831,10 @@ C_ChatInfo = {
     end,
 }
 SendChatMessage = function(m, ch) assert(#m <= 255, "chat line too long: " .. #m); CHAT_SEND(m, ch) end
+-- The player's chat box (Midnight's ChatFrameUtil.OpenChat): opened with a text, which the player then sends or not.
+-- CHAT_BOX keeps every text it was opened with, newest last; nothing is sent.
+CHAT_BOX = {}
+ChatFrameUtil = { OpenChat = function(text) CHAT_BOX[#CHAT_BOX + 1] = text end }
 
 -- The minimap (top right), its shape (MINIMAP_SHAPE, nil like the game's own round one) and the cursor
 Minimap = CreateFrame("Frame", "Minimap", UIParent)

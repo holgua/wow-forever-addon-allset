@@ -22,6 +22,10 @@
 --                            the header doesn't show, in sections)
 --   PR.HeaderStateText(guid)  what stands in a party column's phrase's place: "No AllSet", "Checking...", "Offline for
 --                            28 min" (nil for a player with AllSet), and whether the player is offline
+-- The whisper invite (Holger, 16 Dec 2026, project files whisper-invite/decision.md): "No AllSet" in the phrase's place
+-- (a party column's, the details panel's third line) is a click (h.invite, made by the host's hover(name, click) over
+-- its words, lit like a quest line): it opens your chat box with a whisper asking that player to install AllSet
+-- (PR.WhisperInvite, Chat.lua). Its hover is the party column's one overlay, its footer says what the click does.
 local _, ns = ...
 local PR = ns.PR
 
@@ -179,6 +183,7 @@ local function WholeHeader(guid)
     local state = PR.HeaderStateText(guid)
     if state then
         if PR.Motion.IsWaiting(state) then d:Waiting(state) else d:Line(state, MUTED) end
+        if PR.State(guid) == "missing" then d:Foot(PR.WhisperInviteHint(guid)) end
         return d
     end
     local score = PR.Readiness(guid)
@@ -326,7 +331,8 @@ end
 
 -- size: "large" or "small"; parent: the frame the header draws on (its top left is the header's); portrait: the
 -- portrait texture when the host has one already (the details panel's template), else the header makes its own;
--- hover(name): a frame that takes the mouse, made by the host, its tooltip set from its tip
+-- hover(name, click): a frame that takes the mouse, made by the host, its tooltip set from its tip; with click (a
+-- function of the player's GUID) a left click does that, lit like a quest line (the whisper invite)
 function PR.NewHeader(parent, size, hover, portrait)
     local S = SIZES[size]
     local h = { size = size, S = S, color = { 0, 0, 0 } }
@@ -386,6 +392,11 @@ function PR.NewHeader(parent, size, hover, portrait)
     end
     h.phrase = Text(fr, S.line)
     if not one then h.phraseHover = hover("Readiness") end
+    -- "No AllSet" in the phrase's place: the whisper invite's click, over its words, above the party column's one hover
+    h.invite = hover("No AllSet", PR.WhisperInvite)
+    h.invite.tip = TIPS.header
+    h.invite:SetFrameLevel(fr:GetFrameLevel() + 4)
+    h.invite:Hide()
     -- the experience bar: a dark track in a thin frame, the rested stretch, the fill
     h.barEdge = fr:CreateTexture(nil, "BORDER")
     h.barEdge:SetColorTexture(0.35, 0.3, 0.2, 1)
@@ -434,7 +445,7 @@ function PR.NewHeader(parent, size, hover, portrait)
                  xpColor = h.barShown and { h.color[1], h.color[2], h.color[3] } or nil,
                  zone = h.zone:IsShown() and PR.PlainText(h.zone:GetText() or "") or nil,
                  titled = h.titled or nil,
-                 name = PR.PlainText(h.name:GetText() or ""), state = h.stateText,
+                 name = PR.PlainText(h.name:GetText() or ""), state = h.stateText, invite = h.invite:IsShown(),
                  phrase = h.phrase:IsShown() and PR.PlainText(h.phrase:GetText() or "") or nil,
                  phraseColor = h.phrase:IsShown() and PR.TextColor(h.phrase:GetText() or "", h.phrase:GetTextColor())
                      or nil,
@@ -469,7 +480,7 @@ local function PlaceLine(fs, fr, x, y, w, centred, hov)
     end
 end
 
--- Draw a head (PR.HeaderModel, with name, phrase, phraseTip, zone, offline, stateText; top, barX, barW, titleX, titleY,
+-- Draw a head (PR.HeaderModel, with name, phrase, phraseTip, zone, offline, stateText, invite; top, barX, barW, titleX, titleY,
 -- titleW, titleH, barDrop, titleDrop: the details panel's places) at width; returns its height, to the bar's lowest pixel. key: the motion
 -- keys' start (one per player). The texts go through Motion (the level counts), the bar's fill, stretch and colour
 -- glide; what is placed after a text (the next line, a hover over its words) follows the text as it is drawn: it snaps.
@@ -575,6 +586,23 @@ function PR.DrawHeader(h, m, owner, key, width)
         if keep > 0 then y = y + S.lineGap + keep end
     end
     if ph then ph:SetShown(ph.tip ~= nil) end
+    -- the whisper invite over "No AllSet"'s words, while the player has no AllSet
+    local inv = h.invite
+    if m.invite and phrase then
+        local iw, ih = math.max(4, math.min(W(h.phrase), lineW)), math.max(H(h.phrase), 4)
+        local at = inv.allsetAt
+        if not at then at = {}; inv.allsetAt = at end
+        if at[1] ~= iw or at[2] ~= ih or at[3] ~= centred then
+            at[1], at[2], at[3] = iw, ih, centred
+            local corner = centred and "TOP" or "TOPLEFT"
+            inv:ClearAllPoints()
+            inv:SetPoint(corner, h.phrase, corner, 0, 0)                 -- snap: over the line's words, not drawn
+            inv:SetSize(iw, ih)                                          -- snap: the click's size, not drawn
+        end
+        inv:Show()
+    else
+        inv:Hide()
+    end
     -- the experience bar along the bottom edge, below the portrait too; its place kept without it, so the header
     -- keeps its height (the details panel's bright ground ends at its lowest pixel)
     local barX = large and (m.barX or 0) or 0

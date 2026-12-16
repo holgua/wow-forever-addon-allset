@@ -53,6 +53,7 @@ read_globals = {
     "date", "GetBuildInfo", "GetPhysicalScreenSize", "debugprofilestop",
     "UnitXP", "UnitXPMax", "GetXPExhaustion", "IsPlayerAtEffectiveMaxLevel", "GetMaxPlayerLevel", "GetBindLocation",
     "GetItemCooldown", "GetItemCount", "HasNewMail", "GetInboxNumItems", "MainMenuExpBar",
+    "ChatFrameUtil", "ChatFrame_OpenChat",
 }
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line

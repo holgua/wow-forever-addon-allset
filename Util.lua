@@ -42,7 +42,7 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 
 -- The game seam (Holger, 9 Dec 2026, way B): AllSet reaches the game's group and unit functions, the add-on send, a
--- portrait and a model's unit through one table of its own, PR.GameAPI, filled here at load with the game's own
+-- portrait, a model's unit and the chat box through one table of its own, PR.GameAPI, filled here at load with the game's own
 -- functions (PR.GameAPI.UnitGUID is UnitGUID: a plain table, no wrapper, the same one lookup as the global). Nothing in
 -- AllSet calls one of these directly (tests/areas/layers.py). Other code may put a function of its own in for one
 -- (PR.SetGameAPI, on the interface's Game group) and take it out again; AllSet only holds it.
@@ -51,12 +51,18 @@ PR.GAME_API = { "IsInGroup", "IsInRaid", "GetNumGroupMembers", "GetNumSubgroupMe
                 "UnitName", "GetUnitName", "UnitClass", "UnitLevel", "UnitFactionGroup", "UnitGroupRolesAssigned",
                 "UnitHealthMax", "UnitPowerMax", "UnitIsConnected", "UnitIsGroupLeader", "UnitIsGhost", "UnitIsDead",
                 "UnitIsAFK", "UnitIsDND", "UnitIsVisible", "C_Map.GetBestMapForUnit", "C_ChatInfo.SendAddonMessage",
-                "SetPortraitTexture", "SetModelUnit" }
+                "SetPortraitTexture", "SetModelUnit", "ChatFrameUtil.OpenChat" }
 -- An entry's key in PR.GameAPI is the name after the dot; its value the game's own function (nil where this client
--- lacks it). SetModelUnit(model, unit) is a model's SetUnit, a method with no global to point at.
+-- lacks it). SetModelUnit(model, unit) is a model's SetUnit, a method with no global to point at. OpenChat(text) opens
+-- the player's own chat box with text in it (the whisper invite, Chat.lua): Midnight's ChatFrameUtil.OpenChat, or the
+-- older ChatFrame_OpenChat on a client that has only that; it sends nothing.
 local function SeamKey(entry) return (entry:match("([^.]+)$")) end
 local function GameOwn(entry)
     if entry == "SetModelUnit" then return function(model, unit) model:SetUnit(unit) end end
+    if entry == "ChatFrameUtil.OpenChat" then
+        local util = rawget(_G, "ChatFrameUtil")
+        return util and util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
+    end
     local space = entry:match("^(.+)%.")
     local from = _G
     if space then from = _G[space] end
