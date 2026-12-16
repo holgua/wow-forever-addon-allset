@@ -69,7 +69,7 @@ else:
     check(len(_sp) == 1 and "09-party" in _sp[0] and "hero's four hover areas" in _sp[0] and "999-alpha" in _sp[0],
           "site: a party card made again names the hero's hover areas to measure on it (the deploy run's card pull "
           "request fails until they are)", _sp)
-    check(site.spots(_gal, {"09-party": "999-alpha", "06-readiness": "291-alpha"}) == [],
+    check(site.spots(_gal, {"09-party": "999-alpha", "06-readiness": site.MEASURED_ON["06-readiness"]}) == [],
           "site: once measured on the new card and its version set in MEASURED_ON, the spots pass")
     _un = site.unshown(_gal)
     check(len(_un) == 1 and "11-new" in _un[0], "site: a gallery card the deploy skill adds for a new highlight can't "

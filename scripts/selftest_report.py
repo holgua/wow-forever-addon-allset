@@ -228,11 +228,13 @@ def shot_time(name):
     return datetime.datetime(2000 + y, mo, d, hh, mm, ss)
 
 
-def match_shots(run, files):
+def match_shots(run, files, screens=None):
     """Each screen with a screenshot (its `shot`) and the file the game wrote for it: the one closest to the time it
     was taken, within 5 seconds. The screens of one step share a shot and so a file. The game names a file by the
     second, so shots taken in the same second are one file, the last one's: the earlier ones get none (a wrong picture
-    is worse than none). Returns {screen index: path}."""
+    is worse than none). With screens (names), only their shots take a file: files staged for those screens alone are
+    not taken by another screen's shot a second away (16 Dec 2026: the 315 deploy's cards got the wrong pictures).
+    Returns {screen index: path}."""
     start = local_start(run.get("header", {}))
     t0 = run.get("header", {}).get("started")
     if not start or not t0:
@@ -250,6 +252,8 @@ def match_shots(run, files):
     for n, (want, idx) in ordered:
         if any(w == want and m > n for m, (w, _) in ordered):
             continue    # overwritten by a later shot in the same second
+        if screens is not None and not any(run["screens"][i].get("name") in screens for i in idx):
+            continue
         best = min(((abs((t - want).total_seconds()), f) for t, f in timed if f not in used), default=None)
         if best and best[0] <= 5:
             used.add(best[1])
@@ -284,9 +288,9 @@ def runs_of(run):
     return [r for r in (run.get("earlier") or []) if isinstance(r, dict)][::-1] + [run]
 
 
-def match_all(run, files):
-    """[(sub-run, {screen index: path})] for the run and what it carries from earlier runs"""
-    return [(r, match_shots(r, files)) for r in runs_of(run)]
+def match_all(run, files, screens=None):
+    """[(sub-run, {screen index: path})] for the run and what it carries from earlier runs; with screens, only theirs"""
+    return [(r, match_shots(r, files, screens)) for r in runs_of(run)]
 
 
 def crop_shots(run, matched, out_dir, prefix="shot"):

@@ -77,6 +77,17 @@ check(m2 == {2: f2[0], 3: f2[1], 4: f2[2]},
 m3 = sr.match_shots(dict(RUN2, screens=RUN2["screens"][:2] + RUN2["screens"][3:]), f2)
 check(m3 == {0: f2[0], 1: f2[0], 2: f2[1], 3: f2[2]},
       "selftest report: the screens of one step share its file %r" % m3)
+# Only the cards' files staged (16 Dec 2026, the 315 deploy): a screen's shot a second before a card's would take the
+# card's file, the only one near; matched for the card's screens alone, each card gets its own
+only = [f2[1]]
+check(sr.match_shots(dict(RUN2, screens=[dict(s, at=1000007) if s["name"] == "Details panel 2" else s
+                                         for s in RUN2["screens"]]), only, {"Bag window"}) == {3: f2[1]},
+      "selftest report: with only some screens' files, matched for those screens, each gets its own file")
+check(sr.match_shots(dict(RUN2, screens=[dict(s, at=1000007) if s["name"] == "Details panel 2" else s
+                                         for s in RUN2["screens"]]), only).get(3) != f2[1],
+      "selftest report: matched for every screen, an earlier shot takes the file of a later one (why screens exist)")
+check(sr.match_all(RUN2, f2, {"Bag window", "Talent window"})[0][1] == {3: f2[1], 4: f2[2]},
+      "selftest report: match_all passes the screens on")
 # A run alone carries the earlier group run's screens (`earlier`, 8 Dec 2026): their files still match, by the earlier header
 EARLY = {"header": dict(RUN["header"], date="2026-12-06 19:00:00", started=900000),
          "screens": [{"name": "Group frames", "shot": 1, "at": 900010, "rect": [1, 2, 3, 4]}]}

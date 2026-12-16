@@ -254,7 +254,7 @@ def screen_crops(where, out_dir, screens=None):
     names, marks = {}, {}
     # the run and the screens it carries from earlier runs (a run alone keeps the group run's badges);
     # only the cards' screens are cut (a run takes 80 to 120 screenshots since 8 Dec 2026)
-    for n, (sub, matched) in enumerate(sr.match_all(run, files)):
+    for n, (sub, matched) in enumerate(sr.match_all(run, files, screens)):
         matched = {i: f for i, f in matched.items() if screens is None or sub["screens"][i].get("name") in screens}
         crops = sr.crop_shots(sub, matched, out_dir, "shot%d" % n)
         for i, name in crops.items():
@@ -304,7 +304,7 @@ def needed(saved_path, names, screens=None):
     if not isinstance(run, dict):
         return []
     listed = [n.strip() for n in names if n.strip()]
-    return sorted({os.path.basename(f) for sub, m in sr.match_all(run, listed) for i, f in m.items()
+    return sorted({os.path.basename(f) for sub, m in sr.match_all(run, listed, screens) for i, f in m.items()
                    if screens is None or sub["screens"][i].get("name") in screens})
 
 

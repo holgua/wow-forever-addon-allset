@@ -49,12 +49,12 @@ FRAME_WIDTH = 3
 SEARCH = (40, 40, 1560, 860)        # x0, y0, x1, y1 on the 1600 x 900 card
 # The readiness hover in 06-readiness (x, y, width, height on the card), shown twice its size: the only part of that
 # card the page uses. A new card from the deploy skill moves it: site_tests checks it still holds the hover's frame.
-HOVER = ("06-readiness", (1312, 70, 195, 172), 2)
+HOVER = ("06-readiness", (1330, 70, 175, 114), 2)
 # The fixed spots on the cards, and the card version each was measured on (gallery.json's madeFrom): the hero's four
 # hover areas in index.html (left/top/width/height in % of 09-party's screenshot) and HOVER above. A card made again
 # by the deploy skill can move them: until they are measured again on the new card and its version is set here,
 # spots() names them, the build fails, and so does the deploy run's card pull request.
-MEASURED_ON = {"09-party": "291-alpha", "06-readiness": "291-alpha"}
+MEASURED_ON = {"09-party": "315-alpha", "06-readiness": "315-alpha"}
 # Gallery cards the site doesn't show, each with why: every other card is in SHOTS or is HOVER's card, so a card the
 # deploy skill adds for a new highlight can't stay off the site unnoticed (unshown()).
 LEFT_OUT = {"01-hero": "drawn for CurseForge, not a screenshot: the site's hero is the party panel"}
