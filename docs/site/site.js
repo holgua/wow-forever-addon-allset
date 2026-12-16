@@ -4,11 +4,14 @@
   const $ = s => document.querySelector(s);
   const lb = $('#lb'), img = $('#lbimg'), cap = $('#lbcap');
   document.querySelectorAll('[data-big]').forEach(b => b.addEventListener('click', () => {
+    img.style.removeProperty('--r');
     img.src = b.dataset.big;
     img.alt = b.dataset.cap;
     cap.textContent = b.dataset.cap;
     if (lb.showModal) lb.showModal();
   }));
+  // The picture grows to fill the window (95% wide, 86% high), keeping its shape; the ratio is set once it has loaded
+  img.addEventListener('load', () => { if (img.naturalHeight) img.style.setProperty('--r', img.naturalWidth / img.naturalHeight); });
   $('#lbx').addEventListener('click', () => lb.close());
   lb.addEventListener('click', e => { if (e.target === lb) lb.close(); });
 
