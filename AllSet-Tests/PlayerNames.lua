@@ -138,7 +138,7 @@ end
 
 -- The names in one FontString: its text holds a member's name, or is the game's shortened form of one ("Erundin
 -- Hamm...", or the whole name with IsTruncated). One line: the name's place from the text's widths in its own font;
--- more than one line: unplaced, unless the whole text is the name.
+-- more than one line: unplaced, unless the whole text is the name (also when the window broke it over lines).
 local function NamesIn(fs, roster, out, unplaced)
     local text = fs.GetText and fs:GetText()
     if type(text) ~= "string" or text == "" or Text.Secret(text) then return end
@@ -149,8 +149,15 @@ local function NamesIn(fs, roster, out, unplaced)
     local file, size, flags = fs:GetFont()
     local font = { file, size or 12, flags }
     local cut = fs.IsTruncated and fs:IsTruncated() or false
+    -- A name broken over lines by the window itself (Header.lua breaks a long name after its hyphen: "Maelwyn
+    -- Silverbrook-" over "Featherstone"; 16 Dec 2026, the 315 deploy's party cards) is the whole text: placed whole
+    local joined = plain:find("\n", 1, true) and plain:gsub("%-\n", "-"):gsub("\n", " ")
     for _, p in ipairs(roster) do
-        for _, form in ipairs(p.forms) do
+        local whole = joined and joined == p.name
+        if whole then
+            out[#out + 1] = Entry(p, r, (font[2] or 12) * k, "whole", p.name)
+        end
+        for _, form in ipairs(whole and {} or p.forms) do
             local s, e = Find(plain, form, 1)
             local shortened = cut
             if not s then

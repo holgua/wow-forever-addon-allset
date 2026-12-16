@@ -1181,6 +1181,28 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and "Borin Stonehand|whole" in sn_found and sn.unplaced == 0,
        "/allset-tests: a name the game splits into first and last is placed whole, as the panel draws it %r %r"
        % (list(sn.roster.values()), sn_found))
+    # A name the window breaks over lines (Header.lua, after the hyphen of a long name: "Maelwyn Silverbrook-" over
+    # "Featherstone") is placed whole; it was unplaced, and the 315 deploy's party cards weren't made (16 Dec 2026)
+    wml = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, role="TANK", record=True),
+                 dict(name="Maelwyn Silverbrook-Featherstone", cls="PRIEST", addon=True, record=True)])
+    wml.slash("Thorlas Verringtan", ""); wml.run(3.5)
+    wml.clients["Thorlas Verringtan"].execute("""
+        local T = LOAD_TESTS()
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetPoint("CENTER"); f:SetSize(200, 100); f:Show()
+        local a = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        a:SetPoint("TOPLEFT"); a:SetWidth(90); a:SetText("Maelwyn Silverbrook-\\nFeatherstone")
+        local b = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        b:SetPoint("BOTTOMLEFT"); b:SetWidth(90); b:SetText("Thorlas\\nVerringtan")
+        local function Walk(fr, onFrame, onRegion) onFrame(fr); for _, r in ipairs({ fr:GetRegions() }) do onRegion(r) end end
+        local found, unplaced = T.ScreenNames({ f }, Walk)
+        BROKEN_NAMES = { found = {}, unplaced = #unplaced }
+        for _, n in ipairs(found) do BROKEN_NAMES.found[#BROKEN_NAMES.found + 1] = n.who .. "|" .. n.kind end
+    """)
+    bn = wml.g("Thorlas Verringtan").BROKEN_NAMES
+    ok(bn.unplaced == 0 and sorted(bn.found.values()) == ["Maelwyn Silverbrook-Featherstone|whole",
+                                                          "Thorlas Verringtan|whole"],
+       "/allset-tests: a name the window breaks over lines is placed whole %r %r" % (list(bn.found.values()), bn.unplaced))
     times_ = list(g.SHOT_TIMES.values())
     ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
        "/allset-tests: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
