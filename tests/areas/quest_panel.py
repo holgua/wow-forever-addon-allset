@@ -149,6 +149,14 @@ m = model(w, 135)
 check(m.page is not None and m["from"] is None and m.status is None and m.buttons.on,
       "your quest: its page at once from your own game, the buttons on")
 check_eq(counts(w, 135, "Arin Lightbringer"), (3, 10, False), "your quest: your own counts at once")
+# Share and Abandon on your own quest: Share to the group with the quest log's selection put back, Abandon behind the
+# game's own confirmation
+sel, qpf = g.QUEST_SELECTED, g.AllSetQuestPanel
+qpf.share.sc.OnClick(qpf.share, "LeftButton")
+check(g.QUEST_SELECTED == sel, "your quest: Share puts the quest log's selection back")
+qpf.abandon.sc.OnClick(qpf.abandon, "LeftButton")
+check_eq(lua_list(g.QUEST_ACTIONS), ["share 135", "abandon 135", "popup ABANDON_QUEST The Defias Brotherhood"],
+         "your quest: Share shares it, Abandon asks the game's confirmation")
 play(w, LEAD, 4)
 pages_asked = [t.get("page") for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")]
 check(not pages_asked and not sent_by(w, start, item="questPage"), "your quest: no page asked, none sent %r" % pages_asked)
@@ -162,7 +170,6 @@ g.PR.ToggleQuestPanel(214)
 check_eq(model(w, 214).status, "Checking...", "another's quest: Checking... until the page is here")
 check(not model(w, 214).buttons.on, "another's quest: the buttons greyed out")
 # Abandon, Share and Track show no tooltip: the list says so, so the self test's hover sweep doesn't expect one
-qpf = g.AllSetQuestPanel
 check(all(g.PR.mouseListed[b].tip(b) is False for b in (qpf.abandon, qpf.share, qpf.track)),
       "quest panel: Abandon, Share and Track are listed with no tooltip")
 play(w, LEAD, 4)

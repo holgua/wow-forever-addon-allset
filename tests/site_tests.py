@@ -128,6 +128,15 @@ else:
     check(site.versions("latency above 400 ms, 100 Born ready, 15 fps, 80% full, 120 fps") == [],
           "site: a number with its unit, and the top score 100, aren't versions")
     BROKEN = os.path.join(_tmp, "broken")
+
+    def broken(page):
+        """A copy of the built site with this page in place of its own"""
+        shutil.rmtree(BROKEN, ignore_errors=True)
+        shutil.copytree(OUT, BROKEN)
+        with open(os.path.join(BROKEN, "index.html"), "w", encoding="utf-8") as _f:
+            _f.write(page)
+        return BROKEN
+
     FAULTS = [
         ("<p>New in 291-alpha.</p>", "a version number on the page: 291-alpha"),
         ("<p>Install it with WowUp.</p>", "'WowUp' is on the page"),
@@ -138,17 +147,9 @@ else:
         ('<img src="img/gone.jpg" alt="">', "the picture img/gone.jpg isn't in the site"),
     ]
     for _add, _says in FAULTS:
-        shutil.rmtree(BROKEN, ignore_errors=True)
-        shutil.copytree(OUT, BROKEN)
-        with open(os.path.join(BROKEN, "index.html"), "w", encoding="utf-8") as _f:
-            _f.write(PAGE.replace("</footer>", _add + "</footer>"))
-        _p = site.problems(BROKEN)
+        _p = site.problems(broken(PAGE.replace("</footer>", _add + "</footer>")))
         check(any(_says in x for x in _p), "site: the page check finds %r" % _says, _p)
-    shutil.rmtree(BROKEN, ignore_errors=True)
-    shutil.copytree(OUT, BROKEN)
-    with open(os.path.join(BROKEN, "index.html"), "w", encoding="utf-8") as _f:
-        _f.write(PAGE.replace("<code>/allset help</code>", "<code>/allset changelog</code>"))
-    _p = site.problems(BROKEN)
+    _p = site.problems(broken(PAGE.replace("<code>/allset help</code>", "<code>/allset changelog</code>")))
     check(any("/allset help isn't on the page" in x for x in _p) and not any("not a command" in x for x in _p),
           "site: the page must name /allset help; /allset changelog is a command AllSet has", _p)
 
@@ -188,12 +189,8 @@ else:
         _b = site.browse(OUT)
         check(_b == [], "site: in a browser, no script error, every section link and hover area lands on its section, "
                         "the lightbox opens and closes, nothing wider than 390 px", _b)
-        shutil.rmtree(BROKEN, ignore_errors=True)
-        shutil.copytree(OUT, BROKEN)
-        with open(os.path.join(BROKEN, "index.html"), "w", encoding="utf-8") as _f:
-            _f.write(PAGE.replace("</footer>", '<div style="width:900px">wide</div><script>nope()</script></footer>')
-                     .replace('href="#quests"', 'href="#install"', 1))
-        _b = site.browse(BROKEN)
+        _b = site.browse(broken(PAGE.replace("</footer>", '<div style="width:900px">wide</div><script>nope()</script></footer>')
+                                .replace('href="#quests"', 'href="#install"', 1)))
         check(any("390 px: the page is" in x for x in _b) and any("script error" in x for x in _b),
               "site: the browser check finds a page wider than a phone and a script error", _b)
 
