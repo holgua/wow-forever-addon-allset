@@ -7,7 +7,7 @@
   "additionalCategories": ["Bags & Inventory", "Chat & Communication", "Quests & Leveling"],
   "license": "MIT License",
   "allowDistribution": true,
-  "allowComments": false,
+  "allowComments": true,
   "unlisted": false,
   "projectPages": false,
   "sourceUrl": "https://github.com/holgua/wow-forever-addon-allset",
