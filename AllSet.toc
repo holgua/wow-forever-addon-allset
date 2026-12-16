@@ -10,7 +10,7 @@
 ## AddonCompartmentFuncOnEnter: AllSet_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: AllSet_OnAddonCompartmentLeave
 ## X-License: MIT
-## X-Website: https://holgua.github.io/wow-forever-addon-allset/
+## X-Website: https://allset-forever.pages.dev/
 ## X-Curse-Project-ID: 1846214
 
 Util.lua

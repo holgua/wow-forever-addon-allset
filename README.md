@@ -4,7 +4,7 @@
 
 AllSet is a WoW Forever add-on for leaders of parties of up to five players and their parties (raids aren't supported for now): worn-out gear, unspent talent points, no drinks, no Ammo, a required add-on missing. Every player in the group installs it; a badge on each group frame shows who has AllSet, and the details panel shows any player's gear, bags, food, potions, talents and add-ons.
 
-**Players: get it from [CurseForge](https://www.curseforge.com/wow/addons/allset).** The CurseForge page and [AllSet's website](https://holgua.github.io/wow-forever-addon-allset/) describe everything AllSet does, with pictures. This page is for testers, bug reports and development.
+**Players: get it from [CurseForge](https://www.curseforge.com/wow/addons/allset).** The CurseForge page and [AllSet's website](https://allset-forever.pages.dev/) describe everything AllSet does, with pictures. This page is for testers, bug reports and development.
 
 ## Test versions
 

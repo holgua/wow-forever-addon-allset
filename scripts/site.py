@@ -1,5 +1,6 @@
-"""AllSet's website (Holger, 14 Dec 2026, refine/website/brief.md in the project files): one page on GitHub Pages, a
-project site of this repository (holgua.github.io/wow-forever-addon-allset/), published by .github/workflows/pages.yml.
+"""AllSet's website (Holger, 14 Dec 2026, refine/website/brief.md in the project files): one page on Cloudflare Pages,
+https://allset-forever.pages.dev/ (since 16 Dec 2026; GitHub Pages before), published by .github/workflows/pages.yml.
+The old address, holgua.github.io/wow-forever-addon-allset/, only forwards here (forward()): installed AllSets name it.
 
 The page is hand-written in docs/site/ (index.html, site.css, site.js, fonts/). This script builds it into _site/:
 - the screenshots, cut out of the CurseForge gallery cards (curseforge/images/*.png) inside each card's gold frame,
@@ -16,10 +17,16 @@ And browse() opens the built page in a headless browser (Playwright for Python, 
 script error, every section link and every hover area of the hero screenshot scrolls to its section, a screenshot
 opens in the lightbox, nothing wider than a 390 px phone screen.
 
+It ships its own HTTP headers (docs/site/_headers, Cloudflare Pages' format): a content security policy that lets the
+page load only its own files, and the usual hardening; browse() serves them, so the page is looked at under them, and
+live() checks the published site sends them.
+
 Run:  python scripts/site.py build [--out _site]    build the site, then check it; fails on a problem
       python scripts/site.py check [--out _site]    check a site already built
       python scripts/site.py browse [--out _site]   the browser check of a site already built (SITE_BROWSER: a
                                                     browser's path; else Playwright's own, else the installed Chrome)
+      python scripts/site.py forward [--out _forward]  the old github.io address's pages, which forward to SITE
+      python scripts/site.py live                   the published site: answers, sends its headers, is this build
 """
 import argparse
 import html
@@ -37,6 +44,23 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, "docs", "site")
 CARDS = os.path.join(REPO, "curseforge", "images")
 OUT = os.path.join(REPO, "_site")
+
+# Where the site lives (Holger, 16 Dec 2026: Cloudflare Pages, project allset-forever; "allset" was taken), and where it
+# lived: AllSet.toc's X-Website, the CurseForge description and the README name SITE; OLD only forwards to it
+SITE = "https://allset-forever.pages.dev/"
+OLD = "https://holgua.github.io/wow-forever-addon-allset/"
+PROJECT = "allset-forever"
+FORWARD = os.path.join(REPO, "_forward")
+# The headers every response of the site must carry (docs/site/_headers): CSP lets the page load only its own files
+# (its hero's measured hover areas are style attributes, so styles allow inline; scripts don't)
+HEADERS = {
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; "
+                               "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
 
 CURSEFORGE = "https://www.curseforge.com/wow/addons/allset"
 LATEST = "https://github.com/holgua/wow-forever-addon-allset/releases/latest"
@@ -297,6 +321,92 @@ def problems(out=OUT):
     for src in sorted(set(pictures)):
         if not re.match(r"https?:", src) and not os.path.exists(os.path.join(out, src)):
             found.append("index.html: the picture %s isn't in the site" % src)
+    if '<link rel="canonical" href="%s">' % SITE not in page:
+        found.append("index.html: no canonical link to %s" % SITE)
+    if '<meta property="og:image" content="%simg/09-party.jpg">' % SITE not in page:
+        found.append("index.html: the link preview's picture isn't %simg/09-party.jpg" % SITE)
+    if OLD in page:
+        found.append("index.html: the old address %s is on the page" % OLD)
+    if not os.path.exists(os.path.join(out, "404.html")):
+        found.append("404.html: missing (without it Pages answers every wrong address with the home page)")
+    sent = headers(out)
+    for name, value in HEADERS.items():
+        if sent.get(name) != value:
+            found.append("_headers: %s is %r, not %r" % (name, sent.get(name), value))
+    return found
+
+
+def headers(out=OUT):
+    """The headers _headers gives every path (its /* block), as a dict; {} without the file"""
+    path = os.path.join(out, "_headers")
+    if not os.path.exists(path):
+        return {}
+    found, on = {}, False
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if not line[0].isspace():
+                on = line.strip() == "/*"
+            elif on and ":" in line:
+                name, value = line.strip().split(":", 1)
+                found[name.strip()] = value.strip()
+    return found
+
+
+# --- The old address --------------------------------------------------------------------------------------------
+FORWARD_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>AllSet's website has moved</title>
+<meta http-equiv="refresh" content="0; url={site}">
+<link rel="canonical" href="{site}">
+<meta name="robots" content="noindex">
+<script>location.replace({site_js} + location.hash)</script>
+</head><body><p>AllSet's website is now at <a href="{site}">{site}</a>.</p></body></html>
+"""
+
+
+def forward(out=FORWARD):
+    """The pages the old github.io address keeps serving: each sends the visitor to SITE at once (GitHub Pages can't
+    send a redirect), keeping a #section; 404.html catches every other old path. Returns [] (nothing to check)"""
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    page = FORWARD_PAGE.format(site=SITE, site_js=json.dumps(SITE))
+    for name in ("index.html", "404.html"):
+        with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+            f.write(page)
+    return []
+
+
+def live(out=OUT, url=SITE, tries=6, wait=10, fetch=None):
+    """What's wrong with the published site, as sentences: it answers, sends HEADERS and serves this build's page.
+    Pages can take a moment after a deploy, so it asks again a few times."""
+    import time
+    import urllib.request
+    def get(u):
+        with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "allset-site-check"}), timeout=20) as r:
+            return r.status, dict(r.headers), r.read().decode("utf-8", "replace")
+    fetch = fetch or get
+    with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+        built = f.read()
+    found = []
+    for i in range(tries):
+        try:
+            status, sent, body = fetch(url)
+        except Exception as e:      # noqa: BLE001 - any failure to reach it is the finding
+            found = ["%s: no answer: %s" % (url, e)]
+        else:
+            sent = {k.lower(): v for k, v in sent.items()}
+            found = ["%s: answers %s" % (url, status)] if status != 200 else []
+            found += ["%s: sends %s %r, not %r" % (url, n, sent.get(n.lower()), v) for n, v in HEADERS.items()
+                      if sent.get(n.lower()) != v]
+            if body.strip() != built.strip():
+                found.append("%s: serves another page than this build's index.html" % url)
+        if not found:
+            return []
+        if i < tries - 1:
+            time.sleep(wait)
     return found
 
 
@@ -309,9 +419,15 @@ def _serve(out):
     import functools
     import http.server
     import threading
+    sent = headers(out)
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
+
+        def end_headers(self):          # as Cloudflare Pages sends them, so the page is looked at under its CSP
+            for name, value in sent.items():
+                self.send_header(name, value)
+            super().end_headers()
     handler = functools.partial(Quiet, directory=out)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -385,14 +501,17 @@ def browse(out=OUT):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Build and check AllSet's website")
-    ap.add_argument("what", choices=["build", "check", "browse"])
-    ap.add_argument("--out", default=OUT)
+    ap.add_argument("what", choices=["build", "check", "browse", "forward", "live"])
+    ap.add_argument("--out", default=None)
     a = ap.parse_args(argv)
-    found = {"build": build, "check": problems, "browse": browse}[a.what](a.out)
+    out = a.out or (FORWARD if a.what == "forward" else OUT)
+    found = {"build": build, "check": problems, "browse": browse, "forward": forward, "live": live}[a.what](out)
     for p in found:
         print(p)
     if not found:
-        print("%s: %s, and fine." % (a.out, {"build": "built", "check": "checked", "browse": "looked at in a browser"}[a.what]))
+        print("%s: %s, and fine." % (SITE if a.what == "live" else out,
+                                     {"build": "built", "check": "checked", "browse": "looked at in a browser",
+                                      "forward": "written, forwarding to " + SITE, "live": "published"}[a.what]))
     return 1 if found else 0
 
 
