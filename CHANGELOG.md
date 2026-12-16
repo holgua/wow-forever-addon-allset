@@ -1,5 +1,9 @@
 # AllSet
 
+## 315
+
+- The same as 315-alpha, now as a stable version.
+
 ## 315-alpha
 
 - **Counting words no longer squeeze on the last frame.** The characters of a counting label add up to exactly the width of the label that lands.

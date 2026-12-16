@@ -7,6 +7,17 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "315", {
+        { "", "The same as 315-alpha, now as a stable version." },
+    }, summary = {
+        { "Fold the party panel.", "Click Basics, Consumables, Quests or Equipment to fold it into a lamp per value for each player; the View menu folds or opens them all." },
+        { "Bars that light up where to look.", "A yellow or red bar lights up, a green one stays dim; Highlight problems fades only the words of what's fine." },
+        { "Every cell has its hover.", "Point at any cell of the party panel for the details panel's full hover, or at a folded lamp or quest number." },
+        { "One shape for every hover.", "A title with its number on a coloured badge, gold headings, dotted rows; long values wrap, and hovers open beside what they describe." },
+        { "Waiting values move.", "\"Checking\", \"Measuring\" and \"Loading\" light their three dots one after another until the value arrives." },
+        { "What a click opens lights up.", "Bags and talent rows, side tabs, quest lines and the quest filter light while the pointer is on them." },
+        { "Calmer numbers.", "Counting words and bar labels land without a jump, and Framerate keeps its last numbers while you are away." },
+    } },
     { "315-alpha", {
         { "Counting words no longer squeeze on the last frame.", "The characters of a counting label add up to exactly the width of the label that lands." },
     } },
