@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "317-alpha", {
+        { "AllSet's website has moved.", "It's now at allset-forever.pages.dev; the old address forwards there." },
+    } },
     { "316-alpha", {
         { "", "No change for players." },
     } },

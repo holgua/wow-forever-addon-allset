@@ -1,5 +1,5 @@
-# AllSet 316-alpha
+# AllSet 317-alpha
 
 ## Every change since 315
 
-- No change for players.
+- **AllSet's website has moved.** It's now at allset-forever.pages.dev; the old address forwards there.
