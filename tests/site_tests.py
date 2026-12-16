@@ -190,8 +190,10 @@ else:
 
     # --- Cloudflare: the headers, the 404 page, the new address, the old one forwarding (16 Dec 2026) ---------------
     check(site.headers(OUT) == site.HEADERS and "frame-ancestors 'none'" in site.HEADERS["Content-Security-Policy"]
-          and "script-src 'self';" in site.HEADERS["Content-Security-Policy"],
-          "site: _headers gives every file the security headers HEADERS names; scripts only from the site itself",
+          and "script-src 'self' https://static.cloudflareinsights.com;" in site.HEADERS["Content-Security-Policy"]
+          and "connect-src 'self' https://cloudflareinsights.com;" in site.HEADERS["Content-Security-Policy"],
+          "site: _headers gives every file the security headers HEADERS names; scripts only from the site itself and "
+          "Cloudflare Web Analytics' beacon, which reports only to Cloudflare",
           site.headers(OUT))
     check(os.path.exists(os.path.join(OUT, "404.html")) and not os.path.exists(os.path.join(OUT, "README.md")),
           "site: the 404 page is built in, the folder's README isn't")
@@ -246,6 +248,16 @@ else:
                       (_fake(body="<html>old</html>"), "another page"), (_fake(fail="refused"), "no answer: refused")]:
         _p = site.live(OUT, fetch=_f, tries=1)
         check(any(_says in x for x in _p), "site: the live check finds %r" % _says, _p)
+    _beacon = ("<!-- Cloudflare Pages Analytics --><script defer src='https://static.cloudflareinsights.com/beacon.min.js' "
+               "data-cf-beacon='{\"token\": \"0123abcd\"}'></script><!-- Cloudflare Pages Analytics -->")
+    _served = PAGE.replace("</body>", _beacon + "</body>")
+    check(_served != PAGE and site.live(OUT, fetch=_fake(body=_served), tries=1) == [],
+          "site: the live check passes the page with the Web Analytics beacon Pages puts in", _beacon)
+    _other = _served.replace("</body>", "<script src='https://example.com/x.js'></script></body>")
+    _p = site.live(OUT, fetch=_fake(body=_other), tries=1)
+    check(any("another page" in x for x in _p), "site: the live check still finds any other script in the page", _p)
+    check("Cloudflare Web Analytics: no cookies, nothing stored on your device" in PAGE,
+          "site: the footer says the page counts visits with Cloudflare Web Analytics, without cookies")
     _calls = []
     def _late(url):
         _calls.append(url)
