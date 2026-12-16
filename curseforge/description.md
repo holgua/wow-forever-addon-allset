@@ -79,7 +79,7 @@ Someone still missing it? Their badge stays grey.
 
 ## More, and for your players
 
-Sending your party AllSet? [AllSet's website](https://holgua.github.io/wow-forever-addon-allset/) shows them what it does, how to install it and what it shares, in one page.
+Sending your party AllSet? [AllSet's website](https://allset-forever.pages.dev/) shows them what it does, how to install it and what it shares, in one page.
 
 ## Feedback and bug reports
 

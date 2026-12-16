@@ -1,12 +1,16 @@
 name: Website
 
 # AllSet's website (Holger, 14 Dec 2026; this workflow approved on his decision card the same day): one page, built by
-# scripts/site.py from docs/site/, the CurseForge gallery cards, Readiness.lua and Core.lua, and published to GitHub
-# Pages as a project site of this repository: https://holgua.github.io/wow-forever-addon-allset/
+# scripts/site.py from docs/site/, the CurseForge gallery cards, Readiness.lua and Core.lua, and published to
+# Cloudflare Pages, https://allset-forever.pages.dev/ (Holger, 16 Dec 2026: "build", after the plan in the project
+# thread "Plan moving the website to Cloudflare"). Wrangler, Cloudflare's own command line tool at a fixed version,
+# uploads _site/ with the repository secrets CLOUDFLARE_API_TOKEN (allowed only Cloudflare Pages: Edit on the AllSet
+# account) and CLOUDFLARE_ACCOUNT_ID, on main only; pull requests and forks never get them.
 #
-# It publishes only this repository's own Pages site, under /wow-forever-addon-allset/. It never reads, pushes to or
-# changes any other repository, so Holger's own holgua.github.io site and everything else on it stay as they are
-# (Holger, 14 Dec 2026: "make sure it doesn't delete any other content").
+# The old address, https://holgua.github.io/wow-forever-addon-allset/, stays as this repository's own GitHub Pages
+# site and only forwards to the new one (scripts/site.py forward): AllSet versions already installed name it. It never
+# reads, pushes to or changes any other repository, so Holger's own holgua.github.io site and everything else on it
+# stay as they are (Holger, 14 Dec 2026: "make sure it doesn't delete any other content").
 #
 # Independent of the Release workflow and the merge queue: the site has no version. A pull request that touches the
 # site builds it and looks at it in a browser, so a green pull request means a site that publishes; only main publishes.
@@ -55,12 +59,30 @@ jobs:
       # In the runner's installed Chrome (scripts/site.py's _launch): no browser download
       - name: Look at the page in a browser
         run: python scripts/site.py browse
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        if: github.event_name != 'pull_request'
+      # Wrangler 4 needs Node 22 or later
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
-          path: _site
+          node-version: "22"
+      - name: Publish to Cloudflare Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.174.0 pages deploy _site --project-name=allset-forever --branch=main --commit-dirty=true
+      - name: Check the published site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: python scripts/site.py live
+      # The old address's pages, which only forward to the new one
+      - name: Write the old address's forwarding pages
+        run: python scripts/site.py forward
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: _forward
 
-  deploy:
+  # The old github.io address: publishes only the forwarding pages, after the new site is up and checked
+  forward:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

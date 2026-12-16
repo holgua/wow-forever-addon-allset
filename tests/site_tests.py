@@ -166,15 +166,92 @@ else:
     with open(os.path.join(REPO, ".github", "workflows", "pages.yml"), encoding="utf-8") as _f:
         _wf = _f.read()
     check("python scripts/site.py build" in _wf and "python scripts/site.py browse" in _wf
-          and _wf.index("site.py browse") < _wf.index("upload-pages-artifact") < _wf.index("deploy-pages")
+          and _wf.index("site.py browse") < _wf.index("pages deploy _site") < _wf.index("site.py live")
+          < _wf.index("upload-pages-artifact") < _wf.index("deploy-pages")
           and "refs/heads/main" in _wf and "docs/site/**" in _wf,
-          "site: the Website workflow builds, checks and looks at the page before it publishes, and publishes only from main")
+          "site: the Website workflow builds, checks and looks at the page, publishes it to Cloudflare, checks the live "
+          "site, and only then turns the old address into the forwarder; it publishes only from main")
     _steps = "\n".join(l.split("#")[0] for l in _wf.splitlines())     # what runs, without the comments
-    check(not re.search(r"github\.io|repository:|git push|contents: write|secrets\.", _steps),
-          "site: the Website workflow publishes only this repository's own Pages site: no other repository, no push "
-          "(Holger, 14 Dec 2026: nothing else on holgua.github.io changes)")
+    check(not re.search(r"github\.io|repository:|git push|contents: write", _steps)
+          and sorted(set(re.findall(r"secrets\.(\w+)", _steps))) == ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
+          "site: the Website workflow publishes no other repository and pushes nothing (Holger, 14 Dec 2026: nothing "
+          "else on holgua.github.io changes), and its only secrets are the Cloudflare token and account",
+          re.findall(r"secrets\.(\w+)", _steps))
+    _deploy = [l for l in _wf.splitlines() if "pages deploy" in l]
+    check(len(_deploy) == 1 and re.search(r"wrangler@\d+\.\d+\.\d+ ", _deploy[0])
+          and "--project-name=%s" % site.PROJECT in _deploy[0] and "--branch=main" in _deploy[0],
+          "site: the Cloudflare upload uses Wrangler at a fixed version, into the allset-forever project's production "
+          "branch", _deploy)
+    _block = _wf[_wf.index("Publish to Cloudflare Pages") - 300:_wf.index("Publish to Cloudflare Pages") + 400]
+    check(_block.count("refs/heads/main") >= 2 and "secrets." not in _wf[:_wf.index("Publish to Cloudflare Pages")],
+          "site: the token is handed only to the upload step, which runs only on main (pull requests never see it)")
     check(all(re.search(r"@[0-9a-f]{40} # v", l) for l in _wf.splitlines() if "uses:" in l),
           "site: every action of the Website workflow is pinned to a commit (docs/RELEASING.md)")
+
+    # --- Cloudflare: the headers, the 404 page, the new address, the old one forwarding (16 Dec 2026) ---------------
+    check(site.headers(OUT) == site.HEADERS and "frame-ancestors 'none'" in site.HEADERS["Content-Security-Policy"]
+          and "script-src 'self';" in site.HEADERS["Content-Security-Policy"],
+          "site: _headers gives every file the security headers HEADERS names; scripts only from the site itself",
+          site.headers(OUT))
+    check(os.path.exists(os.path.join(OUT, "404.html")) and not os.path.exists(os.path.join(OUT, "README.md")),
+          "site: the 404 page is built in, the folder's README isn't")
+    with open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8") as _f:
+        _toc = _f.read()
+    with open(os.path.join(REPO, "curseforge", "description.md"), encoding="utf-8") as _f:
+        _desc = _f.read()
+    with open(os.path.join(REPO, "README.md"), encoding="utf-8") as _f:
+        _readme = _f.read()
+    check(all(site.SITE in t and site.OLD not in t for t in (_toc, _desc, _readme, PAGE)),
+          "site: AllSet.toc, the CurseForge description, the README and the page name the new address, not the old one")
+    _hdr = os.path.join(_tmp, "hdr")
+    os.makedirs(_hdr, exist_ok=True)
+    with open(os.path.join(_hdr, "_headers"), "w", encoding="utf-8") as _f:
+        _f.write("# a comment\n/img/*\n  Cache-Control: max-age=60\n/*\n  X-Content-Type-Options: nosniff\n")
+    check(site.headers(_hdr) == {"X-Content-Type-Options": "nosniff"} and site.headers(os.path.join(_tmp, "none")) == {},
+          "site: headers() reads only the /* block, skips comments, and is empty without the file", site.headers(_hdr))
+    for _add, _says in [(lambda p: p.replace('<link rel="canonical"', '<link rel="x"'), "no canonical link"),
+                        (lambda p: p.replace(site.SITE + "img/09-party.jpg", site.OLD + "img/09-party.jpg"),
+                         "link preview's picture")]:
+        _p = site.problems(broken(_add(PAGE)))
+        check(any(_says in x for x in _p), "site: the page check finds %r" % _says, _p)
+    shutil.copytree(OUT, os.path.join(_tmp, "nohdr"))
+    with open(os.path.join(_tmp, "nohdr", "_headers"), "w", encoding="utf-8") as _f:
+        _f.write("/*\n  X-Content-Type-Options: nosniff\n")
+    os.remove(os.path.join(_tmp, "nohdr", "404.html"))
+    _p = site.problems(os.path.join(_tmp, "nohdr"))
+    check(any("Content-Security-Policy" in x for x in _p) and any("404.html: missing" in x for x in _p),
+          "site: the page check finds a missing security header and a missing 404 page", _p)
+
+    _fw = os.path.join(_tmp, "forward")
+    site.forward(_fw)
+    with open(os.path.join(_fw, "index.html"), encoding="utf-8") as _f:
+        _fpage = _f.read()
+    with open(os.path.join(_fw, "404.html"), encoding="utf-8") as _f:
+        _f404 = _f.read()
+    check(_fpage == _f404 and sorted(os.listdir(_fw)) == ["404.html", "index.html"]
+          and 'content="0; url=%s"' % site.SITE in _fpage and '<link rel="canonical" href="%s">' % site.SITE in _fpage
+          and "location.hash" in _fpage and 'href="%s"' % site.SITE in _fpage,
+          "site: the old address's pages, any path of it, send the visitor to the new address at once (keeping a "
+          "#section), tell search engines where it went, and show the link")
+
+    def _fake(status=200, sent=None, body=None, fail=None):
+        def fetch(url):
+            if fail:
+                raise OSError(fail)
+            return status, dict(site.HEADERS if sent is None else sent), PAGE if body is None else body
+        return fetch
+    check(site.live(OUT, fetch=_fake(), tries=1) == [],
+          "site: the live check passes a site that answers with this build and its headers")
+    for _f, _says in [(_fake(status=404), "answers 404"), (_fake(sent={}), "sends Content-Security-Policy"),
+                      (_fake(body="<html>old</html>"), "another page"), (_fake(fail="refused"), "no answer: refused")]:
+        _p = site.live(OUT, fetch=_f, tries=1)
+        check(any(_says in x for x in _p), "site: the live check finds %r" % _says, _p)
+    _calls = []
+    def _late(url):
+        _calls.append(url)
+        return (200, site.HEADERS, PAGE) if len(_calls) > 1 else (522, {}, "")
+    check(site.live(OUT, fetch=_late, tries=3, wait=0) == [] and len(_calls) == 2,
+          "site: the live check asks again while Pages is still catching up after a deploy", _calls)
 
     # --- In a browser -------------------------------------------------------------------------------------------------
     try:
@@ -193,5 +270,8 @@ else:
                                 .replace('href="#quests"', 'href="#install"', 1)))
         check(any("390 px: the page is" in x for x in _b) and any("script error" in x for x in _b),
               "site: the browser check finds a page wider than a phone and a script error", _b)
+        _b = site.browse(broken(PAGE.replace("</footer>", '<link rel="stylesheet" href="https://fonts.example.com/x.css"></footer>')))
+        check(any("Content Security Policy" in x for x in _b),
+              "site: the page is looked at under its own headers: a file from another site is refused (the CSP)", _b)
 
     shutil.rmtree(_tmp, ignore_errors=True)
