@@ -270,6 +270,9 @@ else:
                                 .replace('href="#quests"', 'href="#install"', 1)))
         check(any("390 px: the page is" in x for x in _b) and any("script error" in x for x in _b),
               "site: the browser check finds a page wider than a phone and a script error", _b)
+        _b = site.browse(broken(PAGE.replace("</footer>", "<style>dialog img{width:300px!important}</style></footer>")))
+        check(any("lightbox picture fills only" in x for x in _b),
+              "site: the browser check finds a lightbox picture that doesn't fill the window", _b)
         _b = site.browse(broken(PAGE.replace("</footer>", '<link rel="stylesheet" href="https://fonts.example.com/x.css"></footer>')))
         check(any("Content Security Policy" in x for x in _b),
               "site: the page is looked at under its own headers: a file from another site is refused (the CSP)", _b)
