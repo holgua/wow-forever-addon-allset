@@ -83,6 +83,9 @@
   "party-panel-pointer-bags": {
     "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
   },
+  "party-panel-pointer-no-allset": {
+    "skip": "the pointer's light on No AllSet in the party panel; a small detail, not a reason to install"
+  },
   "party-panel-quest-lit": {
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
@@ -140,6 +143,9 @@
   "tooltip-buff-food": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
+  "tooltip-details-no-allset": {
+    "skip": "a tooltip of the details panel's header, a click hint for the leader; too small for a card of its own"
+  },
   "tooltip-durability": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
   },
@@ -178,6 +184,9 @@
   },
   "tooltip-party-header": {
     "skip": "a tooltip inside the party panel; the Readiness card shows its Score and reasons"
+  },
+  "tooltip-party-no-allset": {
+    "skip": "a tooltip inside the party panel, a click hint for the leader"
   },
   "tooltip-party-lamp": {
     "skip": "a tooltip inside the party panel, the details panel's AddOns hover"

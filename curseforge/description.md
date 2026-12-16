@@ -49,11 +49,13 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 
 On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
+Someone without AllSet reads "No AllSet" in their header on the party panel and the details panel. Click it and your chat box opens with a whisper asking them to install AllSet; press Enter to send it, or Escape.
+
 ## Asked to install AllSet by your group leader?
 
 Install it and you're done; there's nothing to set up. AllSet answers your group's questions in the background, so your leader doesn't have to ask you. Open your own panel from the minimap button or the AllSet tab on your character window to see what to fix before you head out.
 
-**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat.
+**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat: the whisper to install it goes only when you press Enter.
 
 ## Install
 

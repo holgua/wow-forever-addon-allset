@@ -406,7 +406,8 @@ local function Agree(self)
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c, true) end
     -- one check per player and tooltip: every column's rows have their own
     local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip or self.qcount) }
-    if self == col.hd.hover then            -- the header's one hover: the header as drawn, its phrase the score's row
+    if self == col.hd.hover or self == col.hd.invite then   -- the header's one overlay: the header as drawn, its
+                                                            -- phrase the score's row
         local head = col.hd.Drawn()
         ctx.head, ctx.named = head, true
         if head.phrase and not head.state then
@@ -431,6 +432,23 @@ local function Cell(name, w, h, parent)
     PR.Mouse(c, { enter = TipEnter, leave = TipLeave, up = Click, tip = HasTip, does = "toggle", agree = Agree,
                   clickable = function(self) return self.click ~= nil and self.guid ~= nil end,
                   state = function(self) return self.selected ~= nil and self.selected(self.guid) or false end,
+                  name = function(self) return (self.who and self.who() or "") .. name end })
+    return c
+end
+-- "No AllSet" in a column's header (Header.lua, the whisper invite): its hover the header's one overlay, a left click
+-- does click(guid); lit like a quest line, in its text's grey. Not a toggle: the sweep leaves the click alone.
+local function InviteCell(name, parent, click)
+    local c = CreateFrame("Frame", nil, parent)
+    c:SetSize(10, 10)
+    c:EnableMouse(true)
+    c.allsetPanel = f
+    PR.Mouse(c, { enter = TipEnter, leave = TipLeave, tip = HasTip, does = "whisper", agree = Agree, light = "line",
+                  up = function(self, button)
+                      if self.guid and (button == nil or button == "LeftButton") then click(self.guid) end
+                  end,
+                  clickable = function(self) return self.guid ~= nil end,
+                  lightColor = function(self) return self.col.hd.phrase:GetTextColor() end,
+                  press = function(self) return { self.col.hd.phrase } end,
                   name = function(self) return (self.who and self.who() or "") .. name end })
     return c
 end
@@ -681,8 +699,11 @@ local function NewColumn()
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     -- header A (Header.lua): its one hover (Holger's pick C, 11 Dec 2026) is a cell of the column, as every other
-    col.hd = PR.NewHeader(cf, "small", function(name) return Mark(Cell(" " .. name, 10, 10, cf)) end)
-    col.head = { col.hd.hover }
+    col.hd = PR.NewHeader(cf, "small", function(name, click)
+        if click then return Mark(InviteCell(" " .. name, cf, click)) end
+        return Mark(Cell(" " .. name, 10, 10, cf))
+    end)
+    col.head = { col.hd.hover, col.hd.invite }
     local third = GRID.third
     col.addons = Mark(BarCell("AddOns bar", third, cf))
     col.addons.band = "system"
@@ -944,6 +965,7 @@ local function Snapshot(col, guid)
         hm.xp, hm.hearth, hm.mail = nil, nil, nil
     end
     hm.zone, hm.stateText, hm.offline = col.zone, col.stateText, state == "offline"
+    hm.invite = state == "missing"                     -- "No AllSet": the whisper invite's click (Header.lua)
     col.dollPass = nil
     for _, g in ipairs(m.groups) do
         for _, e in ipairs(g.rows) do

@@ -44,7 +44,8 @@ Tests.SCREENS = {
       visual = { "tooltip-addons", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-buff-food", "tooltip-framerate",
                  "tooltip-health-potions", "tooltip-network", "tooltip-reagent-bag", "tooltip-side-tab",
                  "tooltip-slot-chest", "tooltip-slot-legs", "tooltip-spells-to-learn", "tooltip-weapon-skills",
-                 "tooltip-durability", "tooltip-fit", "details-pointer-row", "details-pointer-tab" } },
+                 "tooltip-durability", "tooltip-fit", "details-pointer-row", "details-pointer-tab",
+                 "tooltip-details-no-allset" } },
     { name = "Readiness hover", step = "Readiness hover", visual = { "tooltip-readiness" } },
     { name = "Experience hover", step = "Experience hover", visual = { "tooltip-experience", "tooltip-experience-max" } },
     { name = "Location hover", step = "Location hover",
@@ -55,7 +56,11 @@ Tests.SCREENS = {
                                                                 "simulated-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
                                                                                        "tooltip-party-header",
-                                                                                       "party-panel-pointer-bags" } },
+                                                                                       "party-panel-pointer-bags",
+                                                                                       "tooltip-party-no-allset",
+                                                                                       "party-panel-pointer-no-allset" } },
+    -- the whisper invite (16 Dec 2026): "No AllSet" lit in a column of a player without AllSet, its hover, the click
+    { name = "Whisper invite", step = "Whisper invite", needs = "party", visual = {} },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
     -- the categories folded (13 Dec 2026): lamps and the Quests' numbers, a lamp's hover, a quest number's
     { name = "Party panel, folded", step = "Party panel folded", visual = { "party-panel-folded" } },

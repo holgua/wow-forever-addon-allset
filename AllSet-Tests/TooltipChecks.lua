@@ -537,8 +537,13 @@ function agree.header(ctx, Fault)
     if h.state then
         local said = {}
         for i = 2, #lines do if lines[i].left:find("%S") then said[#said + 1] = Plain0(lines[i].left) end end
-        if #said ~= 1 or said[1] ~= h.state then
+        -- "No AllSet" is the whisper invite's click (Holger, 16 Dec 2026): its footer says what the click does
+        local hint = h.invite and said[2] or nil
+        local want = h.invite and 2 or 1
+        if #said ~= want or said[1] ~= h.state then
             Fault(("the header says \"%s\", the overlay should say only that under the name"):format(h.state))
+        elseif h.invite and not hint:find('^Click "No AllSet": your chat box opens with a whisper asking %S+ to install AllSet%.$') then
+            Fault(("\"No AllSet\" is a click, its footer says \"%s\""):format(hint))
         end
         return
     end

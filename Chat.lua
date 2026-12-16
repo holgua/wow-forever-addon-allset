@@ -1,7 +1,9 @@
 -- Layer: presentation
--- AllSet: the chat's words: how long a player has been offline (the badge tooltip, the details panel) and the commands'
--- help. AllSet writes no other chat line (Holger, 9 Dec 2026: no result line, no player lines, no [Post to group]);
--- the commands' own answers are in Core.lua.
+-- AllSet: the chat's words: how long a player has been offline (the badge tooltip, the details panel), the commands'
+-- help and the whisper invite. AllSet writes no other chat line (Holger, 9 Dec 2026: no result line, no player lines,
+-- no [Post to group]); the commands' own answers are in Core.lua. The whisper invite (Holger, 16 Dec 2026, project
+-- files whisper-invite/decision.md) only fills your own chat box on a click: you press Enter or Escape, AllSet never
+-- sends it.
 local _, ns = ...
 local PR = ns.PR
 
@@ -17,6 +19,31 @@ function PR.OfflineText(guid)
     if m < 1 then return "Offline for less than 1 min", m end
     if m < 60 then return "Offline for " .. m .. " min", m end
     return ("Offline for %d h %d min"):format(math.floor(m / 60), m % 60), m
+end
+
+-- The whisper invite: a click on "No AllSet" (a party column's header, the details panel's third line) opens your chat
+-- box with a whisper to that player (game.name, "Thorlas-Verringtan": the name whispers reach, PR.FullName) asking them
+-- to install AllSet. Holger's text, 16 Dec 2026; this is its one place.
+PR.WHISPER_INVITE = "Please install AllSet from CurseForge so I can check if we're ready. Thanks!"
+-- What goes into the chat box: "/w Dax-Stonehew Please install ..." (nil without a name: unknown or secret)
+function PR.WhisperInviteText(guid)
+    local name = PR.Get(guid, "game.name")
+    if type(name) ~= "string" or PR.Secret(name) or name == "" then return nil end
+    return "/w " .. name .. " " .. PR.WHISPER_INVITE
+end
+-- Opens your chat box with the whisper to that player; true when it did. Sends nothing and writes no chat line.
+function PR.WhisperInvite(guid)
+    local text = PR.WhisperInviteText(guid)
+    local open = PR.GameAPI.OpenChat
+    if not (text and open) then return false end
+    open(text)
+    return true
+end
+-- The hover's footer on "No AllSet": what a click does, the player by their first name ("Dax")
+function PR.WhisperInviteHint(guid)
+    local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name")
+    local first = type(name) == "string" and not PR.Secret(name) and name:match("^[^%s%-]+") or "them"
+    return ('Click "No AllSet": your chat box opens with a whisper asking %s to install AllSet.'):format(first)
 end
 
 -- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.

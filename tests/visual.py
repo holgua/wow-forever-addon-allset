@@ -450,6 +450,10 @@ def run(ns):
              "mailHover")
     head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",
              "mailHover")
+    # The whisper invite (Holger, 16 Dec 2026): "No AllSet" on the third line of Dax's header, its hover and light
+    head_tip("tooltip-details-no-allset", "Tooltip: No AllSet on the third line of Dax's details panel: his name, No "
+             "AllSet, and what a click does (your chat box opens with a whisper asking him to install AllSet)",
+             "Dax Ironfoot", "invite")
     ga_ = w.g(LEAD)
     old_xp = ga_.XP
     ga_.XP = "max"
@@ -685,6 +689,18 @@ def run(ns):
     add("tooltip-party-header", "Tooltip: a party column's header (Borin): his name, Score and what to fix or improve, "
         "the Hearthstone, the experience in numbers, the mail", tooltip(w, LEAD))
     bh.sc.OnLeave(bh)
+    g.HIDE_TIPS()
+    # The whisper invite (Holger, 16 Dec 2026, whisper-invite/decision.md): the pointer on "No AllSet" in Dax's header,
+    # lit like a quest line, the header's overlay with the click hint in its footer
+    dh = next(c_.hd.invite for c_ in pp.columns.values() if c_.guid == w.guid("Dax Ironfoot"))
+    ok(dh.shown, "the whisper invite's click is over No AllSet in Dax's column")
+    dh.sc.OnEnter(dh)
+    ok(g.PR.MouseLight(dh) == "line", "the pointer on Dax's No AllSet lights it like a quest line")
+    add("party-panel-pointer-no-allset", "Party panel: the pointer on No AllSet in Dax's header, lit like a quest line "
+        "(a click opens your chat box with a whisper asking him to install AllSet)", dump(w, LEAD, pp))
+    add("tooltip-party-no-allset", "Tooltip: No AllSet in a party column's header (Dax): his name, No AllSet, and what a "
+        "click does", tooltip(w, LEAD))
+    dh.sc.OnLeave(dh)
     g.HIDE_TIPS()
     # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
     # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)

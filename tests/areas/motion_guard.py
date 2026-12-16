@@ -28,7 +28,7 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # function inside a factory (FACTORIES: the window's own maker, which makes the window and holds the window's functions)
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
-    "builders": {"Cell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell", "BarIcon",
+    "builders": {"Cell", "InviteCell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell", "BarIcon",
                  "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Rule", "FOLD.Lamp", "FOLD.Number", "VIEW.Command",
                  "do"},
     "exempt": {

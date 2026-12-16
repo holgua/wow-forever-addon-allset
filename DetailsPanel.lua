@@ -1605,7 +1605,11 @@ function PR.DetailsPanelModel(guid)
     -- experience bar and the envelope; the bar, the envelope and the Hearthstone only from an online player's own AllSet
     local head = PR.HeaderModel(guid, model.head, not offline)
     model.head = head
-    head.name, head.offline, head.stateText = model.name, offline, nil
+    -- without AllSet, "No AllSet" in the phrase's place, the whisper invite's click (Holger, 16 Dec 2026); offline has
+    -- its own picture
+    local missing = PR.State(guid) == "missing"
+    head.name, head.offline = model.name, offline
+    head.stateText, head.invite = missing and (PR.HeaderStateText(guid)) or nil, missing
     if offline then
         model.sub2, model.sub3 = nil, nil
         head.zone, head.phrase, head.phraseTip = nil, nil, nil

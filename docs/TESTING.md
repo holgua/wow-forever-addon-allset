@@ -128,6 +128,8 @@ Performance budgets (`tests/areas/budgets_check.py`, `budgets_reload.py`, `budge
 ## Not covered by the tests
 
 
+Not covered by the tests, to check in game (16 Dec 2026, the whisper invite): that a click on "No AllSet" fills Forever's own chat box with the whisper (`ChatFrameUtil.OpenChat`, or `ChatFrame_OpenChat` on a client with only that), the "Tell <name>:" header from `/w`, out of combat, in combat and in an instance, and that Escape closes it with nothing sent; the fake client's chat box only records the text (`CHAT_BOX` in `tests/mock.lua`). The self test's "Whisper invite" step looks at the game's chat box where it finds one.
+
 Not covered by the tests, to check in game (15 Dec 2026): the fake client measures every character at one width, so the game's kerning and rounding, which made a counting label's glyphs add up to a different width than the text that lands (a squeeze on the last frame, a double space), are seen only in the game; the test checks only that the glyphs' end widths equal the whole text's.
 Not covered by the tests, to check in game (15 Dec 2026, the self test's 50 Fails on 312-alpha): the fake client now gives a font string its font's colour when the font is set, as the game does, and the party panel's rules are drawn at the scale they show at, but it has one scale only, so the rules' whole pixels at Holger's UI scale (1.86 px a unit) and their redraw after a UI scale change are seen only in the game; whether the game's `C_Traits` knows the simulated party's talent trees (the druid's 798 was unknown: Skipped since) only in the game.
 
