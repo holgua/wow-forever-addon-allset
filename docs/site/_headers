@@ -1,7 +1,8 @@
 # The headers Cloudflare Pages sends with every file of the site (scripts/site.py's HEADERS must match; the build
-# fails when they differ). The page loads only its own files.
+# fails when they differ). The page loads only its own files, and Cloudflare Web Analytics' beacon, which Pages puts
+# into the page (Holger, 16 Dec 2026: no cookies, nothing stored on the visitor's device).
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()

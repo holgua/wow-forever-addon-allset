@@ -52,15 +52,23 @@ OLD = "https://holgua.github.io/wow-forever-addon-allset/"
 PROJECT = "allset-forever"
 FORWARD = os.path.join(REPO, "_forward")
 # The headers every response of the site must carry (docs/site/_headers): CSP lets the page load only its own files
-# (its hero's measured hover areas are style attributes, so styles allow inline; scripts don't)
+# (its hero's measured hover areas are style attributes, so styles allow inline; scripts don't), and Cloudflare Web
+# Analytics' beacon (Holger, 16 Dec 2026: real visitors' load time and Core Web Vitals, no cookies, nothing stored on
+# the visitor's device): Pages puts its script tag into every page it serves, and the beacon reports to Cloudflare
 HEADERS = {
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; "
-                               "font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; "
+                               "connect-src 'self' https://cloudflareinsights.com; style-src 'self' 'unsafe-inline'; "
+                               "img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
     "Cross-Origin-Opener-Policy": "same-origin",
 }
+
+# The beacon Pages puts into a served page, with the comments around it: the live check takes it out before it
+# compares the page with this build's (any other change still differs)
+BEACON = re.compile(r"(<!-- Cloudflare Pages Analytics -->)?<script[^>]*static\.cloudflareinsights\.com/beacon\.min\.js"
+                    r"[^>]*>\s*</script>(<!-- Cloudflare Pages Analytics -->)?")
 
 CURSEFORGE = "https://www.curseforge.com/wow/addons/allset"
 LATEST = "https://github.com/holgua/wow-forever-addon-allset/releases/latest"
@@ -380,8 +388,9 @@ def forward(out=FORWARD):
 
 
 def live(out=OUT, url=SITE, tries=6, wait=10, fetch=None):
-    """What's wrong with the published site, as sentences: it answers, sends HEADERS and serves this build's page.
-    Pages can take a moment after a deploy, so it asks again a few times."""
+    """What's wrong with the published site, as sentences: it answers, sends HEADERS and serves this build's page
+    (with the Web Analytics beacon Pages puts in taken out, BEACON). Pages can take a moment after a deploy, so it asks
+    again a few times."""
     import time
     import urllib.request
     def get(u):
@@ -401,7 +410,7 @@ def live(out=OUT, url=SITE, tries=6, wait=10, fetch=None):
             found = ["%s: answers %s" % (url, status)] if status != 200 else []
             found += ["%s: sends %s %r, not %r" % (url, n, sent.get(n.lower()), v) for n, v in HEADERS.items()
                       if sent.get(n.lower()) != v]
-            if body.strip() != built.strip():
+            if BEACON.sub("", body).strip() != built.strip():
                 found.append("%s: serves another page than this build's index.html" % url)
         if not found:
             return []
