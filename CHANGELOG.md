@@ -4,6 +4,10 @@
 
 - **Code janitor: tests B.** No change for players. Add-on 21263 to 21263 lines of code (-0), tests' Lua work 7326.8 to 7326.8 million instructions, 3180 checks (+2); the quest panel's Share and Abandon buttons, PR.ShareQuest and PR.AbandonQuest now called by a test (24 to 20 functions no test calls), one `broken` helper in site_tests.py for the copies of the broken page.
 
+## 315
+
+- The same as 315-alpha, now as a stable version.
+
 ## 315-alpha
 
 - **Counting words no longer squeeze on the last frame.** The characters of a counting label add up to exactly the width of the label that lands.
