@@ -129,8 +129,9 @@ LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCat
         "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
 _d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
 _fields = [(c["field"], c.get("note", "")[:40]) for c in _d]
-check([c["field"] for c in _d if c["field"] != "gallery"] == ["sourceUrl", "defaultRelations", "description"],
-      "curseforge: the live page of 6 Dec 2026 differs in Source, Default Relations and the description: %s"
+check([c["field"] for c in _d if c["field"] != "gallery"] == ["unlisted", "sourceUrl", "defaultRelations", "description"],
+      "curseforge: the live page of 6 Dec 2026 (unlisted then) differs in Unlisted, Source, Default Relations and the "
+      "description: %s"
       % _fields)
 _d_live_order = cp.diff(dict(PAGE, additionalCategories=list(reversed(PAGE["additionalCategories"]))), GALLERY, DESCRIPTION,
                         dict(LIVE, additionalCategories=PAGE["additionalCategories"]))
@@ -147,7 +148,7 @@ check(any(n.startswith("title of images/01-hero.png") for n in _gal)
               for g in GALLERY[1:] for n in _gal if n.startswith("upload " + g["file"] + ":")),
       "curseforge: the banner's title is matched by its live id and changed, every card is uploaded, those not "
       "made yet named so: %s" % _gal)
-_same = dict(LIVE, sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
+_same = dict(LIVE, unlisted=PAGE["unlisted"], sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
              gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
 _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
