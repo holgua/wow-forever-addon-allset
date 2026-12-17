@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet
 ## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means not ready: add-ons, talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, quests, experience, Hearthstone, mail; right-click: the party, its quests. Everyone needs AllSet.
-## Author: AllSet contributors
+## Author: TooOldForThisGroup
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
 ## OptionalDeps: Pawn
