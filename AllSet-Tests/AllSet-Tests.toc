@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: AllSet-Tests
 ## Notes: AllSet's self test, for testers: /allset-tests checks AllSet's screens, hovers and clicks and takes a screenshot of each.
-## Author: AllSet contributors
+## Author: TooOldForThisGroup
 ## Version: @project-version@
 ## Dependencies: AllSet
 ## Group: AllSet
