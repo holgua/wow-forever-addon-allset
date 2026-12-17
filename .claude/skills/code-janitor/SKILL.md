@@ -118,7 +118,7 @@ Squash the run's local commits into one (`git reset --soft origin/main` and comm
 Notes: reread
 ```
 
-The numbers are `compare`'s table, the words say what was cleaned in the code's own names; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis, as everywhere. A fragment goes into `CHANGELOG.md` with the next release: right away for an add-on run (its merge makes one), with the next add-on change for a test run.
+The numbers are `compare`'s table, the words say what was cleaned in the code's own names; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis. A fragment goes into `CHANGELOG.md` with the next release: right away for an add-on run (its merge makes one), with the next add-on change for a test run.
 
 Then, with no whole test run (the proof was it): `python tests/run_tests.py repo_checks release_notes_tests changelog`, `python scripts/release_notes.py check`, `LABELS=<the labels below, comma-separated> python scripts/tests_changed.py origin/main`, `python scripts/janitor.py scope`.
 
