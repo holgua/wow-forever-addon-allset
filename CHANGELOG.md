@@ -1,5 +1,9 @@
 # AllSet
 
+## 319-alpha
+
+- **Code janitor: shared and cache.** No change for players. Add-on 21437 to 21417 lines of code (-20), tests' Lua work 7403.8 to 7403.8 million instructions, 3223 checks; Settings.lua checks the saved file's keyed tables (`names`, `switches`, `visits`, `turnins`, `mailbox`) through one `Keyed` loop and `CHECK.int` through `CHECK.number`; Util.lua's game seam finds the game's own function with one match and `PR.SetGameAPI` puts it back with one assignment; Cache.lua's comments name the sync report instead of the removed debug panel.
+
 ## 318-alpha
 
 - **Ask a player to install AllSet in one click.** "No AllSet" in a player's header, on the party panel and the details panel (its third line), is now a click: your chat box opens with a whisper asking them to install AllSet. Press Enter to send it, or Escape; AllSet never sends it.
