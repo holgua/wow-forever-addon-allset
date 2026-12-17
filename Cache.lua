@@ -67,13 +67,14 @@ function PR.Entry(guid, key)
 end
 
 -- Reads and writes per key, all players together, since the add-on loaded: PR.cacheReads[key] and
--- PR.cacheWrites[key] = { n, first } (the time of the first). For the panel's Cache category. A read only counts:
--- the clock is read once per key, not on every read. PR.countReads is false while the panel works out that (PR.Uncounted)
--- category, so that looking doesn't count.
+-- PR.cacheWrites[key] = { n, first } (the time of the first). For the sync report. A read only counts: the clock is
+-- read once per key, not on every read. PR.countReads is false while the sync report and the character fingerprint
+-- look (PR.Uncounted), so that looking doesn't count.
 PR.cacheReads, PR.cacheWrites, PR.countReads = {}, {}, true
 
--- Run fn(...) without counting its reads (the debug panel looking at the cache), and switch counting back on even
--- when fn raises an error, so that one broken look can't turn counting off for the session. Returns fn's results.
+-- Run fn(...) without counting its reads (the sync report or the character fingerprint looking at the cache), and
+-- switch counting back on even when fn raises an error, so that one broken look can't turn counting off for the
+-- session. Returns fn's results.
 function PR.Uncounted(fn, ...)
     local was = PR.countReads
     PR.countReads = false
@@ -92,7 +93,7 @@ end
 -- looking at it: every change takes the next number, and the player and the key it was on keep it. A change is a write
 -- (below), a new fingerprint announced for a row (it changes PR.RowStatus), or a player leaving the cache. Numbers are
 -- never handed out twice, so a player who leaves and comes back can't come back to a stamp a window already saw
--- (PR.cacheWrites is for the debug panel, and tests reset it).
+-- (PR.cacheWrites is for the sync report, and tests reset it).
 local changes, playerChanged, keyChanged = 0, {}, {}
 PR.dropStamp = 0
 function PR.PlayerStamp(guid) return playerChanged[guid] or 0 end
@@ -146,7 +147,7 @@ function PR.CacheEntry(guid, key)
     return p and p[key]
 end
 
--- The whole entry without counting a read: for the debug panel, the network statistics and the row sync, which look
+-- The whole entry without counting a read: for the sync report, the network statistics and the row sync, which look
 -- at the cache without being one of its readers
 function PR.Peek(guid, key)
     local p = PR.players[guid]
@@ -167,7 +168,8 @@ end
 local function NextPlayer(_, guid) return (next(PR.players, guid)) end
 function PR.EachPlayer() return NextPlayer, nil, nil end
 
--- for key, entry in PR.EachEntry(guid): every entry the cache holds for a player, for the debug panel (not a read)
+-- for key, entry in PR.EachEntry(guid): every entry the cache holds for a player, for the sync report and the character
+-- fingerprint (not a read)
 function PR.EachEntry(guid) return next, PR.players[guid] or NONE, nil end
 
 -- The roster scan (Core.lua): forget every player not in the set given ([guid] = anything but nil), with every entry

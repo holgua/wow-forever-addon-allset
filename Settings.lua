@@ -38,42 +38,43 @@ PR.SETTINGS_STEPS = {}
 local function Finite(v) return type(v) == "number" and v == v and v > -math.huge and v < math.huge end
 
 local CHECK = {}
--- a whole number from min to max
-function CHECK.int(v, def)
-    if Finite(v) and v == math.floor(v) and v >= def.min and v <= def.max then return v end
-end
 -- a number from min to max
 function CHECK.number(v, def)
     if Finite(v) and v >= def.min and v <= def.max then return v end
+end
+-- a whole number from min to max
+function CHECK.int(v, def)
+    if CHECK.number(v, def) and v == math.floor(v) then return v end
 end
 -- true, or nothing
 function CHECK.flag(v) if v == true then return true end end
 -- true or false (a setting whose default is true keeps only false)
 function CHECK.bool(v) if v == true or v == false then return v end end
--- { [name] = true } of names def.known accepts; unknown names dropped
-function CHECK.names(v, def)
+-- A keyed table, checked entry by entry: { [string key] = what keep(value) returns }, an entry left out where it
+-- returns nil (false is a value of its own) or where def.known, if the setting has one, refuses its key; nil when
+-- nothing is kept
+local function Keyed(v, def, keep)
     if type(v) ~= "table" then return nil end
     local out
     for k, x in pairs(v) do
-        if type(k) == "string" and x == true and (not def.known or def.known(k)) then
+        local kept
+        if type(k) == "string" then kept = keep(x) end
+        if kept ~= nil and (not def.known or def.known(k)) then
             out = out or {}
-            out[k] = true
+            out[k] = kept
         end
     end
     return out
 end
+
+-- { [name] = true } of names def.known accepts; unknown names dropped
+function CHECK.names(v, def)
+    return Keyed(v, def, CHECK.flag)
+end
 -- { [name] = true | false } of names def.known accepts, each switched on or off (unknown names dropped): unlike a names
 -- setting, all off is a value of its own, kept
 function CHECK.switches(v, def)
-    if type(v) ~= "table" then return nil end
-    local out
-    for k, x in pairs(v) do
-        if type(k) == "string" and (x == true or x == false) and (not def.known or def.known(k)) then
-            out = out or {}
-            out[k] = x
-        end
-    end
-    return out
+    return Keyed(v, def, CHECK.bool)
 end
 -- a list of add-on folder names, without repeats
 function CHECK.list(v)
@@ -102,58 +103,42 @@ local function Spell(s)
              id = Finite(s.id) and s.id > 0 and s.id or nil }
 end
 function CHECK.visits(v, def)
-    if type(v) ~= "table" then return nil end
     local now, keep = def.now and def.now() or nil, PR.TRAINER_KEEP_DAYS * 86400
-    local out
-    for guid, visit in pairs(v) do
-        if type(guid) == "string" and type(visit) == "table" and Finite(visit.at) and Finite(visit.level)
-            and type(visit.spells) == "table" and not (now and now - visit.at > keep) then
+    return Keyed(v, def, function(visit)
+        if type(visit) == "table" and Finite(visit.at) and Finite(visit.level) and type(visit.spells) == "table"
+            and not (now and now - visit.at > keep) then
             local spells = {}
             for _, s in ipairs(visit.spells) do spells[#spells + 1] = Spell(s) end
-            out = out or {}
-            out[guid] = { at = visit.at, level = visit.level, spells = spells }
+            return { at = visit.at, level = visit.level, spells = spells }
         end
-    end
-    return out
+    end)
 end
 
 -- { [GUID] = { { id, level, at } } }: the quests each character turned in, the latest first, at most
 -- PR.RECENT_TURN_INS (GameData.lua); a quest without a whole ID or time dropped
-function CHECK.turnins(v)
-    if type(v) ~= "table" then return nil end
-    local out
-    for guid, list in pairs(v) do
-        if type(guid) == "string" and type(list) == "table" then
-            local keep = {}
-            for _, q in ipairs(list) do
-                if #keep >= PR.RECENT_TURN_INS then break end
-                if type(q) == "table" and Finite(q.id) and q.id > 0 and q.id == math.floor(q.id) and Finite(q.at) then
-                    keep[#keep + 1] = { id = q.id, at = q.at, level = Finite(q.level) and q.level or nil }
-                end
-            end
-            if keep[1] then
-                out = out or {}
-                out[guid] = keep
+function CHECK.turnins(v, def)
+    return Keyed(v, def, function(list)
+        if type(list) ~= "table" then return nil end
+        local keep = {}
+        for _, q in ipairs(list) do
+            if #keep >= PR.RECENT_TURN_INS then break end
+            if type(q) == "table" and Finite(q.id) and q.id > 0 and q.id == math.floor(q.id) and Finite(q.at) then
+                keep[#keep + 1] = { id = q.id, at = q.at, level = Finite(q.level) and q.level or nil }
             end
         end
-    end
-    return out
+        return keep[1] and keep or nil
+    end)
 end
 
 -- { [GUID] = { at, shown, total } }: the mailbox at each character's last visit (Mail.lua): how many mails it showed
 -- and how many it held; a visit without whole counts dropped
-function CHECK.mailbox(v)
-    if type(v) ~= "table" then return nil end
-    local out
-    for guid, m in pairs(v) do
-        if type(guid) == "string" and type(m) == "table" and Finite(m.at) and Finite(m.shown) and Finite(m.total)
-            and m.shown >= 0 and m.total >= m.shown and m.shown == math.floor(m.shown)
-            and m.total == math.floor(m.total) then
-            out = out or {}
-            out[guid] = { at = m.at, shown = m.shown, total = m.total }
+function CHECK.mailbox(v, def)
+    return Keyed(v, def, function(m)
+        if type(m) == "table" and Finite(m.at) and Finite(m.shown) and Finite(m.total) and m.shown >= 0
+            and m.total >= m.shown and m.shown == math.floor(m.shown) and m.total == math.floor(m.total) then
+            return { at = m.at, shown = m.shown, total = m.total }
         end
-    end
-    return out
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -204,15 +189,14 @@ end
 ---------------------------------------------------------------------------
 -- The file as AllSet holds it
 ---------------------------------------------------------------------------
-local file = { format = PR.SETTINGS_FORMAT, settings = {}, window = {}, memory = {} }
+local function Empty()
+    return { format = PR.SETTINGS_FORMAT, settings = {}, window = {}, memory = {} }
+end
+local file = Empty()
 PR.settingsMode = "normal"      -- "normal" | "read-only"
 PR.settingsLoad = "not loaded"  -- how the file was found: "as saved", "started empty", "older format", ...
 PR.settingsDropped = {}         -- [key] = why it was dropped on load
 PR.settingsStamp = 0            -- one more with every change, for what is worked out from settings (the required list)
-
-local function Empty()
-    return { format = PR.SETTINGS_FORMAT, settings = {}, window = {}, memory = {} }
-end
 
 -- The checked copy of a file: only keys that pass, none equal to their default
 local function Decode(raw, dropped)
