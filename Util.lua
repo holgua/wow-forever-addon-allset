@@ -26,7 +26,6 @@ function PR.Split(s, sep)
     return t
 end
 
--- A text as the game draws it: without colour codes (moved here from ScreenChecks.lua, review F9)
 -- Why a row isn't here, in the words every window shows (one copy; the panel, bag window and talent window each had one)
 PR.ROW_STATUS = { pending = "Checking...", older = "Unknown, older AllSet", newer = "Unknown, newer AllSet",
                   none = "Unknown" }        -- none: no fingerprint heard (no AllSet, or no check yet)
@@ -34,6 +33,7 @@ PR.NOT_GIVEN = "Unknown, the game didn't say"
 -- The waiting rule's other two words (Holger, 13 Dec 2026): Framerate and Network before their first sample, an item or
 -- spell the game hasn't named yet ("Checking..." is ROW_STATUS.pending); their dots light up (Motion.lua)
 PR.MEASURING, PR.LOADING = "Measuring...", "Loading..."
+-- A text as the game draws it: without colour codes (moved here from ScreenChecks.lua, review F9)
 function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
@@ -63,10 +63,9 @@ local function GameOwn(entry)
         local util = rawget(_G, "ChatFrameUtil")
         return util and util.OpenChat or rawget(_G, "ChatFrame_OpenChat")
     end
-    local space = entry:match("^(.+)%.")
-    local from = _G
-    if space then from = _G[space] end
-    return from and from[SeamKey(entry)]
+    local space, key = entry:match("^(.+)%.(.+)$")
+    if space then return _G[space] and _G[space][key] end
+    return _G[entry]
 end
 local gameOwn, seamKey = {}, {}
 PR.GameAPI = {}
@@ -79,7 +78,7 @@ end
 -- A name not on the list is refused.
 function PR.SetGameAPI(name, fn)
     if not seamKey[name] then error(("AllSet: %s is not one of the game seam's functions"):format(tostring(name)), 2) end
-    if fn == nil then PR.GameAPI[name] = gameOwn[name] else PR.GameAPI[name] = fn end
+    PR.GameAPI[name] = fn or gameOwn[name]
 end
 
 -- A whole number 0 or more in base 36, lower case: 1295 is "zz" (the talents, pawn and weaponSkills rows)
