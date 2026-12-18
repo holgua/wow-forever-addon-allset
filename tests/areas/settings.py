@@ -183,6 +183,6 @@ check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 15 and no
 for name in sorted(os.listdir(ADDON_DIR)):
     if name.endswith(".lua") and name != "Settings.lua":
         src = open(os.path.join(ADDON_DIR, name), encoding="utf-8").read()
-        for key in re.findall(r'PR\.(?:Setting|SetSetting|SettingSource)\("(\w+)"', src) + \
+        for key in re.findall(r'PR\.(?:Setting|SetSetting|SettingSource|OwnSetting|SetOwnSetting)\("(\w+)"', src) + \
                 re.findall(r'(?:posKey|collapsedKey|tabKey) = "(\w+)"', src):
             check(key in DEFS51, "settings: %s names %s, which PR.SETTINGS defines" % (name, key))

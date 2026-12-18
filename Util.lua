@@ -91,6 +91,11 @@ function PR.ToBase36(n)
     until n == 0
     return out
 end
+-- Two base-36 characters, "0" first below 36: a whole number from 0 to 1295 ("zz"), held there
+function PR.ToBase36Two(n)
+    local s = PR.ToBase36(math.max(0, math.min(1295, n)))
+    return #s < 2 and "0" .. s or s
+end
 
 -- "18%": a share of a whole, rounded, but never 0% while something is left or 100% while something is missing
 function PR.Percent(part, total)

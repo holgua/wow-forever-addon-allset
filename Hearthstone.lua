@@ -9,11 +9,8 @@ local PR = ns.PR
 -- The Hearthstone's item ID
 PR.HEARTHSTONE_ID = 6948
 
--- The realm's clock, the same on every client; the calendar time when the game has none
-local function ServerTime()
-    if GetServerTime then return GetServerTime() end
-    return time and time() or 0
-end
+-- The realm's clock, the same on every client (Quests.lua's, for the turn-ins)
+local ServerTime = PR.QuestServerTime
 
 local function GetCooldown(id)
     local C = C_Container

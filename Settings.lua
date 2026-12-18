@@ -299,3 +299,17 @@ function PR.SetSetting(key, value)
     PR.settingsStamp = PR.settingsStamp + 1
     return true
 end
+
+-- A setting kept by character GUID: this character's entry, nil when none or while the game hasn't said who this
+-- player is
+function PR.OwnSetting(key)
+    local all = PR.Setting(key)
+    return all and PR.myGUID and all[PR.myGUID] or nil
+end
+-- Change this character's entry, the other characters' kept: returns what PR.SetSetting returns
+function PR.SetOwnSetting(key, value)
+    local all = {}
+    for guid, v in pairs(PR.Setting(key) or {}) do all[guid] = v end
+    all[PR.myGUID] = value
+    return PR.SetSetting(key, all)
+end

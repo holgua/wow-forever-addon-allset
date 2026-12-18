@@ -21,13 +21,8 @@ function PR.ExperienceStep(total)
     return size, code
 end
 
--- The most a two-character base-36 count can say
-local MOST = 36 * 36 - 1
-local function Two(n)
-    n = math.max(0, math.min(MOST, n))
-    local s = PR.ToBase36(n)
-    return #s < 2 and "0" .. s or s
-end
+-- A count in two base-36 characters, at most 1295
+local Two = PR.ToBase36Two
 
 -- Whether this player is at the game's maximum level (no more experience to gain)
 local function AtMaxLevel()

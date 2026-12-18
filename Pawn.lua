@@ -109,8 +109,7 @@ local function ReadUpgrades()
                 if not least or share < least then least = share end
             end
             local pct = math.max(1, math.min(MAX_PERCENT, math.floor((least or 0) * 100 + 0.5)))
-            local p36 = PR.ToBase36(pct)
-            parts[#parts + 1] = PR.ToBase36(slot) .. PR.ToBase36(math.min(agree, 35)) .. (#p36 < 2 and "0" or "") .. p36
+            parts[#parts + 1] = PR.ToBase36(slot) .. PR.ToBase36(math.min(agree, 35)) .. PR.ToBase36Two(pct)
         end
     end
     if #parts == 0 then return "0" end
