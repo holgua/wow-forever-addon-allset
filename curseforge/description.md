@@ -6,11 +6,20 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 ## At a glance
 
+- **Not leading? Check yourself:** your own panel works alone and lists what to fix before you queue.
 - **The whole party at once:** every player side by side, the same rows for each, so you see who needs what.
 - **How ready, and why not:** point at a player's readiness for their score and every reason they aren't ready.
 - **The party's quests lined up:** who lacks a quest, who still has one to hand in, and where each player stands with it.
 - **Without asking:** "Everyone repaired? Anyone need drinks?" Each player's AllSet already shares the answer with the group.
 - **No setup:** everyone in the group installs it, and that's it.
+
+## Not leading? Check yourself before you queue
+
+You don't need a group for AllSet. Click the AllSet button on your minimap, or the AllSet tab on your character window, and your own panel opens: your gear's Durability and Fit, unspent talent points, spells to learn at the trainer, food, drinks and potions for your level, and how full your bags are. Point at your readiness for a short list of what to fix ("Drinks 4 left", "Replace Waist"), and sort it out in town before the group forms.
+
+When your next leader uses AllSet, you already have it: they see you're set without asking. Asked to install it by your leader? Install it and you're done; there's nothing to set up.
+
+**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat: the whisper to install it goes only when you press Enter.
 
 ## The whole party at once
 
@@ -50,12 +59,6 @@ Click the AllSet button on the minimap, or the AllSet tab on your character wind
 On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
 Someone without AllSet reads "No AllSet" in their header on the party panel and the details panel. Click it and your chat box opens with a whisper asking them to install AllSet; press Enter to send it, or Escape.
-
-## Asked to install AllSet by your group leader?
-
-Install it and you're done; there's nothing to set up. AllSet answers your group's questions in the background, so your leader doesn't have to ask you. Open your own panel from the minimap button or the AllSet tab on your character window to see what to fix before you head out.
-
-**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat: the whisper to install it goes only when you press Enter.
 
 ## Install
 
