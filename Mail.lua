@@ -9,17 +9,7 @@ local PR = ns.PR
 
 local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 
-local MOST = 36 * 36 - 1
-local function Two(n)
-    local s = PR.ToBase36(math.max(0, math.min(MOST, n)))
-    return #s < 2 and "0" .. s or s
-end
-
--- The mailbox at this character's last visit: { at, shown, total } or nil
-local function LastVisit()
-    local all = PR.Setting("mailbox")
-    return all and PR.myGUID and all[PR.myGUID] or nil
-end
+local Two = PR.ToBase36Two
 
 -- MAIL_INBOX_UPDATE (the mailbox is open): keep how many mails it shows and holds. Returns true when that changed.
 function PR.MailboxSeen()
@@ -28,12 +18,9 @@ function PR.MailboxSeen()
     shown, total = Number(shown), Number(total)
     if not shown then return false end
     total = math.max(shown, total or shown)
-    local before = LastVisit()
+    local before = PR.OwnSetting("mailbox")
     if before and before.shown == shown and before.total == total then return false end
-    local all = {}
-    for guid, v in pairs(PR.Setting("mailbox") or {}) do all[guid] = v end
-    all[PR.myGUID] = { at = time and time() or 0, shown = shown, total = total }
-    return PR.SetSetting("mailbox", all)
+    return PR.SetOwnSetting("mailbox", { at = time and time() or 0, shown = shown, total = total })
 end
 
 -- The mail row (inline): unread "1" or "0", then in base 36, two characters each, the mails the inbox showed at the
@@ -43,7 +30,7 @@ local function ReadMail()
     if not HasNewMail then return "unknown-api" end
     local new = HasNewMail()
     if PR.Secret(new) then return "unknown-secret" end
-    local visit = LastVisit()
+    local visit = PR.OwnSetting("mailbox")
     local counts = visit and (Two(visit.shown) .. Two(visit.total - visit.shown)) or "????"
     return (new and "1" or "0") .. counts
 end

@@ -171,10 +171,7 @@ end
 
 -- The quests this character turned in, the latest first, at most PR.RECENT_TURN_INS: { { id, level, at } }, kept in
 -- the saved file by character (Settings.lua), so a reload or a relog doesn't forget them
-local function TurnIns()
-    local all = PR.Setting("turnedIn")
-    return all and PR.myGUID and all[PR.myGUID] or {}
-end
+local function TurnIns() return PR.OwnSetting("turnedIn") or {} end
 -- QUEST_TURNED_IN: this player turned in a quest. Returns true when the list changed.
 function PR.QuestTurnedIn(id)
     id = Number(id)
@@ -185,10 +182,7 @@ function PR.QuestTurnedIn(id)
         if #list >= PR.RECENT_TURN_INS then break end
         if q.id ~= id then list[#list + 1] = q end
     end
-    local all = {}
-    for guid, l in pairs(PR.Setting("turnedIn") or {}) do all[guid] = l end
-    all[PR.myGUID] = list
-    return PR.SetSetting("turnedIn", all)
+    return PR.SetOwnSetting("turnedIn", list)
 end
 
 -- The questList row (onDemand: the Quest log bar's tooltip and the party panel show it; key Q since 10 Dec 2026, z
@@ -310,18 +304,27 @@ local function Objectives(id)
     end
     return out
 end
+-- Objectives' counts as the questCounts row writes them: "6/10.2/8"
+local function CountsText(objs)
+    local parts = {}
+    for i, o in ipairs(objs) do parts[i] = o.have .. "/" .. o.need end
+    return table.concat(parts, ".")
+end
+
+-- Whether the quest is in this player's own log (the game didn't keep it secret)
+local function InLog(id)
+    local Q = C_QuestLog
+    local index = Q and Q.GetLogIndexForQuestID and Q.GetLogIndexForQuestID(id)
+    return not PR.Secret(index) and Number(index) ~= nil
+end
+PR.QuestInLog = InLog
 
 -- One quest's counts in this player's own log, as the questCounts row writes them ("6/10.2/8"; "" with no objectives),
 -- nil when the quest isn't in the log or the game didn't say: the quest panel's own bars (Game.lua)
 function PR.OwnQuestCounts(id)
-    local Q = C_QuestLog
-    local index = Q and Q.GetLogIndexForQuestID and Q.GetLogIndexForQuestID(id)
-    if PR.Secret(index) or not Number(index) then return nil end
+    if not InLog(id) then return nil end
     local objs = Objectives(id)
-    if not objs then return nil end
-    local parts = {}
-    for i, o in ipairs(objs) do parts[i] = o.have .. "/" .. o.need end
-    return table.concat(parts, ".")
+    return objs and CountsText(objs) or nil
 end
 
 -- The questCounts row (key C, onDemand, quick: only while a group member's quest panel is open, Items.lua): every quest
@@ -335,9 +338,7 @@ local function ReadQuestCounts()
         local objs = Objectives(q.id)
         if objs == nil then return "unknown-api" end
         if objs == false then return "unknown-secret" end
-        local parts = {}
-        for i, o in ipairs(objs) do parts[i] = o.have .. "/" .. o.need end
-        out[#out + 1] = q.id .. ":" .. table.concat(parts, ".")
+        out[#out + 1] = q.id .. ":" .. CountsText(objs)
     end
     return table.concat(out, ",")
 end
@@ -372,15 +373,13 @@ local function Text(v) return type(v) == "string" and not PR.Secret(v) and v or 
 local function RewardItems(n, info, id)
     local out = {}
     for i = 1, n do
-        local itemID, count
+        local _, num, item
         if info == "choice" then
-            local _, _, num, _, _, item = GetQuestLogChoiceInfo(i)
-            itemID, count = item, num
+            _, _, num, _, _, item = GetQuestLogChoiceInfo(i)
         else
-            local _, _, num, _, _, item = GetQuestLogRewardInfo(i, id)
-            itemID, count = item, num
+            _, _, num, _, _, item = GetQuestLogRewardInfo(i, id)
         end
-        itemID, count = Number(itemID), Number(count) or 1
+        local itemID, count = Number(item), Number(num) or 1
         if itemID then out[#out + 1] = itemID .. "." .. count end
     end
     return table.concat(out, "*")
@@ -445,12 +444,6 @@ end
 -- The quest panel's three buttons, on a quest in this player's own log only (the panel greys them out on any other).
 -- Abandon: the game's own confirmation first (the world map's way, when the game has it). Share: to the group, when the
 -- game says the quest can be shared. Track or Untrack: the objective tracker.
-local function InLog(id)
-    local Q = C_QuestLog
-    local index = Q and Q.GetLogIndexForQuestID and Q.GetLogIndexForQuestID(id)
-    return not PR.Secret(index) and Number(index) ~= nil
-end
-PR.QuestInLog = InLog
 function PR.AbandonQuest(id)
     if not InLog(id) then return false end
     if QuestMapQuestOptions_AbandonQuest then QuestMapQuestOptions_AbandonQuest(id); return true end

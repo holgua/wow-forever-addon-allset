@@ -245,8 +245,7 @@ local function ReadFood()
     end)
     local parts = {}
     for i, k in ipairs(keys) do
-        local kinds, level, amount = k.key:match("^(%a+):(%d+)(.*)$")
-        parts[i] = ("%s:%s:%d%s"):format(kinds, level, sum[k.key], amount)
+        parts[i] = ("%s:%d:%d"):format(k.kinds, k.level, sum[k.key]) .. (k.amount >= 0 and (":" .. k.amount) or "")
     end
     return (HasMana() and "1_" or "0_") .. table.concat(parts, ",")
 end

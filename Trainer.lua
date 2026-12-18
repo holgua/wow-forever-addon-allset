@@ -225,18 +225,14 @@ function PR.SaveClassTrainer(done)
     PR.ReadClassTrainer(function(visit)
         if not (visit and PR.myGUID and time) then return done(false) end
         visit.at = time()                  -- a visit not renewed in PR.TRAINER_KEEP_DAYS is dropped (Settings.lua)
-        local all = {}
-        for guid, v in pairs(PR.Setting("trainer") or {}) do all[guid] = v end
-        all[PR.myGUID] = visit
-        return done(PR.SetSetting("trainer", all))
+        return done(PR.SetOwnSetting("trainer", visit))
     end)
 end
 
 -- The spells this player has the level for and hasn't learned, from the last visit's list, by level then name; and
 -- the visit. nil, why when it is unknown.
 local function Unlearned()
-    local trainer = PR.Setting("trainer")
-    local visit = trainer and PR.myGUID and trainer[PR.myGUID]
+    local visit = PR.OwnSetting("trainer")
     if not visit then return nil, "x" end
     local ranks = Spellbook()
     if not ranks then return nil, "unknown-api" end

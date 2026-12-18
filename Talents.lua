@@ -8,10 +8,14 @@ local PR = ns.PR
 -- WoW Forever has C_ClassTalents and C_Traits (checked in game on 2 Dec 2026: quantity is the unspent
 -- points, maxQuantity is level - 9); it has no GetTalentTabInfo and no UnitCharacterPoints.
 PR.TALENT_LEVEL = 10        -- the first talent point comes at level 10 (maxQuantity is level - 9)
-local function ReadUnspentTalentPoints()
+-- The active talent config: its ID, its info and C_Traits; info nil when the game doesn't say
+local function ActiveConfig()
     local ct, tr = C_ClassTalents, C_Traits
     local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()
-    local info = config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config)
+    return config, config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config), tr
+end
+local function ReadUnspentTalentPoints()
+    local config, info, tr = ActiveConfig()
     if not (info and info.treeIDs and tr.GetTreeCurrencyInfo) then return "unknown-api" end
     local total, found, secret = 0, false, false
     for _, treeID in ipairs(info.treeIDs) do
@@ -61,9 +65,7 @@ local function TalentSlots(values)
     return slotOf, starts[1] or 0, step or 1
 end
 local function ReadTalents()
-    local ct, tr = C_ClassTalents, C_Traits
-    local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()
-    local info = config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config)
+    local config, info, tr = ActiveConfig()
     if not (info and info.treeIDs and tr.GetGroupDisplayInfoByTreeID and tr.GetTreeNodes and tr.GetNodeInfo) then
         return "unknown-api"
     end

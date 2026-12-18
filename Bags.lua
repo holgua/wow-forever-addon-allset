@@ -15,6 +15,7 @@ local PR = ns.PR
 -- The bag slots, in the game's order: { { bag = 0, label = "Backpack" }, { bag = 1, label = "Bag 1" }, ...,
 -- { bag = 5, label = "Reagent bag" } }
 PR.BAG_SLOTS = {}
+local LABEL = {}        -- [bag] = its label
 do
     local bags, reagent = tonumber(NUM_BAG_SLOTS) or 4, tonumber(NUM_REAGENTBAG_SLOTS) or 1
     for bag = 0, bags + reagent do
@@ -23,6 +24,7 @@ do
         elseif bag <= bags then label = "Bag " .. bag
         else label = reagent > 1 and ("Reagent bag " .. (bag - bags)) or "Reagent bag" end
         PR.BAG_SLOTS[#PR.BAG_SLOTS + 1] = { bag = bag, label = label, reagent = bag > bags }
+        LABEL[bag] = label
     end
 end
 
@@ -192,14 +194,12 @@ end
 -- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), free, total, kind (nil for a normal bag) } } }
 local function DecodeBagList(value)
     if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
-    local label = {}
-    for _, slot in ipairs(PR.BAG_SLOTS) do label[slot.bag] = slot.label end
     local out = { known = true, bags = {} }
     for part in value:gmatch("[^,]+") do
         local bag, id, free, total, kind = part:match("^(%d+):([%d?]+):(%d+)/(%d+):?([%d.?]*)$")
         if bag then
             bag = tonumber(bag)
-            out.bags[#out.bags + 1] = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id),
+            out.bags[#out.bags + 1] = { bag = bag, label = LABEL[bag] or ("Bag " .. bag), itemID = tonumber(id),
                                         free = tonumber(free), total = tonumber(total), kind = kind ~= "" and kind or nil }
         end
     end
@@ -210,14 +210,12 @@ end
 --   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
 local function DecodeBagContents(value)
     if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
-    local label = {}
-    for _, slot in ipairs(PR.BAG_SLOTS) do label[slot.bag] = slot.label end
     local out = { known = true, bags = {} }
     for part in value:gmatch("[^/]+") do
         local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
         if bag then
             bag, total = tonumber(bag), tonumber(total)
-            local b = { bag = bag, label = label[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
+            local b = { bag = bag, label = LABEL[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
                         free = total, kind = kind ~= "" and kind or nil, slots = {} }
             local i = 0
             for text in (list .. ","):gmatch("([^,]*),") do
