@@ -1540,7 +1540,8 @@ MP.SetSetting("motion", True)
 NAME_DRAW = w.clients[LEAD].eval("""function(name)
     local fr = CreateFrame("Frame")
     local h = PR.NewHeader(fr, "small", function() return CreateFrame("Frame") end)
-    local height = h.Draw({ name = name, level = 19, classText = "Druid" }, nil, "n", 175)
+    -- with mail: the name keeps the envelope's room on both sides, 133 of the 160 (20 Dec 2026: only while it shows)
+    local height = h.Draw({ name = name, level = 19, classText = "Druid", mail = true }, nil, "n", 175)
     local lines, widest = 0, 0
     for line in (h.name:GetText() .. "\\n"):gmatch("([^\\n]*)\\n") do
         lines = lines + 1

@@ -677,6 +677,7 @@ def run(ns):
             out[#out + 1] = (T:GetOwner() ~= c and "no tooltip" or t and o
                 and (t[1] >= o[3] - 1 and "right" or t[3] <= o[1] + 1 and "left" or "on it") or "none")
                 .. (over and " over it" or "")
+            if c:GetScript("OnLeave") then c:GetScript("OnLeave")(c) end
             HIDE_TIPS()
         end
         f:SetClampedToScreen(clamped)
@@ -1164,11 +1165,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # textures of its own, four more pieces a bar on every screenshot of the test client (2102 KB with them; in the
     # game the bar lost its backdrop's nine pieces, so fewer there), and Framerate, Network, Unspent talent points and
     # Spells to learn are bars now
-    # 212 s and 2.9 MB since the single-player features (20 Dec 2026): an offline player's column draws its skeleton
+    # 216 s and 3.1 MB since the single-player features (20 Dec 2026): an offline player's column draws its skeleton
     # (each cell, Others and the quests a dotted outline, each slot dashed: about 400 pieces on every party panel
-    # screenshot, 66 KB a screenshot before, 90 after; the outlines are 4 repeated textures each, not one a dot), and
-    # the header's focus click adds its before and after (175 screenshots before, 180 after; 207 s and 2745 KB)
-    ok(t_[-1] - t_[0] < 212 and size_ < 2900000,
+    # screenshot, 66 KB a screenshot before, 90 after; the outlines are 4 repeated textures each, not one a dot); the
+    # header's focus click adds its before and after, and the steps for the focus, an offline player and the special
+    # bags four screenshots (175 screenshots before, 184 after; 213 s and 3005 KB)
+    ok(t_[-1] - t_[0] < 216 and size_ < 3100000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -2056,8 +2058,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
     ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
        "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
-       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Quest panel, your quest, needs a quest in your "
-       "log; Quest panel click, nothing on it to click this run" in out
+       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Party panel, an offline player, needs a party "
+       "member who is offline; Quest panel, your quest, needs a quest in your log; Quest panel click, nothing on it to click this run" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     # with the simulated party: Aldric's "What Comes Around..." is the game's title, and Maelwyn

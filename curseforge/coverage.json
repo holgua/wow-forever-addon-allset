@@ -235,5 +235,17 @@
   },
   "tooltip-weapon-skills": {
     "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+  },
+  "party-panel-focus": {
+    "skip": "a new view of the party panel; its card comes at the next deploy (Holger, 20 Dec 2026)"
+  },
+  "party-panel-offline": {
+    "skip": "another state of a screen a card shows"
+  },
+  "party-bag-window-special": {
+    "skip": "another state of a screen a card shows"
+  },
+  "tooltip-party-bags-special": {
+    "skip": "a tooltip inside the party panel"
   }
 }

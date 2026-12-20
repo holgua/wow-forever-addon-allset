@@ -1857,9 +1857,24 @@ local function ApplyWidth(_, w)
         if b.rule then FOLD.ApplyRule(b.rule, w - 2 * KEY_X) end
     end
 end
+-- A window taller than the room above its middle (a player in focus may make it taller than the screen: Holger's pick,
+-- 20 Dec 2026) keeps its title bar on the screen: its top goes to the screen's top, it grows down
 local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
+    -- (kept to the screen only while it fits: the game would push a taller one up past the screen's top to keep its
+    -- foot on it)
+    local over = TOP + h + PAD > (UIParent:GetHeight() or 0)
+    if f.overScreen ~= over then
+        f.overScreen = over
+        f:SetClampedToScreen(not over)
+    end
+    local left, bottom, _, tall = f:GetRect()
+    local uLeft, uBottom, _, uTall = UIParent:GetRect()
+    if left and uLeft and not PR.Secret(left) and bottom + tall > uBottom + uTall + 0.5 then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left - uLeft, 0)
+    end
 end
 -- The template's darker inset from the experience bars' lowest pixel to the window's foot (the details panel does the
 -- same, TreePanel.lua)
