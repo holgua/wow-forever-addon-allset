@@ -670,7 +670,15 @@ local function MenuInit(d)
     local b = d.button
     if d.kind ~= "divider" then b.fontString:SetText(d.text) end
     if d.isSelected then b.checked = d.isSelected(d.data) and true or false end
-    for _, fn in ipairs(d.inits) do fn(b, d, nil) end
+    -- the game's menu lends its lines' frames with creating regions disallowed (Compositor.lua, 20 Dec 2026: "Use of
+    -- function 'CreateTexture' is disallowed" in an initializer left Holger's menu empty)
+    local banned = { "CreateTexture", "CreateFontString", "CreateLine", "CreateMaskTexture", "CreateAnimationGroup" }
+    for _, name in ipairs(banned) do
+        b[name] = function() error("Use of function '" .. name .. "' is disallowed", 2) end
+    end
+    local ok, err = pcall(function() for _, fn in ipairs(d.inits) do fn(b, d, nil) end end)
+    for _, name in ipairs(banned) do b[name] = nil end
+    if not ok then error(err, 0) end
 end
 local function MenuClose(dd)
     if dd.menuRoot then MenuEach(dd.menuRoot, function(d) for _, fn in ipairs(d.resets) do fn(d.button, d) end end) end
@@ -723,7 +731,7 @@ function GAME_TEMPLATES.WowStyle1FilterDropdownTemplate(b)
     end)
     b:SetScript("OnMouseDown", function(self) if self.menuOpen then MenuClose(self) else MenuBuild(self) end end)
 end
--- An open menu's lines, in order: { words, kind, ticked, enabled, depth, dash } (dash: AllSet's dash shown on it)
+-- An open menu's lines, in order: { words, kind, ticked, enabled, depth }
 function MENU_LINES(dd)
     local out = {}
     local function Walk(d, depth)
@@ -731,7 +739,7 @@ function MENU_LINES(dd)
             if c.kind ~= "divider" then
                 local b = c.button
                 out[#out + 1] = { words = b.fontString:GetText(), kind = c.kind, ticked = b.checked, enabled = c.enabled,
-                                  depth = depth, dash = b.allsetDash ~= nil and b.allsetDash:IsShown() or false }
+                                  depth = depth }
             else
                 out[#out + 1] = { words = "----", kind = "divider", depth = depth }
             end
