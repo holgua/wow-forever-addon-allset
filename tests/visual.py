@@ -1165,7 +1165,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # screenshot, 66 KB a screenshot before, 90 after; the outlines are 4 repeated textures each, not one a dot); the
     # header's focus click adds its before and after, and the steps for the focus, an offline player and the special
     # bags four screenshots (175 screenshots before, 184 after; 213 s and 3005 KB)
-    ok(t_[-1] - t_[0] < 216 and size_ < 3100000,
+    # 219 s and 3.1 MB since the dungeon panel (20 Dec 2026): its step's five screenshots (the window, a dungeon tile's
+    # and a player tile's hover, a tile's click before and after), 189 in all; the window is about 300 pieces a shot
+    ok(t_[-1] - t_[0] < 224 and size_ < 3200000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1939,6 +1941,47 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.PR.HideDetailsPanel()
 
     # ------------------------------------------------------------------------------------------------------------
+    # The dungeon panel (Holger, 20 Dec 2026, refine/dungeon-panel/brief.md): /allset dungeons; the players' top bar in
+    # the order of the party frames, the Alliance's dungeons in level columns, each tile's bar the party's readiness for
+    # it, what is red or gives nobody experience dimmed
+    def dungeon_panel(w, viewer):
+        gd = w.g(viewer)
+        gd.NOW = w.now
+        gd.PR.Slash("dungeons")
+        land(w, viewer)
+        return gd, gd.AllSetDungeonPanel
+
+    gd_, dp_ = dungeon_panel(w, LEAD)
+    add("dungeon-panel", "Dungeon panel, a party of 5 (levels 18 to 21): the players' tiles with the check that holds "
+        "each back, Dax without AllSet and Eli offline; the grid with the dungeons around 20 lit", dump(w, LEAD, dp_))
+    dtile_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]
+    dtile_.sc.OnEnter(dtile_)
+    add("tooltip-dungeon", "Tooltip: The Deadmines' tile: Levels, Readiness, the hardest pull and the highest boss with "
+        "their share of what the party can take, Runs, Quests, who gets no experience", tooltip(w, LEAD))
+    dtile_.sc.OnLeave(dtile_)
+    g.HIDE_TIPS()
+    ptiles_ = gd_.PR.DungeonPanelPlayerTiles()
+    btile_ = ptiles_.Get(ptiles_, w.guid("Borin Stonehand"))
+    btile_.sc.OnEnter(btile_)
+    add("tooltip-dungeon-player", "Tooltip: Borin's player tile: Role, Level, Location, Readiness, Experience, "
+        "Hearthstone, Quests ready, what holds him back; a click opens his details panel", tooltip(w, LEAD))
+    btile_.sc.OnLeave(btile_)
+    g.HIDE_TIPS()
+    ok(dp_.missing.GetText(dp_.missing) == "", "dungeon panel: tank and healer there, nothing at the bar's right edge")
+    gd_.PR.HideDungeonPanel()
+    # Three players, no healer: the right edge says it
+    p3_ = [dict(m) for m in party()[:3]]
+    p3_[0].update(record=True, window=True)
+    p3_[2]["role"] = "DAMAGER"
+    w3_ = World(p3_)
+    settle(w3_, [m["name"] for m in p3_])
+    g3_, d3_ = dungeon_panel(w3_, LEAD)
+    ok(d3_.missing.GetText(d3_.missing) == "No healer", "dungeon panel: three players without a healer say No healer")
+    add("dungeon-panel-three", "Dungeon panel, three players (levels 19 to 21), no healer: No healer at the top bar's "
+        "right edge, the grid rated for three", dump(w3_, LEAD, d3_))
+    g3_.PR.HideDungeonPanel()
+
+    # ------------------------------------------------------------------------------------------------------------
     # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
@@ -1972,6 +2015,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.PR.RefreshPartyPanel()
     add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
     gs_.PR.HidePartyPanel()
+    gs_.PR.Slash("dungeons")
+    land(ws, solo[0]["name"])
+    add("solo-dungeon-panel", "Dungeon panel alone (level 12): your tile, No tank, no healer, every dungeon red for one",
+        dump(ws, solo[0]["name"], gs_.AllSetDungeonPanel))
+    gs_.PR.HideDungeonPanel()
 
     # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu, 20 Dec 2026): the
     # design page's party

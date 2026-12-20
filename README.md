@@ -22,6 +22,7 @@ Testers who install with the script also get AllSet-Tests, AllSet's self test as
 | --- | --- |
 | `/allset` | Check the group now: the badges and details panels show the result |
 | `/allset changelog` | What changed for players, by stage (every alpha in the stable version it led to), newest open; type it again to close the window |
+| `/allset dungeons` | The dungeon panel: the dungeons in level columns, how ready the party is for each, the players along the top; type it again to close it |
 | `/allset help` | List the commands |
 
 ## What it shares

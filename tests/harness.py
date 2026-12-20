@@ -1073,13 +1073,13 @@ def kinds_sent(w, start, item=None):
 
 
 def play(w, viewer, seconds, step=0.25):
-    """Time passes as in the game: timers, messages, the open details and party panels' OnUpdate and the motion
+    """Time passes as in the game: timers, messages, the open details, party and dungeon panels' OnUpdate and the motion
     driver's (Motion.lua, while something moves) every frame (step s)"""
     g, t = w.g(viewer), 0.0
     while t < seconds - 1e-9:
         w.run(step)
         t += step
-        for f in (g.AllSetDetailsPanel, g.AllSetPartyPanel):
+        for f in (g.AllSetDetailsPanel, g.AllSetPartyPanel, g.AllSetDungeonPanel):
             if f.shown and f.sc.OnUpdate:
                 f.sc.OnUpdate(f, step)
         d = g.PR.Motion.driver
