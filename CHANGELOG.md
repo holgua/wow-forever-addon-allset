@@ -1,5 +1,9 @@
 # AllSet
 
+## 331-alpha
+
+- **The quest filter menu opens again.** The game refuses add-ons drawing on its menu lines, so the Dungeon Quests line no longer shows a dash while only some dungeons are ticked; it is ticked when all are, and the view's name beside the word Quests names what is ticked.
+
 ## 330-alpha
 
 - **The dungeon panel, clearer.** Each dungeon's painting fills its tile, the names are larger, a dungeon the party would wipe in is dimmed with a touch of red, and a long player name no longer runs over the bars. "No tank, no healer" is gone.

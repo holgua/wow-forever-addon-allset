@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "331-alpha", {
+        { "The quest filter menu opens again.", "The game refuses add-ons drawing on its menu lines, so the Dungeon Quests line no longer shows a dash while only some dungeons are ticked; it is ticked when all are, and the view's name beside the word Quests names what is ticked." },
+    } },
     { "330-alpha", {
         { "The dungeon panel, clearer.", "Each dungeon's painting fills its tile, the names are larger, a dungeon the party would wipe in is dimmed with a touch of red, and a long player name no longer runs over the bars. \"No tank, no healer\" is gone." },
         { "Every dungeon for both factions.", "The panel lists every dungeon a group can reach and enter, for the Alliance and the Horde alike (the bosses still drop good items), with each faction's own runs and quests; only Hall of Thanes, The Stockade and Ragefire Chasm, inside capitals, stay with one." },
