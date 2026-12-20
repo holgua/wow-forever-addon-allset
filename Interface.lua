@@ -30,9 +30,9 @@ local groups = {
     -- The helpers: a text without colour codes, a secret value (unknown)
     Text = Group({ "PlainText", "Secret", "WHISPER_INVITE", "WhisperInviteText" }),
     -- This session: who you are, whether you checked, the check running or the last one, combat, the game's
-    -- restricted content, the roster, the group's chat channel, the saved settings
+    -- restricted content, the roster, the group's chat channel, the saved settings (read, and set back)
     Session = Group({ "myGUID", "hasChecked", "check", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
-                      "Roster", "GroupChannel", "Setting" }),
+                      "Roster", "GroupChannel", "Setting", "SetSetting" }),
     -- Every player's values as the cache holds them; the fingerprint of a row's text
     Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",
                       "SlotName", "Fingerprint", "HearthMinutes", "cacheReads", "cacheWrites", "lastWriteAt",

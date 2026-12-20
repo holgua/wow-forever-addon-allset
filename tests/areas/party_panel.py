@@ -130,7 +130,7 @@ PICTURE = """function()
             Put(g .. " lamp " .. l.lamp, l)
             out[#out + 1] = table.concat({ g .. " lamp colour " .. l.lamp, tostring(l.r), tostring(l.g), tostring(l.b) }, ";")
         end
-        for _, n in ipairs(col.nums) do Put(g .. " quests " .. n.qcount, n) end
+        Put(g .. " quest log lamp", col.qlamp)
         PutWord(g .. " quest count status", col.numWord)
     end
     for _, b in ipairs(f.bands) do
@@ -164,8 +164,13 @@ def quest_world():
     return p
 
 
-def settled_party(w, leader=LEAD, wait=70):
-    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds"""
+def settled_party(w, leader=LEAD, wait=70, focus="none"):
+    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds. focus: the party
+    panel's partyFocus for every client; "none" (every column its party-size width, the layout these checks were written
+    for) unless a check is about the focus (its own section below)"""
+    for n_ in w.clients:
+        if focus is not None:
+            w.g(n_).PR.SetSetting("partyFocus", focus)
     for n_ in w.clients:
         w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
     w.check(leader)
@@ -380,7 +385,8 @@ k1 = keys(w, LEAD)
 before_ = {c["guid"]: c for c in k0["cols"]}
 check(k1["made"] == k0["made"] == 5 and [c["guid"] for c in k0["cols"]] != order
       and all(c["id"] == before_[c["guid"]]["id"] and c["quests"] == before_[c["guid"]]["quests"] for c in k1["cols"])
-      and [c["x"] for c in k1["cols"]] == [c["x"] for c in k0["cols"]],
+      and [c["x"] for c in k1["cols"]][0] == [c["x"] for c in k0["cols"]][0]
+      and sorted(c["x"] for c in k1["cols"]) == [c["x"] for c in k1["cols"]],
       "keys: re-sorted, each player keeps their own column and quest lines, only the places change; no column made: %r"
       % [(c["guid"][-4:], c["x"]) for c in k1["cols"]])
 g.SORT_BY = None
@@ -668,11 +674,11 @@ pf = g.AllSetPartyPanel
 bags = pf.columns[2].bags
 bags.sc.OnMouseUp(bags, "LeftButton"); play(w, LEAD, 1)
 bw = P.bagWindow
-check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows("", pf, B),
-      "windows: the Bags bar of Borin's column opens his bag window, beside the party panel")
+check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
+      "windows: the Bags bar of Borin's column opens his bag window, beside the party panel, every bag of his in it")
 P.ShowDetailsPanel(C); play(w, LEAD, 1)
 P.ToggleBagWindow("", P.detailsPanel); play(w, LEAD, 1)
-check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWindowShows("", P.detailsPanel) and not P.BagWindowShows("", pf, B),
+check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWindowShows("", P.detailsPanel) and not P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
       "windows: the details panel's Bags row takes the bag window beside the details panel")
 P.HideDetailsPanel(); play(w, LEAD, 1)
 check(not bw.shown, "windows: closing the details panel closes its bag window")
@@ -932,10 +938,10 @@ def ground(f):
 said = ground(pf)
 check(said[:1] == ["Pass Party panel: every header on the bright ground, above the inset"]
       and said[1] == "Pass Party panel: the experience bar 10.0 tall, its lowest pixel 0.0 from the inset's top"
-      and re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?0\.\d off\)", said[2])
+      and re.fullmatch(r"Pass Party panel: the View button on the title bar, before the close button \(-?\d\.\d off\)", said[2])
       and said[3] == "Pass Party panel: its title above the window's border art" and len(said) == 4,
-      "party panel: every header above the inset, the experience bar 10 tall on the inset's top, the View button centred "
-      "on the bright ground, the title above the border %r" % said)
+      "party panel: every header above the inset, the experience bar 10 tall on the inset's top, the View button on the "
+      "title bar before the close button (Holger, 20 Dec 2026, View B), the title above the border %r" % said)
 # The grid on the placed frames, in pixels (Tests.PartyGrid): rows on the beat, cells in their boxes, the words' drop
 # measured on the font; and a band moved off the beat, a cell moved out of its box, are faults
 
@@ -948,9 +954,9 @@ def grid_said(f):
 
 said = grid_said(pf)
 check(len(said) == 4 and re.fullmatch(r"Pass Party panel: \d+ rows on the 12-unit grid, their middles equal steps apart", said[0])
-      and re.fullmatch(r"Pass Party panel: \d+ cells inside their columns' 160 units, on 0, 55, 84 or 110", said[1])
+      and re.fullmatch(r"Pass Party panel: \d+ cells inside their columns' boxes, on their thirds and halves", said[1])
       and said[2].startswith("Pass Party panel: the words' box fits the font")
-      and re.fullmatch(r"Pass Party panel: \d+ paper doll slots on their columns' edges, 0 and 160, the weapons on 80", said[3]),
+      and re.fullmatch(r"Pass Party panel: \d+ paper doll slots on their columns' edges, the weapons on their middles", said[3]),
       "self test grid: rows on the beat, cells on the grid, the words' box fits the font, the doll on the edges: %r" % said)
 # The paper doll on the columns' edges (Holger's pick A, 15 Dec 2026): a head slot 7 in (where the doll started until
 # then) and a doll 7 to the right are faults
@@ -1052,25 +1058,29 @@ check(len(xpb_) >= 2 and all(b[:7] == (0, 160, 10, 1, 158, 8, 8) and b[7] == b[8
       "party panel: the experience bar's frame 0 to 160 and 10 tall, the track 1 inside it, the header ending at its "
       "lowest pixel: %r" % xpb_)
 d_ = list(P.ScreenRect(pf.view).values())
-check(abs((d_[1] + d_[3]) / 2 - (P.ScreenRect(pf)[4] - (21 + pf.insetTop) / 2)) <= 0.5,
-      "party panel: the View button in the middle of the bright ground %r" % (d_,))
+c_ = list(P.ScreenRect(pf.close).values())
+w_top_ = P.ScreenRect(pf)[4]
+check(abs((d_[1] + d_[3]) / 2 - (c_[1] + c_[3]) / 2 + 2) <= 0.5 and d_[2] <= c_[0] and d_[1] > w_top_ - 21
+      and d_[3] <= w_top_,
+      "party panel: the View button on the title bar, 2 below the close button's middle, left of it, inside the "
+      "window's top %r %r" % (d_, c_))
 # broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
 pf.Inset.ClearAllPoints(pf.Inset)
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
 pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
 pf.view.ClearAllPoints(pf.view)
-pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -32)
+pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -40)
 said = ground(pf)
 check(len(said) == 4 and said[0].startswith("Fail Party panel: a header's ") and " on the inset, " in said[0]
       and said[1].startswith("Fail Party panel: the experience bar 10.0 tall, its lowest pixel -")
-      and said[2].startswith("Fail Party panel: the View button not centred on the bright ground"),
+      and said[2].startswith("Fail Party panel: the View button not on the title bar"),
       "party panel: an inset over the header, the experience bar off the inset's top and a View button off the middle "
       "are faults %r" % said)
 pf.Inset.ClearAllPoints(pf.Inset)       # put back as drawn
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -pf.insetTop)
 pf.Inset.SetPoint(pf.Inset, "BOTTOMRIGHT", pf, "BOTTOMRIGHT", -6, 4)
 pf.view.ClearAllPoints(pf.view)
-pf.view.SetPoint(pf.view, "TOPLEFT", pf, "TOPLEFT", 20, -int((21 + pf.insetTop - 22) / 2 + 0.5))
+pf.view.SetPoint(pf.view, "RIGHT", pf.close, "LEFT", -2, 0)
 check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, above the inset"], "party panel: put back")
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1141,6 +1151,7 @@ for n_ in cw.clients:
     cw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 cw.run(1); cw.suspend(BORIN)
 cg = cw.g(LEAD)
+cg.PR.SetSetting("partyFocus", "none")
 cg.PR.ShowPartyPanel(); play(cw, LEAD, 3)
 bcol = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.guid(BORIN))
 check(bcol.content and bcol.bags.shown and not bcol.bags.bar.shown and bcol.bags.text.GetText(bcol.bags.text) == "Checking...",
@@ -1224,6 +1235,10 @@ def keyed_session(motion):
     play(kw, LEAD, 2)
     next(b for b in pf.bands.values() if b.id == "consumables").toggle.sc.OnClick(
         next(b for b in pf.bands.values() if b.id == "consumables").toggle, "LeftButton")
+    play(kw, LEAD, 5)
+    # Borin's header clicked (the focus, 20 Dec 2026): his column widens, the others narrow to lamps and stubs
+    bh_ = next(c for c in pf.columns.values() if c.guid == kw.guid(BORIN)).hd.hover
+    bh_.sc.OnMouseUp(bh_, "LeftButton")
     play(kw, LEAD, 5)
     return picture(kw, LEAD), seen, kw
 
@@ -1529,7 +1544,8 @@ MP.SetSetting("motion", True)
 NAME_DRAW = w.clients[LEAD].eval("""function(name)
     local fr = CreateFrame("Frame")
     local h = PR.NewHeader(fr, "small", function() return CreateFrame("Frame") end)
-    local height = h.Draw({ name = name, level = 19, classText = "Druid" }, nil, "n", 175)
+    -- with mail: the name keeps the envelope's room on both sides, 133 of the 160 (20 Dec 2026: only while it shows)
+    local height = h.Draw({ name = name, level = 19, classText = "Druid", mail = true }, nil, "n", 175)
     local lines, widest = 0, 0
     for line in (h.name:GetText() .. "\\n"):gmatch("([^\\n]*)\\n") do
         lines = lines + 1
@@ -1570,7 +1586,7 @@ SHORT_SNAP = """function()
         if col.guid then
             for _, k in ipairs({ "fps", "ms", "unspent", "spells" }) do
                 local c = col[k]
-                if c.shown then
+                if c.shown and not (c.skel and c.skel.shown) then     -- (an offline player's outline has no words)
                     local t = c.bar.shown and c.bar.text or c.text
                     out[#out + 1] = { guid = col.guid, k = k, text = t:GetText(), full = c.full,
                                       h = t:GetStringHeight(), r = t.r, g = t.g, b = t.b }
@@ -2018,12 +2034,6 @@ ALIGN = """function()
             end
         end
     end
-    -- the folded Quests' number boxes the size of a lamp (their edge 1 outside the cell) and their digits on the middle
-    for _, col in ipairs(f.columns) do
-        for _, n in ipairs(col.nums) do
-            if n.text.y ~= 0 then bad[#bad + 1] = "number digits" end
-        end
-    end
     return table.concat(bad, ", ")
 end"""
 check(fw.clients[AL].eval(ALIGN)() == "", "alignment: quest keys and first lines on one top and line height, the lines "
@@ -2063,3 +2073,106 @@ os_ = {c["guid"]: c for c in snap(ow, AL)}
 check(os_[ow.guid(TO)]["words"]["ready"].startswith("Unknown") and os_[ow.guid(MA)]["quests"]["open"]
       and not ow.g(AL).PR.Row(ow.guid(TO), "questList"),
       "older AllSet: Tobin's quests (key z) say Unknown, the others' show: %r" % os_[ow.guid(TO)]["words"])
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The single-player features (Holger, 20 Dec 2026, refine/single-player-panel/task.md): alone one column 284 wide with
+# your portrait; in a party you in focus by default (284, the others 115, lamps and stubs); a click on a header focuses
+# that player, saved across a reload; a click on the focused one focuses no one; a focused player who goes offline,
+# leaves or loses AllSet takes the focus with them, until the next click; an offline column 115 with its skeleton
+# ---------------------------------------------------------------------------------------------------------------------
+zw = settled_party(World(quest_world()), focus=None)
+zg = zw.g(LEAD)
+ZP, ZF = zg.PR, zg.AllSetPartyPanel
+ZA, ZB, ZC, ZD, ZE = (zw.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
+ZP.ShowPartyPanel(); play(zw, LEAD, 4)
+
+
+def zcol(guid):
+    return next((c for c in ZF.columns.values() if c.guid == guid), None)
+
+
+def zwidths():
+    return {c.guid: c.geo.w for c in ZF.columns.values() if c.guid and c.geo}
+
+
+def zclick(guid):
+    hv = zcol(guid).hd.hover
+    hv.sc.OnEnter(hv)
+    hv.sc.OnMouseDown(hv, "LeftButton")
+    hv.sc.OnMouseUp(hv, "LeftButton")
+    hv.sc.OnLeave(hv)
+    zg.HIDE_TIPS()
+
+
+check(ZP.Setting("partyFocus") == "me" and zwidths() == {ZA: 284, ZB: 115, ZC: 115, ZD: 115, ZE: 115}
+      and ZF.focused == ZA and not ZF.portraitShown,
+      "focus: a party opens with you in focus, your column 284 and the others 115, no portrait %r" % zwidths())
+check(zcol(ZA).hd.pip.shown and not zcol(ZB).hd.pip.shown, "focus: your gold pip before your name in a party")
+check(zcol(ZB).hd.hover.click is not None and zcol(ZD).hd.hover.click is None and zcol(ZE).hd.hover.click is None,
+      "focus: a player without AllSet or offline takes no focus click")
+# the narrow columns' quests: one stub per quest, a line high, each on the focused column's row of that quest
+stubs_ = [(sec, q.quest, q.dy) for sec, l in zcol(ZB).lines.items() for q in l.values()
+          if q.shown and q.quest and q.stub.shown and not q.text.shown]
+rows_ = {(sec, q.quest): q.dy for sec, l in zcol(ZA).lines.items() for q in l.values() if q.shown and q.quest}
+check(stubs_ and all(rows_.get((s_, q_), d_) == d_ for s_, q_, d_ in stubs_)
+      and all(q.GetHeight(q) == 12 for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest),
+      "focus: a narrow column's quests are stubs one line high, each on the focused column's row %r" % stubs_[:4])
+# pointing at a stub lights its quest in every column
+st_ = next(q for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest and q.stub.shown)
+st_.sc.OnEnter(st_); play(zw, LEAD, 1)
+lit_ = [c.guid for c in ZF.columns.values() if c.guid
+        and any(q.pointLight.shown and q.quest == st_.quest for l in c.lines.values() for q in l.values())]
+check(ZB in lit_ and len(lit_) >= 2, "focus: pointing at a stub lights its quest in every column showing it %r" % lit_)
+st_.sc.OnLeave(st_); play(zw, LEAD, 1)
+# the offline column: 115, a dotted outline in every cell's place, Others' and the quests', no 3D figure
+ze_ = zcol(ZE)
+check(not ze_.geo.figure and ze_.otherSkel.shown and ze_.questSkel.shown
+      and any(c.skel and c.skel.shown for c in ze_.fixedCells.values())
+      and not zg.rawget(ze_, "figureShown"),
+      "focus: an offline column shows its skeleton, no 3D figure")
+# a click on Borin's header: he is in focus, saved; his column glides to 284
+boxes_ = []
+zclick(ZB)
+for _ in range(60):
+    play(zw, LEAD, 1 / 60, step=1 / 60)
+    boxes_.append(zcol(ZB).drawBox)
+play(zw, LEAD, 2)
+check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB
+      and zwidths() == {ZA: 115, ZB: 284, ZC: 115, ZD: 115, ZE: 115},
+      "focus: a click on Borin's header focuses him, saved %r" % zwidths())
+check(len(set(boxes_)) > 3 and all(b >= a - 1e-9 for a, b in zip(boxes_, boxes_[1:])) and zcol(ZB).drawBox == 269,
+      "focus: his column's box glides from 100 to 269, never back, and lands %r" % boxes_[::10])
+check(zcol(ZB).hd.lightState == "focus" and zcol(ZA).hd.lightState is None,
+      "focus: the focused header lit, the others not")
+# saved across a reload: the file read again, the panel opens with Borin in focus
+ZP.LoadSettings()
+ZP.HidePartyPanel(); ZP.ShowPartyPanel(); play(zw, LEAD, 3)
+check(ZF.focused == ZB and zwidths()[ZB] == 284, "focus: after a reload Borin is still in focus")
+# a click on the focused header: no one in focus, every column its party size
+zclick(ZB); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == "none" and zwidths() == {ZA: 175, ZB: 175, ZC: 175, ZD: 175, ZE: 115},
+      "focus: a click on the focused header focuses no one, every column its party size %r" % zwidths())
+# Borin in focus goes offline: the focus goes with him, and stays gone when he comes back
+zclick(ZB); play(zw, LEAD, 3)
+zw.members[1]["online"] = False; roster_update(zw); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 115 and zwidths()[ZA] == 175,
+      "focus: the focused player goes offline: no one in focus, his column 115 %r" % zwidths())
+zw.members[1]["online"] = True; roster_update(zw); play(zw, LEAD, 6)
+check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 175,
+      "focus: he comes back online: still no one in focus until a click %r" % zwidths())
+# Cira in focus leaves the group: the focus goes with her
+zclick(ZC); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == ZC, "focus: a click on Cira's header focuses her")
+cira_ = zw.members.pop(2); roster_update(zw); play(zw, LEAD, 4)
+check(ZP.Setting("partyFocus") == "none" and all(v in (190, 115) for v in zwidths().values()),
+      "focus: the focused player leaves the group: no one in focus %r" % zwidths())
+zw.members.insert(2, cira_); roster_update(zw); play(zw, LEAD, 6)
+
+# Alone: one column 284 wide, slots 37, your portrait in the window's corner, no pip, no focus click
+sw_ = settled_party(World([dict(party()[0])]), focus=None)
+sg_ = sw_.g(LEAD)
+sg_.PR.ShowPartyPanel(); play(sw_, LEAD, 3)
+scol_ = next(c for c in sg_.AllSetPartyPanel.columns.values() if c.guid)
+check(scol_.geo.w == 284 and scol_.geo.slot == 37 and sg_.AllSetPartyPanel.portraitShown
+      and not scol_.hd.pip.shown and scol_.hd.hover.click is None,
+      "alone: one column 284 wide, slots 37, your portrait in the corner, no pip, no focus click")

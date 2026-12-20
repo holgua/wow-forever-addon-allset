@@ -572,5 +572,3 @@ function PR.PartyQuestCounts(p, guid)
     for _, k in ipairs(PR.QUEST_COUNTS) do table.sort(counts[k], ByLevelId) end
     return counts
 end
--- Whether a known player has quest c of PR.PartyQuests in their log (ready or open)
-PR.PartyInLog = InLog

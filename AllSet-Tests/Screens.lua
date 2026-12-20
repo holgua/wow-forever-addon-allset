@@ -62,11 +62,20 @@ Tests.SCREENS = {
     -- the whisper invite (16 Dec 2026): "No AllSet" lit in a column of a player without AllSet, its hover, the click
     { name = "Whisper invite", step = "Whisper invite", needs = "party", visual = {} },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
-    -- the categories folded (13 Dec 2026): lamps and the Quests' numbers, a lamp's hover, a quest number's
+    -- the categories folded (13 Dec 2026): lamps and the Quests' lamp (20 Dec 2026), a lamp's hover, the Quests lamp's
     { name = "Party panel, folded", step = "Party panel folded", visual = { "party-panel-folded" } },
     { name = "Party panel, a lamp's hover", step = "Party panel folded", visual = { "tooltip-party-lamp" } },
-    { name = "Party panel, a quest number's hover", step = "Party panel folded",
-      visual = { "tooltip-party-quest-count" } },
+    { name = "Party panel, the folded Quests' hover", step = "Party panel folded",
+      visual = { "tooltip-party-quest-log" } },
+    -- the single-player features (20 Dec 2026): a player in focus, an offline player's column, special bags
+    { name = "Party panel, a player in focus", step = "Party panel focus", needs = "party",
+      visual = { "party-panel-focus" } },
+    { name = "Party panel, an offline player", step = "Party panel offline", needs = "offline",
+      visual = { "party-panel-offline" } },
+    { name = "Bag window, special bags", step = "Party panel special bags", needs = "specialBag",
+      visual = { "party-bag-window-special" } },
+    { name = "Party panel, the Bags hover with special bags", step = "Party panel special bags", needs = "specialBag",
+      visual = { "tooltip-party-bags-special" } },
     -- the quest panel (11 Dec 2026): a quest line clicked, your own quest and a party member's
     { name = "Quest panel, your quest", step = "Quest panel", needs = "quest",
       visual = { "quest-panel-own", "party-panel-quest-lit" } },
@@ -105,6 +114,8 @@ Tests.SCREEN_NEEDS = {
     worn = "needs an item of yours or your party's below 50% durability",
     quest = "needs a quest in your log",
     questOther = "needs a quest in a party member's log and not in yours",
+    offline = "needs a party member who is offline",
+    specialBag = "needs a player with a special bag (a Reagent Bag, a quiver ...)",
     hover = "nothing on it with a tooltip this run",
     click = "nothing on it to click this run",
 }

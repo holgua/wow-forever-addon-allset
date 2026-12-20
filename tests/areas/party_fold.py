@@ -1,6 +1,6 @@
 """The party panel's categories that fold (PartyPanel.lua; Holger, 13 Dec 2026, refine/party-collapse/brief.md in the
 project files, mockup round 4): a click on a category's name folds it into one row on its line, lamps for Basics,
-Consumables and Equipment, three numbers for Quests (PR.PartyQuestCounts, Checks.lua); every hover the details panel's;
+Consumables and Equipment, one lamp for Quests (20 Dec 2026; three numbers until then); every hover the details panel's;
 saved for every column; Highlight problems dims green lamps; folding and opening move (Motion.lua)
 
 Run alone: python tests/run_tests.py party_fold   (the harness: tests/harness.py)
@@ -69,6 +69,7 @@ for n_ in w.clients:
 w.check(LEAD); w.settle(); w.run(70)
 g = w.g(LEAD)
 P, F = g.PR, g.AllSetPartyPanel
+P.SetSetting("partyFocus", "none")     # every column its party-size width (the focus: party_panel.py)
 A, B, C, D, E = (w.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
 P.ShowPartyPanel()
 play(w, LEAD, 6)
@@ -217,7 +218,7 @@ diff = {k: (hover(bl[k]), open_tips[k]) for k in ("AddOns", "Framerate", "Networ
 check(not diff, "lamps: a lamp's hover is its value's, the details panel's: %r" % diff)
 # a lamp's click is its cell's: Bags opens the bag window, Unspent talent points the talent window
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
-check(P.BagWindowShows("", F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
+check(P.BagWindowShows(P.BAG_WINDOW_ALL, F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 
 # Highlight problems fades only words (15 Dec 2026, calm-party-rows): a green lamp is unlit, never dimmed (it dimmed to
@@ -244,40 +245,39 @@ el = {l.lamp: l for l in lamps(bc, "equipment")}
 check(hover(el["Durability"]) == open_tips["Durability"] and hover(el["Fit"]) == open_tips["Fit"],
       "lamps: Durability's and Fit's hovers are the details panel's")
 
-# Quests folds: three numbers per known player, the counts of PR.PartyQuestCounts; quest lines fade out
+# Quests folds (Holger, 20 Dec 2026, folded Quests A): one lamp per known player across the column, filled like the
+# quest log's bar (the ready quests green, the rest of the log grey, the free places dark), no words; its hover the
+# details panel's Quest log hover with In common, Only theirs and Missing (PR.PartyQuestCounts); quest lines fade out
 click("quests"); land()
 
 
-def nums(c):
-    return [n.text.GetText(n.text) if n.shown else None for n in c.nums.values()]
+def log_lamp(c):
+    l = c.qlamp
+    r = c.rows["Quest log"]
+    return l, r
 
 
-check(nums(col(A)) == ["4", "0", "1"] and nums(col(B)) == ["3", "0", "2"] and nums(col(C)) == ["4", "1", "0"],
-      "numbers: in common, only theirs, missing: Arin 4 0 1, Borin 3 0 2, Cira 4 1 0: %r"
-      % [nums(col(x)) for x in (A, B, C)])
-an = list(col(A).nums.values())
-check([round(n.dx) for n in an] == [0, 55, 110] and all(round(n.w) == 50 and round(n.h) == 16 for n in an),
-      "numbers: on the thirds, 50 wide, 16 high")
-check(an[1].text.r < 0.7 and an[0].text.r == 1, "numbers: 0 in grey, the others white")
-check(all(alpha(n) == 1 for n in an), "numbers: never dimmed")
+ql, qr = log_lamp(col(A))
+check(ql.shown and ql.IsMouseEnabled(ql) and round(ql.dx) == 0 and round(ql.w) == 160 and round(ql.h) == 16
+      and alpha(ql) == 1,
+      "quests lamp: one lamp across Arin's column, 160 wide, 16 high, never dimmed")
+check(abs(ql.readyShare - qr.part / qr.total) < 1e-6 and abs(ql.openShare - qr.tail / qr.total) < 1e-6
+      and qr.part == 1 and qr.tail == 3 and ql.ready.shown and ql.open.shown
+      and abs(ql.ready.w - 160 * qr.part / qr.total) < 0.5,
+      "quests lamp: filled as the quest log's bar, Arin's 1 ready quest green, 3 more grey, the rest dark: %r %r %r"
+      % (ql.readyShare, ql.openShare, (qr.part, qr.tail, qr.total)))
 check(not any(qq.shown or qq.IsMouseEnabled(qq) for c_ in F.columns.values() for qq in c_.questLines["items"].values()),
       "fold: Quests folded, every quest line fades out and takes no mouse")
-check(not any(n.shown for n in col(D).nums.values()), "numbers: none for Dax (no AllSet)")
-t_ = hover(list(col(B).nums.values())[2])
+check(not col(D).qlamp.shown, "quests lamp: none for Dax (no AllSet)")
+t_ = hover(col(B).qlamp)
 t_ = t_ and [g.PR.PlainText(x) for x in t_]
-# the one hover (step 2): "Missing" with 2 on its badge; under each quest, small, the others in their class colours (the
-# hovered player, Borin, is the column and never named); no gaps between quests; the footer after one gap
-check(t_ and t_[0] == "Missing  2" and t_[1].strip() == "" and t_[2].startswith("[17] ") and t_[3].strip() == "Cira"
-      and t_[4].startswith("[18] ") and t_[5].strip() == "Arin, Cira" and t_[6].strip() == "",
-      "quest number hover: the title, each quest by level, under it the others on it by first name: %r" % t_)
-tq = g.AllSetTooltip
-check(tq.lines[1] == "Missing  2" and "|c" in tq.lines[6] and "Borin" not in "".join(t_[2:6]),
-      "quest number hover: on AllSet's own tooltip, the names in their class colours, the hovered player not named")
-check(t_ and "doesn't have and hasn't turned in" in t_[-1] and "Colours for Borin's level 20." in t_[-1]
-      and "Not counted: Dax (no AllSet), Eli (offline" in t_[-1],
-      "quest number hover: in grey what it counts, whose colours, who isn't counted: %r" % (t_ and t_[-1]))
-t0 = hover(list(col(A).nums.values())[1])
-check(t0 and t0[0] == "Only theirs  0" and t0[2] == "None", "quest number hover: at 0 it says None under the 0: %r" % t0)
+check(t_ and t_[0].startswith("Quest log") and "Open" in t_ and "With the party" in t_
+      and t_[t_.index("With the party") + 1:t_.index("With the party") + 4] == ["In common  3", "Only theirs  0",
+                                                                                  "Missing  2"],
+      "quests lamp hover: the details panel's Quest log hover, then With the party: in common 3, only theirs 0, "
+      "missing 2: %r" % t_)
+check(t_ and "Not counted: Dax (no AllSet), Eli (offline" in t_[-1],
+      "quests lamp hover: who isn't counted in its footer: %r" % (t_ and t_[-1]))
 
 # Opening again: everything back, the lamps fade out and take no mouse
 for i in ("basics", "consumables", "quests", "equipment"):
@@ -286,8 +286,8 @@ land()
 check(saved(g, "partyFolded") is None, "fold: every category open again, nothing saved")
 check(all(bc[k].shown and bc[k].IsMouseEnabled(bc[k]) for k in ("addons", "fps", "bags"))
       and not any(l.shown or l.IsMouseEnabled(l) for l in bc.lamps.values())
-      and not any(n.shown for n in bc.nums.values()),
-      "open: the cells back and taking the mouse, the lamps and numbers gone")
+      and not bc.qlamp.shown,
+      "open: the cells back and taking the mouse, the lamps gone")
 check(all(band(i).height > 0 for i in ("system", "talents", "bags", "food", "equip", "doll")),
       "open: every row back")
 
@@ -295,7 +295,7 @@ check(all(band(i).height > 0 for i in ("system", "talents", "bags", "food", "equ
 g.AllSetDB.window.partyFolded = w.clients[LEAD].table_from({"quests": True})
 P.LoadSettings()
 P.HidePartyPanel(); P.ShowPartyPanel(); play(w, LEAD, 3)
-check(band("turnedIn").height == 0 and nums(col(A)) == ["4", "0", "1"] and band("system").height > 0,
+check(band("turnedIn").height == 0 and col(A).qlamp.shown and band("system").height > 0,
       "fold: after a reload the panel opens with Quests folded, as saved, the others open")
 click("quests"); land()
 

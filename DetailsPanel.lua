@@ -154,9 +154,9 @@ PR.ROW_MOTION = {
     -- the quest panel's (QuestPanel.lua, PR.QUEST_PANEL_ROWS)
     ["Quest page"] = "snap", ["Quest objective"] = "text", ["Quest progress"] = "bar", ["Quest states"] = "text",
     ["Quest rewards"] = "text",
-    -- the party panel's folded rows (PartyPanel.lua, PR.PARTY_FOLD_ROWS): a lamp's colour glides as a bar's, a quest
-    -- number counts
-    Lamp = "bar", ["Quest count"] = "text",
+    -- the party panel's folded rows (PartyPanel.lua, PR.PARTY_FOLD_ROWS): a lamp's colour glides as a bar's, the Quests
+    -- lamp's fill too
+    Lamp = "bar", ["Quest log lamp"] = "bar",
 }
 -- A row's kind of motion (nil: none said, which the guard test fails); tip: the row's tooltip (a special bag's names
 -- its bag type)
@@ -630,6 +630,8 @@ local READINESS_TIP = {
     about = { text = "How ready this player is for a dungeon run: 100% when every row in their details panel is green. "
         .. "A red row makes them not ready. Each orange or red row lowers the score, the important ones more." },
 }
+-- the party header's hover says it of the column (Holger, 20 Dec 2026)
+READINESS_TIP.about.column = READINESS_TIP.about.text:gsub("their details panel", "their column")
 PR.READINESS_TIP = READINESS_TIP
 READINESS_TIP.perLine = 3
 -- What to do about Fit, by verb (Rules.lua, PR.ProblemSlots: Replace, Fill, Equip), each a list of slots in the slots'
@@ -889,12 +891,25 @@ local WHY = { l = "too low", h = "too high", w = "too little" }
 -- Bags: each bag of the hovered kind with its free slots; while a newer bag list is on its way (TIP.stale) each bag's
 -- free slots wait ("Checking..."): those are the last list's and would not add up to the row (223-alpha in game:
 -- "23/42 free" in the tooltip, "7/42 free" on the row)
-local function BagsTooltip(d, guid, tip, list)
-    for _, b in ipairs(list.bags) do
-        if b.kind == tip.bagKind then
-            local name = b.itemID and b.itemID > 0 and ItemName(guid, b) or b.label
-            if TIP.stale then d:Row(name, ROW_STATUS.pending, MUTED)
-            else d:Row(name, ("%d/%d free"):format(b.free, b.total)) end
+-- The party panel's Bags hover (Holger, 20 Dec 2026, special bags A; its window has no special bag rows): the normal
+-- bags, then a gold heading per special type with its bags (the details panel keeps its own rows, so none there)
+local function BagsTooltip(d, guid, tip, list, all)
+    local kinds = { tip.bagKind or "" }
+    if all then
+        for _, b in ipairs(list.bags) do
+            local known = false
+            for _, k in ipairs(kinds) do if k == (b.kind or "") then known = true end end
+            if not known then kinds[#kinds + 1] = b.kind end
+        end
+    end
+    for i, kind in ipairs(kinds) do
+        if i > 1 then d:Head(PR.BagTypeName(kind)) end
+        for _, b in ipairs(list.bags) do
+            if (b.kind or "") == kind then
+                local name = b.itemID and b.itemID > 0 and ItemName(guid, b) or b.label
+                if TIP.stale then d:Row(name, ROW_STATUS.pending, MUTED)
+                else d:Row(name, ("%d/%d free"):format(b.free, b.total)) end
+            end
         end
     end
 end
@@ -1219,7 +1234,10 @@ function PR.OthersTooltip(guid, key, text, color, T)
     return d
 end
 
-local function BarTooltip(tip, guid, host)
+local BarTooltip
+-- A bar row's hover, undrawn (the party panel's folded Quests lamp adds to the Quest log's)
+function PR.DetailsBarHover(tip, guid, host) return BarTooltip(tip, guid, host) end
+BarTooltip = function(tip, guid, host)
     local d = NewTip(guid, tip.title)
     local list = PR.Row(guid, tip.item)          -- the last list held, while a newer one is on its way too
     -- Held while the new one comes, but its totals aren't shown (223-alpha in game: "Counts: 19" under a bar that said
@@ -1232,13 +1250,16 @@ local function BarTooltip(tip, guid, host)
     end
     if not list then Why(d, ROW_STATUS[PR.RowStatus(guid, tip.item)] or "Unknown")
     elseif not list.known then Why(d, NOT_GIVEN)
-    elseif tip.item == "bagList" then BagsTooltip(d, guid, tip, list)
+    elseif tip.item == "bagList" then
+        BagsTooltip(d, guid, tip, list, host ~= nil and host ~= PR.detailsPanel and tip.bagKind == nil)
     elseif tip.item == "spells" then SpellsTooltip(d, guid, list)
     elseif tip.item == "questList" then QuestTooltip(d, guid, list)
     elseif POTION_WORDS[tip.kind] then PotionTooltip(d, guid, tip, list)
     else FoodTooltip(d, guid, tip, list) end
     if tip.item == "bagList" then        -- the row opens the bag window (BagWindow.lua)
-        d:Foot(PR.BagWindowShows(tip.bagKind or "", host, guid) and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT)
+        local kind = tip.bagKind or ""
+        if host ~= nil and host ~= PR.detailsPanel and tip.bagKind == nil then kind = PR.BAG_WINDOW_ALL end   -- the party panel's
+        d:Foot(PR.BagWindowShows(kind, host, guid) and PR.BAGS_CLOSE_TEXT or PR.BAGS_CLICK_TEXT)
     end
     if tip.scale then d:Scale(tip.scale, BarValue(guid, tip)) end
     return d

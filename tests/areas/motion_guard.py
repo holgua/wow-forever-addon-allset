@@ -29,13 +29,13 @@ ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on
 # is judged by its own name, and the factory's own lines are a builder's.
 PARTY = {
     "builders": {"Cell", "InviteCell", "TextCell", "BarCell", "Words", "Outline", "Slot", "Doll", "NewColumn", "OtherCell", "WordCell", "BarIcon",
-                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Rule", "FOLD.Lamp", "FOLD.Number", "VIEW.Command",
+                 "QuestLine", "Funnel", "MenuItem", "MenuLine", "FOLD.Arrow", "FOLD.Rule", "FOLD.Lamp", "VIEW.Command",
+                 "FOLD.Skel", "FOLD.SkelOf", "FOLD.LogLamp", "FOLD.Portrait",
                  "do"},
     "exempt": {
         "TipEnter": "the game's tooltip, placed beside what it describes",
         "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
         "PR.ShowPartyPanel": "where the window opens",
-        "FOLD.Tooltip": "the game's tooltip's lines",
     },
     "factories": set(),
 }
@@ -58,7 +58,8 @@ DETAILS = {
 }
 HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
     "builders": {"PR.NewHeader"},
-    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
+    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines",
+               "PR.HeaderLight": "the pointer's and the focus's light on a party header, at once as the game's highlights"},
     "factories": set(),
 }
 QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel

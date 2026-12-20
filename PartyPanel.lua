@@ -37,15 +37,15 @@ local PR = ns.PR
 
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
--- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
+-- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (21 down) to
 -- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
 -- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row FOLD.first
 -- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
-local TITLE_H = 21
 local HEAD_TOP = 7
--- The View dropdown (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): its button, centred on the bright
--- ground at the keys' left edge, and its menu's smallest width
-local VIEW = { w = 90, h = 22, arrow = 9, minW = 120 }
+-- The View button (Holger, 20 Dec 2026, View B: at the title bar's right end, before the close button): its size, its gap
+-- to the close button, 2 below its middle (the close button stands out above the window's top, the View button stays
+-- inside it), and its menu's smallest width
+local VIEW = { icon = 18, gap = 2, down = 2, minW = 120 }
 -- The headers' edge (the fold arrow, the rule's left end, the View button); the keys start under the section names
 -- (FOLD.keyX, 23), 110 wide, so the key column is 13 wider than the keys' edge and the width (Holger, 15 Dec 2026,
 -- section-headers/ in the project files)
@@ -75,8 +75,6 @@ local GRID = {
                                          -- the game's font in the game)
 }
 local CELL_W = GRID.box
--- Where a half's bar starts
-local function HalfBar(k) return GRID.halves[k] end
 -- Whole steps of the grid for something h tall: a line of words (12, 13 in the game's font) or a bar (16) is one, two
 -- lines (24 to 27) two
 local function Steps(h) return math.max(1, math.ceil((h - 4) / GRID.unit)) end
@@ -190,7 +188,7 @@ local BAND = {}
 -- column, saved (partyFolded), every one open at first. Folded, each column shows the category's values as lamps
 -- (FOLD.lamps), or the Quests' three numbers; the rows below glide up.
 -- FOLD: the folding's places, sizes, words and functions in one table (the file is at Lua's 200 locals)
-local FOLD = { ids = { "basics", "consumables", "quests", "equipment" }, known = {} }
+local FOLD = { ids = { "basics", "consumables", "quests", "equipment" }, known = {}, keyParts = {} }
 for _, id in ipairs(FOLD.ids) do FOLD.known[id] = true end
 PR.SettingFrom("partyFolded", { known = function(name) return FOLD.known[name] == true end })
 -- The lamps of a folded category, in their order, by the row key each stands for (Others: the class reagent and pet
@@ -343,16 +341,16 @@ f.fold = FOLD              -- the headers' places, for the tests (keys under the
 -- an Others bar's is the Others tooltip, a folded quest number's its own (QuestCountTooltip, below)
 -- AllSet's own tooltip (Hover.lua) for every hover but an item's (the game's item hover is its header)
 local function TipFrame(self)
-    if self.qcount or self.other then return PR.HoverTip() end
+    if self.qlog or self.other then return PR.HoverTip() end
     return PR.DetailsTipFrame(self.tip)
 end
 local function TipFill(self, T)
-    if self.qcount then FOLD.Tooltip(self, T)
+    if self.qlog then FOLD.LogTooltip(self, T)
     elseif self.other then PR.OthersTooltip(self.guid, self.other, self.otherText, self.otherColor, T)
     else PR.DetailsTooltip(self.tip, self.guid, f) end
 end
 local function TipEnter(self)
-    if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.qcount)) then return end
+    if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.qlog)) then return end
     -- beside the cell, left of it where the screen has no room right of it (the header's one overlay too, Holger's
     -- pick C, 11 Dec 2026)
     PR.TooltipBeside(self, TipFill, TipFrame(self))
@@ -366,7 +364,7 @@ local function Click(self, button)
     if PR.TipOwnedBy(self) then TipEnter(self) end
 end
 local function HasTip(self)
-    return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.qcount ~= nil)
+    return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.qlog ~= nil)
 end
 -- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
@@ -389,13 +387,13 @@ local function DrawnCell(c, whole)
     return d
 end
 local function Agree(self)
-    local kind = self.qcount and "questcount" or self.tip ~= nil and PR.DetailsTipKind(self.tip)
+    local kind = self.tip ~= nil and PR.DetailsTipKind(self.tip)
     local col = self.col
     if not (kind and col) then return nil end
     local rows = {}
     for _, c in ipairs(col.drawnCells) do rows[#rows + 1] = DrawnCell(c, true) end
     -- one check per player and tooltip: every column's rows have their own
-    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip or self.qcount) }
+    local ctx = { kind = kind, rows = rows, id = (self.guid or "") .. tostring(self.tip) }
     if self == col.hd.hover or self == col.hd.invite then   -- the header's one overlay: the header as drawn, its
                                                             -- phrase the score's row
         local head = col.hd.Drawn()
@@ -406,8 +404,6 @@ local function Agree(self)
         ctx.name = (col.name or "a player") .. "'s header"
     elseif self.slot then
         ctx.fill, ctx.fillColor = self.barFill, self.barColor
-    elseif self.qcount then                 -- a folded quest number: its title says what it counts and the number drawn
-        ctx.label, ctx.count = self.label, tonumber(self.text:GetText() or "")
     else
         ctx.row = DrawnCell(self.src or self, true)   -- a lamp: the value it stands for, in the details panel's words
     end
@@ -522,27 +518,106 @@ function FOLD.Lamp(key, parent)
     c:Hide()
     return c
 end
--- A number of the folded Quests row: white on a dark plate (grey for 0), its own hover (QuestCountTooltip)
-FOLD.edge, FOLD.ground = { 0.29, 0.25, 0.21 }, { 0.04, 0.04, 0.04 }
-function FOLD.Number(kind, parent)
-    local c = Cell(kind .. " quests", GRID.third, FOLD.h, parent)
+-- A cell's part of its column's content box (Holger, 20 Dec 2026: the boxes grow with every free seat,
+-- PartyLayout.lua): a third (System, Talents), a half (Food & Drinks, Potions, Others, Durability & Fit) or the whole box
+FOLD.T1, FOLD.T2, FOLD.T3 = { "t", 1 }, { "t", 2 }, { "t", 3 }
+FOLD.H1, FOLD.H2, FOLD.BOX = { "h", 1 }, { "h", 2 }, { "box" }
+function FOLD.Part(at, box)
+    local third, half, thirds, halves = PR.PartyLayoutSizes.Parts(box)
+    if at[1] == "t" then return thirds[at[2]], third end
+    if at[1] == "h" then return halves[at[2]], half end
+    return 0, box
+end
+-- An offline player's skeleton (Holger, 20 Dec 2026): a grey dotted outline, dots of 2 with 2 between them, in the
+-- place of a cell (c.skel, made the first time it is needed), of Others and of the quest sections together. Each side
+-- is one texture, Media\Dots (a 2 by 2 dot in a 4 by 4 tile) repeated along it: four textures an outline, not a
+-- texture a dot
+FOLD.DOTS, FOLD.dotStep, FOLD.dotColor = "Interface\\AddOns\\AllSet\\Media\\Dots", 4, { 0.36, 0.35, 0.33 }
+function FOLD.Skel(parent)
+    local s = CreateFrame("Frame", nil, parent)
+    s:SetSize(10, PR.BAR_H)
+    s.sides = {}
+    local c = FOLD.dotColor
+    for i = 1, 4 do
+        local t = s:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(FOLD.DOTS, "REPEAT", "REPEAT")
+        t:SetVertexColor(c[1], c[2], c[3])
+        s.sides[i] = t
+    end
+    local top, bottom, left, right = s.sides[1], s.sides[2], s.sides[3], s.sides[4]
+    top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(1)
+    bottom:SetPoint("BOTTOMLEFT"); bottom:SetPoint("BOTTOMRIGHT"); bottom:SetHeight(1)
+    left:SetPoint("TOPLEFT"); left:SetPoint("BOTTOMLEFT"); left:SetWidth(1)
+    right:SetPoint("TOPRIGHT"); right:SetPoint("BOTTOMRIGHT"); right:SetWidth(1)
+    s:Hide()
+    return s
+end
+function FOLD.SkelOf(c)
+    if not c.skel then
+        c.skel = FOLD.Skel(c)
+        c.skel:SetAllPoints(c)
+        FOLD.ApplyDots(c.skel, c:GetWidth(), c:GetHeight())
+    end
+    return c.skel
+end
+-- The dots round an outline w by h: each side's tile repeated once every 4 units, the top and bottom along the tile's
+-- first row, the sides down its first column
+function FOLD.ApplyDots(s, w, h)
+    w, h = math.floor(w + 0.5), math.floor(h + 0.5)
+    if s.dotW == w and s.dotH == h then return end
+    s.dotW, s.dotH = w, h
+    local n, row = FOLD.dotStep, 1 / FOLD.dotStep
+    s.sides[1]:SetTexCoord(0, w / n, 0, row)
+    s.sides[2]:SetTexCoord(0, w / n, 0, row)
+    s.sides[3]:SetTexCoord(0, row, 0, h / n)
+    s.sides[4]:SetTexCoord(0, row, 0, h / n)
+end
+-- The folded Quests' lamp (Holger, 20 Dec 2026, folded Quests A): one lamp across the column, filled like the quest
+-- log's bar: the quests ready to turn in green, the rest of the log grey, the free places dark; no words, its numbers in
+-- its hover (FOLD.LogTooltip)
+FOLD.logFree, FOLD.logOpen = { 0.11, 0.10, 0.09 }, { 0.29, 0.27, 0.25 }
+function FOLD.LogLamp(parent)
+    local c = Cell("Quest log lamp", GRID.box, FOLD.h, parent)
     c.edge = c:CreateTexture(nil, "BACKGROUND")
-    -- its edge 1 outside the cell, as a lamp's black edge is, so the box and the lamps of the other folded rows are
-    -- the same size (15 Dec 2026: the box looked 2 shorter and narrower than a lamp)
+    c.edge:SetColorTexture(0, 0, 0, 1)
     c.edge:SetPoint("TOPLEFT", c, "TOPLEFT", -1, 1)
     c.edge:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 1, -1)
-    c.edge:SetColorTexture(FOLD.edge[1], FOLD.edge[2], FOLD.edge[3], 1)
-    c.ground = c:CreateTexture(nil, "BACKGROUND", nil, 1)
-    c.ground:SetAllPoints()
-    c.ground:SetColorTexture(FOLD.ground[1], FOLD.ground[2], FOLD.ground[3], 1)
-    c.text = Text(c, "GameFontHighlightSmall", GRID.third, "CENTER")
-    c.text:SetPoint("LEFT", c, "LEFT", 0, 0)   -- digits have no descenders: the box's middle, not GRID.drop below it (15 Dec 2026)
-    c.qcount = kind
+    c.fill = c:CreateTexture(nil, "ARTWORK")             -- the free places
+    c.fill:SetAllPoints()
+    c.fill:SetColorTexture(FOLD.logFree[1], FOLD.logFree[2], FOLD.logFree[3], 1)
+    c.ready = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.ready:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    c.ready:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 0, 0)
+    c.open = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.open:SetPoint("TOPLEFT", c.ready, "TOPRIGHT", 0, 0)
+    c.open:SetPoint("BOTTOMLEFT", c.ready, "BOTTOMRIGHT", 0, 0)
+    c.open:SetColorTexture(FOLD.logOpen[1], FOLD.logOpen[2], FOLD.logOpen[3], 1)
+    local g = PR.GRADE_BAR.good                          -- the ready quests: a lit green bar's colour, a little dimmed
+    c.ready:SetColorTexture(g[1] * 0.75 + 0.01, g[2] * 0.75 + 0.01, g[3] * 0.75 + 0.01, 1)
+    c.shine = c:CreateTexture(nil, "ARTWORK", nil, 2)
+    c.shine:SetColorTexture(1, 1, 1, 0.22)
+    c.shine:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    c.shine:SetPoint("TOPRIGHT", c, "TOPRIGHT", 0, 0)
+    c.shine:SetHeight(1)
+    c.readyShare, c.openShare = 0, 0
+    c.qlog = true
+    c.Inner = FOLD.ApplyLogInner
+    FOLD.ApplyLogInner(c)
     c:SetAlpha(0)
     c:EnableMouse(false)
     c:Hide()
     return c
 end
+-- The lamp's two fills at their shares as drawn, of its width as drawn
+function FOLD.ApplyLogInner(c)
+    local w = c:GetWidth() or 0
+    local r = math.max(0, math.min(1, c.readyShare))
+    local o = math.max(0, math.min(1 - r, c.openShare))
+    c.ready:SetWidth(math.max(0.01, w * r)); c.ready:SetShown(r > 0)
+    c.open:SetWidth(math.max(0.01, w * o)); c.open:SetShown(o > 0)
+end
+function FOLD.ApplyReady(c, v) c.readyShare = v; FOLD.ApplyLogInner(c) end
+function FOLD.ApplyOpen(c, v) c.openShare = v; FOLD.ApplyLogInner(c) end
 -- A bar cell's words where its bar would be ("Checking...", "Unknown"), made the first time they are needed
 -- A cell with an icon before its bar (Food & Drinks, Potions, Others, Durability & Fit) starts its words where its bar
 -- starts, under the bars above it (Holger, 10 Dec 2026: Rebirth seeds' "Not yet", centred until then, sat 12 right
@@ -584,6 +659,10 @@ local DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM = { 1, 2, 3, 15, 5, 4, 19, 9 }, { 10, 6
 local WEAPONS_Y = 8 * (SLOT + SLOT_GAP) + 6
 local DOLL_H = WEAPONS_Y + SLOT
 local SLOT_AT, SLOT_SIDE = {}, {}
+FOLD.slotIndex = {}
+for _, list in ipairs({ DOLL_LEFT, DOLL_RIGHT, DOLL_BOTTOM }) do
+    for i, slot in ipairs(list) do FOLD.slotIndex[slot] = i end
+end
 for i, slot in ipairs(DOLL_LEFT) do SLOT_AT[slot], SLOT_SIDE[slot] = { 0, (i - 1) * (SLOT + SLOT_GAP) }, "left" end
 for i, slot in ipairs(DOLL_RIGHT) do
     SLOT_AT[slot], SLOT_SIDE[slot] = { DOLL_W - SLOT, (i - 1) * (SLOT + SLOT_GAP) }, "right"
@@ -644,7 +723,55 @@ local function Slot(doll, slot)
         c.arrow:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
     end
     c.slot, c.side = slot, SLOT_SIDE[slot]          -- its side: left, right or bottom (the weapons)
+    c.idx = FOLD.slotIndex[slot]                    -- its place on its side, from the top (the weapons: from the left)
     return c
+end
+-- The doll at slots of s (Holger, 20 Dec 2026: 37, 31, 27, 24, 22 by the party's size, 14 squeezed; PartyLayout.lua),
+-- in a content box box wide: the gap between two slots, the weapons' top and the doll's height
+function FOLD.SlotGap(s) return math.max(SLOT_GAP, math.floor(SLOT_GAP * s / SLOT + 0.5)) end
+function FOLD.DollH(s) return 8 * (s + FOLD.SlotGap(s)) + 6 + s end
+-- Every slot, the crest and the figure at the doll's slot size and width as drawn (col.drawSlot, col.drawBox: they glide
+-- when the party or the focus changes)
+function FOLD.ApplyDoll(col)
+    local d, s = col.doll, col.drawSlot or SLOT
+    local box = col.drawBox or DOLL_W
+    local g = FOLD.SlotGap(s)
+    local wy = 8 * (s + g) + 6
+    d:SetSize(box, wy + s)
+    local cr = math.floor(CREST * s / SLOT + 0.5)
+    d.crest:SetSize(cr, cr)
+    d.crest:ClearAllPoints()
+    d.crest:SetPoint("CENTER", d, "TOP", 0, -(8 * (s + g)) / 2)
+    d.figure:SetSize(math.max(1, box - 2 * (s + 6)), 8 * (s + g))
+    local ring = math.floor(64 * s / 37 + 0.5)
+    local dash = math.max(2, math.floor(DASH * s / SLOT + 0.5))
+    for _, c in pairs(d.slots) do
+        local i = c.idx
+        local x, y
+        if c.side == "left" then x, y = 0, (i - 1) * (s + g)
+        elseif c.side == "right" then x, y = box - s, (i - 1) * (s + g)
+        else x, y = math.floor((box - (3 * s + 2 * 7)) / 2) + (i - 1) * (s + 7), wy end
+        c:SetSize(s, s)
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", d, "TOPLEFT", x, -y)
+        c.ring:SetSize(ring, ring)
+        c.track:SetSize(3, s)
+        local k = 0
+        for side = 1, 4 do
+            for _, at in ipairs(DASHES) do
+                k = k + 1
+                local t, a = c.dashes[k], math.floor(at * s / SLOT + 0.5)
+                t:ClearAllPoints()
+                if side <= 2 then
+                    t:SetSize(dash, 1)
+                    t:SetPoint(side == 1 and "TOPLEFT" or "BOTTOMLEFT", c, side == 1 and "TOPLEFT" or "BOTTOMLEFT", a, 0)
+                else
+                    t:SetSize(1, dash)
+                    t:SetPoint(side == 3 and "TOPLEFT" or "TOPRIGHT", c, side == 3 and "TOPLEFT" or "TOPRIGHT", 0, -a)
+                end
+            end
+        end
+    end
 end
 local function Doll(col)
     local d = CreateFrame("Frame", nil, col.frame)
@@ -694,6 +821,12 @@ local function NewColumn()
         return Mark(Cell(" " .. name, 10, 10, cf))
     end)
     col.head = { col.hd.hover, col.hd.invite }
+    -- the header's focus click (Holger, 20 Dec 2026, focus A): lit under the pointer, pressed 1 down (FOLD.HeadLight)
+    local hv = col.hd.hover
+    hv:HookScript("OnEnter", function() FOLD.HeadLight(col, true) end)
+    hv:HookScript("OnLeave", function() FOLD.HeadLight(col, false); FOLD.Press(col, false) end)
+    hv:HookScript("OnMouseDown", function(_, button) FOLD.Press(col, button == "LeftButton") end)
+    hv:HookScript("OnMouseUp", function() FOLD.Press(col, false) end)
     local third = GRID.third
     col.addons = Mark(BarCell("AddOns bar", third, cf))
     col.addons.band = "system"
@@ -708,12 +841,18 @@ local function NewColumn()
     col.unspent.band, col.spells.band, col.weapons.band = "talents", "talents", "talents"
     col.bags = Mark(BarCell("Bags bar", GRID.box, cf))
     col.bags.band = "bags"
-    col.bags.click = function(g) PR.ToggleBagWindow("", f, g) end
-    col.bags.selected = function(g) return PR.BagWindowShows("", f, g) end
+    -- the party panel's bag window: the normal bags, then a section per special bag type (BagWindow.lua)
+    col.bags.click = function(g) PR.ToggleBagWindow(PR.BAG_WINDOW_ALL, f, g) end
+    col.bags.selected = function(g) return PR.BagWindowShows(PR.BAG_WINDOW_ALL, f, g) end
+    -- each cell's place in the content box: a third, a half or the whole box (FOLD.Part)
+    col.addons.at, col.fps.at, col.ms.at = FOLD.T1, FOLD.T2, FOLD.T3
+    col.unspent.at, col.spells.at, col.weapons.at = FOLD.T1, FOLD.T2, FOLD.T3
+    col.bags.at = FOLD.BOX
     col.food = {}
     for k, key in ipairs({ "Buff food", "Drinks", "Healing potions", "Mana potions" }) do
         local c = Mark(BarIcon(BarCell(key .. " bar", GRID.halfBar, cf)))
         c.band = k <= 2 and "food" or "potions"
+        c.at = k % 2 == 1 and FOLD.H1 or FOLD.H2
         col.food[k] = c
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
@@ -727,6 +866,7 @@ local function NewColumn()
         local c = Mark(BarIcon(BarCell(key .. " bar", GRID.halfBar, cf)))
         c.icon:SetTexture(EQUIP_ICON[k])
         c.band = "equip"
+        c.at = k == 1 and FOLD.H1 or FOLD.H2
         col.equip[k] = c
     end
     col.doll = Doll(col)
@@ -746,13 +886,17 @@ local function NewColumn()
             col.lamps[key] = l
         end
     end
-    col.nums = {}
-    for k, kind in ipairs(PR.QUEST_COUNTS) do
-        local n = Mark(FOLD.Number(kind, cf))
-        n.cat, n.k, n.column = "quests", k, col
-        col.nums[k] = n
-    end
-    col.numWord = WordCell(cf)          -- the folded Quests row's "Checking..." across the three
+    -- the folded Quests: one lamp, the quest log's fill (FOLD.LogLamp)
+    col.qlamp = Mark(FOLD.LogLamp(cf))
+    col.qlamp.cat, col.qlamp.column = "quests", col
+    col.numWord = WordCell(cf)          -- the folded Quests row's "Checking..."
+    -- an offline player's skeleton (Holger, 20 Dec 2026): a dotted outline in the place of each cell, of Others and of
+    -- every quest section together (FOLD.Skel)
+    col.otherSkel = FOLD.Skel(cf)
+    col.otherSkel.at, col.otherSkel.band = FOLD.BOX, "others"
+    col.questSkel = FOLD.Skel(cf)
+    col.questSkel.cat, col.questSkel.column = "quests", col
+    col.questSkel.Inner = function(s) FOLD.ApplyDots(s, s:GetWidth(), s:GetHeight()) end
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..." or "None"
@@ -781,8 +925,8 @@ function FOLD.ApplyPlace(l)
 end
 function FOLD.ApplyX(l, v) l.dx = v; FOLD.ApplyPlace(l) end
 function FOLD.ApplyY(l, v) l.dy = v; FOLD.ApplyPlace(l) end
-function FOLD.ApplyW(l, v) l:SetWidth(v) end
-function FOLD.ApplyH(l, v) l:SetHeight(v) end
+function FOLD.ApplyW(l, v) l:SetWidth(v); if l.Inner then l.Inner(l) end end
+function FOLD.ApplyH(l, v) l:SetHeight(v); if l.Inner then l.Inner(l) end end
 function FOLD.ApplyRed(l, v) l.r = v; l.fill:SetColorTexture(l.r, l.g or 0, l.b or 0, 1) end
 function FOLD.ApplyGreen(l, v) l.g = v; l.fill:SetColorTexture(l.r or 0, l.g, l.b or 0, 1) end
 function FOLD.ApplyBlue(l, v) l.b = v; l.fill:SetColorTexture(l.r or 0, l.g or 0, l.b, 1) end
@@ -809,35 +953,74 @@ local function ApplyQuestPlace(q)
 end
 local function ApplyQuestY(q, y) q.drawY = y; ApplyQuestPlace(q) end
 -- A column at x as drawn: every widget of it follows
+-- A cell at its place in its column's content box as drawn (box: its width as drawn), as wide as its part of it
+function FOLD.ApplyCell(c, band, x, box)
+    local dx, w = FOLD.Part(c.at, box)
+    ApplyAt(c, band, x, dx)
+    if c.w == w then return end
+    c.w = w
+    c:SetWidth(w)
+    if c.bar then PR.ApplyBarWidth(c.bar, w) end
+    if c.text then c.text:SetWidth(w) end
+    local s = c.sides and c or c.skel
+    if s then FOLD.ApplyDots(s, w, c:GetHeight()) end
+end
 local function ApplyColumnX(col, x)
     col.drawX = x
-    ApplyAt(col.hd.frame, "head", x, 0, 0)
-    local t3 = GRID.thirds
-    ApplyAt(col.addons, "system", x, t3[1]); ApplyAt(col.fps, "system", x, t3[2]); ApplyAt(col.ms, "system", x, t3[3])
-    ApplyAt(col.unspent, "talents", x, t3[1]); ApplyAt(col.spells, "talents", x, t3[2])
-    ApplyAt(col.weapons, "talents", x, t3[3])
-    ApplyAt(col.bags, "bags", x, 0)
-    ApplyAt(col.food[1], "food", x, HalfBar(1)); ApplyAt(col.food[2], "food", x, HalfBar(2))
-    ApplyAt(col.food[3], "potions", x, HalfBar(1)); ApplyAt(col.food[4], "potions", x, HalfBar(2))
-    ApplyAt(col.equip[1], "equip", x, HalfBar(1)); ApplyAt(col.equip[2], "equip", x, HalfBar(2))
+    local box = col.drawBox or GRID.box
+    ApplyAt(col.hd.frame, "head", x, 0, col.pressY or 0)
+    for _, c in ipairs(col.fixedCells) do FOLD.ApplyCell(c, c.band, x, box) end
+    for _, c in ipairs(col.equip) do FOLD.ApplyCell(c, c.band, x, box) end
     ApplyAt(col.doll, "doll", x, 0, 2)
     -- (a quest section's word on the quest lines' baseline, 15 Dec 2026)
-    for _, sec in ipairs(SECTIONS) do ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN) end
-    for _, c in pairs(col.otherList.items) do ApplyAt(c, "others", x, c.dx or HalfBar(1)) end
+    for _, sec in ipairs(SECTIONS) do
+        ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN)
+        col.status[sec]:SetWidth(box); col.status[sec].text:SetWidth(box)
+    end
+    for _, c in pairs(col.otherList.items) do if c.at then FOLD.ApplyCell(c, "others", x, box) end end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)
+    col.otherNone:SetWidth(box); col.otherNone.text:SetWidth(box)
+    FOLD.ApplyCell(col.otherSkel, "others", x, box)
     for _, q in pairs(col.questLines.items) do ApplyQuestPlace(q) end
     for _, l in ipairs(col.lamps) do FOLD.ApplyPlace(l) end
-    for _, n in ipairs(col.nums) do FOLD.ApplyPlace(n) end
+    FOLD.ApplyPlace(col.qlamp)
+    FOLD.ApplyPlace(col.questSkel)
     ApplyAt(col.numWord, "quests", x, 0, nil, true)
+    col.numWord:SetWidth(box); col.numWord.text:SetWidth(box)
 end
+-- A header pressed (1 down while the button is held on a header that takes the focus click) or let go
+function FOLD.Press(col, on)
+    local y = (on and col.hd.hover.click ~= nil) and 1 or 0
+    if (col.pressY or 0) == y then return end
+    col.pressY = y
+    if col.drawX then ApplyColumnX(col, col.drawX) end
+end
+-- The column's content box as drawn (it glides to its new width: PartyLayout.lua), every cell with it
+function FOLD.ApplyBox(col, box)
+    col.drawBox = box
+    if col.drawX then ApplyColumnX(col, col.drawX) end
+    FOLD.ApplyDoll(col)
+end
+function FOLD.ApplySlot(col, s) col.drawSlot = s; FOLD.ApplyDoll(col) end
 
--- A column in its place (the i-th column): it glides there when its place changes; true when it changed
-local function PlaceColumn(col, i)
-    local x = COL0 + (i - 1) * COL_W + COL_IN
-    if col.x == x then return false end
-    col.x = x
-    Motion.To(f, Key(col, "x"), "x", x, "layout", ApplyColumnX, col)
-    return true
+-- A column at x (its content box's left edge), as wide as its size (col.geo, PartyLayout.lua): it glides there when
+-- its place or size changes; true when either changed
+local function PlaceColumn(col, x)
+    local g = col.geo
+    local moved = false
+    if col.box ~= g.box then
+        col.box, moved = g.box, true
+        Motion.To(f, Key(col, "box"), "w", g.box, "layout", FOLD.ApplyBox, col)
+    end
+    if col.slot ~= g.slot then
+        col.slot, moved = g.slot, true
+        Motion.To(f, Key(col, "slot"), "h", g.slot, "layout", FOLD.ApplySlot, col)
+    end
+    if col.x ~= x then
+        col.x, moved = x, true
+        Motion.To(f, Key(col, "x"), "x", x, "layout", ApplyColumnX, col)
+    end
+    return moved
 end
 
 -- An Others cell: a bar with its icon in it, as Food & Drinks (Holger, 9 Dec 2026: the rebirth seeds aligned
@@ -908,6 +1091,17 @@ QuestLine = function(col)
     q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)
     q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)
     q.glow:Hide()
+    -- a squeezed column's stub (Holger, 20 Dec 2026, flat): 3 high across the line's middle, a black edge round it
+    q.stubEdge = q:CreateTexture(nil, "ARTWORK", nil, 1)
+    q.stubEdge:SetColorTexture(0, 0, 0, 1)
+    q.stubEdge:SetPoint("LEFT", q, "LEFT", -1, 0)
+    q.stubEdge:SetPoint("RIGHT", q, "RIGHT", 1, 0)
+    q.stubEdge:SetHeight(5)
+    q.stub = q:CreateTexture(nil, "ARTWORK", nil, 2)
+    q.stub:SetPoint("LEFT", q, "LEFT", 0, 0)
+    q.stub:SetPoint("RIGHT", q, "RIGHT", 0, 0)
+    q.stub:SetHeight(3)
+    q.stub:Hide(); q.stubEdge:Hide()
     return q
 end
 ReleaseLine = function(q)
@@ -916,6 +1110,7 @@ ReleaseLine = function(q)
     q.pointLight:Hide()
     q.selLight:Hide()
     q.selEdge:Hide()
+    q.stub:Hide(); q.stubEdge:Hide(); q.text:Show()
     q.quest, q.lit, q.sec, q.leaving, q.drawY, q.fine = nil, nil, nil, nil, nil, nil
 end
 
@@ -1007,7 +1202,8 @@ function FOLD.Alpha(r, k, a)
     Motion.To(f, k, "alpha", a, "fade", FOLD.ApplyAlpha, r)
 end
 local function Show(c, k, a, noMouse)
-    local off = FOLD.Off(c.band)
+    -- a squeezed column (PartyLayout.lua) shows the lamp of a cell in its place (FOLD.PlaceLamps)
+    local off = FOLD.Off(c.band) or (c.at ~= nil and c.col ~= nil and c.col.lampMode == true)
     c.folded = off or nil
     if not noMouse then c:EnableMouse(not off) end
     if not off then c:Show() end
@@ -1031,6 +1227,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     if not r then FOLD.Gone(c); return 0 end
     local k = Key(col, r.key)
     c.full = nil
+    if c.skel then c.skel:Hide() end
     if r.part or empty then
         c.bar:Show()
         local text = r.text or ""
@@ -1061,6 +1258,17 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     return H(words)
 end
 
+-- An offline player's cell (Holger, 20 Dec 2026): its dotted outline in its place, nothing to hover
+function FOLD.SkelCell(col, c, name)
+    c.bar:Hide()
+    if c.text then c.text:Hide() end
+    c:SetHeight(PR.BAR_H)                            -- snap: the outline's height, a bar's
+    FOLD.SkelOf(c):Show()
+    c.tip, c.guid, c.painted, c.grade, c.full = nil, nil, nil, nil, nil
+    Show(c, Key(col, "skeleton " .. name), 1)
+    c:EnableMouse(false)
+    return PR.BAR_H
+end
 local FOOD_ICON = { "Interface\\Icons\\INV_Misc_Food_15", "Interface\\Icons\\INV_Drink_07",
                     "Interface\\Icons\\INV_Potion_51", "Interface\\Icons\\INV_Potion_72" }
 local FOOD_KEY = { "Buff food", "Drinks", "Healing potions", "Mana potions" }
@@ -1178,6 +1386,19 @@ local function LineText(e)
     return t
 end
 
+-- An offline player's slot: dashed, empty, nothing to hover (the skeleton)
+FOLD.skelSlot = { 0.30, 0.29, 0.27 }
+function FOLD.SkelSlot(c)
+    c.icon:SetTexture(nil)
+    c.quality:Hide(); c.track:Hide(); c.fill:Hide(); c.arrow:Hide(); c.ring:Hide()
+    local g = FOLD.skelSlot
+    for _, t in ipairs(c.dashes) do t:SetColorTexture(g[1], g[2], g[3]); t:Show() end   -- snap: an outline, no value
+    c.corner:SetText("")                              -- snap: an outline has no words
+    c.hammer:SetAlpha(0)                              -- snap: nor a hammer
+    c.tip, c.guid, c.barFill, c.barColor = nil, nil, nil, nil
+    c:SetAlpha(1)                                     -- snap: not dimmed, nothing in it is fine
+    c:Show()
+end
 -- A paper doll slot's bar up its inner side, as drawn
 local function ApplySlotFill(c, h) c.fill:SetHeight(h) end
 local function ApplyHammer(c, a) c.hammer:SetAlpha(a) end
@@ -1240,25 +1461,32 @@ function FOLD.Lamps(col, content, guid)
         if not on then l.src, l.guid, l.tip, l.other, l.click, l.selected = nil, nil, nil, nil, nil, nil end
     end
 end
--- The Quests' three numbers of a column (PR.PartyQuestCounts): white, 0 grey, never dimmed; "Checking..." across the
--- three while the quest list is on its way (why)
-FOLD.label = { common = "In common", own = "Only theirs", missing = "Missing" }
-PR.PARTY_FOLD_ROWS = { "Lamp", "Quest count" }   -- their kinds of motion (PR.ROW_MOTION)
-function FOLD.Numbers(col, listed, why, guid)
-    local counts = listed and party and PR.PartyQuestCounts(party, guid) or nil
-    for k, n in ipairs(col.nums) do
-        local kind = PR.QUEST_COUNTS[k]
-        if counts then
-            local v = #counts[kind]
-            Say(n.text, Key(col, kind .. " quests"), tostring(v), PR.TextMotion(PR.PARTY_FOLD_ROWS[2]), v > 0 and WHITE or STATE_GREY)
-            n.guid, n.label = guid, FOLD.label[kind]
-        else
-            n.guid = nil
-        end
+-- The folded Quests' lamp of a column (Holger, 20 Dec 2026): the quest log's shares, ready and the rest of the log,
+-- gliding as a bar's; "Checking..." across the column while the quests row is on its way
+PR.PARTY_FOLD_ROWS = { "Lamp", "Quest log lamp" }   -- their kinds of motion (PR.ROW_MOTION)
+function FOLD.LogFill(col, content, why, guid)
+    local l = col.qlamp
+    local r = content and Row(col, "Quest log") or nil
+    local known = r ~= nil and r.part ~= nil
+    if known then
+        local total = (r.total and r.total > 0) and r.total or 1
+        local k, kind = Key(col, PR.PARTY_FOLD_ROWS[2]), PR.RowMotion(PR.PARTY_FOLD_ROWS[2])
+        Motion.To(f, k, "fill", r.part / total, kind, FOLD.ApplyReady, l)
+        Motion.To(f, k, "tail", (r.tail or 0) / total, kind, FOLD.ApplyOpen, l)
+        l.guid, l.key, l.tip = guid, r.key, r.tip
+    else
+        l.guid, l.tip = nil, nil
     end
-    col.counted = counts ~= nil
-    local word = col.guid and not col.stateText and not counts and (why or "Unknown") or nil
+    col.logShown = known
+    local word = col.guid and content and not known and (r and r.text or why or "Unknown") or nil
     Word(col.numWord, Key(col, "quest count status"), word, STATE_GREY, false, not folded.quests)
+end
+-- A quest line as a squeezed column's stub (c: its quest's colour; false: the line's words)
+function FOLD.Stub(q, c)
+    q.text:SetShown(not c)
+    q.stub:SetShown(c and true or false)
+    q.stubEdge:SetShown(c and true or false)
+    if c then q.stub:SetColorTexture(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1) end   -- snap: the stub's colour, its quest's
 end
 
 -- One column, drawn from what Snapshot copied; returns the heights its cells need in each band
@@ -1271,10 +1499,21 @@ local function DrawColumn(col, now)
     local hdr = col.hd
     for _, c in ipairs(col.head) do c.guid = guid end
     hdr.frame:Show()
-    Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), CELL_W))
+    local geo = col.geo
+    FOLD.HeadModel(col)
+    Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), geo.box))
 
     local content = not col.stateText
-    local function Shown(c) if content then return true end; FOLD.Gone(c); return false end
+    col.content = content
+    col.lampMode = geo.lamp and content           -- squeezed: lamps in the cells' places (FOLD.PlaceLamps)
+    -- offline: the skeleton (Holger, 20 Dec 2026), every cell's dotted outline in its place
+    local skel = geo.offline and col.state == "offline"
+    local function Shown(c)
+        if content then return true end
+        if skel then FOLD.SkelCell(col, c, c.at[1] .. c.at[#c.at] .. c.band)
+        else FOLD.Gone(c); if c.skel then c.skel:Hide() end end
+        return false
+    end
     -- System
     if Shown(col.addons) then Need("system", PaintBarCell(col, col.addons, Row(col, "AddOns"), guid)) end
     if Shown(col.fps) then Need("system", PaintBarCell(col, col.fps, Row(col, "Framerate"), guid)) end
@@ -1318,14 +1557,9 @@ local function DrawColumn(col, now)
                 local c = col.otherList:Use(key)
                 others[nOther] = c
                 local notYet = not r.part and r.tcolor == PR.WORDS_GREY
-                local w = notYet and GRID.box or GRID.halfBar
-                if c.bar.width ~= w then
-                    c:SetWidth(w)                    -- snap: a not-yet reagent's whole row, a pooled cell's new width
-                    c.bar:SetWidth(w)                -- snap: the same
-                    c.bar.width = w
-                end
-                c.dx = notYet and 0 or HalfBar(nOther)
-                ApplyAt(c, "others", col.drawX or col.x, c.dx)
+                -- a not-yet reagent's whole row, else its half (a pooled cell's new place)
+                c.at = notYet and FOLD.BOX or (nOther == 1 and FOLD.H1 or FOLD.H2)
+                FOLD.ApplyCell(c, "others", col.drawX or col.x, col.drawBox or geo.box)
                 local tc = r.tcolor or (r.part and r.color) or WHITE
                 if r.part then tc = r.color == PR.GRADE_BAR.good and PR.GRADE_TEXT.good
                     or r.color == PR.GRADE_BAR.bad and PR.GRADE_TEXT.bad
@@ -1341,7 +1575,15 @@ local function DrawColumn(col, now)
     end
     col.otherList:End()
     if nOther > 0 then othersWord = nil end
-    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, true, FOLD.Off("others"))
+    -- squeezed: no words (the Others lamp stands in their place)
+    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, true, FOLD.Off("others") or col.lampMode)
+    if skel then
+        col.otherSkel:Show()
+        Show(col.otherSkel, Key(col, "skeleton others"), 1, true)
+        Need("others", PR.BAR_H)
+    else
+        col.otherSkel:Hide()
+    end
     if othersWord then Need("others", H(col.otherNone.text)) end
     -- the cells the tooltip checks compare with: the fixed ones, then the Others shown, then Durability and Fit
     local dc = col.drawnCells
@@ -1354,8 +1596,10 @@ local function DrawColumn(col, now)
         if Shown(c) then Need("equip", PaintBarCell(col, c, Row(col, EQUIP_KEY[k]), guid)) end
     end
     local d = col.doll
-    if content and col.dollPass == pass then
-        local unit = col.figureUnit
+    if (content and col.dollPass == pass) or skel then
+        -- the 3D figure only in a normal or focused column; a squeezed one, and an offline one, the crest (Holger, 20
+        -- Dec 2026), the offline one's greyed: the medallion
+        local unit = content and geo.figure and col.figureUnit
         local ch = d.figure
         if unit then
             if ch.guidShown ~= guid or ch.unitShown ~= unit or ch.gearShown ~= col.figureGear or not ch:IsShown() then
@@ -1381,9 +1625,12 @@ local function DrawColumn(col, now)
             end
             d.crest:SetDesaturated(col.state == "offline")
         end
+        local S = geo.slot
         for slot, c in pairs(d.slots) do
-            local s = col.cells[slot]
-            if s then
+            local s = content and col.cells[slot]
+            if skel then FOLD.SkelSlot(c)
+            elseif s then
+                c.ring:Show()
                 local sk = Key(col, "slot " .. slot)
                 c.icon:SetTexture(s.icon)
                 c.icon:SetDesaturated(s.empty and true or false)
@@ -1399,11 +1646,11 @@ local function DrawColumn(col, now)
                 local fill, fc = s.bar, s.barColor
                 c.track:SetShown(fill ~= nil)
                 if fill and fill > 0 and fc then
-                    Motion.To(f, sk, "fill", SLOT * math.min(fill, 1), "bar", ApplySlotFill, c)
+                    Motion.To(f, sk, "fill", S * math.min(fill, 1), "bar", ApplySlotFill, c)
                     c.fill:SetColorTexture(fc[1], fc[2], fc[3])
                     c.fill:Show()
                 elseif fill == 0 and fc then
-                    Motion.To(f, sk, "fill", SLOT, "bar", ApplySlotFill, c)
+                    Motion.To(f, sk, "fill", S, "bar", ApplySlotFill, c)
                     c.fill:SetColorTexture(fc[1] * 0.45, fc[2] * 0.45, fc[3] * 0.45)
                     c.fill:Show()
                 else
@@ -1423,8 +1670,8 @@ local function DrawColumn(col, now)
         end
         -- folded away: the doll fades out and its slots take no mouse
         Show(d, Key(col, "doll"), 1, true)
-        for _, c in pairs(d.slots) do c:EnableMouse(not d.folded) end
-        Need("doll", DOLL_H + 4)
+        for _, c in pairs(d.slots) do c:EnableMouse(not d.folded and not skel) end
+        Need("doll", FOLD.DollH(S) + 4)
     else
         FOLD.Gone(d)
         d.figure:Hide()
@@ -1456,10 +1703,18 @@ local function DrawColumn(col, now)
             -- only for a level not known
             local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
             if sec == "turnedIn" then c = TURNED_IN_GREY end         -- Holger, 13 Dec 2026: turned in last, light grey
+            -- a long title wraps at its column's width (Holger, 20 Dec 2026)
+            if q.boxW ~= geo.box then
+                q.boxW = geo.box
+                q:SetWidth(geo.box)                                 -- snap: the column's width, the line's wrap
+                q.text:SetWidth(geo.box)                            -- snap: the same
+            end
             Say(q.text, qk, LineText(e), "text", c)
             q.color = c                                             -- its light's colour (Mouse.lua)
             q.guid, q.quest, q.sec = guid, e.id, sec
-            local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
+            -- a squeezed column: one stub per quest, a line high, in 55% of its colour (FOLD.Stub)
+            FOLD.Stub(q, geo.lamp and c)
+            local h = geo.lamp and GRID.unit or Steps(H(q.text)) * GRID.unit   -- whole steps of the grid
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
             q.dy = y + QUEST_Y                                      -- its place in its section (Layout: the band's)
             if not FOLD.Off(sec) then q:Show() end                       -- folded: QuestAlphas fades it out
@@ -1498,19 +1753,96 @@ local function DrawColumn(col, now)
         end
         col.drewQuests = true
     end
-    -- The folded rows: each category's lamps (the values shown, in their order), the Quests' three numbers
+    -- The folded rows: each category's lamps (the values shown, in their order), the Quests' lamp
     FOLD.Lamps(col, content, guid)
-    FOLD.Numbers(col, content and not why, why, guid)
+    FOLD.LogFill(col, content, why, guid)
     col.need = col.need or {}
     for band in pairs(col.need) do col.need[band] = 0 end
     for band, h in pairs(need) do col.need[band] = h end
-    col.content = content
 end
 
 ---------------------------------------------------------------------------
 -- Placing the bands, the headers' lines across the columns, the dimming and the pointing of quests
 ---------------------------------------------------------------------------
 local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that leave
+-- The focus (Holger, 20 Dec 2026, focus A, refine/single-player-panel/task.md): in a group a click anywhere on a header
+-- focuses that player (the setting partyFocus: "me" for you, else their GUID), a click on the focused one focuses no one
+-- ("none"); a player offline or without AllSet takes no focus click. Saved once per account; PartyLayout.lua sizes the
+-- columns by it.
+function FOLD.Focusable(col)
+    return nCols > 1 and col.guid ~= nil and col.state ~= "offline" and col.state ~= "missing"
+end
+function FOLD.FocusClick(guid)
+    local now = PR.Setting("partyFocus")
+    local mine = guid == PR.myGUID
+    if (mine and now == "me") or now == guid then PR.SetSetting("partyFocus", "none")
+    else PR.SetSetting("partyFocus", mine and "me" or guid) end
+end
+function FOLD.Focused(guid) return f.focused ~= nil and f.focused == guid end
+-- The header lit: under the pointer while it takes the focus click, and while its column is in focus
+function FOLD.HeadLight(col, pointed)
+    if pointed ~= nil then col.pointed = pointed end
+    local state = (col.pointed and col.hd.hover.click) and "point" or (col.focused and nCols > 1) and "focus" or nil
+    if col.hd.lightState ~= state then PR.HeaderLight(col.hd, state) end
+end
+-- Alone (Holger, 20 Dec 2026, portrait A): your round portrait in the window's top left corner over the title bar (the
+-- template's, else one of its own in a gold ring), the envelope on its edge while you have mail; in a group none
+FOLD.PORTRAIT, FOLD.PORTRAIT_OUT = 62, 7
+function FOLD.Portrait(col)
+    local P = FOLD.port
+    if not P then
+        P = {}
+        local own = f.window and (f.PortraitContainer and f.PortraitContainer.portrait or rawget(f, "portrait"))
+        if own then P.tex = own
+        else
+            local S, O = FOLD.PORTRAIT, FOLD.PORTRAIT_OUT
+            local function Round(sub, size)
+                local t = f.titleLayer:CreateTexture(nil, "ARTWORK", nil, sub)
+                t:SetSize(size, size)
+                t:SetPoint("CENTER", f, "TOPLEFT", S / 2 - O, O - S / 2)
+                local m = f.titleLayer:CreateMaskTexture()
+                m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                m:SetAllPoints(t)
+                t:AddMaskTexture(m)
+                return t
+            end
+            P.ring = Round(1, FOLD.PORTRAIT)
+            P.ring:SetColorTexture(0.62, 0.52, 0.30)
+            P.tex = Round(2, FOLD.PORTRAIT - 6)
+        end
+        P.mail = f.titleLayer:CreateTexture(nil, "OVERLAY")
+        P.mail:SetSize(18, 13)
+        P.mail:SetPoint("TOPLEFT", f, "TOPLEFT", FOLD.PORTRAIT - FOLD.PORTRAIT_OUT - 22, FOLD.PORTRAIT_OUT - 3)
+        PR.PaintMailIcon(P.mail)
+        FOLD.port = P
+    end
+    local on = col ~= nil
+    if f.window and f.portraitShown ~= on then
+        if on and ButtonFrameTemplate_ShowPortrait then ButtonFrameTemplate_ShowPortrait(f)
+        elseif not on and ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
+    end
+    P.tex:SetShown(on)
+    if P.ring then P.ring:SetShown(on) end
+    P.mail:SetShown(on and col.mail == true)
+    f.portraitShown = on
+    if on and P.guid ~= col.guid and col.unit and PR.GameAPI.SetPortraitTexture then
+        P.guid = col.guid
+        PR.GameAPI.SetPortraitTexture(P.tex, col.unit)
+    elseif not on then P.guid = nil end
+end
+-- What the header shows that the party panel decides: your gold pip in a group; alone, the envelope goes on the
+-- window's portrait (FOLD.Portrait); the focus click and its light
+function FOLD.HeadModel(col)
+    local hm = col.headModel
+    local group = nCols > 1
+    hm.me = group and col.guid == PR.myGUID or nil
+    col.mail = hm.mail
+    if not group then hm.mail = nil end
+    local hv = col.hd.hover
+    hv.click = FOLD.Focusable(col) and FOLD.FocusClick or nil
+    hv.selected = group and FOLD.Focused or nil
+    FOLD.HeadLight(col)
+end
 local bandTop = {}             -- each band's top, where it goes
 local guids = {}               -- the players shown, in column order
 -- A band at its top and its height as drawn (every cell in it follows)
@@ -1524,12 +1856,27 @@ local function ApplyWidth(_, w)
         if b.rule then FOLD.ApplyRule(b.rule, w - 2 * KEY_X) end
     end
 end
+-- A window taller than the room above its middle (a player in focus may make it taller than the screen: Holger's pick,
+-- 20 Dec 2026) keeps its title bar on the screen: its top goes to the screen's top, it grows down
 local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
+    -- (kept to the screen only while it fits: the game would push a taller one up past the screen's top to keep its
+    -- foot on it)
+    local over = TOP + h + PAD > (UIParent:GetHeight() or 0)
+    if f.overScreen ~= over then
+        f.overScreen = over
+        f:SetClampedToScreen(not over)
+    end
+    local left, bottom, _, tall = f:GetRect()
+    local uLeft, uBottom, _, uTall = UIParent:GetRect()
+    if left and uLeft and not PR.Secret(left) and bottom + tall > uBottom + uTall + 0.5 then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left - uLeft, 0)
+    end
 end
 -- The template's darker inset from the experience bars' lowest pixel to the window's foot (the details panel does the
--- same, TreePanel.lua), and the View button in the middle of the bright ground above it
+-- same, TreePanel.lua)
 local function ApplyInset(_, top)
     if f.window and f.Inset then
         f.Inset:ClearAllPoints()
@@ -1537,8 +1884,6 @@ local function ApplyInset(_, top)
         f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
     end
     f.insetTop = top
-    f.view:ClearAllPoints()
-    f.view:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -math.floor((TITLE_H + top - VIEW.h) / 2 + 0.5))
 end
 
 -- The headers' lines on one line across the columns (Holger, 9 Dec 2026: "align ... so that text wrap still makes for
@@ -1566,18 +1911,19 @@ local function AlignHeads()
         if not same and col.headModel then
             col.headModel.rowH = r
             col.need = col.need or {}
-            col.need.head = col.hd.Draw(col.headModel, f, Key(col, "head "), CELL_W)
+            col.need.head = col.hd.Draw(col.headModel, f, Key(col, "head "), col.geo and col.geo.box or CELL_W)
         end
     end
 end
 
 -- A lamp's places (Holger's variant C): the column's 160 units shared by its n lamps, FOLD.gap apart, whole units, the
 -- spare units to the first lamps; FOLD.h high, in the middle of the category's line
-function FOLD.Place(i, n)
+function FOLD.Place(i, n, box)
     -- in whole screen pixels, so the gaps between the lamps are the same on screen (3 units at 1.86 px a unit rounded to
     -- 5 or 6 px lamp by lamp; Holger, 15 Dec 2026: "the spaces between the lamps don't seem equal")
     local u = PixelUtil.GetPixelToUIUnitFactor() / f:GetEffectiveScale()      -- one pixel in units
-    local box, gap = math.floor(GRID.box / u + 0.5), math.floor(FOLD.gap / u + 0.5)
+    local gap
+    box, gap = math.floor((box or GRID.box) / u + 0.5), math.floor(FOLD.gap / u + 0.5)
     local room = box - (n - 1) * gap
     local base = math.floor(room / n)
     local spare = room - base * n
@@ -1597,22 +1943,27 @@ end
 -- numbers), faded out, taking none. Once faded out they hide. Called by Layout, which knows where the rows are
 function FOLD.PlaceLamps(col)
     local live = col.content and not col.leaving
+    local box = col.geo and col.geo.box or GRID.box
+    local squeezed = col.lampMode and live
     for cat, lit in pairs(col.lit) do
         local shut, top = folded[cat] == true, bandTop[cat]
         for i, l in ipairs(lit) do
             local k = Key(col, l.lamp .. " lamp")
-            local on = shut and live
-            l:EnableMouse(on)
-            if on then
+            if shut and live then
+                l:EnableMouse(true)
                 l:Show()
-                local x, w = FOLD.Place(i, #lit)
+                local x, w = FOLD.Place(i, #lit, box)
                 FOLD.To(l, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, 1)     -- a green lamp is unlit, not dimmed
             else
+                -- open: in the cell it stands for, faded out; a squeezed column (Holger, 20 Dec 2026): lit there, in
+                -- the place of the cell (Others: the whole row), FOLD.h high in the middle of its row
                 local src = l.src
                 local b = BAND[src.band]
-                local sh = src:GetHeight()
-                FOLD.To(l, k, (src.dx or 0), bandTop[src.band] - top + math.floor(((b.height or 0) - sh) / 2),
-                       src:GetWidth(), sh, 0)
+                local x, w = FOLD.Part(l.lamp == "Others" and FOLD.BOX or src.at or FOLD.BOX, box)
+                local h = squeezed and FOLD.h or src:GetHeight()
+                l:EnableMouse(squeezed)
+                if squeezed then l:Show() end
+                FOLD.To(l, k, x, bandTop[src.band] - top + math.floor(((b.height or 0) - h) / 2), w, h, squeezed and 1 or 0)
             end
         end
     end
@@ -1622,14 +1973,21 @@ function FOLD.PlaceLamps(col)
             FOLD.Alpha(l, Key(col, l.lamp .. " lamp"), 0)
         end
     end
-    local shut = folded.quests == true and live and col.counted
-    for k, n in ipairs(col.nums) do
-        n:EnableMouse(shut)
-        if shut then n:Show() end
-        local key = Key(col, n.qcount .. " quests")
-        if shut then FOLD.To(n, key, GRID.thirds[k], BAND.quests.above + FOLD.top, GRID.third, FOLD.h, 1)
-        else FOLD.To(n, key, 0, bandTop.ready - bandTop.quests + QUEST_Y, CELL_W, LINE_H, 0) end
-    end
+    -- the folded Quests' one lamp across the column, on the category's line; open, in the first quest line's place
+    local shut = folded.quests == true and live and col.logShown
+    local q = col.qlamp
+    q:EnableMouse(shut)
+    if shut then q:Show() end
+    local key = Key(col, "quest log lamp place")
+    if shut then FOLD.To(q, key, 0, BAND.quests.above + FOLD.top, box, FOLD.h, 1)
+    else FOLD.To(q, key, 0, bandTop.ready - bandTop.quests + QUEST_Y, box, LINE_H, 0) end
+    -- an offline player's quests: one dotted outline over every quest section (the skeleton)
+    local s = col.questSkel
+    local skel = col.geo and col.geo.offline and col.state == "offline" and not col.leaving and not folded.quests
+    local last = bandTop.equipment or bandTop.turnedIn
+    local qh = math.max(LINE_H, last - bandTop.ready - 2 * QUEST_Y)
+    if skel then s:Show() end
+    FOLD.To(s, Key(col, "quest skeleton"), 0, bandTop.ready - bandTop.quests + QUEST_Y, box, qh, skel and 1 or 0)
 end
 
 local function Layout()
@@ -1667,7 +2025,7 @@ local function Layout()
         Motion.To(f, b.motionKey, "h", h, "layout", ApplyBandH, b)
         y = y + h + (b.gapAfter or 0)
     end
-    local w, h = COL0 + nPlaced * COL_W, y
+    local w, h = COL0 + (f.placedW or nPlaced * COL_W), y
     Motion.To(f, "window", "w", w, "layout", ApplyWidth)
     for _, b in ipairs(BANDS) do          -- the rules on whole pixels again when the scale changed since they were set
         local r = b.rule
@@ -1757,7 +2115,7 @@ local function EachCell(col, fn)
     for _, q in pairs(col.questLines.items) do fn(q) end
     for _, c in pairs(col.doll.slots) do fn(c) end
     for _, c in ipairs(col.lamps) do fn(c) end
-    for _, c in ipairs(col.nums) do fn(c) end
+    fn(col.qlamp)
 end
 local function NoMouse(c) c.guid = nil end
 -- A click on a category's name: it folds, or opens, for every column; saved (partyFolded), the panel drawn again
@@ -1790,10 +2148,14 @@ local function ReleaseColumn(col)
     for _, c in ipairs(col.food) do c:Hide() end
     for _, c in ipairs(col.equip) do c:Hide() end
     for _, c in ipairs(col.lamps) do c:Hide(); c:EnableMouse(false); c.src, c.guid = nil, nil end
-    for _, c in ipairs(col.nums) do c:Hide(); c:EnableMouse(false); c.guid = nil end
+    col.qlamp:Hide(); col.qlamp:EnableMouse(false); col.qlamp.guid = nil
     col.numWord:Hide()
+    col.otherSkel:Hide(); col.questSkel:Hide()
+    for _, c in ipairs(col.fixedCells) do if c.skel then c.skel:Hide() end end
+    for _, c in ipairs(col.equip) do if c.skel then c.skel:Hide() end end
+    col.geo, col.box, col.slot, col.drawBox, col.drawSlot, col.pressY = nil, nil, nil, nil, nil, nil
     for _, lit in pairs(col.lit) do for k = #lit, 1, -1 do lit[k] = nil end end
-    col.counted = nil
+    col.logShown = nil
     col.questLines:Clear()
     col.notOnStamp = nil
     col.otherList:Clear()
@@ -1853,13 +2215,44 @@ local function Redraw(force)
     end
     table.sort(leavingCols, ByAt)
     for _, col in ipairs(leavingCols) do table.insert(placed, math.min(col.at or #placed + 1, #placed + 1), col) end
+    -- each column's size (PartyLayout.lua): the seats, the focus; a focused player who vanished takes the focus with
+    -- them (Holger, 20 Dec 2026: no focus until the leader picks again)
+    -- (worked out again only when a player, a state or the focus changed: PartyLayout makes tables)
+    local kp = FOLD.keyParts
+    for k = #kp, 1, -1 do kp[k] = nil end
+    for i, guid in ipairs(list) do kp[i] = guid .. PR.State(guid) end
+    kp[#kp + 1] = #leavingCols                  -- a column that leaves is still a seat until it is gone
+    kp[#kp + 1] = PR.Setting("partyFocus") or ""
+    local lkey = table.concat(kp, ",")
+    if lkey ~= f.layoutKey then
+        local seats = {}
+        for i, guid in ipairs(list) do seats[i] = { guid = guid, me = guid == PR.myGUID, state = PR.State(guid) } end
+        for _ in ipairs(leavingCols) do seats[#seats + 1] = { state = "leaving" } end
+        local lay = PR.PartyLayout(seats, PR.Setting("partyFocus"))
+        if lay.gone then
+            PR.SetSetting("partyFocus", "none")
+            lay = PR.PartyLayout(seats, "none")
+            kp[#kp] = "none"
+            lkey = table.concat(kp, ",")
+        end
+        f.layout, f.layoutKey, f.focused = lay, lkey, lay.focus and list[lay.focus] or nil
+        force = true                    -- every column at its new size: its cells, its words' wrap, its doll
+    end
+    local lay = f.layout
+    for i = 1, nCols do                          -- (a column that leaves keeps the size it has)
+        columns[i].geo = lay.cols[i]
+        columns[i].focused = lay.focus == i
+    end
     local before = nPlaced
     nPlaced = #placed
     local moved = false
+    local x = COL0 + COL_IN
     for i, col in ipairs(placed) do
-        if PlaceColumn(col, i) then moved = true end
+        if PlaceColumn(col, x) then moved = true end
+        x = x + col.geo.w
         if not col.leaving then col.at = i end
     end
+    f.placedW = x - COL0 - COL_IN
     -- the party's quests first: a column's Not on list follows the others' quest logs; which quests the filters hide
     -- follows every player's level, class and quests, and where you stand: every column is drawn again when it changes
     party = PR.PartyQuests(guids)
@@ -1888,6 +2281,7 @@ local function Redraw(force)
         local dp = PR.detailsPanel
         if dp and dp:IsShown() and dp.guid then PR.DetailsPanelModel(dp.guid) end
     end
+    FOLD.Portrait(nCols == 1 and columns[1] or nil)
     if changed or moved or before ~= nPlaced then
         AlignHeads()
         Layout()
@@ -2004,31 +2398,34 @@ f:SetScript("OnUpdate", function(_, elapsed)
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
 end)
 
--- The View button (Holger, 13 Dec 2026, variant D; "Highlight problems" was a box here from 9 Dec 2026): the game's dark
--- dropdown button, "View" in gold on its left, a down arrow on its right; a click opens the View menu below it (built
--- with the quest filter's menu, below), a click again closes it; no tooltip, its word says what it is
+-- The View button (Holger, 20 Dec 2026, View B: a menu button at the title bar's right end, before the close button;
+-- the corner's dropdown went): three gold bars on the title bar, lit under the pointer and while its menu is open; a
+-- click opens the View menu below it (built with the quest filter's menu, below), a click again closes it
 do
-    local b = CreateFrame("Button", nil, f.cellLayer, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b:SetSize(VIEW.w, VIEW.h)
-    b:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + KEY_X - 2, -TOP)     -- snap: its first place; Layout centres it (ApplyInset)
-    if b.SetBackdrop then
-        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        b:SetBackdropColor(0.10, 0.08, 0.06, 1)
-        b:SetBackdropBorderColor(0.42, 0.35, 0.24, 1)
-    end
+    local b = CreateFrame("Button", nil, f.titleLayer)
+    b:SetSize(VIEW.icon, VIEW.icon)
+    b:SetPoint("RIGHT", f.close, "LEFT", -VIEW.gap, -VIEW.down)
     b.light = b:CreateTexture(nil, "HIGHLIGHT")
-    b.light:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
-    b.light:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
-    b.light:SetColorTexture(1, 0.82, 0, 0.12)
-    b.label = Text(b, "GameFontNormalSmall")
-    b.label:SetPoint("LEFT", b, "LEFT", 8, 0)
-    b.label:SetJustifyV("MIDDLE")
-    b.label:SetText("View")
-    b.arrow = FOLD.Arrow(b)                                        -- the categories' arrow, pointing down
-    b.arrow:SetPoint("RIGHT", b, "RIGHT", -6, 0)
+    b.light:SetAllPoints()
+    b.light:SetColorTexture(1, 1, 1, 0.08)
+    b.open = b:CreateTexture(nil, "BACKGROUND")
+    b.open:SetAllPoints()
+    b.open:SetColorTexture(1, 0.82, 0, 0.14)
+    b.open:Hide()
+    b.bars = {}
+    for k = 1, 3 do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        t:SetSize(VIEW.icon - 7, 2)
+        t:SetPoint("TOP", b, "TOP", 0, -(4 + (k - 1) * 4))
+        b.bars[k] = t
+    end
     f.view = b
 end
-
+-- Its hover: what it opens
+function VIEW.Tip(_, T)
+    PR.Hover(T or PR.HoverTip(), PR.HoverNew("View"):Foot("Click: Highlight problems, Expand all, Collapse all"))
+end
 
 ---------------------------------------------------------------------------
 -- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests, 20 Dec
@@ -2315,7 +2712,7 @@ do
         m:SetBackdropColor(0.05, 0.05, 0.07, 1)
         m:SetBackdropBorderColor(0.62, 0.62, 0.62)
     end
-    m:SetPoint("TOPLEFT", f.view, "BOTTOMLEFT", -MENU_PAD + 2, -2)
+    m:SetPoint("TOPRIGHT", f.view, "BOTTOMRIGHT", MENU_PAD - 2, -2)
     PR.Mouse(m, { does = "press", tip = NO_MENU_TIP, name = function() return "the View menu" end })
     PR.Popup(m, f.view)
     m.dim = MenuItem("dim", m, "Highlight problems", function() return PR.Setting("dimFine") and true or false end,
@@ -2401,28 +2798,25 @@ function f.PaintView()
 end
 PR.Mouse(f.view, { click = function()
                        local m = VIEW.menu
-                       if m:IsShown() then m:Hide() else m:Show(); f.PaintView() end
+                       if m:IsShown() then m:Hide() else PR.HideTips(); m:Show(); f.PaintView() end
+                       f.view.open:SetShown(m:IsShown())
                    end,
-                   does = "toggle", tip = NO_MENU_TIP, light = "own",
+                   enter = function(self) if not VIEW.menu:IsShown() then PR.TooltipBeside(self, VIEW.Tip, PR.HoverTip()) end end,
+                   leave = function() PR.HideTips() end,
+                   does = "toggle", tip = function() return not VIEW.menu:IsShown() end, light = "own",
                    state = function() return VIEW.menu:IsShown() end,
                    name = function() return "View" end })
 f:HookScript("OnHide", function() VIEW.menu:Hide() end)
+VIEW.menu:HookScript("OnHide", function() f.view.open:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 ---------------------------------------------------------------------------
--- A folded quest number's hover (Holger, 13 Dec 2026, party-collapse round 4; one hover, 13 Dec 2026): "Missing" with
--- its count on a badge ("None" under a 0); each quest by level in its difficulty's colour for the hovered player's
--- level, under it, small and indented, the others who have it in their log, by first name in their class colours in
--- column order (the hovered player is the column, never named); at most FOLD.max, then "And N more"; in the footer
--- what the number counts, whose level the colours are for, and what isn't counted (players offline, without AllSet or
--- still checking; quests the filters hide). What counts is the rules' (PR.PartyQuestCounts, Checks.lua)
+-- The folded Quests lamp's hover (Holger, 20 Dec 2026, folded Quests A): the details panel's Quest log hover (the log's
+-- count on its badge, the quests by section in their difficulty's colours), and in a group "With the party": In common,
+-- Only theirs, Missing (PR.PartyQuestCounts, Checks.lua), then in the footer who and what isn't counted (players
+-- offline, without AllSet or still checking; quests the filters hide)
 ---------------------------------------------------------------------------
-FOLD.max = 10
-FOLD.says = {
-    common = "Quests in %s's log that someone else in the party has in theirs too.",
-    own = "Quests in %s's log that nobody else in the party has.",
-    missing = "Quests someone else in the party has in their log that %s doesn't have and hasn't turned in.",
-}
+FOLD.label = { common = "In common", own = "Only theirs", missing = "Missing" }
 function FOLD.FirstName(guid)
     local n = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "a player"
     return n:match("^(%S+)") or n
@@ -2437,61 +2831,32 @@ function FOLD.NotCounted(guid)
     if state == "missing" then return "no AllSet" end
     return "checking"            -- not known yet, or the quest list on its way (the waiting rule)
 end
-function FOLD.Tooltip(self, T)
-    local guid, kind = self.guid, self.qcount
-    local counts = party and PR.PartyQuestCounts(party, guid)
-    local list = counts and counts[kind] or {}
-    local d = PR.HoverNew(FOLD.label[kind]):Number(tostring(#list))
-    if #list == 0 then d:Line(NONE, PR.HOVER.MUTED) end
-    local level = PR.Get(guid, "game.level")
-    local names = {}
-    for i = 1, math.min(#list, FOLD.max) do
-        local id = list[i]
-        local c = party.quests[id]
-        local qc = PR.QUEST_COLOR[PR.QuestDifficulty(c.level, level) or ""] or WHITE
-        d:Line(LineText({ level = c.level, title = TitleOf(id, c), dungeon = c.dungeon ~= nil }), qc)
-        -- the others who have it in their log, in their class colours (the hovered player is the column)
-        for k = #names, 1, -1 do names[k] = nil end
+function FOLD.LogTooltip(self, T)
+    local guid = self.guid
+    local d = PR.DetailsBarHover(self.tip, guid, f)
+    local counts = nCols > 1 and party and PR.PartyQuestCounts(party, guid) or nil
+    if counts then
+        d:Head("With the party")
+        for _, kind in ipairs(PR.QUEST_COUNTS) do d:Row(FOLD.label[kind], tostring(#counts[kind])) end
+        local who = {}
         for _, g in ipairs(guids) do
-            if g ~= guid and party.known[g] and PR.PartyInLog(c, g) then
-                local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(g, "game.classFile") or ""]
-                local n = FOLD.FirstName(g)
-                names[#names + 1] = cc and PR.ColorText(n, { cc.r, cc.g, cc.b }) or n
+            if g ~= guid and not party.known[g] then who[#who + 1] = ("%s (%s)"):format(FOLD.FirstName(g), FOLD.NotCounted(g)) end
+        end
+        local hidden, n = counts.hidden, 0
+        local why, seen = {}, {}
+        for _, kind in ipairs(PR.QUEST_COUNTS) do
+            for _, id in ipairs(hidden[kind]) do
+                n = n + 1
+                local r = Reason(party.quests[id])
+                if r ~= "" and not seen[r] then seen[r] = true; why[#why + 1] = r end
             end
         end
-        if names[1] then d:Line(table.concat(names, ", "), WHITE, true) end
-    end
-    if #list > FOLD.max then d:Line(("And %d more"):format(#list - FOLD.max), PR.HOVER.MUTED) end
-    -- what it counts, whose colours, what isn't counted
-    local name = FOLD.FirstName(guid)
-    local says = FOLD.says[kind]:format(name) .. (" Colours for %s's level %s."):format(name, tostring(level or "?"))
-    local who, others = {}, false
-    for _, g in ipairs(guids) do
-        if g ~= guid then
-            if party.known[g] then others = true else who[#who + 1] = ("%s (%s)"):format(FOLD.FirstName(g), FOLD.NotCounted(g)) end
-        end
-    end
-    local hidden = counts and counts.hidden[kind] or {}
-    local hid
-    if #hidden > 0 then
-        local why, seen = {}, {}
-        for _, id in ipairs(hidden) do
-            local r = Reason(party.quests[id])
-            if r ~= "" and not seen[r] then seen[r] = true; why[#why + 1] = r end
-        end
         table.sort(why)
-        hid = ("%s the quest filter hides%s"):format(Quests(#hidden),
-                                                      #why > 0 and (" (" .. table.concat(why, ", ") .. ")") or "")
+        if n > 0 then
+            who[#who + 1] = ("%s the quest filter hides%s"):format(Quests(n), #why > 0 and (" (" .. table.concat(why, ", ") .. ")") or "")
+        end
+        if #who > 0 then d:Foot("Not counted: " .. table.concat(who, ", ") .. ".") end
     end
-    if not others then
-        says = says .. " Nobody else in the party to compare with"
-               .. (#who > 0 and (": " .. table.concat(who, ", ")) or "") .. "."
-        if hid then says = says .. " Not counted: " .. hid .. "." end
-    else
-        if hid then who[#who + 1] = hid end
-        if #who > 0 then says = says .. " Not counted: " .. table.concat(who, ", ") .. "." end
-    end
-    d:Foot(says)
     PR.Hover(T or PR.HoverTip(), d)
     return d
 end

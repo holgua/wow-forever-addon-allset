@@ -617,6 +617,8 @@ def run(ns):
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
     g.PR.SetSetting("dimFine", True)      # "Highlight problems" starts off (12 Dec 2026); these pictures show it on
+    g.PR.SetSetting("partyFocus", "none") # you in focus by default (20 Dec 2026); these pictures show every column at its
+                                          # party size, the focus has its own screens below
     g.NOW = w.now
     mb.sc.OnClick(mb, "RightButton")
     w.run(4)
@@ -675,6 +677,7 @@ def run(ns):
             out[#out + 1] = (T:GetOwner() ~= c and "no tooltip" or t and o
                 and (t[1] >= o[3] - 1 and "right" or t[3] <= o[1] + 1 and "left" or "on it") or "none")
                 .. (over and " over it" or "")
+            if c:GetScript("OnLeave") then c:GetScript("OnLeave")(c) end
             HIDE_TIPS()
         end
         f:SetClampedToScreen(clamped)
@@ -816,7 +819,7 @@ def run(ns):
     land(w, LEAD)
     # An Others icon's hover (an item or spell named by its row)
     other = None
-    for col_ in (pp.columns[1], pp.columns[2], pp.columns[3]):
+    for col_ in pp.columns.values():
         for o_ in col_.others.values():
             if other is None and o_.shown and o_.other:
                 other = o_
@@ -833,16 +836,16 @@ def run(ns):
         b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
     land(w, LEAD)
     add("party-panel-folded", "Party panel with every category folded: Basics, Consumables and Equipment as lamps in "
-        "their values' colours, the Quests as in common, only theirs and missing", dump(w, LEAD, pp))
+        "their values' colours, the Quests as one lamp, the quest log's fill", dump(w, LEAD, pp))
     bcol = next(c_ for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
     lamp_ = bcol.lamps["AddOns"]
     lamp_.sc.OnEnter(lamp_)
     add("tooltip-party-lamp", "Tooltip: Borin's AddOns lamp, the details panel's AddOns hover", tooltip(w, LEAD))
     lamp_.sc.OnLeave(lamp_)
-    num_ = bcol.nums[3]
+    num_ = bcol.qlamp
     num_.sc.OnEnter(num_)
-    add("tooltip-party-quest-count", "Tooltip: Borin's Missing number, each quest he misses with who is on it, what "
-        "it counts and who isn't counted", tooltip(w, LEAD))
+    add("tooltip-party-quest-log", "Tooltip: Borin's folded Quests lamp, the details panel's Quest log hover with "
+        "In common, Only theirs and Missing, and who isn't counted", tooltip(w, LEAD))
     num_.sc.OnLeave(num_)
     g.HIDE_TIPS()
     for b_ in fold_bands:
@@ -854,6 +857,63 @@ def run(ns):
     # the longest quest log (here 13 quests): at most 900
     ok(box_ is not None and box_[2] - box_[0] <= 1033 and box_[3] - box_[1] <= 900,
        "party panel: a party of 5 fits Holger's screen, at most 1033 x 900 with 13 quests in a log (%r)" % (box_,))
+    # The focus (Holger, 20 Dec 2026, focus A): a click on Borin's header focuses him, 284 wide with the 37-unit doll;
+    # every other column 115, lamps only, their quests as stubs
+    bcol_ = next(c_ for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
+    bh_ = bcol_.hd.hover
+    bh_.sc.OnEnter(bh_)
+    bh_.sc.OnMouseDown(bh_, "LeftButton")
+    bh_.sc.OnMouseUp(bh_, "LeftButton")
+    bh_.sc.OnLeave(bh_)
+    g.HIDE_TIPS()
+    land(w, LEAD)
+    geo_ = [(c_.guid == bcol_.guid, c_.geo.w) for c_ in pp.columns.values() if c_.guid and c_.geo]
+    ok(g.PR.Setting("partyFocus") == bcol_.guid and sorted(geo_) == [(False, 115)] * 4 + [(True, 284)],
+       "party panel: a click on Borin's header focuses him, his column 284 wide, the others 115 (%r)" % (geo_,))
+    stubs_ = sum(1 for c_ in pp.columns.values() if c_.guid and c_.geo and c_.geo.w == 115
+                 for sec_ in (c_.lines or {}).values() for q_ in sec_.values() if q_.stub and q_.stub.IsShown(q_.stub))
+    ok(stubs_ > 0, "party panel: the narrow columns' quests are stubs (%d)" % stubs_)
+    add("party-panel-focus", "Party panel: Borin in focus after a click on his header (284 wide, the big paper doll), "
+        "the others narrow with lamps and their quests as stubs; Eli's offline column a grey dotted skeleton",
+        dump(w, LEAD, pp))
+    # The party Bags hover and the bag window list the special bags under their own headings (special bags A)
+    bcol_.bags.sc.OnEnter(bcol_.bags)
+    w.run(2)
+    land(w, LEAD)
+    add("tooltip-party-bags-special", "Tooltip: Borin's Bags in the party panel, the normal bags, then his Reagent Bag "
+        "under its gold heading", tooltip(w, LEAD))
+    bcol_.bags.sc.OnLeave(bcol_.bags)
+    g.HIDE_TIPS()
+    bcol_.bags.sc.OnMouseUp(bcol_.bags, "LeftButton")
+    w.run(3)
+    land(w, LEAD)
+    sec_ = [s_.GetText(s_) for s_ in g.AllSetBagWindow.sections.values() if s_.IsShown(s_)]
+    ok(sec_ == ["Reagent Bag"], "bag window from the party panel: the Reagent Bag in its own section (%r)" % (sec_,))
+    add("party-bag-window-special", "Bag window from Borin's party Bags bar: his bags, then the Reagent Bag in its own "
+        "section under a gold heading", dump(w, LEAD, pp) + dump(w, LEAD, g.AllSetBagWindow))
+    bcol_.bags.sc.OnMouseUp(bcol_.bags, "LeftButton")
+    land(w, LEAD)
+    # The focused player goes offline: no one is in focus, every column at its party size, his column narrow, its
+    # skeleton in grey dotted outlines (Holger, 20 Dec 2026: "the focus vanishes with them")
+    bm_ = next(m_ for m_ in w.members if m_["name"] == "Borin Stonehand")
+    bm_["online"] = False
+    ns["roster_update"](w)
+    w.run(2)
+    g.NOW = w.now
+    g.PR.RefreshPartyPanel()
+    land(w, LEAD)
+    geo_ = [c_.geo.w for c_ in pp.columns.values() if c_.guid and c_.geo]
+    ok(g.PR.Setting("partyFocus") == "none" and sorted(geo_) == [115, 115, 175, 175, 175],
+       "party panel: Borin, in focus, goes offline: no focus, his column 115 beside the others' 175 (%r)" % (geo_,))
+    add("party-panel-offline", "Party panel: Borin went offline while in focus; no one in focus, his column and Eli's "
+        "narrow grey dotted skeletons with the class medallion, the others at their party size", dump(w, LEAD, pp))
+    bm_["online"] = True
+    ns["roster_update"](w)
+    w.run(4)
+    g.NOW = w.now
+    g.PR.RefreshPartyPanel()
+    land(w, LEAD)
+    g.PR.SetSetting("partyFocus", "none")
     g.PR.HidePartyPanel()
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
@@ -993,7 +1053,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # experience bar, "Dim what's fine" sat at the top, the title under the border art)
     ok(all(("Pass Party panel: " + t) in pp_ for t in (
            "every header on the bright ground, above the inset", "its title above the window's border art"))
-       and any(re.fullmatch(r"Pass Party panel: the View button centred on the bright ground \(-?\d+\.\d off\)", l)
+       and any(re.fullmatch(r"Pass Party panel: the View button on the title bar, before the close button \(-?\d+\.\d off\)", l)
                for l in pp_),
        "/allset-tests: the party panel's step checks its header's ground, the box's place and the title %r" % pp_)
     win = g.AllSetSelfTestWindow
@@ -1105,7 +1165,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # textures of its own, four more pieces a bar on every screenshot of the test client (2102 KB with them; in the
     # game the bar lost its backdrop's nine pieces, so fewer there), and Framerate, Network, Unspent talent points and
     # Spells to learn are bars now
-    ok(t_[-1] - t_[0] < 206 and size_ < 2200000,
+    # 216 s and 3.1 MB since the single-player features (20 Dec 2026): an offline player's column draws its skeleton
+    # (each cell, Others and the quests a dotted outline, each slot dashed: about 400 pieces on every party panel
+    # screenshot, 66 KB a screenshot before, 90 after; the outlines are 4 repeated textures each, not one a dot); the
+    # header's focus click adds its before and after, and the steps for the focus, an offline player and the special
+    # bags four screenshots (175 screenshots before, 184 after; 213 s and 3005 KB)
+    ok(t_[-1] - t_[0] < 216 and size_ < 3100000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1774,11 +1839,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             none = AGREE({ kind = "talents", lines = {} }),
-            count_ok = AGREE({ kind = "questcount", label = "Missing", count = 2, lines = {
-                L("Missing", "2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira"),
-                L("[18] Red Leather Bandanas"), L("    Arin, Cira"), L(" "), L("Quests someone else ...") } }),
-            count_bad = AGREE({ kind = "questcount", label = "Missing", count = 3, lines = {
-                L("Missing", "2"), L(" "), L("[17] The Defias Brotherhood"), L("    Cira") } }),
         }
     """)
     A = {k: list(v.values()) for k, v in g.AGREE_OUT.items()}
@@ -1835,10 +1895,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
        "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
-    ok(A["count_ok"] == [], "tooltips agree: a folded quest number, its title the number drawn, that many quests %r"
-       % A["count_ok"])
-    ok(A["count_bad"] == ['Built tooltip: the title is "Missing  2", the cell says Missing 3', 'Built tooltip: lists 1 quests for 3'],
-       "tooltips agree: a quest number whose title or list doesn't match the number drawn is a fault %r" % A["count_bad"])
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
@@ -2002,8 +2058,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
     ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
        "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
-       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Quest panel, your quest, needs a quest in your "
-       "log; Quest panel click, nothing on it to click this run" in out
+       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Party panel, an offline player, needs a party "
+       "member who is offline; Quest panel, your quest, needs a quest in your log; Quest panel click, nothing on it to click this run" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
     # with the simulated party: Aldric's "What Comes Around..." is the game's title, and Maelwyn

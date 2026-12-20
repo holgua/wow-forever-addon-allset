@@ -50,6 +50,11 @@ end
 function CHECK.flag(v) if v == true then return true end end
 -- true or false (a setting whose default is true keeps only false)
 function CHECK.bool(v) if v == true or v == false then return v end end
+-- the party panel's focus: "me", "none" or a player's GUID ("Player-1-0A2B3C4D")
+function CHECK.focus(v)
+    if v == "me" or v == "none" then return v end
+    if type(v) == "string" and #v <= 100 and v:match("^Player%-[%w%-]+$") then return v end
+end
 -- A keyed table, checked entry by entry: { [string key] = what keep(value) returns }, an entry left out where it
 -- returns nil (false is a value of its own) or where def.known, if the setting has one, refuses its key; nil when
 -- nothing is kept
@@ -163,6 +168,8 @@ PR.SETTINGS = {
     { key = "dimFine", part = "window", kind = "bool", default = false },  -- "Highlight problems": off at first
     { key = "partyFolded", part = "window", kind = "names" },          -- the party panel's folded categories (known:
                                                                        -- PartyPanel.lua); none folded at first
+    { key = "partyFocus", part = "window", kind = "focus", default = "me" },  -- the party panel's focused player:
+                                                                       -- "me", "none" or a GUID (PartyLayout.lua)
     { key = "questFilters", part = "settings", kind = "switches" },    -- the party panel's quest filters, each on or
                                                                        -- off (known and default: Checks.lua)
     { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);

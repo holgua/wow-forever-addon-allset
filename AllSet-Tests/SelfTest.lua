@@ -188,8 +188,11 @@ local function Screen(name, frame, also, extra)
 end
 
 -- A frame's texts, bars, textures and same-size neighbours, checked
-local function CheckFrame(name, frame, report)
+-- tall: the window may be taller than the screen (the party panel with a player in focus: Holger's pick, 20 Dec 2026,
+-- the focused column's 37-unit paper doll over a window that fits); then only its sides and top count
+local function CheckFrame(name, frame, report, tall)
     report = report or Report
+    tall = tall or (frame == Windows.partyPanel and frame.focused ~= nil)
     local texts, bars, atlases, frames = {}, {}, {}, {}
     local textFaults, cut, barFaults, colourFaults, atlasFaults, overlaps = {}, {}, {}, {}, {}, {}
     local shapeFaults = {}
@@ -335,7 +338,12 @@ local function CheckFrame(name, frame, report)
             or ("%s: textures the game doesn't know, %s"):format(name, List(atlasFaults)))
     end
     local r, screen = Rect(frame), Rect(UIParent)
-    if r and screen then
+    if r and screen and tall and (r[4] - r[2]) > (screen[4] - screen[2]) then
+        local ok = r[1] >= screen[1] - 1 and r[3] <= screen[3] + 1 and r[4] <= screen[4] + 1
+        local where = ok and "" or (" " .. table.concat(UI(r), ",") .. " in " .. table.concat(UI(screen), ","))
+        report(ok, ("%s: %s the screen's sides and top, %.0f taller than the screen%s"):format(name,
+               ok and "inside" or "not inside", (UI(r)[4] - UI(r)[2]) - (UI(screen)[4] - UI(screen)[2]), where))
+    elseif r and screen then
         report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
     end
 end
@@ -1265,7 +1273,8 @@ Step({ name = "Party panel",
                     local shown = sec ~= "noton" or f.notOnShown
                     if shown and #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
                 end
-                if #col.others == 0 and not col.otherNone:IsShown() then bare = name .. "'s Others" end
+                -- (a squeezed column, 20 Dec 2026, shows its Others lamp in their place, or nothing: no words fit it)
+                if #col.others == 0 and not col.otherNone:IsShown() and not col.lampMode then bare = name .. "'s Others" end
             end
         end
         Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
@@ -1810,16 +1819,17 @@ Step({ name = "Party panel quest filter",
     end })
 
 -- The party panel's categories folded (Holger, 13 Dec 2026, party-collapse): a click on each category's name folds it;
--- each column's lamps sit on their category's line inside the column, apart, in its middle; the Quests' three numbers
--- the same; a screenshot of the folded panel, one of a lamp's hover (its value's, as the open cell's: `agree`) and one
--- of a quest number's (its title says the number drawn, it lists that many quests); then every category back as it was
+-- each column's lamps sit on their category's line inside the column, apart, in its middle; the Quests' one lamp (20
+-- Dec 2026) the same; a screenshot of the folded panel, one of a lamp's hover (its value's, as the open cell's: `agree`)
+-- and one of the Quests lamp's (the details panel's Quest log hover); then every category back as it was
 local function FoldFaults(f)
     local out, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
     local lamps, nums = 0, 0
     for _, col in ipairs(f.columns) do
         if col.guid and col.content then
             local hx = Rect(col.hd.frame)            -- the column's content box: its header's left, 160 wide
-            local cx = hx and { hx[1], 0, hx[1] + (f.grid and f.grid.box or 160) * s, 0 }
+            local box = col.geo and col.geo.box or (f.grid and f.grid.box) or 160     -- its column's (PartyLayout.lua)
+            local cx = hx and { hx[1], 0, hx[1] + box * s, 0 }
             for cat, lit in pairs(col.lit) do
                 local band
                 for _, b in ipairs(f.bands) do if b.id == cat then band = b end end
@@ -1842,7 +1852,7 @@ local function FoldFaults(f)
                     end
                 end
             end
-            for _, n in ipairs(col.nums) do if n:IsVisible() then nums = nums + 1 end end
+            if col.qlamp and col.qlamp:IsVisible() then nums = nums + 1 end
         end
     end
     return out, lamps, nums
@@ -1867,22 +1877,20 @@ Step({ name = "Party panel folded",
             check = function()
                 local off, lamps, nums = FoldFaults(f)
                 Report(#off == 0 and lamps > 0, #off == 0 and lamps > 0
-                       and ("Party panel folded: %d lamps and %d quest numbers on their categories' lines, inside their "
+                       and ("Party panel folded: %d lamps and %d Quests lamps on their categories' lines, inside their "
                             .. "columns, apart"):format(lamps, nums)
                        or ("Party panel folded: %s"):format(#off > 0 and List(off) or "no lamp shown"))
                 CheckFrame("Party panel folded", f)
                 Tests.PartyHeaders(f, Report, "Party panel folded")
                 Screen("Party panel, folded", f)
-                -- a lamp's hover, then a quest number's: each in a screenshot with the panel
+                -- a lamp's hover, then the Quests lamp's: each in a screenshot with the panel
                 local lamp, num
                 for _, col in ipairs(f.columns) do
                     for _, l in ipairs(col.lamps) do if not lamp and l:IsVisible() and l.tip ~= nil then lamp = l end end
-                    for _, n in ipairs(col.nums) do
-                        if not num and n:IsVisible() and (tonumber(n.text:GetText() or "") or 0) > 0 then num = n end
-                    end
+                    if not num and col.qlamp and col.qlamp:IsVisible() and col.qlamp.tip ~= nil then num = col.qlamp end
                 end
                 for _, it in ipairs({ { lamp, "Party panel, a lamp's hover", "lamp" },
-                                      { num, "Party panel, a quest number's hover", "quest number" } }) do
+                                      { num, "Party panel, the folded Quests' hover", "Quests lamp" } }) do
                     local c, name, what = it[1], it[2], it[3]
                     Queue({ name = name, check = function()
                         if not (c and Visible(c)) then return Skip(("%s: no %s shown"):format(name, what)) end
@@ -1907,6 +1915,170 @@ Step({ name = "Party panel folded",
     after = function()
         for _, t in ipairs(run.folds or {}) do t:GetScript("OnClick")(t, "LeftButton") end
         run.folds = nil
+        Windows.HidePartyPanel()
+    end })
+
+-- The single-player features (Holger, 20 Dec 2026, refine/single-player-panel/task.md): alone, one column 284 wide
+-- with your portrait in the corner; in a party a click on a header focuses that player (284 wide, the others 115) and
+-- is saved, a click on it again focuses no one (every column its party size); an offline player's column 115 with its
+-- grey dotted skeleton; a special bag under its own heading in the party Bags hover and the bag window. The focus
+-- you had is put back after
+local function Columns(f)
+    local out = {}
+    for _, col in ipairs(f.columns) do if col.guid and col.geo then out[#out + 1] = col end end
+    return out
+end
+local function Widths(cols)
+    local w = {}
+    for _, col in ipairs(cols) do w[#w + 1] = ("%d"):format(col.geo.w) end
+    return table.concat(w, ", ")
+end
+local function HeaderClick(col)
+    local hv = col.hd.hover
+    if hv:GetScript("OnMouseDown") then hv:GetScript("OnMouseDown")(hv, "LeftButton") end
+    hv:GetScript("OnMouseUp")(hv, "LeftButton")
+end
+Step({ name = "Party panel focus",
+    prepare = function()
+        run.focusWas = Session.Setting("partyFocus")
+        PartyPanelAlone()
+    end,
+    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Party panel focus: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        local cols = Columns(f)
+        if #cols == 1 then
+            local col = cols[1]
+            Report(col.geo.w == 284 and col.geo.slot == 37 and f.portraitShown == true,
+                   ("Party panel alone: one column %d wide, its slots %d, %s"):format(col.geo.w, col.geo.slot,
+                   f.portraitShown and "your portrait in the corner" or "no portrait"))
+            return Skip("Party panel focus: alone, no header to focus")
+        end
+        Report(not f.portraitShown, ("Party panel focus: in a party %s"):format(f.portraitShown
+               and "the portrait shows in the corner" or "no portrait in the corner"))
+        -- your own header (the panel opens with you in focus), else the first that takes the click
+        local pick
+        for _, col in ipairs(cols) do
+            if col.hd.hover.click and (not pick or col.guid == Session.myGUID) then pick = col end
+        end
+        if not pick then return Skip("Party panel focus: no player who can be in focus") end
+        if Session.Setting("partyFocus") == (pick.guid == Session.myGUID and "me" or pick.guid) then HeaderClick(pick) end
+        HeaderClick(pick)
+        run.focusAt = GetTime()
+        Queue({ name = "Party panel focus settled",
+            ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                local now, want = Session.Setting("partyFocus"), pick.guid == Session.myGUID and "me" or pick.guid
+                local narrow = true
+                for _, col in ipairs(Columns(f)) do
+                    if col ~= pick and col.geo.w ~= 115 then narrow = false end
+                end
+                Report(now == want and pick.geo.w == 284 and narrow,
+                       ("Party panel focus: a click on a header focuses that player, saved, 284 wide, the others 115 "
+                        .. "(%s)"):format(Widths(Columns(f))))
+                CheckFrame("Party panel focus", f, nil, true)
+                Screen("Party panel, a player in focus", f)
+                HeaderClick(pick)
+                run.focusAt = GetTime()
+                Queue({ name = "Party panel focus cleared",
+                    ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
+                    check = function()
+                        local same, w = true, nil
+                        for _, col in ipairs(Columns(f)) do
+                            if not col.geo.offline then
+                                w = w or col.geo.w
+                                if col.geo.w ~= w or col.geo.lamp then same = false end
+                            end
+                        end
+                        Report(Session.Setting("partyFocus") == "none" and same,
+                               ("Party panel focus: a click on the focused header focuses no one, every column its "
+                                .. "party size (%s)"):format(Widths(Columns(f))))
+                    end })
+            end })
+    end,
+    after = function()
+        if run.focusWas ~= nil then Session.SetSetting("partyFocus", run.focusWas) end
+        run.focusWas = nil
+        Windows.HidePartyPanel()
+    end })
+Step({ name = "Party panel offline",
+    prepare = PartyPanelAlone,
+    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Party panel offline: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        local off
+        for _, col in ipairs(Columns(f)) do if not off and col.geo.offline then off = col end end
+        if not off then return Skip("Party panel offline: no party member offline") end
+        run.offlineMet = true
+        local dotted = 0
+        for _, c in ipairs(off.fixedCells or {}) do if c.skel and c.skel:IsVisible() then dotted = dotted + 1 end end
+        Report(off.geo.w == 115 and not off.geo.figure and dotted > 0 and not off.hd.hover.click,
+               ("Party panel offline: the offline column %d wide, %d cells as dotted outlines, %s, %s"):format(
+               off.geo.w, dotted, off.geo.figure and "the 3D figure" or "no 3D figure",
+               off.hd.hover.click and "its header takes the focus click" or "no focus click"))
+        Screen("Party panel, an offline player", f)
+    end,
+    after = function() Windows.HidePartyPanel() end })
+Step({ name = "Party panel special bags",
+    prepare = PartyPanelAlone,
+    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Party panel special bags: the party panel didn't open") end,
+    check = function()
+        local f = Windows.partyPanel
+        local cols = Columns(f)
+        run.specialAt = 1
+        local function Next()
+            local col = cols[run.specialAt]
+            if not col then return Skip("Party panel special bags: no player with a special bag") end
+            local bags = col.bags
+            if not (bags and bags:IsVisible() and bags.click) then run.specialAt = run.specialAt + 1; return Next() end
+            if not (Windows.bagWindow and Windows.bagWindow:IsShown()) then bags.click(col.guid) end
+            Queue({ name = "Party panel special bags open",
+                ready = function() return Visible(Windows.bagWindow) end,
+                check = function()
+                    local heads = {}
+                    for _, s in ipairs(Windows.bagWindow.sections or {}) do
+                        if s:IsVisible() then heads[#heads + 1] = s:GetText() end
+                    end
+                    if #heads == 0 then
+                        bags.click(col.guid)
+                        run.specialAt = run.specialAt + 1
+                        return Next()
+                    end
+                    run.specialMet = true
+                    Report(true, ("Party panel special bags: the bag window from a party Bags bar, %s in a section of "
+                                  .. "its own"):format(table.concat(heads, ", ")))
+                    CheckFrame("Bag window, special bags", Windows.bagWindow)
+                    Screen("Bag window, special bags", Windows.bagWindow, { f })
+                    -- then the Bags hover, once the bag window's screenshot is taken and it is closed
+                    Queue({ name = "Party panel, the Bags hover with special bags", check = function()
+                        if Windows.bagWindow:IsShown() then bags.click(col.guid) end
+                        Places.HideTips()
+                        bags:GetScript("OnEnter")(bags)
+                        local found = {}
+                        for _, l in ipairs(Places.TooltipLines(Places.ShownTip())) do
+                            local left = Text.PlainText(l.left or ""):gsub("^%s+", "")
+                            for _, h in ipairs(heads) do if left == h and not l.right then found[#found + 1] = h end end
+                        end
+                        Report(#found == #heads, ("Party panel special bags: the Bags hover lists %d of %d special "
+                                                  .. "bag types under their headings"):format(#found, #heads))
+                        Screen("Party panel, the Bags hover with special bags", f, { Places.ShownTip() },
+                               { tip = true, place = bags })
+                    end, after = function()
+                        if bags:GetScript("OnLeave") then bags:GetScript("OnLeave")(bags) end
+                        Places.HideTips()
+                    end })
+                end,
+                after = function()
+                    if Windows.bagWindow and Windows.bagWindow:IsShown() then bags.click(col.guid) end
+                end })
+        end
+        Next()
+    end,
+    after = function()
+        if Windows.bagWindow and Windows.bagWindow:IsShown() then Windows.bagWindow:Hide() end
         Windows.HidePartyPanel()
     end })
 
@@ -1999,8 +2171,9 @@ Step({ name = "Party panel View menu",
 
 -- The party panel's header on the window's bright ground and its rows on the darker inset (Holger, 9 Dec 2026: the
 -- ground ended above the Hearthstone and the experience bar, and the title was under the window's border art): every
--- part of every column's header above the inset's top, the View button in the middle of the bright ground (from the
--- title bar's foot, 21 below the window's top, to the inset), the title "Party" above the border
+-- part of every column's header above the inset's top, the View button on the title bar at its right end (Holger, 20
+-- Dec 2026, View B: on the close button's middle, left of it; in the middle of the bright ground until then), the
+-- title "Party" above the border
 function Tests.PartyHeaderGround(f, report)
     local inset = f.window and f.Inset
     local fr, ir = Rect(f), inset and Rect(inset)
@@ -2033,11 +2206,15 @@ function Tests.PartyHeaderGround(f, report)
         report(ok, ("Party panel: the experience bar %.1f tall, its lowest pixel %.1f from the inset's top")
                :format(bar[1], bar[2]))
     end
-    local dr = f.view and Rect(f.view)
-    if dr then
-        local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
-        report(math.abs(off) <= 1, ("Party panel: the View button %s the bright ground (%.1f off)")
-               :format(math.abs(off) <= 1 and "centred on" or "not centred on", off))
+    -- the View button inside the window's top, on its title bar (21 high), left of the close button; off: how far
+    -- its middle is from the close button's
+    local dr, cr, wr = f.view and Rect(f.view), f.close and Rect(f.close), Rect(f)
+    if dr and cr and wr then
+        local off = ((dr[2] + dr[4]) / 2 - (cr[2] + cr[4]) / 2) / s
+        local ok = math.abs(off) <= 3 and dr[4] <= wr[4] + Pixel() and dr[2] >= wr[4] - 24 * s
+            and dr[3] <= cr[1] + Pixel()
+        report(ok, ("Party panel: the View button %s the title bar, before the close button (%.1f off)")
+               :format(ok and "on" or "not on", off))
     end
     local over = f.NineSlice and f.titleLayer and f.titleLayer:GetFrameLevel() > f.NineSlice:GetFrameLevel()
     report(over and f.title:IsVisible() and true or false,
@@ -2093,7 +2270,8 @@ end
 -- The party panel's grid on the real frames, in screen pixels (Holger's pick B, 11 Dec 2026, the 11 Dec design review's
 -- findings 2, 3, 7, 8 and todo T1): every band's top and height a whole number of 12-unit steps from System's top and
 -- every row's middle on the half step, so the steps between rows are equal (within 1 px); every cell inside its
--- column's content box (0 to 160 units), its left edge at 0, 55, 84 or 110 (an icon in its bar's words since 15 Dec
+-- column's content box (0 to 160 units; since 20 Dec 2026 each column's own, col.geo, PartyLayout.lua), its left edge on
+-- one of its thirds or halves (0, 55, 84 or 110 in a box of 160) (an icon in its bar's words since 15 Dec
 -- 2026, calm-party-rows I2, inside the bar: its bar's rect), its bar 16 high; and the words'
 -- drop measured on the game's font: its box as much taller than its letters' size below as above, GRID.drop each side
 function Tests.PartyGrid(f, report)
@@ -2123,7 +2301,7 @@ function Tests.PartyGrid(f, report)
     report(#off == 0, #off == 0 and ("Party panel: %d rows on the 12-unit grid, their middles equal steps apart"):format(bands)
            or ("Party panel: off the 12-unit grid: " .. table.concat(off, "; ")))
     off = {}
-    local left, cells = { 0, 55, 84, 110 }, 0
+    local left, cells, colBox = { 0, 55, 84, 110 }, 0, G.box
     local function In(what, o, x0)
         local r = o and o.IsVisible and o:IsVisible() and Rect(o)
         local rr = r
@@ -2137,10 +2315,12 @@ function Tests.PartyGrid(f, report)
         local on = false
         for _, x in ipairs(left) do if math.abs(l - x) <= 1 / s then on = true end end
         if not on then off[#off + 1] = ("%s starts at %.1f"):format(what, l) end
-        if e > G.box + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
+        if e > colBox + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
     end
     for _, col in ipairs(f.columns) do
         if col.guid and col.content and col.drawX then
+            local g = col.geo
+            if g then colBox, left = g.box, { g.thirds[1], g.thirds[2], g.thirds[3], g.halves[2] } end
             local x0 = br[1] + col.drawX * s
             for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, x0) end
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
@@ -2149,7 +2329,7 @@ function Tests.PartyGrid(f, report)
             In("the experience bar", col.hd.barEdge, x0)
         end
     end
-    report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)
+    report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' boxes, on their thirds and halves"):format(cells)
            or ("Party panel: off the columns' grid: " .. table.concat(off, "; ")))
     -- measured on a key the panel itself draws, shown and placed, in the font it uses (Holger's run on 290-alpha: a
     -- hidden probe string "Ag" in GameFontHighlightSmall gave a box of 10.2 for 10-unit letters, which isn't how the panel's
@@ -2187,13 +2367,14 @@ function Tests.PartyGrid(f, report)
         local d = col.guid and col.content and col.drawX and col.doll
         if d and d:IsVisible() then
             local x0, bottom = br[1] + col.drawX * s, {}
+            local cb = col.geo and col.geo.box or G.box             -- the column's own box (PartyLayout.lua)
             for _, c in pairs(d.slots) do
                 local r = Rect(c)
                 slots = slots + 1
                 local l, e = (r[1] - x0) / s, (r[3] - x0) / s
                 local name = (col.name or "a player") .. "'s slot " .. tostring(c.slot)
                 if c.side == "left" and math.abs(l) > 1 / s then off[#off + 1] = ("%s starts at %.1f"):format(name, l) end
-                if c.side == "right" and math.abs(e - G.box) > 1 / s then
+                if c.side == "right" and math.abs(e - cb) > 1 / s then
                     off[#off + 1] = ("%s ends at %.1f"):format(name, e)
                 end
                 if c.side == "bottom" then bottom[#bottom + 1] = { l, e } end
@@ -2202,7 +2383,7 @@ function Tests.PartyGrid(f, report)
                 local lo, hi = math.huge, -math.huge
                 for _, b in ipairs(bottom) do lo, hi = math.min(lo, b[1]), math.max(hi, b[2]) end
                 local mid = (lo + hi) / 2
-                if math.abs(mid - G.box / 2) > 1 / s then
+                if math.abs(mid - cb / 2) > 1 / s then
                     off[#off + 1] = ("%s's weapons centred on %.1f"):format(col.name or "a player", mid)
                 end
             end
@@ -2210,7 +2391,7 @@ function Tests.PartyGrid(f, report)
     end
     if slots > 0 then
         report(#off == 0, #off == 0
-               and ("Party panel: %d paper doll slots on their columns' edges, 0 and %d, the weapons on %d"):format(slots, G.box, G.box / 2)
+               and ("Party panel: %d paper doll slots on their columns' edges, the weapons on their middles"):format(slots)
                or ("Party panel: the paper doll off the columns' edges: " .. table.concat(off, "; ")))
     end
 end
@@ -2850,6 +3031,8 @@ local function NeedsMet(needs)
     if needs == "worn" then return run.wornMet and true or false end
     if needs == "quest" then return run.questMet and true or false end
     if needs == "questOther" then return run.questOtherMet and true or false end
+    if needs == "offline" then return run.offlineMet and true or false end
+    if needs == "specialBag" then return run.specialMet and true or false end
     return true
 end
 local function ScreenLines()

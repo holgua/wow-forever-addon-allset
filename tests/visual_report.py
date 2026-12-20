@@ -249,6 +249,13 @@ class Canvas:
             if im and n.get("tc"):                  # cut to its texture coordinates, as the game does
                 l_, r_, t_, b_ = n["tc"]
                 w_, h_ = im.size
+                if r_ > 1 or b_ > 1:                # repeated past its edge ("REPEAT"): tiled, then cut
+                    nx, ny = max(1, int(-(-r_ // 1))), max(1, int(-(-b_ // 1)))
+                    tiled = Image.new("RGBA", (w_ * nx, h_ * ny))
+                    for i in range(nx):
+                        for j in range(ny):
+                            tiled.paste(im, (i * w_, j * h_))
+                    im = tiled
                 box = (round(l_ * w_), round(t_ * h_), round(r_ * w_), round(b_ * h_))
                 if box[2] > box[0] and box[3] > box[1]:
                     im = im.crop(box)
