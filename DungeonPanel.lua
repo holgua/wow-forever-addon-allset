@@ -4,18 +4,18 @@
 -- party, for either faction. The window "Dungeons": the top bar, one tile per party member in the order of the party
 -- frames, centred; then the grid, the faction's dungeons in level columns (PR.DUNGEON_BANDS), each in the column of
 -- its start level, by start, then by last level.
---   A dungeon's tile (144 x 66): its painting, "Rich" (the texture, a second copy multiplied over it at .6, darker at
+--   A dungeon's tile (144 x 66): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
 --   the top behind the texts); the name white in Morpheus, a split part in brackets smaller ("Dire Maul (East)"); under
 --   it the levels in gold and the zone; the party's readiness for it as a bar along the bottom edge, as long as the
 --   score, in its grade's colour (DungeonRating.lua judges, this only draws). Dimmed (.42, texts grey) when nobody in
---   the party gets experience there any more or its grade is red. Its hover: the name, Levels, Readiness, Hardest
+--   the party gets experience there any more or its grade is red (then slightly red too). Its hover: the name, Levels, Readiness, Hardest
 --   pull, Highest boss, Runs, Quests, No experience, and why it is dimmed. A click selects it (a gold rim); nothing
 --   more yet.
---   A player's tile (130 wide): the role, the name in its class colour, the level; readiness as a thin bar in its
---   grade's colour, the experience under it (rested in blue), no numbers; one line: the check that holds the player
---   back most (in its colour), else the readiness phrase, "Offline for 28 min" or "No AllSet". "No tank, no healer"
---   (orange) at the bar's right edge while a role is missing. Its hover: Role, Level, Location, Readiness,
---   Experience, Hearthstone, Quests ready, Holds back; a click opens that player's details panel.
+--   A player's tile (150 wide): the role, the name in its class colour (the bars go under it however it wraps), the
+--   level; readiness as a thin bar in its grade's colour, the experience under it (rested in blue), no numbers; one
+--   line: the check that holds the player back most (in its colour), else the readiness phrase, "Offline for 28 min"
+--   or "No AllSet". No words for missing roles (Holger in game, 20 Dec 2026). Its hover: Role, Level, Location,
+--   Readiness, Experience, Hearthstone, Quests ready, Holds back; a click opens that player's details panel.
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not; a player's tile
 -- fades in and out and the others move to stay centred. Opening it draws in place. Reads only the cache and the rules.
 local _, ns = ...
@@ -27,13 +27,14 @@ local HEAD_H = 16                         -- a column's level heading and its sp
 local PAD = 12                            -- the window's edge to the grid
 local TOP = 28                            -- the title bar
 local BAR_GAP = 10                        -- the top bar to the grid
-local PLAYER_W, PLAYER_GAP = 130, 6       -- a player's tile, the space between two
+local PLAYER_W, PLAYER_GAP = 150, 6       -- a player's tile, the space between two
 local IN = 5                              -- a player's tile's edge to what it shows
 local THIN = 3                            -- a player's thin bars
 local ROLE = 11                           -- the role's disc
 local EDGE = 1                            -- a dungeon tile's frame
 local RD_H = 6                            -- a dungeon tile's readiness bar
 local DIM = 0.42                          -- a dimmed tile
+local RED_A = 0.3                         -- the red over a red tile's painting
 local SEL = 2                             -- the selected tile's gold rim
 
 local WHITE, GOLD, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }
@@ -41,17 +42,22 @@ local ZONE = { 0.85, 0.82, 0.75 }
 local MUTED = PR.HOVER.MUTED
 local FRAME_C = { 0.29, 0.23, 0.16 }      -- a tile's bronze edge
 local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
+local RED_C = { 0.75, 0.05, 0.02 }        -- the red over a red tile
 local TRACK = { 0, 0, 0, 0.55 }           -- an empty bar
 local XP_C, RESTED_C = { 0.58, 0.0, 0.55 }, { 0.0, 0.39, 0.88 }    -- the game's experience bar's colours
 local ROLE_WORD = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
--- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 10 and its part about 72%
+-- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 11 and its part about 72%; the
+-- levels and zone under it in the game's UI font at 9 (Holger in game, 20 Dec 2026: the name a size larger, the line
+-- under it a size smaller)
 local nameFont = CreateFont("AllSetDungeonName")
-nameFont:SetFont("Fonts\\MORPHEUS.TTF", 10, "")
+nameFont:SetFont("Fonts\\MORPHEUS.TTF", 11, "")
 local partFont = CreateFont("AllSetDungeonPart")
-partFont:SetFont("Fonts\\MORPHEUS.TTF", 7, "")
-for _, font in ipairs({ nameFont, partFont }) do
+partFont:SetFont("Fonts\\MORPHEUS.TTF", 8, "")
+local lineFont = CreateFont("AllSetDungeonLine")
+lineFont:SetFont("Fonts\\FRIZQT__.TTF", 9, "")
+for _, font in ipairs({ nameFont, partFont, lineFont }) do
     if font.SetShadowOffset then font:SetShadowOffset(1, -1); font:SetShadowColor(0, 0, 0, 1) end
 end
 
@@ -70,13 +76,37 @@ PR.DUNGEON_ART = {
     ["Blackrock Depths"] = 340656, ["Blackrock Spire"] = 340657, ["Dire Maul"] = 340663, ["Stratholme"] = 340689,
     ["Scholomance"] = 340686,
 }
--- Shaper's Terrace's loading screen has a frame and the logo: the painting cut out of it (left, right, top, bottom);
--- measured in game is still to do (docs/TESTING.md)
-PR.DUNGEON_ART_CROP = { ["Shaper's Terrace"] = { 0.1, 0.9, 0.12, 0.72 } }
--- A dungeon's painting: by its name, else by the name without its part
+-- Where the painting sits in its file (left, right, top, bottom) and its width over its height in pixels: the game's
+-- dungeon backgrounds are 512 x 256 files, the Dungeon Finder showing their left 330 (its frame is that wide);
+-- Forever's loading screens are taken as 16:9 paintings filling the file; Shaper's Terrace's loading screen has a
+-- frame and the logo, the painting cut out of it. Last, how strong the multiplied copy is ("Rich"): the game's
+-- backgrounds are darker paintings, so theirs is weaker (Holger in game, 20 Dec 2026: "the classic dungeon images seem
+-- much darker"). Measured in game is still to do (docs/TESTING.md).
+PR.DUNGEON_ART_SHAPE = {
+    lfg = { 0, 330 / 512, 0, 1, 330 / 256, 0.25 },
+    screen = { 0, 1, 0, 1, 16 / 9, 0.6 },
+    ["Shaper's Terrace"] = { 0.1, 0.9, 0.12, 0.72, 16 / 9 * 0.8 / 0.6, 0.6 },
+}
+-- A dungeon's painting: by its name, else by the name without its part; and where it sits in its file
 function PR.DungeonArt(name)
     local base = PR.DungeonNameParts(name)
-    return PR.DUNGEON_ART[name] or PR.DUNGEON_ART[base], PR.DUNGEON_ART_CROP[name]
+    local file = PR.DUNGEON_ART[name] or PR.DUNGEON_ART[base]
+    local shape = PR.DUNGEON_ART_SHAPE[name]
+        or ((type(file) == "string" or (type(file) == "number" and file < 1000000)) and PR.DUNGEON_ART_SHAPE.lfg)
+        or PR.DUNGEON_ART_SHAPE.screen
+    return file, shape
+end
+-- The painting scaled up to cover a w x h place, keeping its shape, what goes over cut evenly on both sides
+-- (Holger in game, 20 Dec 2026): the texture coordinates left, right, top, bottom
+function PR.DungeonArtCoords(shape, w, h)
+    local l, r, t, b, aspect = shape[1], shape[2], shape[3], shape[4], shape[5]
+    local want = w / h
+    if aspect > want then
+        local cut = (r - l) * (1 - want / aspect) / 2
+        return l + cut, r - cut, t, b
+    end
+    local cut = (b - t) * (1 - aspect / want) / 2
+    return l, r, t + cut, b - cut
 end
 
 ---------------------------------------------------------------------------
@@ -154,8 +184,6 @@ end
 f.bar = CreateFrame("Frame", nil, f)               -- the top bar: the players' tiles
 f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
 f.bar:SetSize(GRID_W, 40)
-f.missing = f.bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-f.missing:SetPoint("RIGHT", f.bar, "RIGHT", 0, 0)
 f.grid = CreateFrame("Frame", nil, f)
 f.grid:SetSize(GRID_W, 100)
 f.heads = {}
@@ -269,21 +297,18 @@ local function MakePlayer()
     t.lvl = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     t.lvl:SetPoint("TOPRIGHT", t, "TOPRIGHT", -IN, -3)
     t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t.name:SetPoint("TOPLEFT", t, "TOPLEFT", IN + ROLE + 3, -3)
-    t.name:SetPoint("RIGHT", t.lvl, "LEFT", -3, 0)
     t.name:SetJustifyH("LEFT")
     t.name:SetWordWrap(true)
     t.ready = Bar(t, PLAYER_W - 2 * IN, THIN)
-    t.ready.track:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -18)
     t.xp = Bar(t, PLAYER_W - 2 * IN, THIN)
-    t.xp.track:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -18 - THIN - 2)
+    t.xp.track:SetPoint("TOPLEFT", t.ready.track, "BOTTOMLEFT", 0, -2)
     t.rested = t:CreateTexture(nil, "ARTWORK", nil, 2)
     t.rested:SetColorTexture(RESTED_C[1], RESTED_C[2], RESTED_C[3], 1)
     t.rested:SetHeight(THIN)
     t.rested:SetWidth(0.01)
     t.rested:Hide()
     t.line = PR.WrapText(t, "GameFontHighlightSmall", PLAYER_W - 2 * IN)
-    t.line:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -18 - 2 * THIN - 6)
+    t.line:SetPoint("TOPLEFT", t.xp.track, "BOTTOMLEFT", 0, -4)
     t.who = true                     -- the mouse list names one kind of place, whoever's tile
     PR.Mouse(t, { enter = PlayerEnter, leave = function() PR.HideTips() end, click = PlayerClick, does = "opens",
                   name = function(self) return (self.guid and NameOf(self.guid) or "a player") .. "'s player tile" end })
@@ -302,10 +327,20 @@ end
 local function DrawPlayer(t, guid, state)
     t.guid = guid
     local key = t.motionKey
-    RoleIcon(t.role, RoleOf(guid))
-    Say(t.name, key .. ":name", NameOf(guid), ClassColour(guid))
+    local role = RoleOf(guid)
+    RoleIcon(t.role, role)
     local level = PR.Get(guid, "game.level")
     Say(t.lvl, key .. ":level", type(level) == "number" and tostring(level) or "", WHITE)
+    -- the name after the role's disc (from the edge without a role), as wide as the level leaves; it may wrap, and the
+    -- bars go under it however many lines it takes (Holger in game, 20 Dec 2026: a long name ran over the bars)
+    local nameX = IN + (role and ROLE + 3 or 0)
+    t.name:ClearAllPoints()                                       -- snap: the name's place follows the role as shown
+    t.name:SetPoint("TOPLEFT", t, "TOPLEFT", nameX, -3)           -- snap: the name's place follows the role as shown
+    t.name:SetWidth(PLAYER_W - nameX - IN - 3 - math.max(14, math.ceil(t.lvl:GetStringWidth() or 0)))  -- snap: as above
+    Say(t.name, key .. ":name", NameOf(guid), ClassColour(guid))
+    local nameH = math.max(ROLE, math.ceil(t.name:GetStringHeight() or 10))
+    t.ready.track:ClearAllPoints()                                -- snap: the bars under the name as it wraps
+    t.ready.track:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -(3 + nameH + 4))  -- snap: the bars under the name as it wraps
     local n = PR.Readiness(guid)
     Fill(t.ready, key .. ":ready", n and n / 100 or 0, PR.GRADE_BAR[n and PR.ReadinessGradeFor(n) or "bad"])
     local xp = PR.Row(guid, "experience")
@@ -320,7 +355,7 @@ local function DrawPlayer(t, guid, state)
     Motion.To(f, key .. ":rested", "width", t.xp.w * rest, "bar", ApplyWidth, t.rested)
     local text, c = PlayerLine(guid)
     Say(t.line, key .. ":line", text, c)
-    local h = 18 + 2 * THIN + 6 + math.ceil(t.line:GetStringHeight() or 12) + 4
+    local h = 3 + nameH + 4 + 2 * THIN + 2 + 4 + math.ceil(t.line:GetStringHeight() or 12) + 4
     Motion.To(f, key, "height", h, "layout", ApplyHeight, t)
     local shown = state ~= "leaving"
     Motion.To(f, key, "alpha", shown and 1 or 0, shown and "enter" or "leave", ApplyAlpha, t)
@@ -371,17 +406,18 @@ local function MakeTile(d)
     t.ground:SetPoint("TOPLEFT", EDGE, -EDGE)
     t.ground:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     t.ground:SetColorTexture(GROUND[1], GROUND[2], GROUND[3], 1)
-    -- the painting, "Rich": the texture, a second copy multiplied over it at .6
-    local file, crop = PR.DungeonArt(d.name)
+    -- the painting, "Rich": the texture, a second copy multiplied over it (.6, the game's darker backgrounds .25)
+    local file, shape = PR.DungeonArt(d.name)
+    local l, r, top, bottom = PR.DungeonArtCoords(shape, TILE_W - 2 * EDGE, TILE_H - 2 * EDGE)
     t.art, t.mod = t:CreateTexture(nil, "BACKGROUND", nil, 1), t:CreateTexture(nil, "BACKGROUND", nil, 2)
     for _, x in ipairs({ t.art, t.mod }) do
         x:SetPoint("TOPLEFT", EDGE, -EDGE)
         x:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
         if file then x:SetTexture(file) end
-        if crop then x:SetTexCoord(crop[1], crop[2], crop[3], crop[4]) end
+        x:SetTexCoord(l, r, top, bottom)
     end
     t.mod:SetBlendMode("MOD")
-    t.mod:SetAlpha(0.6)
+    t.mod:SetAlpha(shape[6])
     -- darker at the top, behind the texts: from .72 at the top to .35 halfway, then to .05 at the bottom
     t.shadeTop, t.shadeLow = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
     t.shadeTop:SetPoint("TOPLEFT", EDGE, -EDGE)
@@ -394,6 +430,13 @@ local function MakeTile(d)
         t.shadeTop:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(0, 0, 0, 0.72))
         t.shadeLow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.05), CreateColor(0, 0, 0, 0.35))
     end
+    -- red over the painting while the party would wipe there (Holger in game, 20 Dec 2026: "if a dungeon is red, make
+    -- the dimming slightly red"); a dungeon without experience dims without it
+    t.red = t:CreateTexture(nil, "BORDER", nil, 2)
+    t.red:SetPoint("TOPLEFT", EDGE, -EDGE)
+    t.red:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
+    t.red:SetColorTexture(RED_C[1], RED_C[2], RED_C[3], 1)
+    t.red:SetAlpha(0)
     -- the name, its part, the levels and the zone
     local base, part = PR.DungeonNameParts(d.name)
     t.name = PR.WrapText(t, "AllSetDungeonName", TILE_W - 12)
@@ -413,10 +456,10 @@ local function MakeTile(d)
             below = t.part
         end
     end
-    t.range = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    t.range = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonLine")
     t.range:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -2)
     t.range:SetText(d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last))
-    t.zone = PR.WrapText(t, "GameFontHighlightSmall", TILE_W - 12 - math.ceil(t.range:GetStringWidth() or 0) - 4)
+    t.zone = PR.WrapText(t, "AllSetDungeonLine", TILE_W - 12 - math.ceil(t.range:GetStringWidth() or 0) - 4)
     t.zone:SetPoint("TOPLEFT", t.range, "TOPRIGHT", 4, 0)
     t.zone:SetText(d.zone)
     -- the readiness bar along the bottom edge
@@ -553,10 +596,12 @@ local function Layout(faction)
     f.grid:SetHeight(gridH)
 end
 
+local lit                            -- no dimming for now (a tester's look at the tiles fully lit)
 local function DrawTile(t, r)
     local key = "d:" .. t.d.name
-    local dim = r and r.dimmed
+    local dim = r and r.dimmed and not lit
     Motion.To(f, key, "alpha", dim and DIM or 1, "fade", ApplyAlpha, t)
+    Motion.To(f, key .. ":red", "alpha", dim and not r.nobodyXp and RED_A or 0, "fade", ApplyAlpha, t.red)
     Say(t.name, key .. ":name", t.name:GetText() or "", dim and GREY or WHITE)
     if t.part then Say(t.part, key .. ":part", t.part:GetText() or "", dim and GREY or WHITE) end
     Say(t.range, key .. ":range", t.range:GetText() or "", dim and GREY or GOLD)
@@ -568,7 +613,7 @@ local function Redraw()
     local players = Players()
     local faction = Faction() or "both"
     if faction ~= shownFaction then Layout(faction ~= "both" and faction or nil) end
-    -- the top bar: the players' tiles, centred, and the missing roles at its right edge
+    -- the top bar: the players' tiles, centred
     local barH = 0
     f.players:Begin()
     local drawn = {}
@@ -585,9 +630,6 @@ local function Redraw()
         Motion.To(f, t.motionKey, "x", x, "layout", ApplyX, t)
     end
     local members = PR.DungeonMembers(players)
-    local noTank, noHealer = PR.DungeonMissing(members)
-    local miss = noTank and noHealer and "No tank, no healer" or noTank and "No tank" or noHealer and "No healer" or ""
-    Say(f.missing, "missing", miss, PR.GRADE_TEXT.warn)
     Motion.To(f, "bar", "height", barH, "layout", ApplyHeight, f.bar)
     -- the grid
     local gridY = TOP + barH + BAR_GAP
@@ -662,3 +704,14 @@ f:HookScript("OnHide", function()
     f.players:Settle()
     f.ReportShowing()
 end)
+
+-- The tiles without dimming, for a look at them fully lit (Holger in game, 20 Dec 2026), and whether they are; set from
+-- outside AllSet only
+function PR.SetDungeonLit(on)
+    lit = on and true or nil
+    if not f:IsShown() then return end
+    Motion.Hold(f, true)                 -- drawn in place, as on opening: a look, not a change of the party
+    Redraw()
+    Motion.Hold(f, false)
+end
+function PR.DungeonLit() return lit == true end

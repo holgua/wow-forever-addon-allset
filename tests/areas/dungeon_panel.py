@@ -1,3 +1,4 @@
+import math
 """The dungeon panel (DungeonPanel.lua, `/allset dungeons`): the grid of the faction's dungeons in level columns, each
 tile's readiness for the party (DungeonRating.lua, model D, the worse of the hardest pull and the highest boss), the
 players' top bar, both hovers, the click, and the motion when the party changes; the shipped data (DungeonData.lua)
@@ -121,7 +122,23 @@ check_eq([d.name for d in PR.DUNGEON_RANGES.values() if not (d.start <= d.last a
          [], "dungeon data: every start at most its last level with experience, every faction Alliance, Horde or both")
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if PR.DungeonArt(d.name) is None], [],
          "dungeon data: every dungeon has its painting (by its name, or the name without its part)")
-check(PR.DungeonArt("Shaper's Terrace")[1] is not None, "dungeon data: Shaper's Terrace's loading screen is cropped")
+check(PR.DungeonArt("Shaper's Terrace")[1][1] == 0.1, "dungeon data: Shaper's Terrace's loading screen is cut out of its frame")
+# The paintings scaled up to cover the tile, their shape kept, what goes over cut evenly (Holger in game, 20 Dec 2026)
+def coords(name):
+    return [round(v, 4) for v in PR.DungeonArtCoords(PR.DungeonArt(name)[1], 142, 64)]
+lfg = list(PR.DUNGEON_ART_SHAPE.lfg.values())
+check_eq(PR.DungeonArt("The Deadmines")[1], PR.DUNGEON_ART_SHAPE.lfg, "dungeon art: the game's backgrounds take their shape")
+check_eq(PR.DungeonArt("Hall of Thanes")[1], PR.DUNGEON_ART_SHAPE.screen, "dungeon art: Forever's loading screens theirs")
+c = coords("The Deadmines")                 # 330 x 256 (1.29) into 142 x 64 (2.22): the full width, the middle rows
+check(c[0] == 0 and abs(c[1] - 330 / 512) < 1e-4 and abs((c[3] - c[2]) - (330 / 256) / (142 / 64)) < 1e-3
+      and abs(c[2] - (1 - c[3])) < 1e-4, "dungeon art: a taller painting keeps its width, its top and bottom cut evenly", c)
+c = coords("Hall of Thanes")                # 16:9 into 2.22: the same
+check(c[0] == 0 and c[1] == 1 and abs((c[3] - c[2]) - (16 / 9) / (142 / 64)) < 1e-3,
+      "dungeon art: a loading screen keeps its width, cut top and bottom", c)
+c = [round(v, 4) for v in PR.DungeonArtCoords(w.clients[LEAD].eval("{ 0, 1, 0, 1, 4 }"), 142, 64)]
+check(c[2] == 0 and c[3] == 1 and abs((c[1] - c[0]) - (142 / 64) / 4) < 1e-3 and abs(c[0] - (1 - c[1])) < 1e-4,
+      "dungeon art: a wider painting keeps its height, its sides cut evenly", c)
+check(lfg[5] < PR.DUNGEON_ART_SHAPE.screen[6], "dungeon art: the game's darker backgrounds get a weaker multiplied copy")
 
 # The faction filter and the order
 ally = [d.name for d in PR.DungeonsFor("Alliance").values()]
@@ -179,6 +196,33 @@ for n in shown:
     if abs(fill_share(t) - r.score / 100) > 0.01 or (t.GetAlpha(t) < 1) != bool(r.dimmed):
         bad.append((n, r.score, fill_share(t), t.GetAlpha(t), r.dimmed))
 check_eq(bad, [], "dungeon tile: its bar as long as the party's score, dimmed exactly when red or nobody gets experience")
+# Red over a red tile's painting, none over one dimmed only for experience (Holger in game, 20 Dec 2026)
+bad = []
+for n, t in g.PR.DungeonPanelTiles().items():
+    if not t.IsShown(t):
+        continue
+    r = PR.DungeonRating(t.d, g.PR.DungeonPanelPlayers())
+    want = 0.3 if r.dimmed and not r.nobodyXp else 0
+    if abs(t.red.GetAlpha(t.red) - want) > 0.01:
+        bad.append((n, t.red.GetAlpha(t.red), r.dimmed, r.nobodyXp))
+check_eq(bad, [], "dungeon tile: a red tile's painting slightly red, a tile without experience only dimmed")
+check(any(t.red.GetAlpha(t.red) > 0 for t in g.PR.DungeonPanelTiles().values() if t.IsShown(t)),
+      "dungeon tile: this party has red tiles")
+# Lit, from outside AllSet only (AllSet-Tests' button): no dimming, no red; off again, as before
+g.PR.SetDungeonLit(True)
+play(w, LEAD, 1)
+lit_bad = [n for n, t in g.PR.DungeonPanelTiles().items() if t.IsShown(t) and (t.GetAlpha(t) < 0.99 or t.red.GetAlpha(t.red) > 0.01)]
+check(g.PR.DungeonLit() and lit_bad == [], "dungeon panel lit: every tile fully lit, no red", lit_bad)
+g.PR.SetDungeonLit(False)
+play(w, LEAD, 1)
+check(not g.PR.DungeonLit() and any(t.GetAlpha(t) < 1 for t in g.PR.DungeonPanelTiles().values() if t.IsShown(t)),
+      "dungeon panel lit: off again, the dimming back")
+# The fonts (Holger in game, 20 Dec 2026): the name a size larger, the levels and zone a size smaller
+check_eq([g.AllSetDungeonName.fontSize, g.AllSetDungeonPart.fontSize, g.AllSetDungeonLine.fontSize], [11, 8, 9],
+         "dungeon tile: the name 11 (its part 8), the levels and zone under it 9")
+# A player with a role: the name after the role's disc
+bt = g.PR.DungeonPanelPlayerTiles().Get(g.PR.DungeonPanelPlayerTiles(), w.guid(BORIN))
+check_eq(list(bt.name.GetPoint(bt.name))[3], 5 + 11 + 3, "player tile: with a role the name starts after its disc")
 grades = {PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).grade for n in shown}
 check("warn" in grades or "good" in grades, "dungeon tile: a party around 20 is not red everywhere", grades)
 hall = PR.DungeonRating(find(g, "Hall of Thanes"), g.PR.DungeonPanelPlayers())
@@ -193,8 +237,8 @@ want = round(min(PR.DungeonPullScore(r.ratio), PR.DungeonPullScore(r.bossRatio))
 check_eq(r.score, want, "dungeon rating: the worse of the two pulls' scores times the lowest own readiness")
 check_eq(r.own, own, "dungeon rating: own readiness is the lowest of the players who have a score")
 
-# "No tank, no healer" at the bar's right edge: none missing in this party
-check_eq(f.missing.GetText(f.missing), "", "top bar: nothing at the right edge while tank and healer are there")
+# No "No tank, no healer" any more (Holger in game, 20 Dec 2026: "drop text no tank no healer")
+check(getattr(f, "missing", None) is None, "top bar: no missing roles at its right edge")
 
 # The hovers
 dm = tile(g, "The Deadmines")
@@ -271,7 +315,7 @@ check(not tile(g, "Scarlet Monastery (Cathedral)").GetAlpha(tile(g, "Scarlet Mon
 for m in w.members:
     m["role"] = "DAMAGER"
 roster_update(w); play(w, LEAD, 2)
-check_eq(f.missing.GetText(f.missing), "No tank, no healer", "top bar: No tank, no healer at the right edge, in orange")
+check(getattr(f, "missing", None) is None, "top bar: no words for the missing roles, also with none there")
 PR.HideDungeonPanel()
 check(not f.IsShown(f), "dungeon panel: closes")
 
@@ -291,7 +335,32 @@ check_eq(len(sg.PR.DungeonPanelPlayers()), 1, "dungeon panel: alone, your own ti
 sshown = {n for n, t in sg.PR.DungeonPanelTiles().items() if t.IsShown(t)}
 check("Ragefire Chasm" in sshown and "The Deadmines" not in sshown, "dungeon panel: a Horde player sees the Horde's grid",
       sorted(sshown))
-check_eq(sf.missing.GetText(sf.missing), "No tank, no healer", "top bar: alone, no tank and no healer")
+
+# Holger in game (20 Dec 2026, alone, Thorlas Verringtan): the name ran over the bars. Without a role it starts at the
+# tile's edge, it fits on one line beside the level, and the bars and the line go under it.
+th = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, level=25, map="Elwynn Forest")])
+tme = list(th.clients)[0]
+th.fire(tme, "PLAYER_ENTERING_WORLD", True, False)
+th.run(10)
+tg = th.g(tme)
+tg.PR.Slash("dungeons")
+th.run(1)
+tt = tg.PR.DungeonPanelPlayerTiles().Get(tg.PR.DungeonPanelPlayerTiles(), tg.PR.myGUID)
+# (the fake client places nothing on screen outside the visual tests: the anchors and sizes as AllSet sets them)
+np_ = list(tt.name.GetPoint(tt.name))
+rp_ = list(tt.ready.track.GetPoint(tt.ready.track))
+check_eq((np_[0], np_[3], np_[4]), ("TOPLEFT", 5, -3), "player tile: without a role the name starts at the tile's edge")
+check(not tt.role.IsShown(tt.role), "player tile: no role, no disc")
+one = tt.name.GetStringHeight(tt.name)
+check(one <= 12 and tt.name.GetStringWidth(tt.name) <= tt.name.GetWidth(tt.name),
+      "player tile: Thorlas Verringtan fits on one line beside the level",
+      (one, tt.name.GetStringWidth(tt.name), tt.name.GetWidth(tt.name)))
+check_eq(5 + tt.name.GetWidth(tt.name) + 3 + max(14, tt.lvl.GetStringWidth(tt.lvl)) + 5, tt.GetWidth(tt),
+         "player tile: the name's room stops before the level")
+check_eq((rp_[0], rp_[3], rp_[4]), ("TOPLEFT", 5, -(3 + max(11, math.ceil(one)) + 4)),
+         "player tile: the bars start under the name")
+check(tt.GetHeight(tt) >= 3 + one + 4 + 2 * 3 + 2 + 4 + tt.line.GetStringHeight(tt.line),
+      "player tile: the tile as tall as the name, the bars and the line", tt.GetHeight(tt))
 
 # The Horde's own runs and quests (20 Dec 2026: the Horde research, dungeon-quest-filter/ladder/data/horde.json)
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],

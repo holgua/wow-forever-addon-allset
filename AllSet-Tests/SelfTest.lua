@@ -2687,6 +2687,20 @@ Step({ name = "Dungeon panel",
         end
         Report(shown >= 20, ("Dungeon panel: %d dungeons in the grid, %d with a readiness bar"):format(shown, bars))
         Screen("Dungeon panel", f)
+        -- the Lit button (AllSet-Tests' own): every tile fully lit while it is on, as before once off again
+        local lit = Tests.dungeonLitButton
+        if lit then
+            Windows.SetDungeonLit(true)
+            local dim = 0
+            for _, t in pairs(Windows.DungeonPanelTiles()) do
+                if Visible(t) and (t:GetAlpha() < 0.99 or t.red:GetAlpha() > 0.01) then dim = dim + 1 end
+            end
+            Report(dim == 0, ("Dungeon panel lit: %d tiles still dimmed"):format(dim))
+            Screen("Dungeon panel lit", f)
+            Windows.SetDungeonLit(false)
+        else
+            Report(false, "Dungeon panel lit: no Lit button on the panel")
+        end
         CheckMouse("Dungeon panel", f)
         MouseShots("Dungeon panel", { f }, f, "party")
         Queue({ name = "Dungeon panel", check = function() Windows.HideDungeonPanel() end })

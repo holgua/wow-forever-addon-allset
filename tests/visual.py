@@ -1954,6 +1954,16 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gd_, dp_ = dungeon_panel(w, LEAD)
     add("dungeon-panel", "Dungeon panel, a party of 5 (levels 18 to 21): the players' tiles with the check that holds "
         "each back, Dax without AllSet and Eli offline; the grid with the dungeons around 20 lit", dump(w, LEAD, dp_))
+    # Lit (AllSet-Tests' button, Holger in game, 20 Dec 2026): every tile without dimming or red
+    litb_ = gd_.LOAD_TESTS().dungeonLitButton
+    litb_.sc.OnClick(litb_, "LeftButton")
+    land(w, LEAD)
+    ok(gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeon panel: the Lit button turns the dimming off")
+    add("dungeon-panel-lit", "Dungeon panel lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red",
+        dump(w, LEAD, dp_))
+    litb_.sc.OnClick(litb_, "LeftButton")
+    land(w, LEAD)
+    ok(not gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeon panel: the Lit button again, dimmed again")
     dtile_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]
     dtile_.sc.OnEnter(dtile_)
     add("tooltip-dungeon", "Tooltip: The Deadmines' tile: Levels, Readiness, the hardest pull and the highest boss with "
@@ -1967,18 +1977,17 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "Hearthstone, Quests ready, what holds him back; a click opens his details panel", tooltip(w, LEAD))
     btile_.sc.OnLeave(btile_)
     g.HIDE_TIPS()
-    ok(dp_.missing.GetText(dp_.missing) == "", "dungeon panel: tank and healer there, nothing at the bar's right edge")
+    ok(getattr(dp_, "missing", None) is None, "dungeon panel: no words for missing roles at the bar's right edge")
     gd_.PR.HideDungeonPanel()
-    # Three players, no healer: the right edge says it
+    # Three players, no healer: no words for it (Holger in game, 20 Dec 2026), the grid rated for three
     p3_ = [dict(m) for m in party()[:3]]
     p3_[0].update(record=True, window=True)
     p3_[2]["role"] = "DAMAGER"
     w3_ = World(p3_)
     settle(w3_, [m["name"] for m in p3_])
     g3_, d3_ = dungeon_panel(w3_, LEAD)
-    ok(d3_.missing.GetText(d3_.missing) == "No healer", "dungeon panel: three players without a healer say No healer")
-    add("dungeon-panel-three", "Dungeon panel, three players (levels 19 to 21), no healer: No healer at the top bar's "
-        "right edge, the grid rated for three", dump(w3_, LEAD, d3_))
+    add("dungeon-panel-three", "Dungeon panel, three players (levels 19 to 21), no healer: the grid rated for three",
+        dump(w3_, LEAD, d3_))
     g3_.PR.HideDungeonPanel()
 
     # ------------------------------------------------------------------------------------------------------------
@@ -2017,7 +2026,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.PR.HidePartyPanel()
     gs_.PR.Slash("dungeons")
     land(ws, solo[0]["name"])
-    add("solo-dungeon-panel", "Dungeon panel alone (level 12): your tile, No tank, no healer, every dungeon red for one",
+    add("solo-dungeon-panel", "Dungeon panel alone (level 12): your tile, no role, every dungeon red for one",
         dump(ws, solo[0]["name"], gs_.AllSetDungeonPanel))
     gs_.PR.HideDungeonPanel()
 
