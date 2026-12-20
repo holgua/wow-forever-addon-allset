@@ -164,6 +164,13 @@ local function ApplyLit(b)
     b.seam:SetPoint("TOPLEFT", b, "TOPLEFT", math.max(0, w - 1), 0)
     b.seam:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", math.max(0, w - 1), 0)
 end
+-- A bar w wide (the party panel's columns glide their widths): its fill, tail, light and seam at the shares drawn
+function PR.ApplyBarWidth(b, w)
+    if b.width == w then return end
+    b:SetWidth(w)
+    b.width = w
+    ApplyLit(b)
+end
 local function ApplyBarColor(b)
     local c = b.drawnColor
     b:SetStatusBarColor(c[1], c[2], c[3])

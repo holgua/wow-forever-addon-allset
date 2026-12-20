@@ -191,7 +191,7 @@
   "tooltip-party-others": {
     "skip": "a tooltip inside the party panel"
   },
-  "tooltip-party-quest-count": {
+  "tooltip-party-quest-log": {
     "skip": "a tooltip inside the party panel"
   },
   "tooltip-quest-log": {

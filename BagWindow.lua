@@ -13,7 +13,7 @@ local _, ns = ...
 local PR = ns.PR
 
 local SLOT, GAP, COLS, PAD = 37, 3, 8, 14
-local HEAD_H, TITLE_H = 20, 30
+local HEAD_H, TITLE_H, SECTION_H = 20, 30, 24
 local WIDTH = 2 * PAD + COLS * SLOT + (COLS - 1) * GAP
 local ROW_STATUS = PR.ROW_STATUS   -- why a row isn't here (Util.lua)
 local NOT_GIVEN = PR.NOT_GIVEN
@@ -30,6 +30,10 @@ local SLOT_EDGE, SLOT_FILL = { 0.23, 0.20, 0.15 }, { 0.04, 0.03, 0.03 }
 -- kind: "" for the normal bags, else the special bag's type ("1.11"). Reused: no tables made on a redraw.
 ---------------------------------------------------------------------------
 local model = { bags = {} }
+-- The party panel's kind (Holger, 20 Dec 2026, special bags A): the normal bags, then a section per special bag type,
+-- under its gold heading ("Soul Bag"), in the order the player's bags come
+PR.BAG_WINDOW_ALL = "*"
+local kindsSeen = {}
 local bagPool = {}
 local freeText = {}
 local function FreeText(free, total)
@@ -40,7 +44,8 @@ end
 local titles = {}
 function PR.BagWindowModel(guid, kind)
     local name = PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown"
-    local what = kind == "" and "Bags" or PR.BagTypeName(kind)
+    local all = kind == PR.BAG_WINDOW_ALL
+    local what = (kind == "" or all) and "Bags" or PR.BagTypeName(kind)
     local tkey = name .. "\1" .. what
     titles[tkey] = titles[tkey] or (name .. ": " .. what)
     model.title = titles[tkey]
@@ -58,19 +63,36 @@ function PR.BagWindowModel(guid, kind)
     end
     if not row.known then model.status = NOT_GIVEN; return model end
     local items = PR.Get(guid, "game.items")
-    for _, b in ipairs(row.bags) do
-        if (b.kind or "") == kind then
-            local n = #model.bags + 1
-            local m = bagPool[n] or {}
-            bagPool[n] = m
-            local id = b.itemID
-            local it = id and id > 0 and items and items[id]
-            m.name = it and it.name or b.label
-            m.quality = it and it.quality or nil
-            m.icon = (id == 0 and BACKPACK_ICON) or (it and it.icon) or BAG_ICON
-            m.free, m.total, m.slots = FreeText(b.free, b.total), b.total, b.slots
-            m.items = items
-            model.bags[n] = m
+    -- the kinds to list, in order: one, or (all) the normal bags first, then each special type as it first comes
+    for k = #kindsSeen, 1, -1 do kindsSeen[k] = nil end
+    kindsSeen[1] = all and "" or kind
+    if all then
+        for _, b in ipairs(row.bags) do
+            local bk = b.kind or ""
+            local seen = false
+            for _, k in ipairs(kindsSeen) do if k == bk then seen = true end end
+            if not seen then kindsSeen[#kindsSeen + 1] = bk end
+        end
+    end
+    for ki, want in ipairs(kindsSeen) do
+        local first = true
+        for _, b in ipairs(row.bags) do
+            if (b.kind or "") == want then
+                local n = #model.bags + 1
+                local m = bagPool[n] or {}
+                bagPool[n] = m
+                local id = b.itemID
+                local it = id and id > 0 and items and items[id]
+                m.name = it and it.name or b.label
+                m.quality = it and it.quality or nil
+                m.icon = (id == 0 and BACKPACK_ICON) or (it and it.icon) or BAG_ICON
+                m.free, m.total, m.slots = FreeText(b.free, b.total), b.total, b.slots
+                m.items = items
+                -- a special type's first bag carries its section's heading (the party panel's window)
+                m.section = (ki > 1 and first) and PR.BagTypeName(want) or nil
+                first = false
+                model.bags[n] = m
+            end
         end
     end
     if #model.bags == 0 then model.status = "None" end
@@ -98,7 +120,7 @@ PR.Mouse(f.close, { click = function() f:Hide() end, does = "closes", light = "o
                     name = function() return "Bag window's close button" end })
 f.status = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
 f.status:SetPoint("TOP", f, "TOP", 0, -TITLE_H - 14)
-f.heads, f.slots = {}, {}
+f.heads, f.slots, f.sections = {}, {}, {}
 
 local function Head(i)
     local h = f.heads[i]
@@ -162,8 +184,24 @@ local function Draw(m)
         f.status:SetText(m.status)
         y = y - 44
     end
+    local nSec = 0
     for i, b in ipairs(m.bags) do
         local h = Head(i)
+        if b.section then
+            -- a special bag type's section: its name in gold
+            nSec = nSec + 1
+            local s = f.sections[nSec]
+            if not s then
+                s = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+                s:SetJustifyH("LEFT")
+                f.sections[nSec] = s
+            end
+            s:ClearAllPoints()
+            s:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 10)
+            s:SetText(b.section)
+            s:Show()
+            y = y - SECTION_H
+        end
         y = y - 6
         h.icon:ClearAllPoints()
         h.icon:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, y - 2)
@@ -204,6 +242,7 @@ local function Draw(m)
         end
         y = y - math.ceil(b.total / COLS) * (SLOT + GAP) + GAP
     end
+    for i = nSec + 1, #f.sections do f.sections[i]:Hide() end
     for i = #m.bags + 1, #f.heads do local h = f.heads[i]; h.icon:Hide(); h.name:Hide(); h.free:Hide() end
     for i = nSlot + 1, #f.slots do f.slots[i]:Hide(); f.slots[i].itemID = false end
     f:SetHeight(-y + PAD + 2)

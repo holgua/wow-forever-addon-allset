@@ -62,11 +62,11 @@ Tests.SCREENS = {
     -- the whisper invite (16 Dec 2026): "No AllSet" lit in a column of a player without AllSet, its hover, the click
     { name = "Whisper invite", step = "Whisper invite", needs = "party", visual = {} },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
-    -- the categories folded (13 Dec 2026): lamps and the Quests' numbers, a lamp's hover, a quest number's
+    -- the categories folded (13 Dec 2026): lamps and the Quests' lamp (20 Dec 2026), a lamp's hover, the Quests lamp's
     { name = "Party panel, folded", step = "Party panel folded", visual = { "party-panel-folded" } },
     { name = "Party panel, a lamp's hover", step = "Party panel folded", visual = { "tooltip-party-lamp" } },
-    { name = "Party panel, a quest number's hover", step = "Party panel folded",
-      visual = { "tooltip-party-quest-count" } },
+    { name = "Party panel, the folded Quests' hover", step = "Party panel folded",
+      visual = { "tooltip-party-quest-log" } },
     -- the quest panel (11 Dec 2026): a quest line clicked, your own quest and a party member's
     { name = "Quest panel, your quest", step = "Quest panel", needs = "quest",
       visual = { "quest-panel-own", "party-panel-quest-lit" } },

@@ -346,6 +346,8 @@ function agree.bags(ctx, Fault)
     local free, total, any = 0, 0, false
     for i, ln in ipairs(ctx.lines) do
         if i == 1 then ln = {} end                -- the title's badge says the row's number
+        -- the party panel's special bags (20 Dec 2026) come after, each under its gold heading: not in the row's number
+        if any and (ln.left or ""):find("%S") and not (ln.right or ""):find("%S") then break end
         local a, b = (ln.right or ""):match("^(%d+)/(%d+) free$")
         if a then free, total, any = free + tonumber(a), total + tonumber(b), true end
     end
@@ -588,25 +590,6 @@ function agree.header(ctx, Fault)
               or "unread mail or a full inbox, the header draws no envelope")
     end
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
-end
-
--- A folded quest number of the party panel (Holger, 13 Dec 2026): its title is its name, the number drawn on its badge
--- ("Missing  2"); it lists that many quests, at most 10, then "And N more"
-function agree.questcount(ctx, Fault)
-    local lines, n = ctx.lines, ctx.count
-    if not (ctx.label and n) then Fault("no number drawn to compare"); return end
-    if not (lines[1] and lines[1].left == ctx.label and lines[1].right == tostring(n)) then
-        Fault(("the title is \"%s  %s\", the cell says %s %d"):format(lines[1] and lines[1].left or "",
-              lines[1] and lines[1].right or "", ctx.label, n))
-    end
-    local quests, more = 0, nil
-    for _, ln in ipairs(lines) do
-        if ln.left:find("^%[%d+%] ") then quests = quests + 1 end
-        more = more or tonumber(ln.left:match("^And (%d+) more$") or "")
-    end
-    if quests ~= math.min(n, 10) or (n > 10) ~= (more ~= nil) or (more and quests + more ~= n) then
-        Fault(("lists %d quests%s for %d"):format(quests, more and (" and " .. more .. " more") or "", n))
-    end
 end
 
 -- The party panel's quest filter (Holger, 10 Dec 2026): "Filter quests", then how many quests the filters hide, the

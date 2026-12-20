@@ -1265,7 +1265,8 @@ Step({ name = "Party panel",
                     local shown = sec ~= "noton" or f.notOnShown
                     if shown and #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
                 end
-                if #col.others == 0 and not col.otherNone:IsShown() then bare = name .. "'s Others" end
+                -- (a squeezed column, 20 Dec 2026, shows its Others lamp in their place, or nothing: no words fit it)
+                if #col.others == 0 and not col.otherNone:IsShown() and not col.lampMode then bare = name .. "'s Others" end
             end
         end
         Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
@@ -1810,16 +1811,17 @@ Step({ name = "Party panel quest filter",
     end })
 
 -- The party panel's categories folded (Holger, 13 Dec 2026, party-collapse): a click on each category's name folds it;
--- each column's lamps sit on their category's line inside the column, apart, in its middle; the Quests' three numbers
--- the same; a screenshot of the folded panel, one of a lamp's hover (its value's, as the open cell's: `agree`) and one
--- of a quest number's (its title says the number drawn, it lists that many quests); then every category back as it was
+-- each column's lamps sit on their category's line inside the column, apart, in its middle; the Quests' one lamp (20
+-- Dec 2026) the same; a screenshot of the folded panel, one of a lamp's hover (its value's, as the open cell's: `agree`)
+-- and one of the Quests lamp's (the details panel's Quest log hover); then every category back as it was
 local function FoldFaults(f)
     local out, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
     local lamps, nums = 0, 0
     for _, col in ipairs(f.columns) do
         if col.guid and col.content then
             local hx = Rect(col.hd.frame)            -- the column's content box: its header's left, 160 wide
-            local cx = hx and { hx[1], 0, hx[1] + (f.grid and f.grid.box or 160) * s, 0 }
+            local box = col.geo and col.geo.box or (f.grid and f.grid.box) or 160     -- its column's (PartyLayout.lua)
+            local cx = hx and { hx[1], 0, hx[1] + box * s, 0 }
             for cat, lit in pairs(col.lit) do
                 local band
                 for _, b in ipairs(f.bands) do if b.id == cat then band = b end end
@@ -1842,7 +1844,7 @@ local function FoldFaults(f)
                     end
                 end
             end
-            for _, n in ipairs(col.nums) do if n:IsVisible() then nums = nums + 1 end end
+            if col.qlamp and col.qlamp:IsVisible() then nums = nums + 1 end
         end
     end
     return out, lamps, nums
@@ -1867,22 +1869,20 @@ Step({ name = "Party panel folded",
             check = function()
                 local off, lamps, nums = FoldFaults(f)
                 Report(#off == 0 and lamps > 0, #off == 0 and lamps > 0
-                       and ("Party panel folded: %d lamps and %d quest numbers on their categories' lines, inside their "
+                       and ("Party panel folded: %d lamps and %d Quests lamps on their categories' lines, inside their "
                             .. "columns, apart"):format(lamps, nums)
                        or ("Party panel folded: %s"):format(#off > 0 and List(off) or "no lamp shown"))
                 CheckFrame("Party panel folded", f)
                 Tests.PartyHeaders(f, Report, "Party panel folded")
                 Screen("Party panel, folded", f)
-                -- a lamp's hover, then a quest number's: each in a screenshot with the panel
+                -- a lamp's hover, then the Quests lamp's: each in a screenshot with the panel
                 local lamp, num
                 for _, col in ipairs(f.columns) do
                     for _, l in ipairs(col.lamps) do if not lamp and l:IsVisible() and l.tip ~= nil then lamp = l end end
-                    for _, n in ipairs(col.nums) do
-                        if not num and n:IsVisible() and (tonumber(n.text:GetText() or "") or 0) > 0 then num = n end
-                    end
+                    if not num and col.qlamp and col.qlamp:IsVisible() and col.qlamp.tip ~= nil then num = col.qlamp end
                 end
                 for _, it in ipairs({ { lamp, "Party panel, a lamp's hover", "lamp" },
-                                      { num, "Party panel, a quest number's hover", "quest number" } }) do
+                                      { num, "Party panel, the folded Quests' hover", "Quests lamp" } }) do
                     local c, name, what = it[1], it[2], it[3]
                     Queue({ name = name, check = function()
                         if not (c and Visible(c)) then return Skip(("%s: no %s shown"):format(name, what)) end
@@ -1999,8 +1999,9 @@ Step({ name = "Party panel View menu",
 
 -- The party panel's header on the window's bright ground and its rows on the darker inset (Holger, 9 Dec 2026: the
 -- ground ended above the Hearthstone and the experience bar, and the title was under the window's border art): every
--- part of every column's header above the inset's top, the View button in the middle of the bright ground (from the
--- title bar's foot, 21 below the window's top, to the inset), the title "Party" above the border
+-- part of every column's header above the inset's top, the View button on the title bar at its right end (Holger, 20
+-- Dec 2026, View B: on the close button's middle, left of it; in the middle of the bright ground until then), the
+-- title "Party" above the border
 function Tests.PartyHeaderGround(f, report)
     local inset = f.window and f.Inset
     local fr, ir = Rect(f), inset and Rect(inset)
@@ -2033,11 +2034,15 @@ function Tests.PartyHeaderGround(f, report)
         report(ok, ("Party panel: the experience bar %.1f tall, its lowest pixel %.1f from the inset's top")
                :format(bar[1], bar[2]))
     end
-    local dr = f.view and Rect(f.view)
-    if dr then
-        local off = ((dr[2] + dr[4]) / 2 - (fr[4] - 21 * s + insetTop) / 2) / s
-        report(math.abs(off) <= 1, ("Party panel: the View button %s the bright ground (%.1f off)")
-               :format(math.abs(off) <= 1 and "centred on" or "not centred on", off))
+    -- the View button inside the window's top, on its title bar (21 high), left of the close button; off: how far
+    -- its middle is from the close button's
+    local dr, cr, wr = f.view and Rect(f.view), f.close and Rect(f.close), Rect(f)
+    if dr and cr and wr then
+        local off = ((dr[2] + dr[4]) / 2 - (cr[2] + cr[4]) / 2) / s
+        local ok = math.abs(off) <= 3 and dr[4] <= wr[4] + Pixel() and dr[2] >= wr[4] - 24 * s
+            and dr[3] <= cr[1] + Pixel()
+        report(ok, ("Party panel: the View button %s the title bar, before the close button (%.1f off)")
+               :format(ok and "on" or "not on", off))
     end
     local over = f.NineSlice and f.titleLayer and f.titleLayer:GetFrameLevel() > f.NineSlice:GetFrameLevel()
     report(over and f.title:IsVisible() and true or false,
@@ -2093,7 +2098,8 @@ end
 -- The party panel's grid on the real frames, in screen pixels (Holger's pick B, 11 Dec 2026, the 11 Dec design review's
 -- findings 2, 3, 7, 8 and todo T1): every band's top and height a whole number of 12-unit steps from System's top and
 -- every row's middle on the half step, so the steps between rows are equal (within 1 px); every cell inside its
--- column's content box (0 to 160 units), its left edge at 0, 55, 84 or 110 (an icon in its bar's words since 15 Dec
+-- column's content box (0 to 160 units; since 20 Dec 2026 each column's own, col.geo, PartyLayout.lua), its left edge on
+-- one of its thirds or halves (0, 55, 84 or 110 in a box of 160) (an icon in its bar's words since 15 Dec
 -- 2026, calm-party-rows I2, inside the bar: its bar's rect), its bar 16 high; and the words'
 -- drop measured on the game's font: its box as much taller than its letters' size below as above, GRID.drop each side
 function Tests.PartyGrid(f, report)
@@ -2123,7 +2129,7 @@ function Tests.PartyGrid(f, report)
     report(#off == 0, #off == 0 and ("Party panel: %d rows on the 12-unit grid, their middles equal steps apart"):format(bands)
            or ("Party panel: off the 12-unit grid: " .. table.concat(off, "; ")))
     off = {}
-    local left, cells = { 0, 55, 84, 110 }, 0
+    local left, cells, box = { 0, 55, 84, 110 }, 0, G.box
     local function In(what, o, x0)
         local r = o and o.IsVisible and o:IsVisible() and Rect(o)
         local rr = r
@@ -2137,10 +2143,12 @@ function Tests.PartyGrid(f, report)
         local on = false
         for _, x in ipairs(left) do if math.abs(l - x) <= 1 / s then on = true end end
         if not on then off[#off + 1] = ("%s starts at %.1f"):format(what, l) end
-        if e > G.box + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
+        if e > box + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
     end
     for _, col in ipairs(f.columns) do
         if col.guid and col.content and col.drawX then
+            local g = col.geo
+            if g then box, left = g.box, { g.thirds[1], g.thirds[2], g.thirds[3], g.halves[2] } end
             local x0 = br[1] + col.drawX * s
             for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, x0) end
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
@@ -2149,7 +2157,7 @@ function Tests.PartyGrid(f, report)
             In("the experience bar", col.hd.barEdge, x0)
         end
     end
-    report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' 160 units, on 0, 55, 84 or 110"):format(cells)
+    report(#off == 0, #off == 0 and ("Party panel: %d cells inside their columns' boxes, on their thirds and halves"):format(cells)
            or ("Party panel: off the columns' grid: " .. table.concat(off, "; ")))
     -- measured on a key the panel itself draws, shown and placed, in the font it uses (Holger's run on 290-alpha: a
     -- hidden probe string "Ag" in GameFontHighlightSmall gave a box of 10.2 for 10-unit letters, which isn't how the panel's
@@ -2187,13 +2195,14 @@ function Tests.PartyGrid(f, report)
         local d = col.guid and col.content and col.drawX and col.doll
         if d and d:IsVisible() then
             local x0, bottom = br[1] + col.drawX * s, {}
+            local cb = col.geo and col.geo.box or G.box             -- the column's own box (PartyLayout.lua)
             for _, c in pairs(d.slots) do
                 local r = Rect(c)
                 slots = slots + 1
                 local l, e = (r[1] - x0) / s, (r[3] - x0) / s
                 local name = (col.name or "a player") .. "'s slot " .. tostring(c.slot)
                 if c.side == "left" and math.abs(l) > 1 / s then off[#off + 1] = ("%s starts at %.1f"):format(name, l) end
-                if c.side == "right" and math.abs(e - G.box) > 1 / s then
+                if c.side == "right" and math.abs(e - cb) > 1 / s then
                     off[#off + 1] = ("%s ends at %.1f"):format(name, e)
                 end
                 if c.side == "bottom" then bottom[#bottom + 1] = { l, e } end
@@ -2202,7 +2211,7 @@ function Tests.PartyGrid(f, report)
                 local lo, hi = math.huge, -math.huge
                 for _, b in ipairs(bottom) do lo, hi = math.min(lo, b[1]), math.max(hi, b[2]) end
                 local mid = (lo + hi) / 2
-                if math.abs(mid - G.box / 2) > 1 / s then
+                if math.abs(mid - cb / 2) > 1 / s then
                     off[#off + 1] = ("%s's weapons centred on %.1f"):format(col.name or "a player", mid)
                 end
             end
@@ -2210,7 +2219,7 @@ function Tests.PartyGrid(f, report)
     end
     if slots > 0 then
         report(#off == 0, #off == 0
-               and ("Party panel: %d paper doll slots on their columns' edges, 0 and %d, the weapons on %d"):format(slots, G.box, G.box / 2)
+               and ("Party panel: %d paper doll slots on their columns' edges, the weapons on their middles"):format(slots)
                or ("Party panel: the paper doll off the columns' edges: " .. table.concat(off, "; ")))
     end
 end
