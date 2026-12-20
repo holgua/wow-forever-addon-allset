@@ -461,8 +461,9 @@ function PR.DungeonHover(d, players)
     end
     h:Row("Hardest pull", d.pull .. ", " .. Percent(r and r.ratio))
     h:Row("Highest boss", d.boss .. " (" .. d.bossLevel .. "), " .. Percent(r and r.bossRatio))
-    if d.runs then h:Row("Runs", d.runs) end
-    h:Row("Quests", tostring(d.quests))
+    local runs, quests = PR.DungeonFacts(d, PR.myGUID and PR.Get(PR.myGUID, "game.faction"))
+    if runs then h:Row("Runs", runs) end
+    h:Row("Quests", tostring(quests))
     if r and r.noXp[1] then
         h:Row("No experience", r.nobodyXp and (#players == 1 and FirstName(players[1]) or "Everyone") or Names(r.noXp),
               MUTED)

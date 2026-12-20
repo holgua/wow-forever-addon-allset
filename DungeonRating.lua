@@ -142,6 +142,12 @@ function PR.DungeonRating(d, guids, list)
              bossRatio = bossRatio, noXp = noXp, nobodyXp = nobodyXp, dimmed = nobodyXp or grade == "bad", own = own }
 end
 
+-- A dungeon's runs and quest count for a faction ("Horde" takes hordeRuns and hordeQuests where a dungeon has them)
+function PR.DungeonFacts(d, faction)
+    if faction == "Horde" then return d.hordeRuns or d.runs, d.hordeQuests or d.quests end
+    return d.runs, d.quests
+end
+
 -- The dungeons of a faction ("Alliance", "Horde"; nil: both), in the grid's order: by start, then by last level
 function PR.DungeonsFor(faction)
     local out = {}
