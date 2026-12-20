@@ -1,5 +1,9 @@
 # AllSet
 
+## 323-alpha
+
+- **Quest filter on the game's menu, by dungeon.** The party panel's Filter button opens the game's own menu: Select All, None or Default, Dungeon Quests with one tick per dungeon your party has a quest of, Class/Race, Profession, Other Quests, Other Continents, Other Zones, Red for Someone, Grey for All, and the hidden quests. "Only The Deadmines" shows what is left; a dungeon quest reads [18D].
+
 ## 322-alpha
 
 - **Code janitor: rules.** No change for players. Add-on 21404 to 21383 lines of code (-21), tests' Lua work 7402.6 to 7402.7 million instructions, 3221 checks; Checks.lua's `Measured` and `Carried` judges and `KnownRow` in PR.PartyQuests, Rules.lua's food rules by field with one `FitLeft` and `STATE_LETTER`, Readiness.lua's `Covering`, Wear.lua's `SkillNames` and PR.FitWear through `Inputs`.
