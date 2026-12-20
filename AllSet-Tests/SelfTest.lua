@@ -1467,25 +1467,52 @@ Step({ name = "Whisper invite",
         Game.SetGameAPI("OpenChat", function(text) opened[#opened + 1] = text; GameOpenChat(text) end)
         local ok, err = pcall(inv:GetScript("OnMouseUp"), inv, "LeftButton")
         Game.SetGameAPI("OpenChat", nil)
+        run.inviteOpened = ok and #opened == 1
         Report(ok and #opened == 1 and opened[1] == want and want ~= nil,
                ok and ("Whisper invite: a click opens your chat box with \"%s\""):format(tostring(opened[1]))
                or ("Whisper invite: the click stopped, %s"):format(tostring(err)))
-        local eb = ChatBox()
-        if eb then
-            local body = eb:GetText() or ""
-            Report(body:find(Text.WHISPER_INVITE, 1, true) ~= nil,
-                   ("Whisper invite: the game's chat box holds the text (\"%s\")"):format(body))
-        else
-            Skip("Whisper invite: no chat box of the game's to look at")
-        end
         Screen("Whisper invite", f, { Places.ShownTip() })
     end,
     after = function()
-        CloseChatBox()
         local inv = InviteCell(Windows.partyPanel)
         if inv then pcall(inv:GetScript("OnLeave"), inv) end
         Places.HideTips()
         Windows.HidePartyPanel()
+    end })
+-- The game's chat box fills a frame or more after OpenChat, and "/w Name text" may be split into a whisper target and
+-- the text: so look a few frames later, at every chat box of the game's, for the invite's text (alone or whole)
+local function ChatBoxBody()
+    local boxes, seen = {}, {}
+    local function Add(eb) if eb and not seen[eb] then seen[eb] = true; boxes[#boxes + 1] = eb end end
+    Add(ChatBox())
+    for i = 1, tonumber(rawget(_G, "NUM_CHAT_WINDOWS")) or 10 do Add(rawget(_G, "ChatFrame" .. i .. "EditBox")) end
+    local bodies = {}
+    for _, eb in ipairs(boxes) do
+        local text = eb.GetText and eb:GetText() or ""
+        if type(text) == "string" and not Secret(text) and text ~= "" then bodies[#bodies + 1] = text end
+    end
+    return #boxes, table.concat(bodies, " | ")
+end
+Step({ name = "Whisper invite chat box",
+    ready = function()
+        if not run.inviteOpened then return true end
+        local n, body = ChatBoxBody()
+        return n == 0 or body:find(Text.WHISPER_INVITE, 1, true) ~= nil
+    end,
+    limit = 2,
+    timeout = function()
+        run.inviteOpened = nil
+        local _, body = ChatBoxBody()
+        Report(false, ("Whisper invite: the game's chat box holds the text (\"%s\")"):format(body))
+        CloseChatBox()
+    end,
+    check = function()
+        if not run.inviteOpened then return end
+        run.inviteOpened = nil
+        local n = ChatBoxBody()
+        if n == 0 then Skip("Whisper invite: no chat box of the game's to look at")
+        else Report(true, "Whisper invite: the game's chat box holds the text") end
+        CloseChatBox()
     end })
 
 -- Pointing at a quest on the party panel (Holger's pick F, 9 Dec 2026): the quest lit in every column that shows it,
