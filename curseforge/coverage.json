@@ -71,9 +71,6 @@
   "party-panel-folded": {
     "skip": "another state of the party panel a card shows"
   },
-  "party-panel-no-dim": {
-    "skip": "another state of a screen a card shows"
-  },
   "party-panel-pointed": {
     "card": "images/10-party-quests.png"
   },

@@ -616,7 +616,6 @@ def run(ns):
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
-    g.PR.SetSetting("dimFine", True)      # "Highlight problems" starts off (12 Dec 2026); these pictures show it on
     g.PR.SetSetting("partyFocus", "none") # you in focus by default (20 Dec 2026); these pictures show every column at its
                                           # party size, the focus has its own screens below
     g.NOW = w.now
@@ -626,14 +625,10 @@ def run(ns):
     g.PR.RefreshPartyPanel()
     pp = g.AllSetPartyPanel
     land(w, LEAD)
-    add("party-panel", "Party panel: a party of 5 side by side, what's fine dimmed (on by default), the quests by level "
+    add("party-panel", "Party panel: a party of 5 side by side, the quests by level "
         "with Borin's Not on list; Dax without AllSet and Eli offline say it in the header", dump(w, LEAD, pp))
-    pp.viewMenu.dim.sc.OnClick(pp.viewMenu.dim, "LeftButton")
-    land(w, LEAD)
-    add("party-panel-no-dim", "Party panel: \"Highlight problems\" off, every row at full", dump(w, LEAD, pp))
-    pp.viewMenu.dim.sc.OnClick(pp.viewMenu.dim, "LeftButton")
     # The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): open below the View button,
-    # "Highlight problems" ticked, a line, "Expand all" grey (every category open), "Collapse all"; what it covers of
+    # "Expand all" grey (every category open), "Collapse all"; what it covers of
     # the panel is under it
     pp.view.sc.OnClick(pp.view, "LeftButton")
     land(w, LEAD)
@@ -642,7 +637,7 @@ def run(ns):
     for n in vnodes_:
         if not n["name"].startswith("AllSetViewMenu") and n.get("rect") and _overlap(n["rect"], vrect_, 0):
             n["covered"] = True
-    add("party-panel-view-menu", "Party panel: the View menu open below its button, Highlight problems ticked, "
+    add("party-panel-view-menu", "Party panel: the View menu open below its button, "
         "Expand all grey while every category is open, Collapse all", vnodes_)
     ok(pp.viewMenu.IsShown(pp.viewMenu), "the View menu is open for its screen")
     pp.view.sc.OnClick(pp.view, "LeftButton")

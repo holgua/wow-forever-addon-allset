@@ -10,9 +10,7 @@
 -- isn't, a row only while a player misses one, "-" for one who doesn't), Equipment (Durability &
 -- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). Every value a
 -- bar (Holger, 15 Dec 2026, calm-party-rows: Framerate, Network, Unspent talent points and Spells to learn too), lit
--- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar). "Highlight problems" draws every
--- fine word, green slot, slot with no bar and quest every known player has in the same section at 30% (bars, which
--- have their light, and lamps no longer since 15 Dec 2026). Pointing at a quest lights it in every column; a quest
+-- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar). (The "Highlight problems" dimming went, 20 Dec 2026.) Pointing at a quest lights it in every column; a quest
 -- that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
@@ -43,9 +41,8 @@ local PAD, TOP = 12, 30                  -- the window's edge to the body; the t
 -- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
 local HEAD_TOP = 7
 -- The View button (Holger, 20 Dec 2026, View B: at the title bar's right end, before the close button): its size, its gap
--- to the close button, 2 below its middle (the close button stands out above the window's top, the View button stays
--- inside it), and its menu's smallest width
-local VIEW = { icon = 18, gap = 2, down = 2, minW = 120 }
+-- to the close button, on its middle (Holger, 20 Dec 2026: 2 below it read as misaligned), and its menu's smallest width
+local VIEW = { icon = 18, gap = 2, down = 0, minW = 120 }
 -- The headers' edge (the fold arrow, the rule's left end, the View button); the keys start under the section names
 -- (FOLD.keyX, 23), 110 wide, so the key column is 13 wider than the keys' edge and the width (Holger, 15 Dec 2026,
 -- section-headers/ in the project files)
@@ -79,7 +76,6 @@ local CELL_W = GRID.box
 -- lines (24 to 27) two
 local function Steps(h) return math.max(1, math.ceil((h - 4) / GRID.unit)) end
 local LINE_H = 12                        -- a quest line (the small font)
-local DIM = 0.3                          -- "Highlight problems": what's fine at 30%
 local MAX_COLUMNS = 5                    -- a party (raids are not supported)
 local HIGHLIGHT, FADE = 3, 1             -- a moved quest: lit for 3 s, then fading for 1 s
 local GOLD = { 1, 0.82, 0 }
@@ -165,6 +161,7 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
 local FILTER_W, FILTER_H = 56, 14        -- the game's filter button on the Quests line (Holger, 20 Dec 2026: smaller)
+local RESET_SIZE = 12                    -- the reset cross beside the filter button
 local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the button; the button (or its reset cross) to the view
 local BANDS = {
     { id = "head", head = true },                             -- header A (Header.lua)
@@ -317,9 +314,31 @@ for i, b in ipairs(BANDS) do
             local ok, fb = pcall(CreateFrame, "DropdownButton", nil, b.row, "WowStyle1FilterDropdownTemplate")
             if ok and fb and fb.SetupMenu then
                 b.filter = fb
-                fb:SetSize(FILTER_W, FILTER_H)
                 fb:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
                 if fb.Text and fb.Text.SetFontObject then fb.Text:SetFontObject("GameFontHighlightSmall") end
+                -- the game's template sizes itself to its text and hangs its reset cross, 20 big, on the top right
+                -- corner (Holger, 20 Dec 2026: "entirely misaligned and too big"): keep the size, put the cross
+                -- small, to the right of the button, on its middle
+                local fixing
+                local function Fit()
+                    if fixing then return end
+                    fixing = true
+                    -- snap: the game's template's own size and place, put right once, not a value that moves
+                    if fb:GetWidth() ~= FILTER_W or fb:GetHeight() ~= FILTER_H then
+                        fb:SetSize(FILTER_W, FILTER_H)   -- snap: same
+                    end
+                    local rb = fb.ResetButton
+                    if rb and not b.resetFitted then
+                        b.resetFitted = true
+                        rb:SetSize(RESET_SIZE, RESET_SIZE)             -- snap: same
+                        rb:ClearAllPoints()                            -- snap: same
+                        rb:SetPoint("LEFT", fb, "RIGHT", 2, 0)         -- snap: same
+                    end
+                    fixing = false
+                end
+                b.fitFilter = Fit
+                Fit()
+                if fb.HookScript then fb:HookScript("OnSizeChanged", Fit) end
             end
             b.view = Text(b.row, "GameFontHighlightSmall")
             b.view:SetPoint("LEFT", b.filter or b.label, "RIGHT", VIEW_GAP, 0)
@@ -1111,7 +1130,7 @@ ReleaseLine = function(q)
     q.selLight:Hide()
     q.selEdge:Hide()
     q.stub:Hide(); q.stubEdge:Hide(); q.text:Show()
-    q.quest, q.lit, q.sec, q.leaving, q.drawY, q.fine = nil, nil, nil, nil, nil, nil
+    q.quest, q.lit, q.sec, q.leaving, q.drawY = nil, nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -1176,19 +1195,17 @@ end
 ---------------------------------------------------------------------------
 -- Drawing a column
 ---------------------------------------------------------------------------
-local dimOn = true
-local function Alpha(fine) return (dimOn and fine) and DIM or 1 end
 -- An empty word's alpha (its frame's: the text's own alpha is Motion.Text's while it flips): hidden once faded out
 local function ApplyWordAlpha(r, a) r:SetAlpha(a); r:SetShown(a > 0) end
 -- A word in place of a cell's values (Holger's pick A, 9 Dec 2026: "None" under an empty quest section, "None needed"
 -- under Others, a quest section's "Checking..."): it fades in where it shows (dimmed when fine), and when what it stood
 -- for comes it fades out, then hides; one hidden already stays hidden
 -- off: its row folded away (it fades out, then hides; back when its category opens)
-local function Word(w, key, text, c, fine, off)
+local function Word(w, key, text, c, off)
     if text then
         if not off then w:Show() end
         Say(w.text, key, text, "text", c)
-        Motion.To(f, key, "alpha", off and 0 or Alpha(fine), "fade", ApplyWordAlpha, w)
+        Motion.To(f, key, "alpha", off and 0 or 1, "fade", ApplyWordAlpha, w)
     else
         Motion.To(f, key, "alpha", 0, w:IsShown() and "fade" or "snap", ApplyWordAlpha, w)
     end
@@ -1254,7 +1271,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     CenterWords(c, words, H(words))
     c.tip, c.guid, c.key = r.tip, guid, r.key
     c.painted, c.grade = true, r.tcolor
-    Show(c, k, Alpha(Green(r.tcolor)))
+    Show(c, k, 1)
     return H(words)
 end
 
@@ -1479,7 +1496,7 @@ function FOLD.LogFill(col, content, why, guid)
     end
     col.logShown = known
     local word = col.guid and content and not known and (r and r.text or why or "Unknown") or nil
-    Word(col.numWord, Key(col, "quest count status"), word, STATE_GREY, false, not folded.quests)
+    Word(col.numWord, Key(col, "quest count status"), word, STATE_GREY, not folded.quests)
 end
 -- A quest line as a squeezed column's stub (c: its quest's colour; false: the line's words)
 function FOLD.Stub(q, c)
@@ -1576,7 +1593,7 @@ local function DrawColumn(col, now)
     col.otherList:End()
     if nOther > 0 then othersWord = nil end
     -- squeezed: no words (the Others lamp stands in their place)
-    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, true, FOLD.Off("others") or col.lampMode)
+    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, FOLD.Off("others") or col.lampMode)
     if skel then
         col.otherSkel:Show()
         Show(col.otherSkel, Key(col, "skeleton others"), 1, true)
@@ -1662,7 +1679,7 @@ local function DrawColumn(col, now)
                 c.tip, c.guid = s.tip, guid
                 c.barFill, c.barColor = fill, fc
                 -- dimmed: a green slot, and a slot with no bar
-                Fade(c, sk, Alpha(fill == nil or Green(fc)))
+                Fade(c, sk, 1)
                 c:Show()
             else
                 c:Hide()
@@ -1724,15 +1741,15 @@ local function DrawColumn(col, now)
         end
         -- "Checking..." (the first section) while the list is on its way, "None" under a section with no quest
         local status = col.status[sec]
-        local word, wc, fine
+        local word, wc
         if content and why then
             if sec == "ready" then word, wc = why, WHITE end
         elseif content and n == 0 and sec ~= "noton" then
-            word, wc, fine = NONE, STATE_GREY, true
+            word, wc = NONE, STATE_GREY
         elseif content and n == 0 and f.notOnShown then
-            word, wc, fine = NOT_ON_NONE, STATE_GREY, true
+            word, wc = NOT_ON_NONE, STATE_GREY
         end
-        Word(status, Key(col, sec .. " status"), word, wc, fine, FOLD.Off(sec))
+        Word(status, Key(col, sec .. " status"), word, wc, FOLD.Off(sec))
         if word then y = Steps(H(status.text)) * GRID.unit end
         Need(sec, y)
     end
@@ -1810,10 +1827,6 @@ function FOLD.Portrait(col)
             P.ring:SetColorTexture(0.62, 0.52, 0.30)
             P.tex = Round(2, FOLD.PORTRAIT - 6)
         end
-        P.mail = f.titleLayer:CreateTexture(nil, "OVERLAY")
-        P.mail:SetSize(18, 13)
-        P.mail:SetPoint("TOPLEFT", f, "TOPLEFT", FOLD.PORTRAIT - FOLD.PORTRAIT_OUT - 22, FOLD.PORTRAIT_OUT - 3)
-        PR.PaintMailIcon(P.mail)
         FOLD.port = P
     end
     local on = col ~= nil
@@ -1823,21 +1836,19 @@ function FOLD.Portrait(col)
     end
     P.tex:SetShown(on)
     if P.ring then P.ring:SetShown(on) end
-    P.mail:SetShown(on and col.mail == true)
     f.portraitShown = on
     if on and P.guid ~= col.guid and col.unit and PR.GameAPI.SetPortraitTexture then
         P.guid = col.guid
         PR.GameAPI.SetPortraitTexture(P.tex, col.unit)
     elseif not on then P.guid = nil end
 end
--- What the header shows that the party panel decides: your gold pip in a group; alone, the envelope goes on the
--- window's portrait (FOLD.Portrait); the focus click and its light
+-- What the header shows that the party panel decides: your gold pip in a group; alone, no envelope (Holger, 20 Dec 2026:
+-- not needed on the window's portrait); the focus click and its light
 function FOLD.HeadModel(col)
     local hm = col.headModel
     local group = nCols > 1
     hm.me = group and col.guid == PR.myGUID or nil
-    col.mail = hm.mail
-    if not group then hm.mail = nil end
+    hm.mail = nil                       -- no envelope in the party panel (Holger, 20 Dec 2026: not needed)
     local hv = col.hd.hover
     hv.click = FOLD.Focusable(col) and FOLD.FocusClick or nil
     hv.selected = group and FOLD.Focused or nil
@@ -2057,12 +2068,11 @@ local function QuestAlphas()
             for _, q in ipairs(columns[i].lines[sec]) do
                 if q.quest then
                     local c = party and party.quests[q.quest]
-                    q.fine = c and c.fine or false
                     local lit = selected ~= nil and selected == q.quest
                     -- Quests folded: every line fades out and takes no mouse (it hides once out)
                     local off = FOLD.Off(sec)
                     q:EnableMouse(not off)
-                    FOLD.Alpha(q, q.motionKey, off and 0 or ((pointed == q.quest or lit) and 1 or Alpha(q.fine)))
+                    FOLD.Alpha(q, q.motionKey, off and 0 or (1))
                     if pointed ~= nil and pointed == q.quest then q.pointLight:Show() else q.pointLight:Hide() end
                     q.selLight:SetShown(lit)
                     q.selEdge:SetShown(lit)
@@ -2180,7 +2190,6 @@ local function Redraw(force)
     local tabsAt, settingsAt, requiredAt, count = PR.DetailsTabsStamp(), PR.settingsStamp, PR.requiredStamp, #list
     if tabsAt ~= panel[1] or settingsAt ~= panel[2] or requiredAt ~= panel[3] or count ~= panel[4] then force = true end
     panel[1], panel[2], panel[3], panel[4] = tabsAt, settingsAt, requiredAt, count
-    dimOn = PR.Setting("dimFine") and true or false
     local saved = PR.Setting("partyFolded")
     for _, id in ipairs(FOLD.ids) do folded[id] = type(saved) == "table" and saved[id] == true or false end
     local changed = false
@@ -2424,7 +2433,7 @@ do
 end
 -- Its hover: what it opens
 function VIEW.Tip(_, T)
-    PR.Hover(T or PR.HoverTip(), PR.HoverNew("View"):Foot("Click: Highlight problems, Expand all, Collapse all"))
+    PR.Hover(T or PR.HoverTip(), PR.HoverNew("View"):Foot("Click: Expand all, Collapse all"))
 end
 
 ---------------------------------------------------------------------------
@@ -2635,6 +2644,15 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     -- The reset cross and the view's name, after every redraw
     function f.PaintFilter()
         if f.filter and f.filter.ValidateResetState then f.filter:ValidateResetState() end
+        if BAND.quests.fitFilter then BAND.quests.fitFilter() end
+        if f.filter and f.filter.ResetButton then
+            local anchor = f.filter.ResetButton:IsShown() and f.filter.ResetButton or f.filter
+            if f.filterView.anchoredTo ~= anchor then
+                f.filterView.anchoredTo = anchor
+                f.filterView:ClearAllPoints()   -- snap: where the view's name starts follows the cross, which comes and goes
+                f.filterView:SetPoint("LEFT", anchor, "RIGHT", VIEW_GAP, 0)   -- snap: same
+            end
+        end
         Say(f.filterView, "filter view", ViewText(), "text", WHITE)
     end
     -- The filter as it reads now, for the tests: Select's name, the view, the lines in the menu's order
@@ -2692,8 +2710,7 @@ local function MenuItem(id, parent, label, on, flip)
 end
 ---------------------------------------------------------------------------
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
--- View button, in the quest filter menu's look: "Highlight problems" with its tick (the setting dimFine: what's fine at
--- 30%, off at first, the last state saved), a line, then "Expand all" (every category open) and "Collapse all" (every
+-- View button, in the quest filter menu's look: "Expand all" (every category open) and "Collapse all" (every
 -- category folded; the setting partyFolded, as a category's own click, Motion moving it the same way). The one that
 -- would change nothing is grey and takes no click. It stays open after a click, as the quest filter's; a click on View
 -- again, a press anywhere else or Esc (closing the panel) closes it.
@@ -2715,11 +2732,6 @@ do
     m:SetPoint("TOPRIGHT", f.view, "BOTTOMRIGHT", MENU_PAD - 2, -2)
     PR.Mouse(m, { does = "press", tip = NO_MENU_TIP, name = function() return "the View menu" end })
     PR.Popup(m, f.view)
-    m.dim = MenuItem("dim", m, "Highlight problems", function() return PR.Setting("dimFine") and true or false end,
-                     function() PR.SetSetting("dimFine", not PR.Setting("dimFine")) end)
-    m.sep = m:CreateTexture(nil, "ARTWORK")
-    m.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
-    m.sep:SetHeight(1)
 end
 -- Whether any category is folded, and whether any is open
 function VIEW.Folded()
@@ -2768,9 +2780,7 @@ VIEW.Command("collapse", "Collapse all", true)
 function f.PaintView()
     local m = VIEW.menu
     if not m:IsShown() then return end
-    local on = m.dim.on(m.dim)
-    for _, l in ipairs(m.dim.check) do l:SetShown(on) end
-    local w = 4 + BOX + BOX_GAP + (m.dim.label:GetStringWidth() or 0) + 4
+    local w = 0
     for _, b in ipairs({ m.expand, m.collapse }) do
         local live = b.Live()
         local c = live and WHITE or MENU_GREY
@@ -2780,14 +2790,6 @@ function f.PaintView()
     end
     w = math.max(VIEW.minW, math.ceil(w))
     local y = MENU_PAD
-    m.dim:ClearAllPoints()
-    m.dim:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the menu's first line
-    m.dim:SetWidth(w)                                           -- snap: as wide as the menu
-    y = y + ITEM_H
-    m.sep:ClearAllPoints()
-    m.sep:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD + 4, -(y + 5))   -- snap: below the tick
-    m.sep:SetWidth(w - 8)                                             -- snap: as wide as the menu's lines
-    y = y + 11
     for _, b in ipairs({ m.expand, m.collapse }) do
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the commands, one below the other

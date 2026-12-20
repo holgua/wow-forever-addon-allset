@@ -1,7 +1,7 @@
 """The party panel's categories that fold (PartyPanel.lua; Holger, 13 Dec 2026, refine/party-collapse/brief.md in the
 project files, mockup round 4): a click on a category's name folds it into one row on its line, lamps for Basics,
 Consumables and Equipment, one lamp for Quests (20 Dec 2026; three numbers until then); every hover the details panel's;
-saved for every column; Highlight problems dims green lamps; folding and opening move (Motion.lua)
+saved for every column; folding and opening move (Motion.lua)
 
 Run alone: python tests/run_tests.py party_fold   (the harness: tests/harness.py)
 """
@@ -221,12 +221,11 @@ bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 check(P.BagWindowShows(P.BAG_WINDOW_ALL, F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 
-# Highlight problems fades only words (15 Dec 2026, calm-party-rows): a green lamp is unlit, never dimmed (it dimmed to
-# 30% as a green cell did until then)
-P.SetSetting("dimFine", True); P.RefreshPartyPanel(); F.Refresh(); land()
+# Nothing dims (15 Dec 2026, calm-party-rows; "Highlight problems" went 20 Dec 2026): a green lamp is unlit, never dimmed
+P.RefreshPartyPanel(); F.Refresh(); land()
 greens = [l for l in lamps(bc, "basics") if l.grade == "good"]
 check(greens and all(alpha(l) == 1 for l in lamps(bc, "basics")),
-      "lamps: Highlight problems leaves every lamp at full, a green one unlit instead")
+      "lamps: every lamp at full, a green one unlit instead")
 
 # Consumables and Equipment: a lamp only where the open panel shows a value
 click("consumables"); click("equipment"); land()
@@ -302,7 +301,7 @@ click("quests"); land()
 # ---------------------------------------------------------------------------------------------------------------------
 # Motion: folding grows each lamp out of its cell and the rows below glide up; a lamp's colour glides while folded
 # ---------------------------------------------------------------------------------------------------------------------
-P.SetSetting("dimFine", False); F.Refresh(); land()
+F.Refresh(); land()
 lamp = bc.lamps["Bags"]
 cell_w = bc.bags.w
 click("basics")
@@ -335,7 +334,7 @@ click("basics"); land()
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens it below the
-# button; "Highlight problems" ticks dimFine; "Expand all" and "Collapse all" open or fold every category (the saved
+# button; "Expand all" and "Collapse all" open or fold every category (the saved
 # partyFolded, moving as a category's own click); the one that would change nothing is grey and does nothing; the menu
 # stays open after a click, closes on View again and with the panel
 # ---------------------------------------------------------------------------------------------------------------------
@@ -343,10 +342,8 @@ VM = F.viewMenu
 check(not VM.IsShown(VM), "view: the menu starts closed")
 F.view.sc.OnClick(F.view, "LeftButton")
 check(VM.IsShown(VM), "view: a click on View opens its menu")
-words = [VM.dim.label.GetText(VM.dim.label), VM.expand.label.GetText(VM.expand.label),
-         VM.collapse.label.GetText(VM.collapse.label)]
-check(words == ["Highlight problems", "Expand all", "Collapse all"], "view: its three lines %r" % words)
-check(VM.sep.IsShown(VM.sep), "view: a line between Highlight problems and the commands")
+words = [VM.expand.label.GetText(VM.expand.label), VM.collapse.label.GetText(VM.collapse.label)]
+check(words == ["Expand all", "Collapse all"], "view: its two lines %r" % words)
 
 def grey(b):
     r = b.label.r                 # the mock's text colour (GetTextColor's red)
@@ -381,12 +378,6 @@ click("quests"); land()
 check(not grey(VM.collapse) and not grey(VM.expand), "view: one category open, both commands white")
 VM.expand.sc.OnClick(VM.expand, "LeftButton"); land()
 check(not any(folded_all().values()), "view: Expand all opens all four %r" % folded_all())
-# Highlight problems ticks and unticks dimFine; its tick follows
-was = P.Setting("dimFine")
-VM.dim.sc.OnClick(VM.dim, "LeftButton"); land()
-check(P.Setting("dimFine") is (not was) and VM.dim.check[1].IsShown(VM.dim.check[1]) is (not was) and VM.IsShown(VM),
-      "view: Highlight problems flips dimFine, its tick follows, the menu stays open")
-VM.dim.sc.OnClick(VM.dim, "LeftButton"); land()
 # View again closes it; closing the panel closes it
 F.view.sc.OnClick(F.view, "LeftButton")
 check(not VM.IsShown(VM), "view: a click on View again closes the menu")

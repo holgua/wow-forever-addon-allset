@@ -52,7 +52,7 @@ Tests.SCREENS = {
       visual = { "tooltip-location-ready", "tooltip-location-cooldown" } },
     { name = "Mail hover", step = "Mail hover", needs = "mail", visual = { "tooltip-mail-unread", "tooltip-mail-full" } },
     { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
-    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-no-dim", "solo-party-panel",
+    { name = "Party panel", step = "Party panel", visual = { "party-panel", "solo-party-panel",
                                                                 "simulated-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
                                                                                        "tooltip-party-header",
@@ -84,7 +84,7 @@ Tests.SCREENS = {
     { name = "Quest panel click", mouse = "click", step = "Quest panel", visual = {} },
     { name = "Party panel, quest filter", step = "Party panel quest filter",
       visual = { "party-panel-filter" } },
-    -- the View menu (13 Dec 2026): Highlight problems, Expand all, Collapse all
+    -- the View menu (13 Dec 2026): Expand all, Collapse all
     { name = "Party panel, View menu", step = "Party panel View menu", visual = { "party-panel-view-menu" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
     { name = "Panels overlapping", step = "Panels overlapping", visual = { "panels-overlap" } },
