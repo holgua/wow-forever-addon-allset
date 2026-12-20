@@ -2179,7 +2179,7 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     end
     local function NoDash(button) if button.allsetDash then button.allsetDash:Hide() end end
     -- A line whose words follow the filter (Select's name, the hidden count): set again whenever the menu reads its ticks
-    local function Words(desc, words)
+    local function SetWords(desc, words)
         desc:AddInitializer(function(button)
             local fs = button.fontString or button.Text
             if fs and fs.SetText then fs:SetText(words()) end
@@ -2194,7 +2194,7 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     local function BuildMenu(_, root)
         local p = Party()
         local sel = root:CreateButton(SelectWords())
-        Words(sel, SelectWords)
+        SetWords(sel, SelectWords)
         for _, which in ipairs(SELECT) do
             sel:CreateRadio(which, function() return PR.QuestFilterSelect(Party()) == which end,
                             function() PR.SelectQuestFilters(Party(), which); return Changed(true) end, which)
@@ -2214,7 +2214,7 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         local list = Hidden()
         local n = #list
         local h = root:CreateButton(HiddenWords())
-        Words(h, HiddenWords)
+        SetWords(h, HiddenWords)
         if n == 0 then h:SetEnabled(false) end
         for k = 1, math.min(n, MAX_HIDDEN) do h:CreateButton(LineText(list[k])):SetEnabled(false) end
         if n > MAX_HIDDEN then h:CreateButton("And " .. (n - MAX_HIDDEN) .. " more"):SetEnabled(false) end
