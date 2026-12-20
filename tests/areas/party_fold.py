@@ -296,7 +296,9 @@ P.LoadSettings()
 P.HidePartyPanel(); P.ShowPartyPanel(); play(w, LEAD, 3)
 check(band("turnedIn").height == 0 and col(A).qlamp.shown and band("system").height > 0,
       "fold: after a reload the panel opens with Quests folded, as saved, the others open")
+check(not F.filter.IsShown(F.filter) and alpha(F.filter) == 0, "fold: Quests folded: no filter funnel (Holger, 20 Dec 2026)")
 click("quests"); land()
+check(F.filter.IsShown(F.filter) and alpha(F.filter) == 1, "fold: Quests open again: the funnel is back")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Motion: folding grows each lamp out of its cell and the rows below glide up; a lamp's colour glides while folded
