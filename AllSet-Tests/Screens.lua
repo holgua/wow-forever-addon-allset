@@ -98,6 +98,8 @@ Tests.SCREENS = {
     { name = "Dungeon panel hover", mouse = "hover", step = "Dungeon panel",
       visual = { "tooltip-dungeon", "tooltip-dungeon-player" } },
     { name = "Dungeon panel click", mouse = "click", step = "Dungeon panel", visual = {} },
+    -- AllSet-Tests' Lit button on it (Holger in game, 20 Dec 2026): every tile without dimming
+    { name = "Dungeon panel lit", step = "Dungeon panel", visual = { "dungeon-panel-lit" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },
