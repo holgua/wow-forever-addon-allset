@@ -2631,6 +2631,43 @@ Step({ name = "Panels overlapping",
     end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
+-- The dungeon panel (/allset dungeons, 20 Dec 2026): the players' top bar, one tile per player in the order of the
+-- party frames (alone with the simulated party, theirs), the grid of the faction's dungeons; a dungeon's hover and a
+-- player's, the click that selects a dungeon; closed again once its screenshots are taken
+Step({ name = "Dungeon panel",
+    prepare = function()
+        Windows.HideDetailsPanel()
+        Windows.HidePartyPanel()
+        Windows.ShowDungeonPanel()
+    end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeon panel: didn't open") end,
+    check = function()
+        local f = Windows.dungeonPanel
+        CheckFrame("Dungeon panel", f)
+        local want, n = 0, 0
+        for _ in Players.EachPlayer() do want = want + 1 end
+        want = math.max(1, math.min(want, 5))
+        local tiles = Windows.DungeonPanelPlayerTiles()
+        for _, guid in ipairs(Windows.DungeonPanelPlayers()) do
+            local t = tiles:Get(guid)
+            if Visible(t) and t.line:GetText() and t.line:GetText() ~= "" then n = n + 1 end
+        end
+        Report(n == want, ("Dungeon panel: %d of the party's %d players with a tile and its line"):format(n, want))
+        local shown, bars = 0, 0
+        for _, t in pairs(Windows.DungeonPanelTiles()) do
+            if Visible(t) then
+                shown = shown + 1
+                if t.ready.fill:IsShown() then bars = bars + 1 end
+            end
+        end
+        Report(shown >= 20, ("Dungeon panel: %d dungeons in the grid, %d with a readiness bar"):format(shown, bars))
+        Screen("Dungeon panel", f)
+        CheckMouse("Dungeon panel", f)
+        MouseShots("Dungeon panel", { f }, f, "party")
+        Queue({ name = "Dungeon panel", check = function() Windows.HideDungeonPanel() end })
+    end })
+
 Step({ name = "Changelog window",
     prepare = function()
         local f = Windows.changelogWindow

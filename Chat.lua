@@ -49,6 +49,7 @@ end
 -- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.
 local HELP = {
     { "/allset", "check the group now: the badges and details panels show the result" },
+    { "/allset dungeons", "the dungeons for your party's levels and how ready it is for each" },
     { "/allset changelog", "what changed for players in each version" },
     { "/allset errors", "the errors AllSet caught while it ran by itself (for a bug report)" },
 }

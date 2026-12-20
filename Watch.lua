@@ -154,7 +154,7 @@ local mouseAt = -1000                                          -- when the mouse
 
 -- What each window says it shows (PR.Showing): [window] = { guids = { guid, ... }, keys = "" }
 local shown = {}
-local WINDOWS = { "details", "party" }     -- the order their players go into the W
+local WINDOWS = { "details", "party", "dungeons" }     -- the order their players go into the W
 
 -- Who sends a quest's page to the quest panel (Holger, 11 Dec 2026): among the players shown (guids, in the party
 -- panel's order) who have the quest in their log (their questList row), are online and have an AllSet that knows the
@@ -251,14 +251,14 @@ Loop = function()
     Check()
 end
 
--- A window says what it shows (the details panel and the party panel twice a second while open, and when they open,
--- switch player or close): window, "details" or "party"; guids, the players it shows (a GUID, a list of them, or nil:
--- closed); items, { [item name] = true } for the onDemand rows it and the windows opened from it show (nil: none);
--- mouse, true while the mouse is on it; now, true when it was opened or switched by the mouse or a command. It is
--- looked at SETTLE seconds later, so that clicking through the side tabs sends one W, not one per tab. Every window's
--- players go into one W (9 Dec 2026). quest: the quest the quest panel beside the window shows (the party panel's,
--- 11 Dec 2026), nil when none: its page is asked of one player (PR.QuestPageSender). The watch never looks at a window
--- itself.
+-- A window says what it shows (the details panel, the party panel and the dungeon panel twice a second while open,
+-- and when they open, switch player or close): window, "details", "party" or "dungeons"; guids, the players it shows
+-- (a GUID, a list of them, or nil: closed); items, { [item name] = true } for the onDemand rows it and the windows
+-- opened from it show (nil: none); mouse, true while the mouse is on it; now, true when it was opened or switched by
+-- the mouse or a command. It is looked at SETTLE seconds later, so that clicking through the side tabs sends one W, not
+-- one per tab. Every window's players go into one W (9 Dec 2026). quest: the quest the quest panel beside the window
+-- shows (the party panel's, 11 Dec 2026), nil when none: its page is asked of one player (PR.QuestPageSender). The
+-- watch never looks at a window itself.
 local ONE = {}              -- a single GUID as a list of one, reused
 function PR.Showing(window, guids, items, mouse, now, quest)
     if mouse or now then mouseAt = GetTime() end

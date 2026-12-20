@@ -165,6 +165,7 @@ PR.SETTINGS = {
     { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
+    { key = "dungeonPanelPos", part = "window", kind = "point" },
     { key = "dimFine", part = "window", kind = "bool", default = false },  -- "Highlight problems": off at first
     { key = "partyFolded", part = "window", kind = "names" },          -- the party panel's folded categories (known:
                                                                        -- PartyPanel.lua); none folded at first
