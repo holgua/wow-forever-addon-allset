@@ -68,7 +68,13 @@ QUEST = {                      # the quest panel (11 Dec 2026), beside the party
                "H": "measures a text's height on a hidden font string of its own; draws nothing"},
     "factories": set(),
 }
-MOVING = {"PartyPanel.lua": PARTY, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
+DUNGEON = {                    # the dungeon panel (20 Dec 2026): the grid and the players' top bar
+    "builders": {"MakePlayer", "MakeTile", "Bar", "Edge"},
+    "exempt": {"Layout": "where each dungeon's tile sits in the grid: laid out once for the faction, never moves",
+               "PR.ShowDungeonPanel": "where the window opens"},
+    "factories": set(),
+}
+MOVING = {"PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
           "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"

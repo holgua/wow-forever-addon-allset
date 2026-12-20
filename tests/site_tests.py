@@ -113,9 +113,9 @@ else:
     _true = {n: Image.open(os.path.join(OUT, "img", n)).size for n, _, _ in _sized}
     check(len(_sized) == len(_imgs) and all(_true[n] == (int(w), int(h)) for n, w, h in _sized),
           "site: every picture carries its own width and height, so the page doesn't jump while they load", _sized)
-    check(sorted(set(c for c in _codes if c.startswith("/"))) == ["/allset", "/allset help"]
-          and {"/allset", "/allset help"} <= site._cp().commands(),
-          "site: the page names the commands /allset and /allset help, as Core.lua has them", _codes)
+    check(sorted(set(c for c in _codes if c.startswith("/"))) == ["/allset", "/allset dungeons", "/allset help"]
+          and {"/allset", "/allset dungeons", "/allset help"} <= site._cp().commands(),
+          "site: the page names the commands /allset, /allset dungeons and /allset help, as Core.lua has them", _codes)
     check(_links.count(site.CURSEFORGE) == 1 and _links.count(site.LATEST) == 1,
           "site: Get it on CurseForge and the latest release on GitHub are linked once each, in the hero")
     check(site.versions(_text) == [] and "AllSet-Tests" in _text,
