@@ -37,11 +37,10 @@ local PR = ns.PR
 
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
--- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (TITLE_H) to
+-- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (21 down) to
 -- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
 -- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row FOLD.first
 -- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
-local TITLE_H = 21
 local HEAD_TOP = 7
 -- The View button (Holger, 20 Dec 2026, View B: at the title bar's right end, before the close button): its size, its gap
 -- to the close button, 2 below its middle (the close button stands out above the window's top, the View button stays

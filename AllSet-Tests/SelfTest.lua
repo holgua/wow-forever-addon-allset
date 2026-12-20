@@ -340,8 +340,9 @@ local function CheckFrame(name, frame, report, tall)
     local r, screen = Rect(frame), Rect(UIParent)
     if r and screen and tall and (r[4] - r[2]) > (screen[4] - screen[2]) then
         local ok = r[1] >= screen[1] - 1 and r[3] <= screen[3] + 1 and r[4] <= screen[4] + 1
-        report(ok, ("%s: %s the screen's sides and top, %.0f taller than the screen" .. (ok and "" or (" " .. table.concat(UI(r), ",") .. " in " .. table.concat(UI(screen), ",")))):format(name,
-               ok and "inside" or "not inside", (UI(r)[4] - UI(r)[2]) - (UI(screen)[4] - UI(screen)[2])))
+        local where = ok and "" or (" " .. table.concat(UI(r), ",") .. " in " .. table.concat(UI(screen), ","))
+        report(ok, ("%s: %s the screen's sides and top, %.0f taller than the screen%s"):format(name,
+               ok and "inside" or "not inside", (UI(r)[4] - UI(r)[2]) - (UI(screen)[4] - UI(screen)[2]), where))
     elseif r and screen then
         report(Inside(r, screen, 1), ("%s: %s the screen"):format(name, Inside(r, screen, 1) and "inside" or "not inside"))
     end
@@ -2300,7 +2301,7 @@ function Tests.PartyGrid(f, report)
     report(#off == 0, #off == 0 and ("Party panel: %d rows on the 12-unit grid, their middles equal steps apart"):format(bands)
            or ("Party panel: off the 12-unit grid: " .. table.concat(off, "; ")))
     off = {}
-    local left, cells, box = { 0, 55, 84, 110 }, 0, G.box
+    local left, cells, colBox = { 0, 55, 84, 110 }, 0, G.box
     local function In(what, o, x0)
         local r = o and o.IsVisible and o:IsVisible() and Rect(o)
         local rr = r
@@ -2314,12 +2315,12 @@ function Tests.PartyGrid(f, report)
         local on = false
         for _, x in ipairs(left) do if math.abs(l - x) <= 1 / s then on = true end end
         if not on then off[#off + 1] = ("%s starts at %.1f"):format(what, l) end
-        if e > box + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
+        if e > colBox + 1 / s then off[#off + 1] = ("%s ends at %.1f"):format(what, e) end
     end
     for _, col in ipairs(f.columns) do
         if col.guid and col.content and col.drawX then
             local g = col.geo
-            if g then box, left = g.box, { g.thirds[1], g.thirds[2], g.thirds[3], g.halves[2] } end
+            if g then colBox, left = g.box, { g.thirds[1], g.thirds[2], g.thirds[3], g.halves[2] } end
             local x0 = br[1] + col.drawX * s
             for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, x0) end
             for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
