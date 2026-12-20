@@ -2697,6 +2697,19 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
             end
         end
         Say(f.filterView, "filter view", ViewText(), "text", WHITE)
+        if f.filter then
+            -- no funnel while the Quests are folded (Holger, 20 Dec 2026): fades out and takes no mouse, closes its menu
+            local off = folded.quests == true
+            if f.filter.funnelOff ~= off then       -- only when the fold changes: an idle tick makes no widget call
+                f.filter.funnelOff = off
+                if off then
+                    if f.filter.CloseMenu then f.filter:CloseMenu() end
+                else
+                    f.filter:Show()      -- snap: back from a fade out, it fades in
+                end
+                FOLD.Alpha(f.filter, "filter icon", off and 0 or 1)
+            end
+        end
         if f.filter and f.filter.rows then
             local any = false
             for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then any = true; break end end
