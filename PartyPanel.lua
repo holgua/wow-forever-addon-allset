@@ -10,7 +10,8 @@
 -- isn't, a row only while a player misses one, "-" for one who doesn't), Equipment (Durability &
 -- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). Every value a
 -- bar (Holger, 15 Dec 2026, calm-party-rows: Framerate, Network, Unspent talent points and Spells to learn too), lit
--- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar). (The "Highlight problems" dimming went, 20 Dec 2026.) Pointing at a quest lights it in every column; a quest
+-- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar); nothing
+-- else dims ("Highlight problems" went, 20 Dec 2026). Pointing at a quest lights it in every column; a quest
 -- that moves while the panel is open is lit gold for 3 s, then fades.
 -- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
 -- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
@@ -91,7 +92,6 @@ local NONE = "None"                      -- an empty quest section
 local NOT_ON_NONE = "-"
 
 -- The bars' and texts' green: what the grades call good (the details panel's colours)
-local function Green(c) return c ~= nil and (c == PR.GRADE_BAR.good or c == PR.GRADE_TEXT.good) end
 
 -- The window: the game's own (ButtonFrameTemplate) when it has it, like the details panel, without the template's portrait
 local window = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("ButtonFrameTemplate") and true or false
@@ -2067,7 +2067,6 @@ local function QuestAlphas()
         for _, sec in ipairs(SECTIONS) do
             for _, q in ipairs(columns[i].lines[sec]) do
                 if q.quest then
-                    local c = party and party.quests[q.quest]
                     local lit = selected ~= nil and selected == q.quest
                     -- Quests folded: every line fades out and takes no mouse (it hides once out)
                     local off = FOLD.Off(sec)
@@ -2672,42 +2671,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     f:HookScript("OnHide", function() if f.filter and f.filter.CloseMenu then f.filter:CloseMenu() end end)
 end)()
 
--- A menu's tick line: a tick box and its label, both on the line's middle; on(self) says whether it is ticked,
--- flip(self) ticks or unticks it (the View menu's "Highlight problems")
-local function MenuItem(id, parent, label, on, flip)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetHeight(ITEM_H)
-    b.light = b:CreateTexture(nil, "HIGHLIGHT")
-    b.light:SetAllPoints()
-    b.light:SetColorTexture(0.31, 0.47, 0.78, 0.35)
-    b.box = CreateFrame("Frame", nil, b, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    b.box:SetSize(BOX, BOX)
-    b.box:SetPoint("LEFT", b, "LEFT", 4, 0)
-    if b.box.SetBackdrop then
-        b.box:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-        b.box:SetBackdropColor(0.07, 0.07, 0.07, 1)
-        b.box:SetBackdropBorderColor(0.53, 0.53, 0.53, 1)
-    end
-    b.check = {}
-    for k, pts in ipairs({ { 2, -6, 5, -9 }, { 5, -9, 10, -3 } }) do
-        local l = b.box:CreateLine(nil, "OVERLAY")
-        l:SetThickness(1.5)
-        l:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-        l:SetStartPoint("TOPLEFT", b.box, pts[1], pts[2])
-        l:SetEndPoint("TOPLEFT", b.box, pts[3], pts[4])
-        b.check[k] = l
-    end
-    b.label = Text(b, "GameFontHighlightSmall")
-    b.label:SetPoint("LEFT", b.box, "RIGHT", BOX_GAP, 0)
-    b.label:SetJustifyV("MIDDLE")
-    b.label:SetText(label)
-    b.id, b.on = id, on
-    PR.Mouse(b, { click = function(self) flip(self); f.Refresh() end,
-                  does = "toggle", tip = NO_MENU_TIP, light = "own",
-                  state = function(self) return self.on(self) and true or false end,
-                  name = function() return label end })
-    return b
-end
 ---------------------------------------------------------------------------
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
 -- View button, in the quest filter menu's look: "Expand all" (every category open) and "Collapse all" (every
