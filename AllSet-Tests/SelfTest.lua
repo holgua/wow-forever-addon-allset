@@ -139,7 +139,9 @@ local function Screen(name, frame, also, extra)
     end
     local r = Rect(frame)
     also = { unpack(also or {}) }
-    if frame and frame.view and frame.close then also[#also + 1] = frame.view end   -- the party panel's View button, level with the close button, rises above the window
+    if frame and frame.view and frame.close then
+        also[#also + 1] = frame.view     -- the party panel's View button, level with the close button, rises above the window
+    end
     for _, o in ipairs(also) do
         local ro = Visible(o) and Rect(o)
         if ro and r then
@@ -2086,7 +2088,8 @@ Step({ name = "Party panel special bags",
 
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens the menu
 -- below it; Collapse all folds every category and Expand all opens them again (the setting partyFolded, as each
--- category's own click), the one that would change nothing taking no click; the menu stays open through it all and a click on View closes it. A screenshot of the menu open; what was
+-- category's own click), the one that would change nothing taking no click; the menu stays open through it all and a
+-- click on View closes it. A screenshot of the menu open; what was
 -- folded before is put back after
 local function ViewMenuFaults(f)
     local m, faults = f.viewMenu, {}
@@ -2407,7 +2410,9 @@ Step({ name = "Party panel motion",
         local f = Windows.partyPanel
         local folded = FoldedNow()
         run.motion = { frames = 0, longest = 0, expand = folded == 4 }
-        if not ClickFold(f, run.motion.expand) then return Report(false, "Party panel motion: no Collapse all or Expand all in the View menu to click") end
+        if not ClickFold(f, run.motion.expand) then
+            return Report(false, "Party panel motion: no Collapse all or Expand all in the View menu to click")
+        end
         run.motion.at = GetTime()
         motionFrames:SetScript("OnUpdate", function(_, elapsed)
             local m = run and run.motion
