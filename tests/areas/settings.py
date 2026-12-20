@@ -50,6 +50,14 @@ check(P51.SetSetting("detailsPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
       "settings: a window place is x and y on the screen, nothing more")
 check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
       and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
+# the party panel's focus (20 Dec 2026): "me" (the default, never saved), "none" or a player's GUID
+check(setting51("partyFocus") == "me" and P51.SetSetting("partyFocus", "none") and setting51("partyFocus") == "none"
+      and P51.SetSetting("partyFocus", "Player-1234-0ABCDEF1") and setting51("partyFocus") == "Player-1234-0ABCDEF1"
+      and not P51.SetSetting("partyFocus", "Creature-0-1") and not P51.SetSetting("partyFocus", "Player-" + "x" * 100)
+      and not P51.SetSetting("partyFocus", 5) and not P51.SetSetting("partyFocus", "")
+      and setting51("partyFocus") == "Player-1234-0ABCDEF1"
+      and P51.SetSetting("partyFocus", "me") and saved(g51, "partyFocus") is None,
+      "settings: the party focus is me, none or a player's GUID; me, the default, is never saved")
 check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
       "settings: the default value is never saved")
 for k, v in [("detailsPos", "x" * 101), ("trainer", "x")]:

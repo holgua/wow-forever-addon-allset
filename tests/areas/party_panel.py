@@ -1236,6 +1236,10 @@ def keyed_session(motion):
     next(b for b in pf.bands.values() if b.id == "consumables").toggle.sc.OnClick(
         next(b for b in pf.bands.values() if b.id == "consumables").toggle, "LeftButton")
     play(kw, LEAD, 5)
+    # Borin's header clicked (the focus, 20 Dec 2026): his column widens, the others narrow to lamps and stubs
+    bh_ = next(c for c in pf.columns.values() if c.guid == kw.guid(BORIN)).hd.hover
+    bh_.sc.OnMouseUp(bh_, "LeftButton")
+    play(kw, LEAD, 5)
     return picture(kw, LEAD), seen, kw
 
 
@@ -2069,3 +2073,106 @@ os_ = {c["guid"]: c for c in snap(ow, AL)}
 check(os_[ow.guid(TO)]["words"]["ready"].startswith("Unknown") and os_[ow.guid(MA)]["quests"]["open"]
       and not ow.g(AL).PR.Row(ow.guid(TO), "questList"),
       "older AllSet: Tobin's quests (key z) say Unknown, the others' show: %r" % os_[ow.guid(TO)]["words"])
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The single-player features (Holger, 20 Dec 2026, refine/single-player-panel/task.md): alone one column 284 wide with
+# your portrait; in a party you in focus by default (284, the others 115, lamps and stubs); a click on a header focuses
+# that player, saved across a reload; a click on the focused one focuses no one; a focused player who goes offline,
+# leaves or loses AllSet takes the focus with them, until the next click; an offline column 115 with its skeleton
+# ---------------------------------------------------------------------------------------------------------------------
+zw = settled_party(World(quest_world()), focus=None)
+zg = zw.g(LEAD)
+ZP, ZF = zg.PR, zg.AllSetPartyPanel
+ZA, ZB, ZC, ZD, ZE = (zw.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
+ZP.ShowPartyPanel(); play(zw, LEAD, 4)
+
+
+def zcol(guid):
+    return next((c for c in ZF.columns.values() if c.guid == guid), None)
+
+
+def zwidths():
+    return {c.guid: c.geo.w for c in ZF.columns.values() if c.guid and c.geo}
+
+
+def zclick(guid):
+    hv = zcol(guid).hd.hover
+    hv.sc.OnEnter(hv)
+    hv.sc.OnMouseDown(hv, "LeftButton")
+    hv.sc.OnMouseUp(hv, "LeftButton")
+    hv.sc.OnLeave(hv)
+    zg.HIDE_TIPS()
+
+
+check(ZP.Setting("partyFocus") == "me" and zwidths() == {ZA: 284, ZB: 115, ZC: 115, ZD: 115, ZE: 115}
+      and ZF.focused == ZA and not ZF.portraitShown,
+      "focus: a party opens with you in focus, your column 284 and the others 115, no portrait %r" % zwidths())
+check(zcol(ZA).hd.pip.shown and not zcol(ZB).hd.pip.shown, "focus: your gold pip before your name in a party")
+check(zcol(ZB).hd.hover.click is not None and zcol(ZD).hd.hover.click is None and zcol(ZE).hd.hover.click is None,
+      "focus: a player without AllSet or offline takes no focus click")
+# the narrow columns' quests: one stub per quest, a line high, each on the focused column's row of that quest
+stubs_ = [(sec, q.quest, q.dy) for sec, l in zcol(ZB).lines.items() for q in l.values()
+          if q.shown and q.quest and q.stub.shown and not q.text.shown]
+rows_ = {(sec, q.quest): q.dy for sec, l in zcol(ZA).lines.items() for q in l.values() if q.shown and q.quest}
+check(stubs_ and all(rows_.get((s_, q_), d_) == d_ for s_, q_, d_ in stubs_)
+      and all(q.GetHeight(q) == 12 for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest),
+      "focus: a narrow column's quests are stubs one line high, each on the focused column's row %r" % stubs_[:4])
+# pointing at a stub lights its quest in every column
+st_ = next(q for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest and q.stub.shown)
+st_.sc.OnEnter(st_); play(zw, LEAD, 1)
+lit_ = [c.guid for c in ZF.columns.values() if c.guid
+        and any(q.pointLight.shown and q.quest == st_.quest for l in c.lines.values() for q in l.values())]
+check(ZB in lit_ and len(lit_) >= 2, "focus: pointing at a stub lights its quest in every column showing it %r" % lit_)
+st_.sc.OnLeave(st_); play(zw, LEAD, 1)
+# the offline column: 115, a dotted outline in every cell's place, Others' and the quests', no 3D figure
+ze_ = zcol(ZE)
+check(not ze_.geo.figure and ze_.otherSkel.shown and ze_.questSkel.shown
+      and any(c.skel and c.skel.shown for c in ze_.fixedCells.values())
+      and not zg.rawget(ze_, "figureShown"),
+      "focus: an offline column shows its skeleton, no 3D figure")
+# a click on Borin's header: he is in focus, saved; his column glides to 284
+boxes_ = []
+zclick(ZB)
+for _ in range(60):
+    play(zw, LEAD, 1 / 60, step=1 / 60)
+    boxes_.append(zcol(ZB).drawBox)
+play(zw, LEAD, 2)
+check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB
+      and zwidths() == {ZA: 115, ZB: 284, ZC: 115, ZD: 115, ZE: 115},
+      "focus: a click on Borin's header focuses him, saved %r" % zwidths())
+check(len(set(boxes_)) > 3 and all(b >= a - 1e-9 for a, b in zip(boxes_, boxes_[1:])) and zcol(ZB).drawBox == 269,
+      "focus: his column's box glides from 100 to 269, never back, and lands %r" % boxes_[::10])
+check(zcol(ZB).hd.lightState == "focus" and zcol(ZA).hd.lightState is None,
+      "focus: the focused header lit, the others not")
+# saved across a reload: the file read again, the panel opens with Borin in focus
+ZP.LoadSettings()
+ZP.HidePartyPanel(); ZP.ShowPartyPanel(); play(zw, LEAD, 3)
+check(ZF.focused == ZB and zwidths()[ZB] == 284, "focus: after a reload Borin is still in focus")
+# a click on the focused header: no one in focus, every column its party size
+zclick(ZB); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == "none" and zwidths() == {ZA: 175, ZB: 175, ZC: 175, ZD: 175, ZE: 115},
+      "focus: a click on the focused header focuses no one, every column its party size %r" % zwidths())
+# Borin in focus goes offline: the focus goes with him, and stays gone when he comes back
+zclick(ZB); play(zw, LEAD, 3)
+zw.members[1]["online"] = False; roster_update(zw); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 115 and zwidths()[ZA] == 175,
+      "focus: the focused player goes offline: no one in focus, his column 115 %r" % zwidths())
+zw.members[1]["online"] = True; roster_update(zw); play(zw, LEAD, 6)
+check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 175,
+      "focus: he comes back online: still no one in focus until a click %r" % zwidths())
+# Cira in focus leaves the group: the focus goes with her
+zclick(ZC); play(zw, LEAD, 3)
+check(ZP.Setting("partyFocus") == ZC, "focus: a click on Cira's header focuses her")
+cira_ = zw.members.pop(2); roster_update(zw); play(zw, LEAD, 4)
+check(ZP.Setting("partyFocus") == "none" and all(v in (190, 115) for v in zwidths().values()),
+      "focus: the focused player leaves the group: no one in focus %r" % zwidths())
+zw.members.insert(2, cira_); roster_update(zw); play(zw, LEAD, 6)
+
+# Alone: one column 284 wide, slots 37, your portrait in the window's corner, no pip, no focus click
+sw_ = settled_party(World([dict(party()[0])]), focus=None)
+sg_ = sw_.g(LEAD)
+sg_.PR.ShowPartyPanel(); play(sw_, LEAD, 3)
+scol_ = next(c for c in sg_.AllSetPartyPanel.columns.values() if c.guid)
+check(scol_.geo.w == 284 and scol_.geo.slot == 37 and sg_.AllSetPartyPanel.portraitShown
+      and not scol_.hd.pip.shown and scol_.hd.hover.click is None,
+      "alone: one column 284 wide, slots 37, your portrait in the corner, no pip, no focus click")

@@ -114,6 +114,41 @@ check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Bags = Unknown, ol
 check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "Special bag",
       "bag space: a special bag the game doesn't name")
 
+# The party panel's Bags hover (Holger, 20 Dec 2026, special bags A): the normal bags first, then each special bag type
+# under a heading of its own; the details panel keeps its own rows, so its Bags hover has no such heading
+g34 = w34.g(LEAD)
+g34.PR.ShowPartyPanel(); w34.run(3)
+bcell = next(c for c in g34.AllSetPartyPanel.columns.values() if c.guid == borin).bags
+
+
+def lines34(cell):
+    g34.HIDE_TIPS()
+    cell.sc.OnEnter(cell)
+    w34.run(2)
+    g34.HIDE_TIPS(); cell.sc.OnEnter(cell)
+    T_ = g34.SHOWN_TIP()
+    out = [T_.lines[i] for i in range(1, len(T_.lines) + 1)]
+    cell.sc.OnLeave(cell)
+    return out
+
+
+pl34 = [g34.PR.PlainText(l or "").strip() for l in lines34(bcell)]
+heads34 = [h for h in ("Soul Bag", "Quiver", "Reagent Bag") if h in pl34]
+check(heads34 == ["Soul Bag", "Quiver", "Reagent Bag"] and pl34.index("Soul Bag") > 1,
+      "party Bags hover: the normal bags first, then each special bag type under its heading %r" % pl34)
+g34.PR.HidePartyPanel()
+w34.open(LEAD, "Borin Stonehand")
+g34.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
+w34.run(2)
+T34 = g34.SHOWN_TIP()
+dl34 = [g34.PR.PlainText(T34.lines[i] or "").strip() for i in range(1, len(T34.lines) + 1)]
+check(dl34 and not any(h in dl34 for h in ("Soul Bag", "Quiver", "Reagent Bag")),
+      "details panel's Bags hover: no special bag heading, its own rows show them %r" % dl34)
+g34.HIDE_TIPS()
+g34.PR.HideDetailsPanel()
+w34.run(90)                  # the watch lease both panels took runs out before the traffic checks below
+
+
 # Looting: bags change all the time. One F message at most every 30 s, no chat line, no check-time change
 gb34, gl34 = w34.g("Borin Stonehand"), w34.g(LEAD)
 w34.run(3)          # let the first fingerprints settle
