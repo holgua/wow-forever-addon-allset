@@ -117,7 +117,8 @@ else
 end
 PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
 
--- The title, "AllSet" (the AllSet window's: its Party tab, WindowTabs.lua; "Party" until 20 Dec 2026), on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
+-- The title, "AllSet" (the AllSet window's: its Party tab, WindowTabs.lua; "Party" until 20 Dec 2026),
+-- on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
 -- level of its own, far above the window's, so the layer goes above that (until 9 Dec 2026 it sat 20 above the window,
 -- under the border, and the game showed no title)
 f.titleLayer = CreateFrame("Frame", nil, f)

@@ -62,7 +62,8 @@ function PR.ShowTooltip(owner, anchor)
 end
 
 -- A click on AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): left, your own details panel; right, the
--- AllSet window on its Party tab (WindowTabs.lua); each closes again when it is open. The menu closes on the click, so the panels open by the minimap.
+-- AllSet window on its Party tab (WindowTabs.lua); each closes again when it is open.
+-- The menu closes on the click, so the panels open by the minimap.
 function PR.AddonMenuClick(mouseButton)
     if mouseButton == "RightButton" then
         PR.ToggleWindow(Minimap)
