@@ -2182,7 +2182,7 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     local function SetWords(desc, words)
         desc:AddInitializer(function(button)
             local fs = button.fontString or button.Text
-            if fs and fs.SetText then fs:SetText(words()) end
+            if fs and fs.SetText then fs:SetText(words()) end  -- snap: the game's menu line
         end)
     end
     local function Check(parent, id)
