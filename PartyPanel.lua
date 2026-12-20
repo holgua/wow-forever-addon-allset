@@ -160,7 +160,30 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 ---------------------------------------------------------------------------
 local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
-local FILTER_W, FILTER_H = 56, 14        -- the game's filter button on the Quests line (Holger, 20 Dec 2026: smaller)
+local FILTER_W, FILTER_H = 14, 14        -- the quest filter on the Quests line: the funnel, square (Holger, 20 Dec 2026: the
+                                         -- funnel again, not the game's button; its menu is still the game's)
+local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticked; any
+-- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
+-- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
+local FUNNEL_ROWS = { 12, 12, 10, 8, 6, 4, 2, 2, 2, 2, 2, 2 }   -- each row's width, top to foot, 1 below the top
+local function DrawFunnel(b)
+    b.rows = {}
+    for i, w in ipairs(FUNNEL_ROWS) do
+        local t = b:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(w, 1)               -- snap: a builder
+        t:SetPoint("TOP", b, "TOP", 0, -i)   -- snap: a builder
+        b.rows[#b.rows + 1] = t
+    end
+end
+-- The funnel's colour: grey to gold (t from 0 to 1)
+local function ApplyFunnel(b, t)
+    local r = FUNNEL_GREY[1] + (FUNNEL_GOLD[1] - FUNNEL_GREY[1]) * t
+    local g = FUNNEL_GREY[2] + (FUNNEL_GOLD[2] - FUNNEL_GREY[2]) * t
+    local bl = FUNNEL_GREY[3] + (FUNNEL_GOLD[3] - FUNNEL_GREY[3]) * t
+    for _, row in ipairs(b.rows) do row:SetColorTexture(r, g, bl, 1) end
+    b.gold = t
+end
 local RESET_SIZE = 12                    -- the reset cross beside the filter button
 local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the button; the button (or its reset cross) to the view
 local BANDS = {
@@ -315,7 +338,13 @@ for i, b in ipairs(BANDS) do
             if ok and fb and fb.SetupMenu then
                 b.filter = fb
                 fb:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
-                if fb.Text and fb.Text.SetFontObject then fb.Text:SetFontObject("GameFontHighlightSmall") end
+                -- the game's button art goes (its menu and reset cross stay); the funnel is drawn on it
+                if fb.GetRegions then
+                    for _, r in ipairs({ fb:GetRegions() }) do r:SetAlpha(0) end   -- snap: the template's art, never shown
+                end
+                if fb.Text then fb.Text:SetAlpha(0); fb.Text:Hide() end              -- snap: same
+                DrawFunnel(fb)
+                ApplyFunnel(fb, 0)
                 -- the game's template sizes itself to its text and hangs its reset cross, 20 big, on the top right
                 -- corner (Holger, 20 Dec 2026: "entirely misaligned and too big"): keep the size, put the cross
                 -- small, to the right of the button, on its middle
@@ -2596,33 +2625,48 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     -- The menu, as the game asks for it whenever it opens
     local function SelectWords() return "Select: " .. PR.QuestFilterSelect(Party()) end
     local function HiddenWords() return CountText(#Party().hidden) end
+    -- A line the game's menu can't take must never blank the whole menu (Holger, 327-alpha: an empty box): each part is
+    -- built on its own and a failing one says so in the menu, in words, the error's text as the game reported it
+    local function Off(desc) if desc and desc.SetEnabled then desc:SetEnabled(false) end end
+    local function Part(root, build)
+        local ok, err = pcall(build, root)
+        if not ok then Off(root:CreateButton("Error: " .. tostring(err))) end
+    end
     local function BuildMenu(_, root)
         local p = Party()
-        local sel = root:CreateButton(SelectWords())
-        SetWords(sel, SelectWords)
-        for _, which in ipairs(SELECT) do
-            sel:CreateRadio(which, function() return PR.QuestFilterSelect(Party()) == which end,
-                            function() PR.SelectQuestFilters(Party(), which); return Changed(true) end, which)
-        end
+        Part(root, function()
+            local sel = root:CreateButton(SelectWords())
+            SetWords(sel, SelectWords)
+            for _, which in ipairs(SELECT) do
+                sel:CreateRadio(which, function() return PR.QuestFilterSelect(Party()) == which end,
+                                function() PR.SelectQuestFilters(Party(), which); return Changed(true) end, which)
+            end
+        end)
         root:CreateDivider()
-        local dq = root:CreateCheckbox("Dungeon Quests", function() return DungeonState() == "all" end, FlipDungeons)
-        dq:AddInitializer(Dash)
-        if dq.AddResetter then dq:AddResetter(NoDash) end
-        for _, l in ipairs(p.dungeons) do Check(dq, l.id) end
-        if p.dother then Check(dq, "dother") end
-        for _, id in ipairs({ "classrace", "profession", "other" }) do Check(root, id) end
-        root:CreateDivider()
-        for _, id in ipairs({ "continent", "zone" }) do Check(root, id) end
-        root:CreateDivider()
-        for _, id in ipairs({ "red", "grey" }) do Check(root, id) end
-        root:CreateDivider()
-        local list = Hidden()
-        local n = #list
-        local h = root:CreateButton(HiddenWords())
-        SetWords(h, HiddenWords)
-        if n == 0 then h:SetEnabled(false) end
-        for k = 1, math.min(n, MAX_HIDDEN) do h:CreateButton(LineText(list[k])):SetEnabled(false) end
-        if n > MAX_HIDDEN then h:CreateButton("And " .. (n - MAX_HIDDEN) .. " more"):SetEnabled(false) end
+        Part(root, function()
+            local dq = root:CreateCheckbox("Dungeon Quests", function() return DungeonState() == "all" end, FlipDungeons)
+            Part(dq, function() dq:AddInitializer(Dash) end)
+            if dq.AddResetter then dq:AddResetter(NoDash) end
+            for _, l in ipairs(p.dungeons) do Check(dq, l.id) end
+            if p.dother then Check(dq, "dother") end
+        end)
+        Part(root, function()
+            for _, id in ipairs({ "classrace", "profession", "other" }) do Check(root, id) end
+            root:CreateDivider()
+            for _, id in ipairs({ "continent", "zone" }) do Check(root, id) end
+            root:CreateDivider()
+            for _, id in ipairs({ "red", "grey" }) do Check(root, id) end
+            root:CreateDivider()
+        end)
+        Part(root, function()
+            local list = Hidden()
+            local n = #list
+            local h = root:CreateButton(HiddenWords())
+            SetWords(h, HiddenWords)
+            if n == 0 then Off(h) end
+            for k = 1, math.min(n, MAX_HIDDEN) do Off(h:CreateButton(LineText(list[k]))) end
+            if n > MAX_HIDDEN then Off(h:CreateButton("And " .. (n - MAX_HIDDEN) .. " more")) end
+        end)
     end
     if f.filter then
         f.filter:SetupMenu(BuildMenu)
@@ -2653,6 +2697,11 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
             end
         end
         Say(f.filterView, "filter view", ViewText(), "text", WHITE)
+        if f.filter and f.filter.rows then
+            local any = false
+            for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then any = true; break end end
+            Motion.To(f, "funnel", "gold", any and 1 or 0, "color", ApplyFunnel, f.filter)
+        end
     end
     -- The filter as it reads now, for the tests: Select's name, the view, the lines in the menu's order
     -- with their ticks (Dungeon Quests "some" while only some are), the hidden quests as the menu lists them

@@ -1799,11 +1799,12 @@ def words(rows, depth=None):
     return [r_[0] if r_ != "----" else r_ for r_ in rows if r_ == "----" or depth is None or r_[4] == depth]
 
 
-check(FF is not None and FF.template == "WowStyle1FilterDropdownTemplate" and FF.GetHeight(FF) == 14 and FF.GetWidth(FF) == 56
+check(FF is not None and FF.template == "WowStyle1FilterDropdownTemplate" and FF.GetHeight(FF) == 14 and FF.GetWidth(FF) == 14
       and FF.point == "LEFT" and FF.relPoint == "RIGHT" and FF.y == 0,
-      "filter: the game's filter button right after the word Quests, 14 high, on the word's middle")
+      "filter: the filter's funnel (on the game's dropdown, whose menu it opens) right after the word Quests, 14 square, on the word's middle")
 check(not FF.ResetButton.shown and (FPF.filterView.GetText(FPF.filterView) or "") == "",
       "filter: Default: no reset cross, no view name %r %r %r" % (FF.ResetButton.shown, FPF.filterView.GetText(FPF.filterView), FP.QuestFilterSelect(fparty())))
+check(FF.gold == 1 and len(FF.rows) == 12, "filter: the funnel is gold while a filter is ticked (Default hides some) %r" % FF.gold)
 FF.OpenMenu(FF)
 m_ = fmenu()
 check(words(m_) == ["Select: Default", "All", "None", "Default", "----", "Dungeon Quests", "The Deadmines",
