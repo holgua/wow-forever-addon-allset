@@ -66,10 +66,6 @@ end
 -- The envelope: the minimap's mail icon (the game's atlas where it has one, else the classic minimap's file)
 local MAIL_ATLAS, MAIL_FILE = "ui-hud-minimap-mail-up", "Interface\\Minimap\\Tracking\\Mailbox"
 
--- The envelope on a texture (the party panel's portrait, alone)
-function PR.PaintMailIcon(t)
-    if Atlas(MAIL_ATLAS) then t:SetAtlas(MAIL_ATLAS) else t:SetTexture(MAIL_FILE) end
-end
 local function Thousands(n)
     local s = tostring(math.floor(n + 0.5))
     local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -298,21 +294,29 @@ local function W(fs) return math.ceil(fs:GetStringWidth() or 0) end
 -- next column (Holger, 9 Dec 2026). h.measure, a hidden text in the name's font, measures it. A word with no hyphen that
 -- is still too wide may break inside, the one place AllSet allows it, because the game would draw it past its column.
 -- Returns the name to draw and whether the text may break inside a word.
-local function FitName(h, name, width)
+local SMALLER_NAMES = { "GameFontNormalSmall" }     -- a name no wrapping fits goes one size down (Holger, 20 Dec 2026: no word breaks)
+local function FitName(h, name, width, font, smaller)
     local m = h.measure
     local function Wide(text) m:SetText(text); return W(m) > width end      -- snap: the measuring text, never shown
-    if not Wide(name) then return name, false end
+    if font and m.SetFontObject then m:SetFontObject(font) end              -- snap: the measuring text, never shown
+    if not Wide(name) then return name, false, font end
     local out = {}
     for word in name:gmatch("%S+") do
         if Wide(word) and word:find("-", 1, true) then word = word:gsub("%-", "-\n"):gsub("\n$", "") end
         out[#out + 1] = word
     end
-    name = table.concat(out, " ")
+    local wrapped = table.concat(out, " ")
     local inside = false
-    for line in (name .. "\n"):gmatch("([^\n]*)\n") do
+    for line in (wrapped .. "\n"):gmatch("([^\n]*)\n") do
         if Wide(line) then inside = true end
     end
-    return name, inside
+    if inside and font and not smaller then
+        for _, small in ipairs(SMALLER_NAMES) do
+            local t, still = FitName(h, name, width, small, true)
+            if not still then return t, false, small end
+        end
+    end
+    return wrapped, inside, font
 end
 
 -- What Motion hands back, drawn (and what draws at once without an owner)
@@ -576,7 +580,8 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.name:SetJustifyH(centred and "CENTER" or "LEFT")
         h.name:SetWidth(nameW)                                   -- snap: the header's width, the window's
         h.name:SetPoint("TOPLEFT", fr, "TOPLEFT", nameX, -y)     -- snap: the header's top, the window's
-        local text, inside = FitName(h, m.name or "", nameW)
+        local text, inside, font = FitName(h, m.name or "", nameW, S.name)
+        if font ~= S.name then PR.SetFontKeepColor(h.name, font) end
         h.name:SetNonSpaceWrap(inside)                           -- snap: whether a word may break, with the text
         Say(owner, key .. "name", h.name, text, "text", GOLD)
         if P == 0 then
