@@ -1778,7 +1778,7 @@ fca_ = fw.clients[AL]
 
 def fmenu():
     play(fw, AL, 1.5)
-    return [(l_.words, l_.kind, l_.ticked, l_.enabled, l_.depth, l_.dash) if l_.kind != "divider" else "----"
+    return [(l_.words, l_.kind, l_.ticked, l_.enabled, l_.depth) if l_.kind != "divider" else "----"
             for l_ in fg.MENU_LINES(FF).values()]
 
 
@@ -1898,9 +1898,9 @@ pick("Dungeon Quests", "The Deadmines")
 st_ = fstate()
 dq_ = [r_ for r_ in fmenu() if r_ != "----" and r_[0] == "Dungeon Quests"][0]
 check(st_["view"] == "Only The Deadmines" and FPF.filterView.GetText(FPF.filterView) == "Only The Deadmines"
-      and fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[2] is False and dq_[5] is True,
-      "dungeons: The Deadmines ticked after None: Only The Deadmines, Oh Brother still hidden (red), a dash on Dungeon "
-      "Quests: %r %r" % (st_["view"], dq_))
+      and fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[2] is False,
+      "dungeons: The Deadmines ticked after None: Only The Deadmines, Oh Brother still hidden (red), Dungeon Quests "
+      "unticked while only some are: %r %r" % (st_["view"], dq_))
 pick("Red for Someone")
 fs = {c["guid"]: c for c in snap(fw, AL)}
 check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:shadowfang",
@@ -1909,8 +1909,8 @@ check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:s
 pick("Dungeon Quests")
 st_ = fstate()
 dq_ = [r_ for r_ in fmenu() if r_ != "----" and r_[0] == "Dungeon Quests"][0]
-check(st_["view"] == "Only The Deadmines, Shadowfang Keep" and dq_[2] is True and dq_[5] is False,
-      "dungeons: Dungeon Quests ticks every dungeon: Only The Deadmines, Shadowfang Keep, no dash: %r" % st_["view"])
+check(st_["view"] == "Only The Deadmines, Shadowfang Keep" and dq_[2] is True,
+      "dungeons: Dungeon Quests ticks every dungeon: Only The Deadmines, Shadowfang Keep, ticked: %r" % st_["view"])
 pick("Dungeon Quests")
 check(fstate()["dungeons"] == "none" and FP.QuestFilterOn("d:stockade"),
       "dungeons: Dungeon Quests again unticks them all, the list's dungeons nobody has a quest of too")

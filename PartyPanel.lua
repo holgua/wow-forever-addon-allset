@@ -2517,7 +2517,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
                            dother = "Other Dungeon Quests", continent = "Other Continents", zone = "Other Zones",
                            red = "Red for Someone", grey = "Grey for All" }
     local SELECT = { "All", "None", "Default" }
-    local DASH_W, DASH_H = 8, 2                           -- the dash AllSet draws on the game's box while only some dungeons are ticked
     f.filter = BAND.quests.filter
     f.filterView = BAND.quests.view
 
@@ -2595,23 +2594,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         PR.SetQuestFilters(changes)
         return Changed()
     end
-    -- The dash on the game's box while only some dungeons are ticked (the game's checkbox draws ticked or not), taken off
-    -- when the game gives the line's button to another menu
-    local function Dash(button)
-        local d = button.allsetDash
-        if not d then
-            d = button:CreateTexture(nil, "OVERLAY")
-            d:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-            d:SetSize(DASH_W, DASH_H)                                -- snap: the game's menu line, not a panel that moves
-            button.allsetDash = d
-        end
-        d:ClearAllPoints()
-        local box = button.leftTexture1                        -- the game's box on the line it lends the menu
-        if box then d:SetPoint("CENTER", box, "CENTER", 0, 0)  -- snap: on the game's box, not a panel that moves
-        else d:SetPoint("CENTER", button, "LEFT", 8, 0) end    -- snap: where the box would be
-        d:SetShown(DungeonState() == "some")
-    end
-    local function NoDash(button) if button.allsetDash then button.allsetDash:Hide() end end
     -- A line whose words follow the filter (Select's name, the hidden count): set again whenever the menu reads its ticks
     local function SetWords(desc, words)
         desc:AddInitializer(function(button)
@@ -2645,8 +2627,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         root:CreateDivider()
         Part(root, function()
             local dq = root:CreateCheckbox("Dungeon Quests", function() return DungeonState() == "all" end, FlipDungeons)
-            Part(dq, function() dq:AddInitializer(Dash) end)
-            if dq.AddResetter then dq:AddResetter(NoDash) end
             for _, l in ipairs(p.dungeons) do Check(dq, l.id) end
             if p.dother then Check(dq, "dother") end
         end)
