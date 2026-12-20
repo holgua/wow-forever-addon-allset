@@ -368,6 +368,13 @@ check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],
 brd = find(g, "Blackrock Depths (front)")
 check_eq(list(PR.DungeonFacts(brd, "Horde")), ["3-4", 12], "dungeon facts: the Horde's runs and quests where they differ")
 check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["3-5", 10], "dungeon facts: the Alliance's runs and quests")
+# Ruins of Lordaeron for both factions (Holger, 20 Dec 2026): in both grids, each faction's own runs and quests
+ruins = find(g, "Ruins of Lordaeron")
+check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values()]
+      and "Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Horde").values()],
+      "dungeon grid: Ruins of Lordaeron in the Alliance's grid and the Horde's")
+check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["2-3", 4], ["1-2", 6]],
+         "dungeon facts: Ruins of Lordaeron's runs and quests for each faction")
 check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["5-8", 5],
          "dungeon facts: a Horde-only dungeon's own runs and quests")
 check_eq(list(PR.DungeonFacts(find(g, "Stratholme"), "Horde")), ["1", 8],
