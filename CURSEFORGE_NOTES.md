@@ -1,7 +1,8 @@
-# AllSet 328-alpha
+# AllSet 329-alpha
 
 ## Every change since 315
 
+- **The quest filter is a funnel again.** The small funnel after "Quests" (grey with nothing ticked, gold with a filter ticked) opens the filter's menu; a line the game can't draw no longer blanks the whole menu but says what failed.
 - **The Horde's dungeons, researched.** The dungeon panel's Ragefire Chasm, Ruins of Lordaeron, Wailing Caverns, Razorfen Kraul and Razorfen Downs rate your party on their real hardest pull and highest boss, and a Horde player's dungeon hover shows the Horde's own runs and quests.
 - **Party panel fixes.** The quest filter button keeps its small size with a small reset cross beside it, the View button sits level with the close button, long names go one size down instead of breaking inside a word, and the envelope is gone from the portrait and the headers.
 - **"Highlight problems" is gone** from the View menu; every row stays at full brightness.
