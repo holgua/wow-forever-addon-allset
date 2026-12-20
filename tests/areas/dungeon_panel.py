@@ -278,7 +278,7 @@ check(not f.IsShown(f), "dungeon panel: closes")
 # ---------------------------------------------------------------------------------------------------------------------
 # Alone, and the Horde
 # ---------------------------------------------------------------------------------------------------------------------
-solo = World([dict(name="Tobin Ashvale", cls="MAGE", addon=True, level=22, map="Elwynn Forest", faction="Horde")])
+solo = World([dict(name="Solo Person", cls="MAGE", addon=True, level=22, map="Elwynn Forest", faction="Horde")])
 solo.fire(LEAD if LEAD in solo.clients else list(solo.clients)[0], "PLAYER_ENTERING_WORLD", True, False)
 me = list(solo.clients)[0]
 solo.run(10)
