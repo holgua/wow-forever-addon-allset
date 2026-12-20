@@ -120,3 +120,73 @@ for id, file in pairs(PR.CLASS_BY_ID) do PR.CLASS_ID[file] = id end
 -- The professions by skill line ID (a quest list row names a profession quest's profession by it, Quests.lua; each
 -- client names it in its own language, Game.lua): Classic's, Cooking, First Aid and Fishing too
 PR.PROFESSION_SKILL_LINES = { 171, 164, 185, 333, 202, 129, 356, 182, 165, 186, 393, 197, 755, 773 }
+
+-- The dungeons and their quests (Holger, 20 Dec 2026, refine/quest-filters/brief.md: a dungeon quest is one under a
+-- dungeon's quest log header, or one on this list): the party panel's quest filter lists a dungeon while somebody in
+-- the party has one of its quests, and the quest lines read "[18D]". In level order; key: the filter's saved name
+-- ("d:deadmines"); name: in English, for a client whose map names don't know it; map: the game's map ID of the dungeon,
+-- whose name this client gives in its own language (Questie's areaIdToUiMapId; none where Forever's own map isn't known
+-- yet); quests: the quest IDs whose zone is the dungeon in Questie's WoW Forever data (github.com/Questie/QuestieDB,
+-- data/Forever and src/corrections/Forever, 20 Dec 2026), both factions, and a few the dungeon ladder's research
+-- found inside it (refine/dungeon-climb). Raids are left out (Holger, 8 Dec 2026).
+PR.DUNGEONS = {
+    { key = "ragefire", name = "Ragefire Chasm", map = 213, quests = { 5722, 5723, 5724, 5725, 5728, 5761 } },
+    { key = "thanes", name = "Hall of Thanes", map = nil, quests = { 96393, 96394, 96395, 96403, 98423 } },
+    { key = "wailing", name = "Wailing Caverns", map = 279, quests = { 914, 959, 962, 1486, 1487, 1489, 1490, 1491,
+        6981 } },
+    { key = "deadmines", name = "The Deadmines", map = 291, quests = { 166, 167, 168, 214, 2040, 92753 } },
+    { key = "shadowfang", name = "Shadowfang Keep", map = 310, quests = { 1013, 1014, 1098 } },
+    { key = "blackfathom", name = "Blackfathom Deeps", map = 221, quests = { 971, 1198, 1199, 1200, 1275, 6561,
+        6562, 6563, 6564, 6565, 6921, 78916, 78917 } },
+    { key = "stockade", name = "The Stockade", map = 225, quests = { 377, 378, 386, 387, 388, 391 } },
+    { key = "excavation", name = "Excavation Site", map = nil, quests = { 95646, 95647, 95663, 95664, 95682, 95697,
+        95737, 95772, 95795, 95809, 95810, 98815, 98823, 98824 } },
+    { key = "gnomeregan", name = "Gnomeregan", map = 226, quests = { 2841, 2842, 2843, 2904, 2922, 2923, 2924,
+        2925, 2926, 2927, 2928, 2929, 2930, 2931, 2945, 2947, 2949, 2951, 2952, 2953, 2962, 4601, 4602, 4603, 4604,
+        4605, 4606, 80324, 80325 } },
+    { key = "dalaran", name = "City of Dalaran", map = nil, quests = { 92456, 92457, 92458, 92489, 96602, 96603,
+        96609, 96812, 96984, 96986, 96987, 96988 } },
+    { key = "kraul", name = "Razorfen Kraul", map = 301, quests = { 1101, 1102, 1109, 1142, 1144, 1221 } },
+    { key = "scarlet", name = "Scarlet Monastery", map = 302, quests = { 1048, 1049, 1050, 1051, 1053, 1113, 1160,
+        1951, 96800 } },
+    { key = "drowned", name = "The Drowned City", map = nil, quests = { 95775, 95776, 95787, 95788, 95789, 95791,
+        96774, 97130 } },
+    { key = "downs", name = "Razorfen Downs", map = 300, quests = { 3341, 3523, 3525, 3636, 6521, 6522, 6626,
+        93604, 96773, 97196 } },
+    { key = "uldaman", name = "Uldaman", map = 230, quests = { 17, 704, 709, 721, 722, 1139, 1360, 2198, 2199,
+        2200, 2201, 2202, 2204, 2240, 2278, 2279, 2280, 2283, 2284, 2318, 2338, 2339, 2340, 2341, 2342, 2361, 2398,
+        2418, 3375 } },
+    { key = "kroldok", name = "Krol'Dok Stronghold", map = nil, quests = { 94968, 94969, 94972, 94973, 94974,
+        94975, 94980, 94981, 94982, 94983, 94984, 94997, 94998, 95056, 96771 } },
+    { key = "zulfarrak", name = "Zul'Farrak", map = 219, quests = { 2768, 2770, 2846, 2861, 2864, 2865, 2936, 2991,
+        3042, 3527, 96770, 96775 } },
+    { key = "maraudon", name = "Maraudon", map = 280, quests = { 7028, 7029, 7041, 7044, 7046, 7064, 7065, 7066,
+        7067, 7068, 7070, 93404, 96776 } },
+    { key = "alcaz", name = "Alcaz Island Prison", map = nil, quests = { 8970, 95262, 95263, 95309, 95454, 95483,
+        96332, 96334, 96335, 96337, 96369, 96376, 96377, 96379, 96381, 96772 } },
+    { key = "sunken", name = "The Temple of Atal'Hakkar", map = 220, quests = { 1445, 1446, 1475, 3373, 3380, 3446,
+        3447, 3528, 4146, 8733 } },
+    { key = "depths", name = "Blackrock Depths", map = 242, quests = { 3801, 3802, 3907, 3981, 3982, 4001, 4002,
+        4003, 4004, 4024, 4063, 4081, 4082, 4083, 4121, 4122, 4123, 4126, 4128, 4132, 4133, 4134, 4136, 4201, 4241,
+        4242, 4263, 4264, 4282, 4286, 4295, 4322, 4324, 4341, 4342, 4361, 4362, 4363, 7201, 7604, 9015, 82062,
+        97197 } },
+    { key = "diremaul", name = "Dire Maul", map = 234, quests = { 1193, 1318, 5518, 5519, 5525, 5526, 5528, 7429,
+        7441, 7461, 7462, 7463, 7481, 7482, 7483, 7484, 7485, 7488, 7489, 7492, 7494, 7498, 7499, 7500, 7501, 7502,
+        7503, 7504, 7505, 7506, 7507, 7508, 7703, 7877, 8948, 8949, 8950, 8967, 8990, 84555, 98685 } },
+    { key = "blackmaw", name = "Blackmaw Hold", map = nil, quests = { 6031, 6032, 8461, 8464, 8481, 8484, 8485,
+        86798, 92065, 92066, 92067, 92069, 92070, 92343, 92344, 96246, 97173, 97198, 97327 } },
+    { key = "spire", name = "Blackrock Spire", map = 253, quests = { 4701, 4724, 4729, 4734, 4735, 4742, 4743,
+        4764, 4765, 4766, 4768, 4769, 4788, 4862, 4866, 4867, 4903, 4907, 4974, 4981, 4982, 4983, 5001, 5002, 5047,
+        5081, 5089, 5102, 5127, 5160, 6502, 6569, 6602, 7761, 8966, 8989, 8995, 98325 } },
+    { key = "stratholme", name = "Stratholme", map = 317, quests = { 5122, 5125, 5212, 5213, 5214, 5243, 5251,
+        5262, 5263, 5282, 5463, 5848, 6163, 8945, 8968, 8991 } },
+    { key = "scholomance", name = "Scholomance", map = 306, quests = { 4771, 5341, 5343, 5382, 5384, 5466, 5515,
+        5529, 5531, 5582, 8969, 8992 } },
+}
+PR.DUNGEON_OF_QUEST, PR.DUNGEON_BY_KEY, PR.DUNGEON_BY_MAP = {}, {}, {}
+for i, d in ipairs(PR.DUNGEONS) do
+    d.order = i
+    PR.DUNGEON_BY_KEY[d.key] = d
+    if d.map then PR.DUNGEON_BY_MAP[d.map] = d end
+    for _, id in ipairs(d.quests) do PR.DUNGEON_OF_QUEST[id] = d end
+end

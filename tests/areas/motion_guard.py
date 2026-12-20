@@ -36,7 +36,6 @@ PARTY = {
         "Lights": "the moved quest's gold light: its own 3 s light and 1 s fade, timed there",
         "PR.ShowPartyPanel": "where the window opens",
         "FOLD.Tooltip": "the game's tooltip's lines",
-        "FunnelTip": "the game's tooltip's lines",
     },
     "factories": set(),
 }

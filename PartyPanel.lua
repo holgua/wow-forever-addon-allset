@@ -166,26 +166,8 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 ---------------------------------------------------------------------------
 local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
-local FUNNEL = 14                        -- the quest filter's funnel on the Quests line, square
-local FUNNEL_GAP = 4                     -- between the word Quests and the funnel
-local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticked; any
--- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
--- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
-local FUNNEL_ROWS = { 12, 12, 10, 8, 6, 4, 2, 2, 2, 2, 2, 2 }   -- each row's width, top to foot, 1 below the top
-local function Funnel(parent)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(FUNNEL, FUNNEL)
-    b.rows = {}
-    for i, w in ipairs(FUNNEL_ROWS) do
-        i = i - 1
-        local t = b:CreateTexture(nil, "ARTWORK")
-        t:SetColorTexture(1, 1, 1, 1)
-        t:SetSize(w, 1)
-        t:SetPoint("TOP", b, "TOP", 0, -(i + 1))
-        b.rows[#b.rows + 1] = t
-    end
-    return b
-end
+local FILTER_W, FILTER_H = 56, 14        -- the game's filter button on the Quests line (Holger, 20 Dec 2026: smaller)
+local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the button; the button (or its reset cross) to the view
 local BANDS = {
     { id = "head", head = true },                             -- header A (Header.lua)
     { id = "basics", cat = "Basics" },
@@ -332,9 +314,17 @@ for i, b in ipairs(BANDS) do
             state = function(self) return folded[self.band.id] == true end,
             name = function(self) return self.band.cat .. " category" end })
         if b.id == "quests" then
-            -- the quest filter's funnel right after the word, its middle on the word's middle
-            b.funnel = Funnel(b.row)
-            b.funnel:SetPoint("LEFT", b.label, "RIGHT", FUNNEL_GAP, 0)
+            -- the quest filter: the game's filter button right after the word, its middle on the word's middle, and
+            -- the view's name after it ("Only The Deadmines"); no button where the game has no menu system
+            local ok, fb = pcall(CreateFrame, "DropdownButton", nil, b.row, "WowStyle1FilterDropdownTemplate")
+            if ok and fb and fb.SetupMenu then
+                b.filter = fb
+                fb:SetSize(FILTER_W, FILTER_H)
+                fb:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
+                if fb.Text and fb.Text.SetFontObject then fb.Text:SetFontObject("GameFontHighlightSmall") end
+            end
+            b.view = Text(b.row, "GameFontHighlightSmall")
+            b.view:SetPoint("LEFT", b.filter or b.label, "RIGHT", VIEW_GAP, 0)
         end
     end
     b.index = i
@@ -1153,7 +1143,9 @@ local function QuestEntries(col, guid)
         n = n + 1
         local e = col.qpool[n]
         if not e then e = {}; col.qpool[n] = e end
+        local c = party and party.quests[id]
         e.id, e.level, e.at, e.sec, e.title = id, level, at, sec, title
+        e.dungeon = c and c.dungeon ~= nil or false
         byQuest[id] = byQuest[id] or e
         local out = col.quests[sec]
         out[#out + 1] = e
@@ -1176,11 +1168,13 @@ local function QuestEntries(col, guid)
     return nil
 end
 
+-- A quest's line: "[18] The Coastal Menace", a dungeon quest's "[18D] Red Silk Bandanas" (Holger, 20 Dec 2026)
 local lineText = {}
 local function LineText(e)
-    local k = (e.level or -1) .. ":" .. e.title
+    local d = e.dungeon and "D" or ""
+    local k = (e.level or -1) .. d .. ":" .. e.title
     local t = lineText[k]
-    if not t then t = (e.level and ("[" .. e.level .. "] ") or "") .. e.title; lineText[k] = t end
+    if not t then t = (e.level and ("[" .. e.level .. d .. "] ") or "") .. e.title; lineText[k] = t end
     return t
 end
 
@@ -2037,33 +2031,34 @@ end
 
 
 ---------------------------------------------------------------------------
--- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; the design page's last round): the funnel on
--- the Quests line, grey with no filter ticked, gold with any; pointing at it the game's tooltip, "Filter quests" and how
--- many quests are hidden (none while the menu is open); a click opens the menu below it, a click again, a press
--- anywhere else or Esc (closing the panel) closes it. The menu: the six filters with their ticks (a click ticks or
--- unticks and the menu stays open), a line, then "Hidden: 8 quests" (or "No quests hidden") and one line per hidden
--- quest by level, "[16] Aquatic Form" on the left, why on the right in grey, at most MAX_HIDDEN, then "And 30 more".
--- What the filters hide is the rules' (PR.PartyQuests, Checks.lua); the words are the menu's.
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests, 20 Dec
+-- 2026, refine/quest-filters/brief.md, the design page's round 9: https://claude.ai/artifact/DFZVvFeiVtdrLN2V2zHhTF): the
+-- game's filter button after the word Quests (WowStyle1FilterDropdownTemplate, 14 high, its word one size down), with
+-- the game's reset cross while the filter isn't Default, then the view's name ("Only The Deadmines", when one or two
+-- kinds are ticked). A click opens the game's menu (MenuUtil, the WowStyle1 look), a tick shows:
+--   Select: All | None | Default | Custom          flies out to All, None and Default
+--   ----
+--   Dungeon Quests                                 ticks every dungeon at once, a dash while only some are; flies out to
+--                                                  one tick per dungeon somebody has a quest of, Other Dungeon Quests
+--   Class/Race Quests, Profession Quests, Other Quests
+--   ----  Other Continents, Other Zones  ----  Red for Someone, Grey for All  ----
+--   Hidden: 8 quests                               flies out to the hidden quests, "[16] Aquatic Form" greyed, at most
+--                                                  MAX_HIDDEN, then "And 30 more"; "No quests hidden" (grey) with none
+-- A click ticks or unticks and the menu stays open. What a line covers is the rules' (PR.PartyQuests, Checks.lua); the
+-- words are the menu's.
 ---------------------------------------------------------------------------
-local FILTER_LABEL = { classrace = "Hide Class/Race Quests", profession = "Hide Profession Quests",
-                       red = "Hide Red for Someone", grey = "Hide Grey for Everyone",
-                       continent = "Hide Other Continent", zone = "Hide Other Zones" }
-local MENU_PAD, ITEM_H, BOX, BOX_GAP = 10, 16, 12, 6  -- the menu's edge (its border inside); a filter's line; its tick box; box to label
-local MENU_MIN, MENU_MAX = 190, 340                   -- the menu's width
-local REASON_GAP = 12                                 -- between a hidden quest and why
-local MAX_HIDDEN = 10                                 -- hidden quests listed (Holger, 10 Dec 2026), then how many more
+local MENU_PAD, ITEM_H, BOX, BOX_GAP = 10, 16, 12, 6  -- the View menu's edge (its border inside); a line; its tick box; box to label
 local MENU_GREY = { 0.62, 0.62, 0.62 }
-f.funnel = BAND.quests.funnel
-
--- Why the filters hide a quest of PR.PartyQuests (c), in words: "Druid quest", "Cooking quest", "Red for Tobin
--- Ashgrove", "Grey for everyone", "Kalimdor" (the quest's continent), "Duskwood" (the quest's zone or dungeon)
-local function ClassName(file)
-    local names = LOCALIZED_CLASS_NAMES_MALE
-    return names and names[file] or (file:sub(1, 1) .. file:sub(2):lower())
-end
+local NO_MENU_TIP = function() return false end
+-- Why the filter hides a quest of PR.PartyQuests (c), in words (the folded Quests' hover): "Druid quest", "Cooking
+-- quest", "The Deadmines", "Other quest", "Red for Tobin Ashgrove", "Grey for everyone", "Kalimdor" (the quest's
+-- continent), "Duskwood" (the quest's zone or dungeon)
 local function Reason(c)
     local h = c.hidden
-    if h == "classrace" then return ClassName(c.class) .. " quest" end
+    if h == "classrace" then
+        local names = LOCALIZED_CLASS_NAMES_MALE
+        return ((names and names[c.class]) or (c.class:sub(1, 1) .. c.class:sub(2):lower())) .. " quest"
+    end
     if h == "profession" then
         local names = c.owner and PR.Get(c.owner, "game.professionNames")
         return ((names and names[c.prof]) or "Profession") .. " quest"
@@ -2074,45 +2069,196 @@ local function Reason(c)
     if h == "grey" then return "Grey for everyone" end
     if h == "continent" then return c.place.continentName or "Another continent" end
     if h == "zone" then return c.place.name or c.place.zoneName or "Another zone" end
+    if h == "other" then return "Other quest" end
+    if h == "dother" then return "Dungeon quest" end
+    if h then return c.dungeonName or "Dungeon quest" end
     return ""
 end
 -- "8 quests", "1 quest"
 local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
--- The funnel's tooltip line, the menu's count line
-local function HiddenText(n) return n > 0 and (Quests(n) .. " hidden") or "No quests hidden" end
-local function CountText(n) return n > 0 and ("Hidden: " .. Quests(n)) or "No quests hidden" end
-local function AnyFilter()
-    for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then return true end end
-    return false
-end
--- The funnel's colour: grey to gold (t from 0 to 1)
-local function ApplyFunnel(b, t)
-    local r = FUNNEL_GREY[1] + (FUNNEL_GOLD[1] - FUNNEL_GREY[1]) * t
-    local g = FUNNEL_GREY[2] + (FUNNEL_GOLD[2] - FUNNEL_GREY[2]) * t
-    local bl = FUNNEL_GREY[3] + (FUNNEL_GOLD[3] - FUNNEL_GREY[3]) * t
-    for _, row in ipairs(b.rows) do row:SetColorTexture(r, g, bl, 1) end
-    b.gold = t
-end
+-- in a function of its own: the main chunk is near Lua's 200 locals
+(function()
+    local MAX_HIDDEN = 10                                 -- hidden quests listed (Holger, 10 Dec 2026), then how many more
+    local FILTER_LABEL = { classrace = "Class/Race Quests", profession = "Profession Quests", other = "Other Quests",
+                           dother = "Other Dungeon Quests", continent = "Other Continents", zone = "Other Zones",
+                           red = "Red for Someone", grey = "Grey for All" }
+    local SELECT = { "All", "None", "Default" }
+    local DASH_W, DASH_H = 8, 2                           -- the dash AllSet draws on the game's box while only some dungeons are ticked
+    f.filter = BAND.quests.filter
+    f.filterView = BAND.quests.view
 
-local menu = CreateFrame("Frame", "AllSetQuestFilterMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
-f.menu = menu
-menu:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)    -- above every layer of the panel
-menu:SetClampedToScreen(true)
-menu:EnableMouse(true)
-menu:Hide()
-if menu.SetBackdrop then
-    menu:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                       edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    menu:SetBackdropColor(0.05, 0.05, 0.07, 1)        -- opaque: the quests under it don't show through
-    menu:SetBackdropBorderColor(0.62, 0.62, 0.62)
-end
-menu:SetPoint("TOPLEFT", f.funnel, "BOTTOMLEFT", -MENU_PAD, -2)
-local NO_MENU_TIP = function() return false end
-PR.Mouse(menu, { does = "press", tip = NO_MENU_TIP, name = function() return "the quest filter menu" end })
-PR.Popup(menu, f.funnel)
+    local function CountText(n) return n > 0 and ("Hidden: " .. Quests(n)) or "No quests hidden" end
+    local NO_PARTY = { dungeons = {}, hidden = {}, quests = {} }
+    local function Party() return party or NO_PARTY end
+    -- A line's name: a dungeon's (PR.PartyQuests' dungeons) or the menu's word
+    local function LineName(id)
+        for _, l in ipairs(Party().dungeons) do if l.id == id then return l.name end end
+        return FILTER_LABEL[id] or id
+    end
+    -- The view's name: "Only The Deadmines", "Only The Deadmines, Other Quests"; "" else
+    local function ViewText()
+        local v = PR.QuestFilterView(Party())
+        if not v then return "" end
+        local names = {}
+        for i, id in ipairs(v) do names[i] = LineName(id) end
+        return "Only " .. table.concat(names, ", ")
+    end
+
+    -- The hidden quests, by level, then title
+    local hiddenList, hiddenPool = {}, {}
+    local function ByHidden(a, b)
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        if a.title ~= b.title then return a.title < b.title end
+        return a.id < b.id
+    end
+    local function Hidden()
+        for k = #hiddenList, 1, -1 do hiddenList[k] = nil end
+        local p = Party()
+        for k, id in ipairs(p.hidden) do
+            local c = p.quests[id]
+            local e = hiddenPool[k] or {}
+            hiddenPool[k] = e
+            e.id, e.level, e.title, e.dungeon = id, c.level, TitleOf(id, c), c.dungeon ~= nil
+            hiddenList[k] = e
+        end
+        table.sort(hiddenList, ByHidden)
+        return hiddenList
+    end
+
+    -- The ticks: a tick shows (the setting keeps what a line hides)
+    local function Ticked(id) return not PR.QuestFilterOn(id) end
+    -- Dungeon Quests: every dungeon line listed (and Other Dungeon Quests) ticked, none, or some ("some")
+    local function DungeonLines()
+        local p, ids = Party(), {}
+        for _, l in ipairs(p.dungeons) do ids[#ids + 1] = l.id end
+        if p.dother then ids[#ids + 1] = "dother" end
+        return ids
+    end
+    local function DungeonState()
+        local on, ids = 0, DungeonLines()
+        for _, id in ipairs(ids) do if Ticked(id) then on = on + 1 end end
+        return on == #ids and "all" or on == 0 and "none" or "some"
+    end
+    -- After a click: the panel drawn again, the menu kept open with its ticks and words read again; made again when
+    -- the hidden quests come or all go (the Hidden line's fly-out), or after Select (whose fly-out it closes)
+    local function Changed(again)
+        local before = #Party().hidden
+        f.Refresh()
+        if again or (before == 0) ~= (#Party().hidden == 0) then f.filter:GenerateMenu() end
+        return MenuResponse and MenuResponse.Refresh
+    end
+    local function Flip(id)
+        PR.SetQuestFilter(id, not PR.QuestFilterOn(id))
+        return Changed()
+    end
+    -- Dungeon Quests' click: every dungeon ticked unticks them all (the list's every dungeon too, so one taken later stays
+    -- hidden), else ticks them all
+    local function FlipDungeons()
+        local hide = DungeonState() == "all"
+        local changes = { dother = hide }
+        for _, d in ipairs(PR.DUNGEONS) do changes["d:" .. d.key] = hide end
+        for _, id in ipairs(DungeonLines()) do changes[id] = hide end
+        PR.SetQuestFilters(changes)
+        return Changed()
+    end
+    -- The dash on the game's box while only some dungeons are ticked (the game's checkbox draws ticked or not), taken off
+    -- when the game gives the line's button to another menu
+    local function Dash(button)
+        local d = button.allsetDash
+        if not d then
+            d = button:CreateTexture(nil, "OVERLAY")
+            d:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+            d:SetSize(DASH_W, DASH_H)                                -- snap: the game's menu line, not a panel that moves
+            button.allsetDash = d
+        end
+        d:ClearAllPoints()
+        local box = button.leftTexture1                        -- the game's box on the line it lends the menu
+        if box then d:SetPoint("CENTER", box, "CENTER", 0, 0)  -- snap: on the game's box, not a panel that moves
+        else d:SetPoint("CENTER", button, "LEFT", 8, 0) end    -- snap: where the box would be
+        d:SetShown(DungeonState() == "some")
+    end
+    local function NoDash(button) if button.allsetDash then button.allsetDash:Hide() end end
+    -- A line whose words follow the filter (Select's name, the hidden count): set again whenever the menu reads its ticks
+    local function Words(desc, words)
+        desc:AddInitializer(function(button)
+            local fs = button.fontString or button.Text
+            if fs and fs.SetText then fs:SetText(words()) end
+        end)
+    end
+    local function Check(parent, id)
+        parent:CreateCheckbox(LineName(id), function() return Ticked(id) end, function() return Flip(id) end, id)
+    end
+    -- The menu, as the game asks for it whenever it opens
+    local function SelectWords() return "Select: " .. PR.QuestFilterSelect(Party()) end
+    local function HiddenWords() return CountText(#Party().hidden) end
+    local function BuildMenu(_, root)
+        local p = Party()
+        local sel = root:CreateButton(SelectWords())
+        Words(sel, SelectWords)
+        for _, which in ipairs(SELECT) do
+            sel:CreateRadio(which, function() return PR.QuestFilterSelect(Party()) == which end,
+                            function() PR.SelectQuestFilters(Party(), which); return Changed(true) end, which)
+        end
+        root:CreateDivider()
+        local dq = root:CreateCheckbox("Dungeon Quests", function() return DungeonState() == "all" end, FlipDungeons)
+        dq:AddInitializer(Dash)
+        if dq.AddResetter then dq:AddResetter(NoDash) end
+        for _, l in ipairs(p.dungeons) do Check(dq, l.id) end
+        if p.dother then Check(dq, "dother") end
+        for _, id in ipairs({ "classrace", "profession", "other" }) do Check(root, id) end
+        root:CreateDivider()
+        for _, id in ipairs({ "continent", "zone" }) do Check(root, id) end
+        root:CreateDivider()
+        for _, id in ipairs({ "red", "grey" }) do Check(root, id) end
+        root:CreateDivider()
+        local list = Hidden()
+        local n = #list
+        local h = root:CreateButton(HiddenWords())
+        Words(h, HiddenWords)
+        if n == 0 then h:SetEnabled(false) end
+        for k = 1, math.min(n, MAX_HIDDEN) do h:CreateButton(LineText(list[k])):SetEnabled(false) end
+        if n > MAX_HIDDEN then h:CreateButton("And " .. (n - MAX_HIDDEN) .. " more"):SetEnabled(false) end
+    end
+    if f.filter then
+        f.filter:SetupMenu(BuildMenu)
+        if f.filter.SetDefaultCallback then
+            f.filter:SetDefaultCallback(function() PR.SelectQuestFilters(Party(), "Default"); f.Refresh() end)
+        end
+        if f.filter.SetIsDefaultCallback then
+            f.filter:SetIsDefaultCallback(function() return PR.QuestFilterSelect(Party()) == "Default" end)
+        end
+        -- on the list: the game's own button, its own light and click (the menu); the sweeps know it by name
+        PR.Mouse(f.filter, { does = "press", tip = NO_MENU_TIP, light = "own",
+                             state = function(self) return self:IsMenuOpen() end,
+                             agree = function()
+                                 return { kind = "filter", hidden = #Party().hidden, name = "the quest filter" }
+                             end,
+                             name = function() return "the quest filter" end })
+    end
+    -- The reset cross and the view's name, after every redraw
+    function f.PaintFilter()
+        if f.filter and f.filter.ValidateResetState then f.filter:ValidateResetState() end
+        Say(f.filterView, "filter view", ViewText(), "text", WHITE)
+    end
+    -- The filter as it reads now, for the tests: Select's name, the view, the lines in the menu's order
+    -- with their ticks (Dungeon Quests "some" while only some are), the hidden quests as the menu lists them
+    function f.FilterState()
+        local out = { select = PR.QuestFilterSelect(Party()), view = ViewText(), lines = {}, hidden = {},
+                      count = HiddenWords(), dungeons = DungeonState() }
+        for _, id in ipairs(DungeonLines()) do out.lines[#out.lines + 1] = LineName(id) .. "=" .. tostring(Ticked(id)) end
+        for _, id in ipairs(PR.QUEST_FILTERS) do
+            if id ~= "dother" then out.lines[#out.lines + 1] = LineName(id) .. "=" .. tostring(Ticked(id)) end
+        end
+        local list = Hidden()
+        for k = 1, math.min(#list, MAX_HIDDEN) do out.hidden[k] = LineText(list[k]) end
+        if #list > MAX_HIDDEN then out.hidden[#out.hidden + 1] = "And " .. (#list - MAX_HIDDEN) .. " more" end
+        return out
+    end
+    f:HookScript("OnHide", function() if f.filter and f.filter.CloseMenu then f.filter:CloseMenu() end end)
+end)()
 
 -- A menu's tick line: a tick box and its label, both on the line's middle; on(self) says whether it is ticked,
--- flip(self) ticks or unticks it (the quest filter's six, the View menu's "Highlight problems")
+-- flip(self) ticks or unticks it (the View menu's "Highlight problems")
 local function MenuItem(id, parent, label, on, flip)
     local b = CreateFrame("Button", nil, parent)
     b:SetHeight(ITEM_H)
@@ -2147,136 +2293,6 @@ local function MenuItem(id, parent, label, on, flip)
                   name = function() return label end })
     return b
 end
-local function FilterOn(self) return PR.QuestFilterOn(self.id) end
-local function FilterFlip(self) PR.SetQuestFilter(self.id, not PR.QuestFilterOn(self.id)) end
-menu.items = {}
-for i, id in ipairs(PR.QUEST_FILTERS) do
-    local b = MenuItem(id, menu, FILTER_LABEL[id], FilterOn, FilterFlip)
-    b:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD, -(MENU_PAD + (i - 1) * ITEM_H))
-    menu.items[i] = b
-end
-menu.sep = menu:CreateTexture(nil, "ARTWORK")
-menu.sep:SetColorTexture(0.6, 0.5, 0.25, 0.6)
-menu.sep:SetHeight(1)
-menu.count = Text(menu, "GameFontNormalSmall")
--- A hidden quest's line: the quest on the left, why on the right, on one baseline (both from the line's top, one font)
-local function MenuLine()
-    local l = CreateFrame("Frame", nil, menu)
-    l:SetSize(10, LINE_H)
-    l.title = Text(l, "GameFontHighlightSmall")
-    l.title:SetPoint("TOPLEFT", l, "TOPLEFT", 0, 0)
-    l.reason = Text(l, "GameFontHighlightSmall", nil, "RIGHT")
-    l.reason:SetPoint("TOPRIGHT", l, "TOPRIGHT", 0, 0)
-    l:Hide()
-    return l
-end
-menu.lines = {}
-for k = 1, MAX_HIDDEN + 1 do menu.lines[k] = MenuLine() end
-
--- The hidden quests, by level, then title
-local hiddenList = {}
-local function ByHidden(a, b)
-    if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
-    if a.title ~= b.title then return a.title < b.title end
-    return a.id < b.id
-end
-local hiddenPool, NO_HIDDEN = {}, {}
--- The menu drawn again: its ticks, its count and its list (what changes moves in place: the texts flip, Motion.lua);
--- its size follows its words
-local function PaintMenu()
-    for _, b in ipairs(menu.items) do
-        local on = b.on(b)
-        for _, l in ipairs(b.check) do l:SetShown(on) end
-    end
-    for k = #hiddenList, 1, -1 do hiddenList[k] = nil end
-    for k, id in ipairs(party and party.hidden or NO_HIDDEN) do
-        local c = party.quests[id]
-        local e = hiddenPool[k] or {}
-        hiddenPool[k] = e
-        e.id, e.level, e.title, e.reason = id, c.level, TitleOf(id, c), Reason(c)
-        hiddenList[k] = e
-    end
-    table.sort(hiddenList, ByHidden)
-    local n = #hiddenList
-    -- the width: the widest label, and the widest quest beside the widest reason, within MENU_MIN and MENU_MAX
-    local w = 0
-    for _, b in ipairs(menu.items) do w = math.max(w, 4 + BOX + BOX_GAP + (b.label:GetStringWidth() or 0) + 4) end
-    local titleW, reasonW = 0, 0
-    local shown = math.min(n, MAX_HIDDEN)
-    for k = 1, shown do
-        local e = hiddenList[k]
-        local l = menu.lines[k]
-        l.title:SetWidth(MENU_MAX)                                  -- snap: measured on one line first
-        Say(l.title, "menu line " .. k, LineText(e), "text", WHITE)
-        Say(l.reason, "menu reason " .. k, e.reason, "text", MENU_GREY)
-        titleW = math.max(titleW, l.title:GetStringWidth() or 0)
-        reasonW = math.max(reasonW, l.reason:GetStringWidth() or 0)
-    end
-    Say(menu.count, "menu count", CountText(n), "text", GOLD)
-    w = math.max(w, 4 + (menu.count:GetStringWidth() or 0) + 4, titleW + REASON_GAP + reasonW + 8)
-    w = math.min(MENU_MAX, math.max(MENU_MIN, math.ceil(w)))
-    local inner = w - 8
-    reasonW = math.min(math.ceil(reasonW), math.floor(inner / 2))
-    local y = MENU_PAD + #menu.items * ITEM_H
-    for _, b in ipairs(menu.items) do b:SetWidth(w) end            -- snap: the menu's lines as wide as the menu
-    menu.sep:ClearAllPoints()
-    menu.sep:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -(y + 5))       -- snap: below the ticks
-    menu.sep:SetWidth(inner)                                                    -- snap: as wide as the menu's lines
-    y = y + 11
-    menu.count:ClearAllPoints()
-    menu.count:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -y)            -- snap: below the line
-    y = y + H(menu.count) + 4
-    for k, l in ipairs(menu.lines) do
-        local more = k == shown + 1 and n > MAX_HIDDEN
-        if k <= shown or more then
-            if more then
-                Say(l.title, "menu line " .. k, "And " .. (n - MAX_HIDDEN) .. " more", "text", WHITE)
-                Say(l.reason, "menu reason " .. k, "", "text", MENU_GREY)
-            end
-            l.reason:SetWidth(reasonW)                                          -- snap: the reasons' column
-            l.title:SetWidth(inner - REASON_GAP - reasonW)                      -- snap: the quests' column, wrapping
-            local h = math.max(LINE_H, H(l.title), H(l.reason))
-            l:ClearAllPoints()
-            l:SetPoint("TOPLEFT", menu, "TOPLEFT", MENU_PAD + 4, -y)            -- snap: the list's lines, one below the other
-            l:SetSize(inner, h)                                                 -- snap: as tall as its words
-            l:Show()
-            y = y + h + 2
-        else
-            l:Hide()
-        end
-    end
-    menu:SetSize(w + 2 * MENU_PAD, y + MENU_PAD)                                -- snap: as large as what it lists
-end
--- The funnel's colour and the menu, after every redraw
-function f.PaintFilter()
-    Motion.To(f, "funnel", "gold", AnyFilter() and 1 or 0, "color", ApplyFunnel, f.funnel)
-    if menu:IsShown() then PaintMenu() end
-end
-local function FunnelTip(self)
-    if menu:IsShown() then return end
-    PR.TooltipBeside(self, function(_, T)
-        PR.Hover(T, PR.HoverNew("Filter quests"):Line(HiddenText(party and #party.hidden or 0)))
-    end, PR.HoverTip())
-end
-PR.Mouse(f.funnel, { click = function(self)
-                         if menu:IsShown() then menu:Hide()
-                         else
-                             PR.HideTips()
-                             menu:Show()
-                             PaintMenu()
-                         end
-                     end,
-                     enter = FunnelTip, leave = function() PR.HideTips() end,
-                     does = "toggle", tip = function() return not menu:IsShown() end,
-                     light = "glow", press = function(self) return self.rows end,
-                     state = function() return menu:IsShown() end,
-                     agree = function()
-                         return { kind = "filter", hidden = party and #party.hidden or 0,
-                                  name = "the quest filter" }
-                     end,
-                     name = function() return "the quest filter" end })
-f:HookScript("OnHide", function() menu:Hide() end)
-
 ---------------------------------------------------------------------------
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
 -- View button, in the quest filter menu's look: "Highlight problems" with its tick (the setting dimFine: what's fine at
@@ -2433,7 +2449,7 @@ function FOLD.Tooltip(self, T)
         local id = list[i]
         local c = party.quests[id]
         local qc = PR.QUEST_COLOR[PR.QuestDifficulty(c.level, level) or ""] or WHITE
-        d:Line(LineText({ level = c.level, title = TitleOf(id, c) }), qc)
+        d:Line(LineText({ level = c.level, title = TitleOf(id, c), dungeon = c.dungeon ~= nil }), qc)
         -- the others who have it in their log, in their class colours (the hovered player is the column)
         for k = #names, 1, -1 do names[k] = nil end
         for _, g in ipairs(guids) do

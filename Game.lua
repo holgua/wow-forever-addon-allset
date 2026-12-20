@@ -339,19 +339,22 @@ end
 local function LoadQuest(id)
     if C_QuestLog and C_QuestLog.RequestLoadQuestByID then C_QuestLog.RequestLoadQuestByID(id) end
 end
--- The places of the maps its quests' headers name (the party panel's place filters, Holger, 10 Dec 2026):
--- game.questPlaces = { [map ID] = { name, zone, continent, zoneName, continentName } }, the zone a dungeon's entrance zone
--- (PR.MapPlace), the names in this client's language; and the professions they name: game.professionNames =
--- { [skill line] = name }. Read with the titles.
+-- The places of the maps its quests' headers name (the party panel's quest filter, Holger, 10 Dec 2026):
+-- game.questPlaces = { [map ID] = { name, zone, continent, zoneName, continentName, dungeon } }, the zone a dungeon's
+-- entrance zone (PR.MapPlace), the names in this client's language, dungeon true for a dungeon's map (the quest filter's
+-- dungeons, Holger, 20 Dec 2026; a listed dungeon quest's dungeon map too, GameData.lua PR.DUNGEONS); and the
+-- professions they name: game.professionNames = { [skill line] = name }. Read with the titles.
 local function MapName(id)
     local info = MapInfo(id)
     return info and Name(info.name) or nil
 end
+local DUNGEON_MAP = 4                   -- Enum.UIMapType.Dungeon
 local function QuestPlace(mapID)
     local zone, continent = PR.MapPlace(mapID)
     if not zone then return nil end
+    local info = MapInfo(mapID)
     return { name = MapName(mapID), zone = zone, continent = continent, zoneName = MapName(zone),
-             continentName = continent and MapName(continent) }
+             continentName = continent and MapName(continent), dungeon = info and info.mapType == DUNGEON_MAP or nil }
 end
 local function ProfessionName(id)
     local get = C_TradeSkillUI and C_TradeSkillUI.GetTradeSkillDisplayName
@@ -369,7 +372,11 @@ function PR.RefreshQuestTitles(guid)
     ClearIDs()
     if row and row.known then
         for _, list in ipairs({ row.ready, row.open }) do
-            for _, q in ipairs(list) do if q.map then ids[q.map] = true end end
+            for _, q in ipairs(list) do
+                if q.map then ids[q.map] = true end
+                local d = PR.DUNGEON_OF_QUEST[q.id]          -- a listed dungeon quest: its dungeon's name and place
+                if d and d.map then ids[d.map] = true end
+            end
         end
     end
     RefreshMap(guid, "game.questPlaces", QuestPlace)

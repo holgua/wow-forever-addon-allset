@@ -1690,24 +1690,24 @@ Step({ name = "Quest panel",
         Windows.HidePartyPanel()
     end })
 
--- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the funnel's tooltip says the menu's count;
--- a click opens the menu; each filter ticked and unticked, the menu's count and lines against the quests the columns
--- leave out; the vertical alignment on the game's fonts (the quest keys on their first lines, the lines in the middle of
--- their band, the funnel on the word Quests, each tick box on its label, a hidden quest and why on one baseline); a
--- screenshot with the menu open; the ticks as they were
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests,
+-- 20 Dec 2026, refine/quest-filters/brief.md): the game's filter button after the word Quests; each line ticked and
+-- unticked (the kinds, the dungeons somebody has a quest of, the places, red and grey), the Hidden line's count and
+-- list against the quests the columns leave out; the vertical alignment on the game's fonts (the quest keys on their
+-- first lines, the lines in the middle of their band, the filter button on the word Quests); a screenshot with the
+-- game's menu open (the game draws it: it isn't on AllSet's list of hovers and clicks); the ticks as they were
 local function FilterFault(f)
     local guids = {}
     for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
     local party = Checks.PartyQuests(guids)
     local hidden, n = {}, #party.hidden
     for _, id in ipairs(party.hidden) do hidden[id] = true end
+    local state = f.FilterState()
     local want = n == 0 and "No quests hidden" or ("Hidden: %d quest%s"):format(n, n == 1 and "" or "s")
-    if Plain(f.menu.count:GetText() or "") ~= want then
-        return ("the menu says \"%s\", the filters hide %d"):format(Plain(f.menu.count:GetText() or ""), n)
+    if state.count ~= want then return ("the menu says \"%s\", the filter hides %d"):format(state.count, n) end
+    if #state.hidden ~= math.min(n, 10) + (n > 10 and 1 or 0) then
+        return ("%d hidden, %d lines in the menu"):format(n, #state.hidden)
     end
-    local lines = 0
-    for _, l in ipairs(f.menu.lines) do if l:IsShown() then lines = lines + 1 end end
-    if lines ~= math.min(n, 10) + (n > 10 and 1 or 0) then return ("%d hidden, %d lines in the menu"):format(n, lines) end
     for _, col in ipairs(f.columns) do
         local row = col.guid and col.content and Players.Row(col.guid, "questList")
         if type(row) == "table" and row.known then
@@ -1750,18 +1750,8 @@ local function FilterAlignFaults(f)
     end
     local quests
     for _, b in ipairs(f.bands) do if b.id == "quests" then quests = b end end
-    local fault = Tests.AlignFault(Rect(f.funnel), Rect(quests.label), s)
-    if fault then out[#out + 1] = "the funnel " .. fault .. " the word Quests" end
-    for _, it in ipairs(f.menu.items) do
-        fault = it:IsVisible() and Tests.AlignFault(Rect(it.box), Rect(it.label), s)
-        if fault then out[#out + 1] = ("%s's tick box %s its label"):format(Plain(it.label:GetText() or ""), fault) end
-    end
-    for _, l in ipairs(f.menu.lines) do
-        local a, b = l:IsVisible() and Rect(l.title), Rect(l.reason)
-        if a and b and (l.reason:GetText() or "") ~= "" and math.abs(a[4] - b[4]) / s > 1.01 then
-            out[#out + 1] = ("\"%s\" and its reason not on one line"):format(Plain(l.title:GetText() or ""))
-        end
-    end
+    local fault = Tests.AlignFault(Rect(f.filter), Rect(quests.label), s)
+    if fault then out[#out + 1] = "the filter button " .. fault .. " the word Quests" end
     return out
 end
 Step({ name = "Party panel quest filter",
@@ -1770,38 +1760,36 @@ Step({ name = "Party panel quest filter",
     timeout = function() Report(false, "Party panel quest filter: the party panel didn't open") end,
     check = function()
         local f = Windows.partyPanel
-        local fn, menu = f.funnel, f.menu
-        Places.HideTips()
-        fn:GetScript("OnEnter")(fn)
-        local faults = {}
-        local spec = Places.mouseListed[fn]
-        if Places.ShownTip():IsShown() and spec and spec.agree then Tests.TooltipAgreeFaults(spec.agree(fn), "Quest filter", faults)
-        else faults[1] = "Quest filter: no tooltip" end
-        fn:GetScript("OnLeave")(fn)
-        Report(#faults == 0, #faults == 0 and "Party panel quest filter: the funnel's tooltip says how many are hidden"
-               or ("Party panel quest filter: %s"):format(List(faults)))
-        fn:GetScript("OnClick")(fn, "LeftButton")
-        if not menu:IsShown() then return Report(false, "Party panel quest filter: a click on the funnel opens no menu") end
+        local fb = f.filter
+        if not fb then return Report(false, "Party panel quest filter: no filter button (the game made no menu button)") end
+        local guids = {}
+        for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
+        local lines = {}
+        for _, id in ipairs(Checks.QUEST_FILTERS) do lines[#lines + 1] = id end
+        for _, l in ipairs(Checks.PartyQuests(guids).dungeons) do lines[#lines + 1] = l.id end
         local before, wrong = {}, {}
-        for _, id in ipairs(Checks.QUEST_FILTERS) do before[id] = Checks.QuestFilterOn(id) end
+        for _, id in ipairs(lines) do before[id] = Checks.QuestFilterOn(id) end
         local fault = FilterFault(f)
         if fault then wrong[#wrong + 1] = "as ticked: " .. fault end
-        for _, it in ipairs(menu.items) do
+        for _, id in ipairs(lines) do
             for _ = 1, 2 do
-                it:GetScript("OnClick")(it, "LeftButton")
+                Checks.SetQuestFilter(id, not Checks.QuestFilterOn(id))
+                f.Refresh()
                 fault = FilterFault(f)
                 if fault then
-                    wrong[#wrong + 1] = ("%s %s: %s"):format(Plain(it.label:GetText() or ""),
-                                                             Checks.QuestFilterOn(it.id) and "ticked" or "unticked", fault)
+                    wrong[#wrong + 1] = ("%s %s: %s"):format(id, Checks.QuestFilterOn(id) and "unticked" or "ticked", fault)
                 end
             end
         end
         local same = true
-        for _, id in ipairs(Checks.QUEST_FILTERS) do if Checks.QuestFilterOn(id) ~= before[id] then same = false end end
+        for _, id in ipairs(lines) do if Checks.QuestFilterOn(id) ~= before[id] then same = false end end
         Report(#wrong == 0, #wrong == 0
-               and "Party panel quest filter: each filter ticked and unticked, the menu's count and list the quests the columns leave out"
+               and ("Party panel quest filter: each line ticked and unticked, the Hidden line's count and list the quests "
+                    .. "the columns leave out")
                or ("Party panel quest filter: %s"):format(List(wrong)))
-        Report(same and menu:IsShown(), "Party panel quest filter: the menu stays open, the ticks as they were")
+        Report(same, "Party panel quest filter: the ticks as they were")
+        fb:OpenMenu()
+        Report(fb:IsMenuOpen(), "Party panel quest filter: the game's menu opens")
         run.filterAt = GetTime()
         Queue({ name = "Party panel quest filter settled",
             ready = function() return GetTime() - run.filterAt >= 0.6 and Windows.MotionIdle() end,
@@ -1809,15 +1797,15 @@ Step({ name = "Party panel quest filter",
                 local off = FilterAlignFaults(f)
                 Report(#off == 0, #off == 0
                        and ("Party panel quest filter: keys on their first quests, lines in the middle of their bands, "
-                            .. "the funnel on Quests, ticks on their labels, hidden quests on one line with why")
+                            .. "the filter button on Quests")
                        or ("Party panel quest filter: %s"):format(List(off)))
-                CheckFrame("Party panel quest filter", menu)
                 Screen("Party panel, quest filter", f)
-                menu:Hide()
+                fb:CloseMenu()
             end })
     end,
     after = function()
-        if Windows.partyPanel.menu then Windows.partyPanel.menu:Hide() end
+        local fb = Windows.partyPanel.filter
+        if fb and fb.CloseMenu then fb:CloseMenu() end
         Windows.HidePartyPanel()
     end })
 
@@ -2392,7 +2380,9 @@ Step({ name = "Simulated party's quest", limit = 5,
         if not Tests.Simulating() then return end
         Windows.HideDetailsPanel()
         run.filtersWere = {}
-        for _, id in ipairs(Checks.QUEST_FILTERS) do
+        local ids = { "d:deadmines" }              -- The Defias Brotherhood is a Deadmines quest
+        for _, id in ipairs(Checks.QUEST_FILTERS) do ids[#ids + 1] = id end
+        for _, id in ipairs(ids) do
             run.filtersWere[id] = Checks.QuestFilterOn(id)
             Checks.SetQuestFilter(id, false)
         end

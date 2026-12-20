@@ -240,51 +240,107 @@ end
 -- The check by its id
 function PR.Check(id) return BY_ID[id] end
 
--- The party panel's quest filters (Holger, 10 Dec 2026, refine/party-quest-filter/task.md), in the menu's order: each
--- hides a quest the whole party couldn't take together. Class/Race: under a class header, and a player without it is
--- another class; Profession: under a profession header; Red for Someone: red (5 or more levels above) for a player
--- without it; Grey for Everyone: grey for every player whose level is known; Other Continent and Other Zones: its zone
--- (a dungeon's: the zone of its entrance) on another continent, or another zone, than the one the player looking at the
--- panel stands in (a dungeon counts as the zone of its entrance). A filter asks only the players without the quest (one
--- that has it, turned it in or finished it long ago takes it whatever their class or level); a player AllSet can't read
--- (offline, no AllSet) counts with the game's level and class; what isn't known hides nothing. The first four are on by
--- default; the leader's ticks are saved (questFilters, Settings.lua).
-PR.QUEST_FILTERS = { "classrace", "profession", "red", "grey", "continent", "zone" }
-local FILTER_DEFAULT = { classrace = true, profession = true, red = true, grey = true, continent = false, zone = false }
-PR.SettingFrom("questFilters", { known = function(name) return FILTER_DEFAULT[name] ~= nil end })
--- Whether a filter is ticked
+-- The party panel's quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; rebuilt on the game's menu
+-- with dungeon quests, 20 Dec 2026, refine/quest-filters/brief.md): its lines, each a tick, a tick shows. Every quest is
+-- of one kind: Class/Race (under a class header, and a player without it is another class), Profession (under a
+-- profession header), a dungeon's (under a dungeon's header, or on the dungeon list, GameData.lua PR.DUNGEONS: "d:" and
+-- the dungeon's key, "d:deadmines", or "d:m" and the dungeon map's ID for a dungeon the list doesn't name; "dother" when
+-- the dungeon has no name here) or Other (every other quest, Elite/group quests too). On top, Other Continents and Other
+-- Zones cover a quest by its zone (a dungeon's: the zone of its entrance) on another continent, or another zone, than
+-- the one the player looking at the panel stands in; Red for Someone covers a quest red (5 or more levels above) for a
+-- player without it, Grey for All a quest grey for every player whose level is known. A quest shows only while every
+-- line that covers it is ticked. A line asks only the players without the quest (one that has it, turned it in or
+-- finished it long ago takes it whatever their class or level); a player AllSet can't read (offline, no AllSet) counts
+-- with the game's level and class; what isn't known covers nothing. Saved as before, by what a line hides
+-- (questFilters, Settings.lua: a name on = its line unticked), so a filter saved before means the same: Class/Race,
+-- Profession, Red for Someone and Grey for All hide at first, every other line shows.
+PR.QUEST_FILTERS = { "classrace", "profession", "other", "dother", "continent", "zone", "red", "grey" }
+local FILTER_DEFAULT = { classrace = true, profession = true, red = true, grey = true, continent = false, zone = false,
+                         other = false, dother = false }
+local function DungeonLine(name) return type(name) == "string" and name:match("^d:[%w]+$") ~= nil end
+PR.SettingFrom("questFilters", { known = function(name) return FILTER_DEFAULT[name] ~= nil or DungeonLine(name) end })
+-- Whether a line hides what it covers (unticked)
 function PR.QuestFilterOn(id)
     local saved = PR.Setting("questFilters")
     local v = saved and saved[id]
     if v == nil then return FILTER_DEFAULT[id] or false end
     return v
 end
--- Tick or untick a filter (the party panel's menu): saved, nothing saved while every tick is the default
-function PR.SetQuestFilter(id, on)
-    if FILTER_DEFAULT[id] == nil then return false end
-    local all, same = {}, true
-    for _, f in ipairs(PR.QUEST_FILTERS) do
-        if f == id then all[f] = on and true or false else all[f] = PR.QuestFilterOn(f) end
-        if all[f] ~= FILTER_DEFAULT[f] then same = false end
+-- Untick (on) or tick lines: changes { [id] = on }; saved, only what differs from the first ticks, nothing while
+-- every line is as at first
+function PR.SetQuestFilters(changes)
+    local all, any = {}, false
+    for id, on in pairs(PR.Setting("questFilters") or {}) do all[id] = on end
+    for id, on in pairs(changes) do
+        if FILTER_DEFAULT[id] == nil and not DungeonLine(id) then return false end
+        all[id] = on and true or false
     end
-    return PR.SetSetting("questFilters", not same and all or nil)
+    for id, on in pairs(all) do
+        if on == (FILTER_DEFAULT[id] or false) then all[id] = nil else any = true end
+    end
+    return PR.SetSetting("questFilters", any and all or nil)
+end
+function PR.SetQuestFilter(id, on) return PR.SetQuestFilters({ [id] = on }) end
+-- The menu's Select (PR.PartyQuests' lines, p): "All" ticks every line, "None" unticks every line (every dungeon on
+-- the list too, so a dungeon's quests taken later stay hidden), "Default" the first ticks
+function PR.SelectQuestFilters(p, which)
+    if which == "Default" then return PR.SetSetting("questFilters", nil) end
+    local hide = which == "None"
+    local changes = {}
+    for id in pairs(FILTER_DEFAULT) do changes[id] = hide end
+    for id in pairs(PR.Setting("questFilters") or {}) do changes[id] = hide end
+    for _, d in ipairs(PR.DUNGEONS) do changes["d:" .. d.key] = hide end
+    for _, l in ipairs(p and p.dungeons or {}) do changes[l.id] = hide end
+    return PR.SetQuestFilters(changes)
+end
+-- What Select reads for the lines listed now (p: PR.PartyQuests): "All" every line ticked, "None" every line
+-- unticked, "Default" every line as at first, "Custom" else
+function PR.QuestFilterSelect(p)
+    local ticked, unticked, default = true, true, true
+    local function Line(id)
+        local on = PR.QuestFilterOn(id)
+        if on then ticked = false else unticked = false end
+        if on ~= (FILTER_DEFAULT[id] or false) then default = false end
+    end
+    for _, id in ipairs(PR.QUEST_FILTERS) do if id ~= "dother" or (p and p.dother) then Line(id) end end
+    for _, l in ipairs(p and p.dungeons or {}) do Line(l.id) end
+    return ticked and "All" or unticked and "None" or default and "Default" or "Custom"
+end
+-- The kinds' lines ticked, when the filter isn't Default, some kind's line is unticked and one or two are ticked (the
+-- Quests line's "Only The Deadmines"): a list of line IDs, in the menu's order; nil else
+local VIEW_KINDS = { "classrace", "profession", "other" }
+local viewList = {}
+function PR.QuestFilterView(p)
+    for k = #viewList, 1, -1 do viewList[k] = nil end
+    if PR.QuestFilterSelect(p) == "Default" then return nil end
+    local off = false
+    local function Kind(id)
+        if PR.QuestFilterOn(id) then off = true else viewList[#viewList + 1] = id end
+    end
+    for _, l in ipairs(p and p.dungeons or {}) do Kind(l.id) end
+    if p and p.dother then Kind("dother") end
+    for _, id in ipairs(VIEW_KINDS) do Kind(id) end
+    if off and #viewList >= 1 and #viewList <= 2 then return viewList end
+    return nil
 end
 
 -- The party panel's quests (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
 -- has, by quest ID: the section it is in for each player whose quest list is known ("turnedIn", the last five turned in;
 -- "ready", ready to turn in; "open"), its level, its header's place (map, class or prof, from the first list that names
--- one, owner: whose list), the players who finished it long ago (done, their questsDone row), whether the ticked
--- filters hide it (hidden: the first filter's id, why: its player for red, place: the place's map for continent and
--- zone, from game.questPlaces), whether a column would draw it (listed: ready, open or recently turned in for someone),
+-- one, owner: whose list), the players who finished it long ago (done, their questsDone row), its dungeon (dungeon:
+-- its filter line, dungeonName), its kind (kind: the line of its kind), whether the filter hides it (hidden: the first
+-- unticked line that covers it, why: its player for red, place: the place's map for continent and zone, from
+-- game.questPlaces), whether a column would draw it (listed: ready, open or recently turned in for someone),
 -- whether it is fine (the panel dims it with Highlight problems on): every known player has it in the same section, and
 -- at least 2 players' lists are known; and whether the party is on it (usual): not hidden, at least 2 known players have
 -- it, more than half of them, so a known player without it who didn't finish it is "Not on" it (Holger's pick B,
 -- 9 Dec 2026; PR.PartyNotOn). A player is known when they have AllSet, are online and their questList row is held; the
 -- others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests = { [id] =
--- { sections = { [guid] = section }, done = { [guid] = true }, count, level, map, class, prof, owner, hidden, why,
--- place, listed, fine, usual } }, hidden = { quest IDs listed and hidden } }; one table, reused: read it before the
--- next call.
-local chains = { known = {}, quests = {}, nKnown = 0, hidden = {} }
+-- { sections = { [guid] = section }, done = { [guid] = true }, count, level, map, class, prof, owner, dungeon,
+-- dungeonName, kind, hidden, why, place, listed, fine, usual } }, hidden = { quest IDs listed and hidden }, dungeons =
+-- { { id, name } of the dungeons somebody has a quest of, the list's in its order, then by name }, dother = whether
+-- somebody has a dungeon quest whose dungeon has no name here }; one table, reused: read it before the next call.
+local chains = { known = {}, quests = {}, nKnown = 0, hidden = {}, dungeons = {}, dother = false }
 local chainPool, chainUsed = {}, 0
 local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
 local NO_QUESTS = {}
@@ -296,15 +352,62 @@ local function KnownRow(guid, key)
     return type(row) == "table" and row.known and row or nil
 end
 local function Has(c, guid) return c.sections[guid] ~= nil or c.done[guid] == true end
--- The first ticked filter that hides quest c from the players guids (nil: none); sets c.why and c.place
-local function Hide(c, guids, myZone, myContinent)
-    if filterOn.classrace and c.class then
+-- The place of map ID map as a player who has quest c reads it (game.questPlaces), nil when no one's game has named it
+local function PlaceOf(c, map)
+    if c.owner then
+        local places = PR.Get(c.owner, "game.questPlaces")
+        if places and places[map] then return places[map] end
+    end
+    for g in pairs(c.sections) do
+        local places = PR.Get(g, "game.questPlaces")
+        if places and places[map] then return places[map] end
+    end
+end
+-- Quest c's dungeon (id: its quest ID): c.dungeon, its line's ID ("d:deadmines", "d:m291" or "dother"), and
+-- c.dungeonName, its name here. A listed quest's dungeon first; then the header's, when the header is a dungeon's map:
+-- the list's dungeon of that map, or of that name (byName: the names of the list's dungeons in this party), else the
+-- map's own line
+local function Dungeon(c, id, byName)
+    local d = PR.DUNGEON_OF_QUEST[id]
+    if d then
+        local place = d.map and PlaceOf(c, d.map)
+        c.dungeon, c.dungeonName = "d:" .. d.key, place and place.name or d.name
+        return
+    end
+    local place = c.map and PlaceOf(c, c.map)
+    if not (place and place.dungeon) then return end
+    d = PR.DUNGEON_BY_MAP[c.map]
+    if d then c.dungeon, c.dungeonName = "d:" .. d.key, place.name or d.name; return end
+    local name = place.name
+    if not name then c.dungeon = "dother"; return end
+    c.dungeon, c.dungeonName = byName[name] or ("d:m" .. c.map), name
+end
+-- The line of quest c's kind (classrace, profession, its dungeon's or other), asked of the players guids
+local function Kind(c, guids)
+    if c.class then
         for _, g in ipairs(guids) do
             local file = not Has(c, g) and PR.Get(g, "game.classFile")
             if file and file ~= c.class then return "classrace" end
         end
     end
-    if filterOn.profession and c.prof then return "profession" end
+    if c.prof then return "profession" end
+    return c.dungeon or "other"
+end
+-- The first line that covers quest c from the players guids and is unticked (nil: none); sets c.why (red: its player)
+-- and c.place (continent and zone: the quest's place)
+local function Hide(c, guids, myZone, myContinent)
+    local kind = Kind(c, guids)
+    c.kind = kind
+    if filterOn[kind] == nil then filterOn[kind] = PR.QuestFilterOn(kind) end
+    if filterOn[kind] then return kind end
+    local places = c.map and c.owner and PR.Get(c.owner, "game.questPlaces")
+    local place = places and places[c.map]
+    if place then
+        if filterOn.continent and place.continent and myContinent and place.continent ~= myContinent then
+            c.place = place; return "continent"
+        end
+        if filterOn.zone and place.zone and myZone and place.zone ~= myZone then c.place = place; return "zone" end
+    end
     local level = c.level
     if filterOn.red and level then
         for _, g in ipairs(guids) do
@@ -323,14 +426,11 @@ local function Hide(c, guids, myZone, myContinent)
         end
         if any then return "grey" end
     end
-    local places = c.map and c.owner and PR.Get(c.owner, "game.questPlaces")
-    local place = places and places[c.map]
-    if place then
-        if filterOn.continent and place.continent and myContinent and place.continent ~= myContinent then
-            c.place = place; return "continent"
-        end
-        if filterOn.zone and place.zone and myZone and place.zone ~= myZone then c.place = place; return "zone" end
-    end
+end
+local dungeonPool, byName = {}, {}
+local function ByDungeon(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.name < b.name
 end
 function PR.PartyQuests(guids)
     local known, quests, hidden = chains.known, chains.quests, chains.hidden
@@ -355,6 +455,7 @@ function PR.PartyQuests(guids)
                         for g in pairs(c.done) do c.done[g] = nil end
                         c.count, c.fine, c.usual, c.level, c.listed = 0, false, false, nil, false
                         c.map, c.class, c.prof, c.owner, c.hidden, c.why, c.place = nil, nil, nil, nil, nil, nil, nil
+                        c.dungeon, c.dungeonName, c.kind = nil, nil, nil
                         quests[q.id] = c
                     end
                     c.level = c.level or q.level
@@ -381,7 +482,35 @@ function PR.PartyQuests(guids)
             end
         end
     end
+    for f in pairs(filterOn) do filterOn[f] = nil end
     for _, f in ipairs(PR.QUEST_FILTERS) do filterOn[f] = PR.QuestFilterOn(f) end
+    -- the dungeons somebody has a quest of: the list's first (their names), then a header's
+    local dungeons = chains.dungeons
+    for k = #dungeons, 1, -1 do dungeons[k] = nil end
+    for n in pairs(byName) do byName[n] = nil end
+    chains.dother = false
+    for id, c in pairs(quests) do
+        if PR.DUNGEON_OF_QUEST[id] then
+            Dungeon(c, id, byName)
+            if c.dungeonName then byName[c.dungeonName] = c.dungeon end
+        end
+    end
+    for id, c in pairs(quests) do
+        if not PR.DUNGEON_OF_QUEST[id] then Dungeon(c, id, byName) end
+        if c.dungeon == "dother" then chains.dother = true
+        elseif c.dungeon then
+            local seen = false
+            for _, l in ipairs(dungeons) do if l.id == c.dungeon then seen = true; break end end
+            if not seen then
+                local l = dungeonPool[#dungeons + 1] or {}
+                dungeonPool[#dungeons + 1] = l
+                local d = PR.DUNGEON_BY_KEY[c.dungeon:sub(3)]
+                l.id, l.name, l.order = c.dungeon, c.dungeonName or (d and d.name) or c.dungeon, d and d.order or 1000
+                dungeons[#dungeons + 1] = l
+            end
+        end
+    end
+    table.sort(dungeons, ByDungeon)
     local me = PR.myGUID
     local myZone, myContinent = me and PR.Get(me, "game.mapID"), me and PR.Get(me, "game.continent")
     for id, c in pairs(quests) do
