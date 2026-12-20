@@ -129,6 +129,15 @@ end
 -- Forever's look: the model tab's size, its art centred at the atlases' own size, the icon masked like theirs
 local function DressModern(b, model, art)
     local w, h = model:GetSize()
+    local iw, ih
+    if type(model.Icon) == "table" and model.Icon.GetSize then iw, ih = model.Icon:GetSize() end
+    PR.DressSideTab(b, ICON, art, w, h, iw, ih)
+end
+-- A side tab in Forever's art (the AllSet window's tabs too, WindowTabs.lua): w x h (44 x 50 by default), the art
+-- centred at the atlases' own size (art: ART's keys, its atlases by default), the icon iw x ih (50) 3 left of the
+-- centre, its edge trimmed, cut by the mask; lit with b.selected
+function PR.DressSideTab(b, iconFile, art, w, h, iw, ih)
+    art = art or ART
     b:SetSize(w and w > 0 and w or 44, h and h > 0 and h or 50)
     b.modern = true
     local function Art(layer, atlas)
@@ -139,9 +148,7 @@ local function DressModern(b, model, art)
     end
     b.bg = Art("BACKGROUND", art.Background)
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(ICON)
-    local iw, ih
-    if type(model.Icon) == "table" and model.Icon.GetSize then iw, ih = model.Icon:GetSize() end
+    icon:SetTexture(iconFile)
     icon:SetSize(iw and iw > 0 and iw or ICON_SIZE, ih and ih > 0 and ih or ICON_SIZE)
     icon:SetTexCoord(ICON_TRIM, 1 - ICON_TRIM, ICON_TRIM, 1 - ICON_TRIM)
     icon:SetPoint("CENTER", b, "CENTER", ICON_X, 0)
@@ -164,8 +171,8 @@ local function DressModern(b, model, art)
     end)
 end
 
--- The classic side tab, where the game has no side tabs to copy
-local function DressClassic(b)
+-- The classic side tab, where the game has no side tabs to copy (the AllSet window's too without the game's window)
+local function DressClassic(b, iconFile)
     b.modern = false
     b:SetSize(SIZE, SIZE)
     local bg = b:CreateTexture(nil, "BACKGROUND")
@@ -174,7 +181,7 @@ local function DressClassic(b)
     bg:SetPoint("TOPLEFT", b, "TOPLEFT", -3, BG_TOP)
     b.bg = bg
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(ICON)
+    icon:SetTexture(iconFile or ICON)
     icon:SetAllPoints(b)
     b.icon = icon
     b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
@@ -186,6 +193,7 @@ local function DressClassic(b)
     lit:SetAllPoints(b)
     b:SetCheckedTexture(lit)
 end
+PR.DressSideTabClassic = DressClassic
 
 -- On the window itself, not on the tabs' own frame (it may clip what is outside its tabs), above the window's edge.
 -- Dressed like the tab given (the last side tab shown), or classic without one

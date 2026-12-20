@@ -1,63 +1,82 @@
 -- Layer: presentation
--- AllSet: the dungeon panel (Holger, 20 Dec 2026, refine/dungeon-panel/brief.md in the project files; the look: the
--- mock-up https://claude.ai/artifact/3cSrWicHJdY5Ghx42AwjSx, grid round 4). `/allset dungeons` opens it, alone or in a
--- party, for either faction. The window "Dungeons": the top bar, one tile per party member in the order of the party
--- frames, centred; then the grid, the faction's dungeons in level columns (PR.DUNGEON_BANDS), each in the column of
--- its start level, by start, then by last level.
---   A dungeon's tile (144 x 66): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
---   the top behind the texts); the name white in Morpheus, a split part in brackets smaller ("Dire Maul (East)"); under
---   it the levels in gold and the zone; the party's readiness for it as a bar along the bottom edge, as long as the
---   score, in its grade's colour (DungeonRating.lua judges, this only draws). Dimmed (.42, texts grey) when nobody in
---   the party gets experience there any more or its grade is red (then slightly red too). Its hover: the name, Levels, Readiness, Hardest
---   pull, Highest boss, Runs, Quests, No experience, and why it is dimmed. A click selects it (a gold rim); nothing
---   more yet.
---   A player's tile (150 wide): the role, the name in its class colour (the bars go under it however it wraps), the
---   level; readiness as a thin bar in its grade's colour, the experience under it (rested in blue), no numbers; one
---   line: the check that holds the player back most (in its colour), else the readiness phrase, "Offline for 28 min"
---   or "No AllSet". No words for missing roles (Holger in game, 20 Dec 2026). Its hover: Role, Level, Location,
---   Readiness, Experience, Hearthstone, Quests ready, Holds back; a click opens that player's details panel.
--- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not; a player's tile
--- fades in and out and the others move to stay centred. Opening it draws in place. Reads only the cache and the rules.
+-- AllSet: the Dungeons tab of the AllSet window (Holger, 20 Dec 2026, refine/dungeons-tab/brief.md and
+-- title-tabs/decisions.md in the project files; the mock-up https://claude.ai/artifact/FKpDezYfWz58p5Pzj5WtuY). The
+-- window "AllSet" has two side tabs (WindowTabs.lua): Party (the party panel) and Dungeons, this. `/allset dungeons`
+-- opens it on this tab, alone or in a party, for either faction.
+--   The header: "You're ready for N of 36 dungeons" alone, "Your party is ready for N of 36 dungeons" in a party (green
+--   and not dimmed counts), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
+--   at level 25" (DungeonRating.lua rates a party under five with stand-ins).
+--   The body scrolls: the faction's dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start
+--   level, 6 tiles to a row. A band folds like the party panel's categories (a click on its name, an arrow before it;
+--   saved, dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when nobody gets
+--   experience there), and the bands below glide up.
+--   A dungeon's tile (167 x 52): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
+--   the top behind the texts); the name white in Morpheus 11, a split part on its second line smaller; its levels in
+--   gold at the top right; the party's readiness for it as a bar along the bottom edge (6 high), as long as the score,
+--   in its grade's colour (DungeonRating.lua judges, this only draws). Dimmed (.42, texts grey) when nobody in the party
+--   gets experience there any more or its grade is red (then slightly red too). A click selects it (a gold rim).
+--   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Party, Hardest pull and Highest boss in levels
+--   of a standard party, a dashed line at the party's, each fight green under it, orange a little over it, red beyond,
+--   its name under its bar in that colour; The party (each player's own readiness phrase, "no experience" small and
+--   grey after the name of one over the dungeon's last level; alone "Your own readiness"); The fights (by name, their bars' colours); The
+--   dungeon (Suggested level range, Zone, Quests).
+-- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
+-- counts; a band folding fades its tiles out and its lamps in, the bands below glide; the hover's chart bars glide.
+-- Opening it or switching to it draws in place. Reads only the cache and the rules.
 local _, ns = ...
 local PR = ns.PR
 local Motion = PR.Motion
 
-local TILE_W, TILE_H, GAP = 144, 66, 4    -- a dungeon's tile, the space between two tiles and two columns
-local HEAD_H = 16                         -- a column's level heading and its space to the first tile
-local PAD = 12                            -- the window's edge to the grid
-local TOP = 28                            -- the title bar
-local BAR_GAP = 10                        -- the top bar to the grid
-local PLAYER_W, PLAYER_GAP = 150, 6       -- a player's tile, the space between two
-local IN = 5                              -- a player's tile's edge to what it shows
-local THIN = 3                            -- a player's thin bars
-local ROLE = 11                           -- the role's disc
-local EDGE = 1                            -- a dungeon tile's frame
-local RD_H = 6                            -- a dungeon tile's readiness bar
+local TILE_W, TILE_H = 167, 52            -- a dungeon's tile
+local COLS, GAP, ROW = 6, 4, 56           -- tiles to a row, the space between two, a row's height with its space
+local PAD = 12                            -- the window's left edge to the tiles
+local TOP = 30                            -- the window's top to the header
+local HEAD_H = 36                         -- the header: the count and the stand-in line, centred
+local SEP = 2                             -- the header's line to the body
+local BODY_MAX = 400                      -- the body scrolls past this
+local FOOT = 8                            -- the body to the window's foot
+local LANE = 22                           -- the scroll bar's lane right of the tiles
+local RIGHT = 8                           -- the lane to the window's right edge
+local INSET_TOP = 26                      -- the template's darker inset, under the title bar
+local BAND_H, BAND_GAP, BAND_FOOT = 24, 4, 4   -- a band's header row, its space to the tiles, under its last row
+local BODY_TOP = 4                        -- the body's top to the first band
+local ARROW, ARROW_GAP = 9, 5             -- the fold arrow (square) and its space to the band's name
+local ARROW_ROWS = { 9, 7, 5, 3, 1 }      -- the arrow, row by row (down: open) or column by column (right: folded)
+local LAMP_X, LAMP_W, LAMP_H, LAMP_STEP = 118, 30, 12, 34    -- a folded band's lamps, from the tiles' left edge
+local EDGE = 1                            -- a tile's frame
+local RD_H, TRACK_H = 6, 4                -- a tile's readiness bar, its track
 local DIM = 0.42                          -- a dimmed tile
 local RED_A = 0.3                         -- the red over a red tile's painting
 local SEL = 2                             -- the selected tile's gold rim
+local GRID_W = COLS * TILE_W + (COLS - 1) * GAP
+local W = PAD + GRID_W + LANE + RIGHT
 
 local WHITE, GOLD, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }
-local ZONE = { 0.85, 0.82, 0.75 }
+local STAND_GREY = { 0.66, 0.66, 0.66 }   -- the header's stand-in line
 local MUTED = PR.HOVER.MUTED
 local FRAME_C = { 0.29, 0.23, 0.16 }      -- a tile's bronze edge
 local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
 local RED_C = { 0.75, 0.05, 0.02 }        -- the red over a red tile
-local TRACK = { 0, 0, 0, 0.55 }           -- an empty bar
-local XP_C, RESTED_C = { 0.58, 0.0, 0.55 }, { 0.0, 0.39, 0.88 }    -- the game's experience bar's colours
-local ROLE_WORD = { TANK = "Tank", HEALER = "Healer", DAMAGER = "Damage" }
+local SEP_C = { 0.23, 0.16, 0.09 }        -- the header's line
+local RULE_C = { 0.62, 0.52, 0.30, 0.95 } -- a band's rule (the party panel's categories')
+local PARTY_C = { 0.79, 0.79, 0.79 }      -- the chart's party bar
+local LAMP_NONE = { 0.25, 0.24, 0.22 }    -- a lamp of a dungeon nobody gets experience in
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
 -- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 11 and its part about 72%; the
--- levels and zone under it in the game's UI font at 9 (Holger in game, 20 Dec 2026: the name a size larger, the line
--- under it a size smaller)
+-- levels beside it in the game's UI font at 9 (Holger in game, 20 Dec 2026: the name a size larger, the levels a size
+-- smaller); the header's count at 14, its stand-in line at 10
 local nameFont = CreateFont("AllSetDungeonName")
 nameFont:SetFont("Fonts\\MORPHEUS.TTF", 11, "")
 local partFont = CreateFont("AllSetDungeonPart")
 partFont:SetFont("Fonts\\MORPHEUS.TTF", 8, "")
 local lineFont = CreateFont("AllSetDungeonLine")
 lineFont:SetFont("Fonts\\FRIZQT__.TTF", 9, "")
-for _, font in ipairs({ nameFont, partFont, lineFont }) do
+local countFont = CreateFont("AllSetDungeonCount")
+countFont:SetFont("Fonts\\FRIZQT__.TTF", 14, "")
+local standFont = CreateFont("AllSetDungeonStandIns")
+standFont:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
+for _, font in ipairs({ nameFont, partFont, lineFont, countFont, standFont }) do
     if font.SetShadowOffset then font:SetShadowOffset(1, -1); font:SetShadowColor(0, 0, 0, 1) end
 end
 
@@ -119,15 +138,14 @@ PR.dungeonPanel = f
 f.window = window
 if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 if window and ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-local GRID_W = #PR.DUNGEON_BANDS * (TILE_W + GAP) - GAP
-f:SetSize(GRID_W + 2 * PAD, 400)
+f:SetSize(W, TOP + HEAD_H + SEP + BODY_MAX + FOOT)
 PR.Stacked(f)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
 if not window then PR.WindowBackdrop(f, 0.05, 0.05, 0.07, 0.96) end
 tinsert(UISpecialFrames, "AllSetDungeonPanel")     -- Esc closes it
-PR.MouseDragSaved(f, "dungeonPanelPos")
+PR.MouseDragSaved(f, "partyPanelPos")              -- one window: the Party tab's place is its place
 if window and f.CloseButton then
     f.close = f.CloseButton
 else
@@ -140,22 +158,25 @@ f.titleLayer:SetAllPoints()
 f.titleLayer:SetFrameLevel(math.max(f:GetFrameLevel() + 20, f.NineSlice and f.NineSlice:GetFrameLevel() + 2 or 0))
 f.title = f.titleLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -5)
-f.title:SetText("Dungeons")
+f.title:SetText("AllSet")
+if window and f.Inset then
+    f.Inset:ClearAllPoints()
+    f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -INSET_TOP)
+    f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+end
 
 -- Motion's Apply functions
 local function ApplyAlpha(r, a) r:SetAlpha(a) end
+local function ApplyShownAlpha(r, a) r:SetAlpha(a); r:SetShown(a > 0.01) end
 local function ApplyWidth(t, w) t:SetWidth(math.max(0.01, w)); t:SetShown(w > 0.5) end
-local function ApplyX(r, x) r.drawnX = x; r:SetPoint("TOPLEFT", r.parentFrame, "TOPLEFT", x, r.drawnY or 0) end
 local function ApplyRed(t, v) t.cr = v; t:SetColorTexture(v, t.cg or 0, t.cb or 0) end
 local function ApplyGreen(t, v) t.cg = v; t:SetColorTexture(t.cr or 0, v, t.cb or 0) end
 local function ApplyBlue(t, v) t.cb = v; t:SetColorTexture(t.cr or 0, t.cg or 0, v) end
 local function ApplyHeight(r, h) r:SetHeight(h) end
-local function ApplyInset(_, top)
-    if f.window and f.Inset then
-        f.Inset:ClearAllPoints()
-        f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -top)
-        f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
-    end
+local function ApplyBandY(b, y) b.head:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y) end
+local function ApplyBody(_, h)
+    f.scroll:SetHeight(h)
+    f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)
 end
 local function Colour(key, t, c)
     Motion.To(f, key, "red", c[1], "color", ApplyRed, t)
@@ -165,12 +186,12 @@ end
 local function Say(fs, key, text, c) Motion.Text(f, key, fs, text, "text", c[1], c[2], c[3]) end
 
 -- A bar: a dark track and its fill (the fill's width and colour glide)
-local function Bar(parent, w, h)
+local function Bar(parent, w, h, trackH)
     local track = parent:CreateTexture(nil, "ARTWORK", nil, 1)
-    track:SetColorTexture(TRACK[1], TRACK[2], TRACK[3], TRACK[4])
-    track:SetSize(w, h)
+    track:SetColorTexture(0, 0, 0, 0.55)
+    track:SetSize(w, trackH or h)
     local fill = parent:CreateTexture(nil, "ARTWORK", nil, 3)
-    fill:SetPoint("TOPLEFT", track, "TOPLEFT")
+    fill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT")
     fill:SetHeight(h)
     fill:SetWidth(0.01)
     fill:Hide()
@@ -181,21 +202,34 @@ local function Fill(bar, key, share, c)
     if c then Colour(key, bar.fill, c) end
 end
 
-f.bar = CreateFrame("Frame", nil, f)               -- the top bar: the players' tiles
-f.bar:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
-f.bar:SetSize(GRID_W, 40)
-f.grid = CreateFrame("Frame", nil, f)
-f.grid:SetSize(GRID_W, 100)
-f.heads = {}
-for i, band in ipairs(PR.DUNGEON_BANDS) do
-    local h = f.grid:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    h:SetPoint("TOP", f.grid, "TOPLEFT", (i - 1) * (TILE_W + GAP) + TILE_W / 2, 0)
-    h:SetText(band[1] .. "-" .. band[2])
-    f.heads[i] = h
-end
+-- The header: the count and the stand-in line, centred over the body; its line under it
+f.header = CreateFrame("Frame", nil, f)
+f.header:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -TOP)
+f.header:SetSize(GRID_W, HEAD_H)
+-- above the template's inset (a frame of its own, drawn over the window's own layers)
+f.header:SetFrameLevel((f.Inset and f.Inset:GetFrameLevel() or f:GetFrameLevel()) + 2)
+f.count = f.header:CreateFontString(nil, "OVERLAY", "AllSetDungeonCount")
+f.count:SetJustifyH("CENTER")
+f.stand = f.header:CreateFontString(nil, "OVERLAY", "AllSetDungeonStandIns")
+f.stand:SetJustifyH("CENTER")
+f.stand:SetPoint("TOP", f.count, "BOTTOM", 0, -2)
+f.sep = f.header:CreateTexture(nil, "ARTWORK")
+f.sep:SetColorTexture(SEP_C[1], SEP_C[2], SEP_C[3], 1)
+f.sep:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -(TOP + HEAD_H - 2))
+f.sep:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -(TOP + HEAD_H - 2))
+f.sep:SetHeight(1)
+
+-- The body: a scroll frame (the game's, with its scroll bar in the lane right of the tiles) and its content
+f.scroll = CreateFrame("ScrollFrame", "AllSetDungeonScroll", f, window and "UIPanelScrollFrameTemplate" or nil)
+f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TOP + HEAD_H + SEP))
+f.scroll:SetSize(GRID_W, BODY_MAX)
+f.content = CreateFrame("Frame", nil, f.scroll)
+f.content:SetSize(GRID_W, BODY_MAX)
+f.scroll:SetScrollChild(f.content)
+PR.MouseScrollBar(f.scroll)
 
 ---------------------------------------------------------------------------
--- The players: who is shown, in the order of the party frames, you alone when solo
+-- The players: who is rated, in the order of the party frames, you alone when solo
 ---------------------------------------------------------------------------
 local guids = {}
 local function ByFrame(a, b)
@@ -224,150 +258,18 @@ local function ClassColour(guid)
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(guid, "game.classFile") or ""]
     return c and { c.r, c.g, c.b } or WHITE
 end
-local function RoleOf(guid)
-    local r = PR.Get(guid, "game.role")
-    return type(r) == "string" and not PR.Secret(r) and ROLE_WORD[r] and r or nil
-end
-
--- The words of the check that holds a player back most: its key as the readiness hover says it and its value
--- ("Drinks 4 (min. 10)", "Repair All Items 18%"), and its grade; worked out again only when the player's readiness
--- changed (PR.ReadinessStamp)
-local held = {}
-function PR.HoldsBack(guid)
-    local stamp = PR.ReadinessStamp(guid)
-    local h = held[guid]
-    if h and h.stamp == stamp then return h.text, h.grade end
-    local w = stamp and PR.ReadinessWorst(guid)
-    local text, grade
-    if w then
-        local T = PR.READINESS_TIP
-        local e = T.Entries({ w })[1]
-        local m = T.Model(guid)
-        local value = PR.ReadinessTipValue(guid, e, m)
-        T.Back(guid)
-        local label = (T.alone[e.key]) or T.labels[e.key] or PR.CheckKey(guid, e.check)
-        local v = type(value) == "table" and value[1] and table.concat(value, " ") or nil
-        text, grade = v and (label .. " " .. v) or label, w.grade
-    end
-    held[guid] = { stamp = stamp, text = text, grade = grade }
-    return text, grade
-end
-
--- A player tile's line: its text and colour
-local function PlayerLine(guid)
-    local state = PR.State(guid)
-    if state == "offline" then return PR.OfflineText(guid) or "Offline", GREY end
-    if state == "missing" then return "No AllSet", GREY end
-    if state == "checking" and guid ~= PR.myGUID then return PR.ROW_STATUS.pending, MUTED end
-    local text, grade = PR.HoldsBack(guid)
-    if text then return text, PR.GRADE_TEXT[grade] end
-    local p = PR.ReadinessPhrase(guid)
-    if p then return p.text, PR.GRADE_TEXT[p.grade] end
-    return PR.ROW_STATUS.pending, MUTED
-end
-PR.DungeonPlayerLine = PlayerLine
 
 ---------------------------------------------------------------------------
--- A player's tile and its hover
----------------------------------------------------------------------------
-local PlayerTip
-local function PlayerEnter(self)
-    if self.guid then PR.TooltipBeside(self, function(o, T) PR.Hover(T, PlayerTip(o.guid)) end, PR.HoverTip()) end
-end
-local function PlayerClick(self)
-    if self.guid then PR.ShowDetailsPanel(self.guid, f) end
-end
-
-local function MakePlayer()
-    local t = CreateFrame("Button", nil, f.bar, BackdropTemplateMixin and "BackdropTemplate" or nil)
-    t.parentFrame = f.bar
-    t:SetSize(PLAYER_W, 44)
-    t:SetAlpha(0)
-    t.ground = t:CreateTexture(nil, "BACKGROUND")
-    t.ground:SetAllPoints()
-    t.ground:SetColorTexture(GROUND[1], GROUND[2], GROUND[3], 0.9)
-    t.edge = t:CreateTexture(nil, "BACKGROUND", nil, -1)
-    t.edge:SetPoint("TOPLEFT", -EDGE, EDGE)
-    t.edge:SetPoint("BOTTOMRIGHT", EDGE, -EDGE)
-    t.edge:SetColorTexture(FRAME_C[1], FRAME_C[2], FRAME_C[3], 1)
-    t.role = t:CreateTexture(nil, "ARTWORK")
-    t.role:SetSize(ROLE, ROLE)
-    t.role:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -3)
-    t.role:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
-    t.lvl = t:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    t.lvl:SetPoint("TOPRIGHT", t, "TOPRIGHT", -IN, -3)
-    t.name = t:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    t.name:SetJustifyH("LEFT")
-    t.name:SetWordWrap(true)
-    t.ready = Bar(t, PLAYER_W - 2 * IN, THIN)
-    t.xp = Bar(t, PLAYER_W - 2 * IN, THIN)
-    t.xp.track:SetPoint("TOPLEFT", t.ready.track, "BOTTOMLEFT", 0, -2)
-    t.rested = t:CreateTexture(nil, "ARTWORK", nil, 2)
-    t.rested:SetColorTexture(RESTED_C[1], RESTED_C[2], RESTED_C[3], 1)
-    t.rested:SetHeight(THIN)
-    t.rested:SetWidth(0.01)
-    t.rested:Hide()
-    t.line = PR.WrapText(t, "GameFontHighlightSmall", PLAYER_W - 2 * IN)
-    t.line:SetPoint("TOPLEFT", t.xp.track, "BOTTOMLEFT", 0, -4)
-    t.who = true                     -- the mouse list names one kind of place, whoever's tile
-    PR.Mouse(t, { enter = PlayerEnter, leave = function() PR.HideTips() end, click = PlayerClick, does = "opens",
-                  name = function(self) return (self.guid and NameOf(self.guid) or "a player") .. "'s player tile" end })
-    return t
-end
-local function ReleasePlayer(t) t:Hide(); t.guid = nil end
-f.players = Motion.List(f, "p:", MakePlayer, ReleasePlayer, "enter", "leave")
-
--- A role's small round icon (the game's portrait role icons), hidden without a role
-local function RoleIcon(tex, role)
-    local coords = role and GetTexCoordsForRoleSmallCircle and { GetTexCoordsForRoleSmallCircle(role) }
-    if coords and coords[1] then tex:SetTexCoord(coords[1], coords[2], coords[3], coords[4]) end
-    tex:SetShown(role ~= nil)                                     -- snap: the role as the game shows it
-end
-
-local function DrawPlayer(t, guid, state)
-    t.guid = guid
-    local key = t.motionKey
-    local role = RoleOf(guid)
-    RoleIcon(t.role, role)
-    local level = PR.Get(guid, "game.level")
-    Say(t.lvl, key .. ":level", type(level) == "number" and tostring(level) or "", WHITE)
-    -- the name after the role's disc (from the edge without a role), as wide as the level leaves; it may wrap, and the
-    -- bars go under it however many lines it takes (Holger in game, 20 Dec 2026: a long name ran over the bars)
-    local nameX = IN + (role and ROLE + 3 or 0)
-    t.name:ClearAllPoints()                                       -- snap: the name's place follows the role as shown
-    t.name:SetPoint("TOPLEFT", t, "TOPLEFT", nameX, -3)           -- snap: the name's place follows the role as shown
-    t.name:SetWidth(PLAYER_W - nameX - IN - 3 - math.max(14, math.ceil(t.lvl:GetStringWidth() or 0)))  -- snap: as above
-    Say(t.name, key .. ":name", NameOf(guid), ClassColour(guid))
-    local nameH = math.max(ROLE, math.ceil(t.name:GetStringHeight() or 10))
-    t.ready.track:ClearAllPoints()                                -- snap: the bars under the name as it wraps
-    t.ready.track:SetPoint("TOPLEFT", t, "TOPLEFT", IN, -(3 + nameH + 4))  -- snap: the bars under the name as it wraps
-    local n = PR.Readiness(guid)
-    Fill(t.ready, key .. ":ready", n and n / 100 or 0, PR.GRADE_BAR[n and PR.ReadinessGradeFor(n) or "bad"])
-    local xp = PR.Row(guid, "experience")
-    local share, rest = 0, 0
-    if xp and xp.known then
-        share = xp.max and 1 or xp.share
-        rest = xp.max and 0 or math.min(1 - share, (xp.rested or 0) / math.max(1, xp.total))
-    end
-    Fill(t.xp, key .. ":xp", share, XP_C)
-    t.rested:ClearAllPoints()                                     -- snap: the stretch follows the fill as drawn
-    t.rested:SetPoint("TOPLEFT", t.xp.fill, "TOPRIGHT")           -- snap: the stretch follows the fill as drawn
-    Motion.To(f, key .. ":rested", "width", t.xp.w * rest, "bar", ApplyWidth, t.rested)
-    local text, c = PlayerLine(guid)
-    Say(t.line, key .. ":line", text, c)
-    local h = 3 + nameH + 4 + 2 * THIN + 2 + 4 + math.ceil(t.line:GetStringHeight() or 12) + 4
-    Motion.To(f, key, "height", h, "layout", ApplyHeight, t)
-    local shown = state ~= "leaving"
-    Motion.To(f, key, "alpha", shown and 1 or 0, shown and "enter" or "leave", ApplyAlpha, t)
-    t:Show()
-    return h
-end
-
----------------------------------------------------------------------------
--- A dungeon's tile and its hover
+-- The bands and the tiles
 ---------------------------------------------------------------------------
 local selected                       -- the dungeon clicked (its name), or nil
 local tiles = {}                     -- by dungeon name
+local bands = {}                     -- in PR.DUNGEON_BANDS' order: { id, name, head, arrow, label, rule, box, lamps, list }
+local folded = {}                    -- [band id] = true while folded (the setting dungeonFolded)
+local BAND_IDS = {}
+for i, b in ipairs(PR.DUNGEON_BANDS) do BAND_IDS[b[1] .. "-" .. b[2]] = i end
+PR.SettingFrom("dungeonFolded", { known = function(name) return BAND_IDS[name] ~= nil end })
+
 local DungeonTip
 local function TileEnter(self)
     PR.TooltipBeside(self, function(o, T) PR.Hover(T, DungeonTip(o.d)) end, PR.HoverTip())
@@ -395,8 +297,8 @@ local function Edge(parent, layer, c, size)
     return e
 end
 
-local function MakeTile(d)
-    local t = CreateFrame("Button", nil, f.grid)
+local function MakeTile(d, parent)
+    local t = CreateFrame("Button", nil, parent)
     t.d = d
     t:SetSize(TILE_W, TILE_H)
     t.frame = t:CreateTexture(nil, "BACKGROUND", nil, -2)
@@ -418,11 +320,11 @@ local function MakeTile(d)
     end
     t.mod:SetBlendMode("MOD")
     t.mod:SetAlpha(shape[6])
-    -- darker at the top, behind the texts: from .72 at the top to .35 halfway, then to .05 at the bottom
+    -- darker at the top, behind the texts: from .72 at the top to .35 a little under halfway, then to .05 at the bottom
     t.shadeTop, t.shadeLow = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
     t.shadeTop:SetPoint("TOPLEFT", EDGE, -EDGE)
     t.shadeTop:SetPoint("TOPRIGHT", -EDGE, -EDGE)
-    t.shadeTop:SetHeight((TILE_H - 2 * EDGE) / 2)
+    t.shadeTop:SetHeight((TILE_H - 2 * EDGE) * 0.45)
     t.shadeLow:SetPoint("TOPLEFT", t.shadeTop, "BOTTOMLEFT")
     t.shadeLow:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     for _, x in ipairs({ t.shadeTop, t.shadeLow }) do x:SetTexture(FLAT) end
@@ -437,163 +339,249 @@ local function MakeTile(d)
     t.red:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     t.red:SetColorTexture(RED_C[1], RED_C[2], RED_C[3], 1)
     t.red:SetAlpha(0)
-    -- the name, its part, the levels and the zone
+    -- the levels at the top right, the name beside them on two lines at most, a split part on the second
+    t.range = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonLine")
+    t.range:SetPoint("TOPRIGHT", t, "TOPRIGHT", -6, -6)
+    t.range:SetText(d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last))
     local base, part = PR.DungeonNameParts(d.name)
-    t.name = PR.WrapText(t, "AllSetDungeonName", TILE_W - 12)
+    t.name = PR.WrapText(t, "AllSetDungeonName", TILE_W - 12 - math.ceil(t.range:GetStringWidth() or 0) - 6)
     t.name:SetPoint("TOPLEFT", t, "TOPLEFT", 6, -5)
     t.name:SetText(base)
-    local below = t.name
     if part then
-        -- as wide as its words (with room to spare: the base names are short), so its part goes after them
-        local w = math.min(TILE_W - 12, math.ceil(t.name:GetStringWidth() or 0) + 4)
-        t.name:SetWidth(w)
         t.part = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonPart")
         t.part:SetText("(" .. part .. ")")
-        if w + 1 + (t.part:GetStringWidth() or 0) <= TILE_W - 12 then
-            t.part:SetPoint("BOTTOMLEFT", t.name, "BOTTOMLEFT", w + 1, 1)
-        else
-            t.part:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -1)
-            below = t.part
-        end
+        t.part:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -1)
     end
-    t.range = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonLine")
-    t.range:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 0, -2)
-    t.range:SetText(d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last))
-    t.zone = PR.WrapText(t, "AllSetDungeonLine", TILE_W - 12 - math.ceil(t.range:GetStringWidth() or 0) - 4)
-    t.zone:SetPoint("TOPLEFT", t.range, "TOPRIGHT", 4, 0)
-    t.zone:SetText(d.zone)
-    -- the readiness bar along the bottom edge
-    t.ready = Bar(t, TILE_W - 2 * EDGE, RD_H)
+    -- the readiness bar along the bottom edge, on a thinner track
+    t.ready = Bar(t, TILE_W - 2 * EDGE, RD_H, TRACK_H)
     t.ready.track:SetPoint("BOTTOMLEFT", t, "BOTTOMLEFT", EDGE, EDGE)
-    t.ready.track:SetColorTexture(0, 0, 0, 0.35)
+    t.lit = t:CreateTexture(nil, "HIGHLIGHT")
+    t.lit:SetAllPoints()
+    t.lit:SetColorTexture(1, 1, 1, 0.08)
+    t.lit:SetBlendMode("ADD")
     t.rim = Edge(t, "OVERLAY", GOLD, SEL)
     t.rim.SetShown = function(rim, on) for _, x in ipairs(rim) do x:SetShown(on) end end
     t.rim:SetShown(false)
     PR.Mouse(t, { enter = TileEnter, leave = function() PR.HideTips() end, click = Select, does = "toggle",
-                  state = function(self) return selected == self.d.name end,
+                  state = function(self) return selected == self.d.name end, agree = PR.DungeonTileAgree,
                   -- the mouse list names one kind of place, whichever dungeon
                   name = function() return "Dungeon tile" end })
     return t
 end
 
----------------------------------------------------------------------------
--- The hovers
----------------------------------------------------------------------------
-local function Percent(ratio)
-    if not ratio then return "Unknown" end
-    if ratio > PR.DUNGEON_MODEL.OVER then return "over " .. math.floor(PR.DUNGEON_MODEL.OVER * 100) .. "%" end
-    return math.floor(ratio * 100 + 0.5) .. "%"
+-- A band's header row: the arrow, the name, the rule along its foot; a click folds or opens it
+local function Arrow(parent)
+    local a = CreateFrame("Frame", nil, parent)
+    a:SetSize(ARROW, ARROW)
+    a.down, a.right = {}, {}
+    for i, n in ipairs(ARROW_ROWS) do
+        local d = a:CreateTexture(nil, "ARTWORK")
+        d:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        d:SetSize(n, 1)
+        d:SetPoint("TOP", a, "TOP", 0, -(i + 1))
+        a.down[i] = d
+        local r = a:CreateTexture(nil, "ARTWORK")
+        r:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        r:SetSize(1, n)
+        r:SetPoint("LEFT", a, "LEFT", i + 1, 0)
+        r:Hide()
+        a.right[i] = r
+    end
+    return a
 end
-local function Levels(d) return d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last) end
-local function Names(list)
-    local out = {}
-    for i, guid in ipairs(list) do out[i] = FirstName(guid) end
-    return table.concat(out, ", ")
+local function Rule(parent)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
+    r:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    r:SetHeight(1)
+    local c, e = RULE_C, math.floor(GRID_W * 0.18 + 0.5)
+    r.left, r.mid, r.right = r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK")
+    r.left:SetColorTexture(1, 1, 1, 1)
+    r.right:SetColorTexture(1, 1, 1, 1)
+    r.mid:SetColorTexture(c[1], c[2], c[3], c[4])
+    r.left:SetPoint("TOPLEFT"); r.left:SetPoint("BOTTOMLEFT"); r.left:SetWidth(e)
+    r.right:SetPoint("TOPRIGHT"); r.right:SetPoint("BOTTOMRIGHT"); r.right:SetWidth(e)
+    r.mid:SetPoint("TOPLEFT", r.left, "TOPRIGHT"); r.mid:SetPoint("BOTTOMRIGHT", r.right, "BOTTOMLEFT")
+    if CreateColor then
+        r.left:SetGradient("HORIZONTAL", CreateColor(c[1], c[2], c[3], 0), CreateColor(c[1], c[2], c[3], c[4]))
+        r.right:SetGradient("HORIZONTAL", CreateColor(c[1], c[2], c[3], c[4]), CreateColor(c[1], c[2], c[3], 0))
+    end
+    return r
+end
+local Redraw
+local function Fold(self)
+    local b = self.band
+    folded[b.id] = not folded[b.id] or nil
+    local names = {}
+    for id in pairs(folded) do names[id] = true end
+    PR.SetSetting("dungeonFolded", names)
+    Redraw()
+end
+local function Lamp(parent)
+    local l = CreateFrame("Button", nil, parent)
+    l.lamp = true
+    l:SetSize(LAMP_W, LAMP_H)
+    l.edge = l:CreateTexture(nil, "BACKGROUND")
+    l.edge:SetColorTexture(0, 0, 0, 1)
+    l.edge:SetPoint("TOPLEFT", l, "TOPLEFT", -1, 1)
+    l.edge:SetPoint("BOTTOMRIGHT", l, "BOTTOMRIGHT", 1, -1)
+    l.fill = l:CreateTexture(nil, "ARTWORK")
+    l.fill:SetAllPoints()
+    l.fill:SetColorTexture(LAMP_NONE[1], LAMP_NONE[2], LAMP_NONE[3], 1)
+    l.shine = l:CreateTexture(nil, "ARTWORK", nil, 1)
+    l.shine:SetColorTexture(1, 1, 1, 0.22)
+    l.shine:SetPoint("TOPLEFT"); l.shine:SetPoint("TOPRIGHT")
+    l.shine:SetHeight(1)
+    PR.Mouse(l, { enter = TileEnter, leave = function() PR.HideTips() end,
+                  name = function() return "Dungeon lamp" end })
+    return l
+end
+local function MakeBand(i, spec)
+    local b = { id = spec[1] .. "-" .. spec[2], name = "Level " .. spec[1] .. " to " .. spec[2], index = i, list = {},
+                lamps = {} }
+    b.head = CreateFrame("Button", nil, f.content)
+    b.head:SetSize(GRID_W, BAND_H)
+    b.head.band = b
+    b.arrow = Arrow(b.head)
+    b.arrow:SetPoint("LEFT", b.head, "LEFT", 0, 0)
+    b.label = b.head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    b.label:SetPoint("LEFT", b.arrow, "RIGHT", ARROW_GAP, 0)
+    b.label:SetText(b.name)
+    b.rule = Rule(b.head)
+    b.box = CreateFrame("Frame", nil, f.content)
+    b.box:SetPoint("TOPLEFT", b.head, "BOTTOMLEFT", 0, -BAND_GAP)
+    b.box:SetSize(GRID_W, ROW)
+    b.lampRow = CreateFrame("Frame", nil, b.head)
+    b.lampRow:SetAllPoints()
+    b.lampRow:SetAlpha(0)
+    b.lampRow:Hide()
+    PR.Mouse(b.head, { click = Fold, does = "toggle", state = function(self) return folded[self.band.id] == true end,
+                       tip = function() return false end,
+                       -- the mouse list names one kind of place, whichever band
+                       name = function() return "Level band" end })
+    return b
+end
+for i, spec in ipairs(PR.DUNGEON_BANDS) do bands[i] = MakeBand(i, spec) end
+
+-- The arrow: down while open, right while folded
+local function PointArrow(a, open)
+    for i = 1, #a.down do
+        a.down[i]:SetShown(open)                                  -- snap: the arrow turns at the click, as the game's
+        a.right[i]:SetShown(not open)                             -- snap: the arrow turns at the click, as the game's
+    end
 end
 
--- The dungeon tile's hover (a description for Hover.lua)
+---------------------------------------------------------------------------
+-- The hover
+---------------------------------------------------------------------------
+local NO_XP = "no experience"
+local function Levels(d) return d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last) end
+local function Cap(text) return (text:gsub("^%l", string.upper)) end
+-- Whether a player gets no experience in a dungeon any more (over its last level): the hover says so, small and grey
+-- after their name (the hover component's detail)
+local function NoXp(guid, d)
+    local level = PR.Get(guid, "game.level")
+    return type(level) == "number" and not PR.Secret(level) and level > d.last
+end
+-- A player's own readiness as the hover says it, and its colour: the phrase in its score's colour
+local function OwnPhrase(guid)
+    local state = PR.State(guid)
+    if state == "missing" then return "No AllSet", MUTED end
+    local n = PR.Readiness(guid)
+    if not n then
+        if state == "checking" then return PR.ROW_STATUS.pending, MUTED end
+        return "Unknown", MUTED
+    end
+    return PR.ReadinessPhraseFor(n).text, PR.GRADE_TEXT[PR.ReadinessGradeFor(n)]
+end
+
+-- The dungeon tile's hover (a description for Hover.lua): players, the players rated (the panel's, by default)
 function PR.DungeonHover(d, players)
     players = players or guids
-    local r = PR.DungeonRating(d, players)
+    local members = PR.DungeonMembers(players)
+    local ch = PR.DungeonChart(d, players, members)
     local h = PR.HoverNew(d.name)
-    h:Row("Levels", Levels(d) .. (d.estimate and " (estimate)" or ""))
-    if r then
-        h:Row("Readiness", r.phrase .. " " .. r.score .. "%", PR.GRADE_TEXT[r.grade])
+    local pullC, bossC
+    if ch then
+        pullC, bossC = PR.GRADE_TEXT[ch.pull.grade], PR.GRADE_TEXT[ch.boss.grade]
+        h:Chart({ { value = ch.party, color = PARTY_C, label = "Party" },
+                  { value = ch.pull.green, color = PR.GRADE_BAR[ch.pull.grade], label = "Hardest pull", name = Cap(d.pull),
+                    nameColor = pullC },
+                  { value = ch.boss.green, color = PR.GRADE_BAR[ch.boss.grade], label = "Highest boss", name = d.boss,
+                    nameColor = bossC } }, ch.party)
+    end
+    if #players == 1 then
+        local text, c = OwnPhrase(players[1])
+        h:Row("Your own readiness", text, c, nil, { detail = NoXp(players[1], d) and NO_XP or nil })
     else
-        h:Row("Readiness", "Unknown", MUTED)
+        h:Head("The party")
+        for _, guid in ipairs(players) do
+            local text, c = OwnPhrase(guid)
+            h:Row(FirstName(guid), text, c, nil, { kc = ClassColour(guid), detail = NoXp(guid, d) and NO_XP or nil })
+        end
     end
-    h:Row("Hardest pull", d.pull .. ", " .. Percent(r and r.ratio))
-    h:Row("Highest boss", d.boss .. " (" .. d.bossLevel .. "), " .. Percent(r and r.bossRatio))
-    local runs, quests = PR.DungeonFacts(d, PR.myGUID and PR.Get(PR.myGUID, "game.faction"))
-    if runs then h:Row("Runs", runs) end
-    h:Row("Quests", tostring(quests))
-    if r and r.noXp[1] then
-        h:Row("No experience", r.nobodyXp and (#players == 1 and FirstName(players[1]) or "Everyone") or Names(r.noXp),
-              MUTED)
-    end
-    if r and r.nobodyXp then h:Foot("Dimmed: no one in the party gets experience here any more")
-    elseif r and r.dimmed then h:Foot("Dimmed: red, the party would wipe on its hardest pull or highest boss") end
+    h:Head("The fights")
+    h:Row("Hardest pull", Cap(d.pull), pullC)
+    h:Row("Highest boss", d.boss, bossC)
+    h:Head("The dungeon")
+    h:Row("Suggested level range", Levels(d) .. (d.estimate and " (estimate)" or ""))
+    h:Row("Zone", d.zone)
+    local _, quests = PR.DungeonFacts(d, PR.myGUID and PR.Get(PR.myGUID, "game.faction"))
+    h:Row("Quests", quests ~= nil and tostring(quests) or "Unknown", quests == nil and MUTED or nil)
     return h
 end
 DungeonTip = PR.DungeonHover
 
--- The player tile's hover
-function PR.DungeonPlayerHover(guid)
-    local h = PR.HoverNew(NameOf(guid), ClassColour(guid))
-    local role = RoleOf(guid)
-    h:Row("Role", role and ROLE_WORD[role] or "None", not role and MUTED or nil)
-    local level = PR.Get(guid, "game.level")
-    h:Row("Level", type(level) == "number" and tostring(level) or "Unknown", type(level) ~= "number" and MUTED or nil)
-    local zone = PR.GameState(guid).zone
-    h:Row("Location", zone or "Unknown", not zone and MUTED or nil)
-    local state = PR.State(guid)
-    if state == "missing" then
-        h:Foot("No AllSet: only what the game shows")
-    elseif state ~= "checking" or guid == PR.myGUID then
-        local n = PR.Readiness(guid)
-        if n then
-            h:Row("Readiness", PR.ReadinessPhraseFor(n).text .. " " .. n .. "%", PR.GRADE_TEXT[PR.ReadinessGradeFor(n)])
-        end
-        local xp = PR.Row(guid, "experience")
-        if xp and xp.known and xp.max then h:Row("Experience", "Maximum level")
-        elseif xp and xp.known then
-            local rested = math.floor((xp.rested or 0) / math.max(1, xp.total) * 100 + 0.5)
-            h:Row("Experience", math.floor(xp.share * 100) .. "% to level " .. ((level or 0) + 1)
-                  .. (rested > 0 and (", " .. rested .. "% rested") or ""))
-        else
-            h:Row("Experience", "Unknown", MUTED)
-        end
-        local hs = PR.Row(guid, "hearthstone")
-        if hs and hs.known and hs.notInBags then h:Row("Hearthstone", "Not in the bags", MUTED)
-        elseif hs and hs.known then
-            local minutes = PR.HearthstoneMinutesLeft(hs)
-            h:Row("Hearthstone", (hs.town or "Unknown") .. (minutes == 0 and ", ready"
-                  or minutes and (", in " .. minutes .. " min") or ""))
-        else
-            h:Row("Hearthstone", "Unknown", MUTED)
-        end
-        local q = PR.Row(guid, "quests")
-        h:Row("Quests ready", q and q.known and tostring(q.ready) or "Unknown", not (q and q.known) and MUTED or nil)
-        local text, grade = PR.HoldsBack(guid)
-        if text then h:Row("Holds back", text, PR.GRADE_TEXT[grade]) end
-    end
-    if state == "offline" then h:Offline(PR.OfflineText(guid) or "Offline") end
-    h:Foot("Click for " .. FirstName(guid) .. "'s details panel")
-    return h
+-- What a tile's hover is compared with (the mouse list's agree, Mouse.lua): the tile as drawn, its name, levels, grade,
+-- and whether it is dimmed for experience only
+function PR.DungeonTileAgree(self)
+    local r = self.d and PR.DungeonRating(self.d, guids)
+    if not r then return nil end
+    return { kind = "dungeon", id = self.d.name, name = self.d.name, levels = self.range:GetText(), grade = r.grade,
+             nobodyXp = r.nobodyXp, solo = #guids == 1 }
 end
-PlayerTip = PR.DungeonPlayerHover
 
 ---------------------------------------------------------------------------
 -- Drawing
 ---------------------------------------------------------------------------
-local shownFaction                   -- the faction the grid is laid out for
-local list = {}                      -- the dungeons shown, in the grid's order
+local shownFaction                   -- the faction the bands are laid out for
+local list = {}                      -- the dungeons shown, by band and start
 
 local function Faction()
     local fac = PR.myGUID and PR.Get(PR.myGUID, "game.faction")
     return (fac == "Alliance" or fac == "Horde") and fac or nil
 end
 
--- The grid laid out for a faction: each tile in its column, the window as tall as the longest column
-local gridH = 0
+-- The bands laid out for a faction: each dungeon's tile in its band's box, 6 to a row
 local function Layout(faction)
     shownFaction = faction or "both"
     list = PR.DungeonsFor(faction)
     for _, t in pairs(tiles) do t:Hide() end
-    local rows = {}
+    for _, b in ipairs(bands) do
+        for k = #b.list, 1, -1 do b.list[k] = nil end
+        for _, l in ipairs(b.lamps) do l:Hide() end
+    end
     for _, d in ipairs(list) do
-        local col = PR.DungeonColumn(d.start)
-        rows[col] = (rows[col] or 0) + 1
-        local t = tiles[d.name] or MakeTile(d)
+        local b = bands[PR.DungeonColumn(d.start)]
+        b.list[#b.list + 1] = d
+        local k = #b.list
+        local t = tiles[d.name] or MakeTile(d, b.box)
         tiles[d.name] = t
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", f.grid, "TOPLEFT", (col - 1) * (TILE_W + GAP), -(HEAD_H + (rows[col] - 1) * (TILE_H + GAP)))
+        t:SetPoint("TOPLEFT", b.box, "TOPLEFT", ((k - 1) % COLS) * (TILE_W + GAP), -math.floor((k - 1) / COLS) * ROW)
         t:Show()
+        local l = b.lamps[k] or Lamp(b.lampRow)
+        b.lamps[k] = l
+        l.d = d
+        l:ClearAllPoints()
+        l:SetPoint("TOPLEFT", b.lampRow, "TOPLEFT", LAMP_X + (k - 1) * LAMP_STEP, -(BAND_H - LAMP_H) / 2)
+        l:Show()
     end
-    local most = 0
-    for _, n in pairs(rows) do most = math.max(most, n) end
-    gridH = HEAD_H + most * (TILE_H + GAP) - GAP
-    f.grid:SetHeight(gridH)
+    for _, b in ipairs(bands) do
+        b.rows = math.ceil(#b.list / COLS)
+        b.box:SetHeight(math.max(1, b.rows * ROW - GAP))
+        b.head:SetShown(#b.list > 0)
+    end
 end
 
 local lit                            -- no dimming for now (a tester's look at the tiles fully lit)
@@ -605,39 +593,60 @@ local function DrawTile(t, r)
     Say(t.name, key .. ":name", t.name:GetText() or "", dim and GREY or WHITE)
     if t.part then Say(t.part, key .. ":part", t.part:GetText() or "", dim and GREY or WHITE) end
     Say(t.range, key .. ":range", t.range:GetText() or "", dim and GREY or GOLD)
-    Say(t.zone, key .. ":zone", t.zone:GetText() or "", dim and GREY or ZONE)
     Fill(t.ready, key .. ":ready", r and r.score / 100 or 0, PR.GRADE_BAR[r and r.grade or "bad"])
 end
+local function DrawLamp(l, r, key)
+    local c = (r and not r.nobodyXp) and PR.GRADE_BAR[r.grade] or LAMP_NONE
+    Colour(key, l.fill, c)
+end
 
-local function Redraw()
+-- The header's words: the count, and who stands in
+local function StandInsLine(n, players, stand)
+    if not stand[1] then return "" end
+    local who = n == 1 and "you" or ("your " .. n)
+    return ("Rated as a party of five: %s and %d stand-in%s at level %d"):format(who, #stand, #stand == 1 and "" or "s",
+                                                                             stand[1].level)
+end
+PR.DungeonStandInsLine = StandInsLine
+
+Redraw = function()
     local players = Players()
     local faction = Faction() or "both"
     if faction ~= shownFaction then Layout(faction ~= "both" and faction or nil) end
-    -- the top bar: the players' tiles, centred
-    local barH = 0
-    f.players:Begin()
-    local drawn = {}
-    for _, guid in ipairs(players) do
-        local t, state = f.players:Use(guid)
-        barH = math.max(barH, DrawPlayer(t, guid, state))
-        drawn[#drawn + 1] = t
-    end
-    f.players:End()
-    local width = #drawn * (PLAYER_W + PLAYER_GAP) - PLAYER_GAP
-    for i, t in ipairs(drawn) do
-        local x = (GRID_W - width) / 2 + (i - 1) * (PLAYER_W + PLAYER_GAP)
-        if Motion.Target(f, t.motionKey, "x") == nil then ApplyX(t, x) end
-        Motion.To(f, t.motionKey, "x", x, "layout", ApplyX, t)
-    end
+    for id in pairs(folded) do folded[id] = nil end
+    for id in pairs(PR.Setting("dungeonFolded") or {}) do folded[id] = true end
     local members = PR.DungeonMembers(players)
-    Motion.To(f, "bar", "height", barH, "layout", ApplyHeight, f.bar)
-    -- the grid
-    local gridY = TOP + barH + BAR_GAP
-    f.grid:ClearAllPoints()                                       -- snap: under the top bar as it is now
-    f.grid:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -gridY)         -- snap: under the top bar as it is now
-    Motion.To(f, "window", "inset", gridY - 6, "layout", ApplyInset)
-    Motion.To(f, "window", "height", gridY + gridH + PAD, "layout", ApplyHeight, f)
-    for _, d in ipairs(list) do DrawTile(tiles[d.name], PR.DungeonRating(d, players, members)) end
+    for _, b in ipairs(bands) do
+        for k, d in ipairs(b.list) do
+            local r = PR.DungeonRating(d, players, members)
+            DrawTile(tiles[d.name], r)
+            DrawLamp(b.lamps[k], r, "lamp:" .. d.name)
+        end
+    end
+    -- the header
+    local stand = PR.DungeonStandIns(members)
+    local text = (#players == 1 and "You're ready for %d of %d dungeons" or "Your party is ready for %d of %d dungeons")
+        :format(PR.DungeonReadyCount(list, players, members))
+    Say(f.count, "count", text, GOLD)
+    local line = StandInsLine(#players, players, stand)
+    Say(f.stand, "stand", line, STAND_GREY)
+    f.count:ClearAllPoints()                                      -- snap: the count centred with or without its line
+    f.count:SetPoint("CENTER", f.header, "CENTER", 0, line ~= "" and 7 or 0)   -- snap: as above
+    -- the bands: each under the one above, a folded one only its header row
+    local y = BODY_TOP
+    for _, b in ipairs(bands) do
+        if b.list[1] then
+            local key = "band:" .. b.id
+            local open = not folded[b.id]
+            PointArrow(b.arrow, open)
+            Motion.To(f, key, "y", y, "layout", ApplyBandY, b)
+            Motion.To(f, key .. ":tiles", "alpha", open and 1 or 0, "fade", ApplyShownAlpha, b.box)
+            Motion.To(f, key .. ":lamps", "alpha", open and 0 or 1, "fade", ApplyShownAlpha, b.lampRow)
+            y = y + BAND_H + BAND_GAP + (open and (b.rows * ROW + BAND_FOOT) or 0)
+        end
+    end
+    Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
+    Motion.To(f, "window", "body", math.min(BODY_MAX, y + 4), "layout", ApplyBody)
 end
 
 local function Update()
@@ -653,8 +662,7 @@ end
 local function CheckTip()
     local T = PR.ShownTip()
     local owner = T and T:IsShown() and T:GetOwner()
-    if owner and owner:GetParent() == f.bar and owner.guid then PlayerEnter(owner)
-    elseif owner and owner.d and owner:GetParent() == f.grid then TileEnter(owner) end
+    if owner and owner.d and (tiles[owner.d.name] == owner or owner.lamp) and owner:IsVisible() then TileEnter(owner) end
 end
 
 function f.Tick()
@@ -675,33 +683,37 @@ f:SetScript("OnUpdate", function(_, elapsed)
     end
 end)
 
--- The selected dungeon (its name), or nil; the tiles drawn (by name) and the players' list, for the tests
+-- The selected dungeon (its name), or nil; the tiles drawn (by name), the bands (in order) and whether one is folded,
+-- for the tests
 function PR.DungeonPanelSelected() return selected end
 function PR.DungeonPanelTiles() return tiles end
-function PR.DungeonPanelPlayerTiles() return f.players end
+function PR.DungeonPanelBands() return bands end
+function PR.DungeonBandFolded(id) return folded[id] == true end
 
-function PR.ShowDungeonPanel()
+-- Opens it: at at ({ x, y }, its top left from the screen's bottom left: the window's place when it switches tabs), else
+-- where it was left, else beside anchor, else in the middle
+function PR.ShowDungeonPanel(anchor, at)
     PR.Call("RefreshSelf")
     f:ClearAllPoints()
-    local pos = PR.Setting("dungeonPanelPos")
-    if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y) else f:SetPoint("CENTER") end
+    local pos = at or PR.Setting("partyPanelPos")
+    if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+    elseif anchor then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
+    else f:SetPoint("CENTER") end
     f:Show()
     PR.ToFront(f)
     -- what it already knows is drawn in place: nothing moves while it opens
     Motion.Hold(f, true)
     Update()
     Redraw()
-    f.players:Settle()
     Motion.Hold(f, false)
     f.ReportShowing(true)
 end
 function PR.HideDungeonPanel() f:Hide() end
-function PR.ToggleDungeonPanel()
-    if f:IsShown() then PR.HideDungeonPanel() else PR.ShowDungeonPanel() end
+function PR.ToggleDungeonPanel(anchor)
+    if f:IsShown() then PR.HideDungeonPanel() else PR.ShowDungeonPanel(anchor) end
 end
 f:HookScript("OnHide", function()
     Motion.Settle(f)
-    f.players:Settle()
     f.ReportShowing()
 end)
 

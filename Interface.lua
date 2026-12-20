@@ -55,15 +55,17 @@ local groups = {
                       "ToggleQuestPanel", "QuestPanelShows", "QuestPanelModel", "RefreshQuestPanel", "questPanel",
                       "PartyPanelPlayers", "ShowDungeonPanel", "HideDungeonPanel", "ToggleDungeonPanel",
                       "RefreshDungeonPanel", "dungeonPanel", "DungeonPanelPlayers", "DungeonPanelTiles",
-                      "DungeonPanelPlayerTiles", "DungeonPanelSelected", "DungeonHover", "DungeonPlayerHover",
-                      "SetDungeonLit", "DungeonLit",
+                      "DungeonPanelBands", "DungeonBandFolded", "DungeonPanelSelected", "DungeonHover",
+                      "SetDungeonLit", "DungeonLit", "ShowWindowTab", "HideWindow", "ToggleWindowTab", "ToggleWindow",
+                      "WindowTab", "WindowTabButtons", "WINDOW_TABS",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- tooltips as drawn (the game's and AllSet's own, the hovers' overlay and measurements)
     Places = Group({ "Mouse", "MouseScrollBar", "mouseListed", "MouseLight", "MouseLights", "ScreenRect", "TooltipLines", "TooltipTextRect",
-                     "ShownTip", "HideTips", "TipOwnedBy", "HoverTip", "HoverOverlay", "HoverFonts", "HOVER" }),
+                     "ShownTip", "HideTips", "TipOwnedBy", "HoverTip", "HoverOverlay", "HoverFonts", "HOVER",
+                     "HoverChartDrawn" }),
     -- This client's framerate and latency
     Performance = Group({ "PerfReport" }),
     -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, the game's slot frames

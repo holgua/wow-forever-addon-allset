@@ -117,7 +117,9 @@ function RECT(o)
             local pr = p and RECT(p)
             if pr then
                 local L, T = pr[1], pr[4]
-                if rawget(p, "scrollChild") == o then r = { L, T - (h or 0), L + (w or 0), T }
+                if rawget(p, "scrollChild") == o then
+                    local v = rawget(p, "vscroll") or 0      -- scrolled: the child moves up by as much
+                    r = { L, T - (h or 0) + v, L + (w or 0), T + v }
                 elseif o == rawget(p, "NineSlice") or o == rawget(p, "Bg") then r = { pr[1], pr[2], pr[3], pr[4] }
                 elseif o == rawget(p, "PortraitContainer") then r = { L - 5, T - 57, L + 57, T + 5 }
                 elseif o == rawget(p, "CloseButton") then r = { pr[3] - 22, T - 20, pr[3] + 2, T + 4 }
@@ -237,21 +239,31 @@ function DUMP(root)
     for k, v in pairs(_G) do if type(k) == "string" and type(v) == "table" and not globals[v] then globals[v] = k end end
     local kids = Collect(root)
     local frames, seq = {}, 0
-    local function Walk(o, level)
+    -- a scroll frame's child is drawn only where the scroll frame shows it (the Dungeons tab's body, 20 Dec 2026): what
+    -- lies wholly outside goes, what lies partly outside is cut to it
+    local function Walk(o, level, clip)
         if not Shown(o) then return end
         seq = seq + 1
         local lv = rawget(o, "level") or level
-        frames[#frames + 1] = { o = o, level = lv, seq = seq }
+        local p = rawget(o, "parent")
+        if p and rawget(p, "scrollChild") == o then clip = RECT(p) end
+        frames[#frames + 1] = { o = o, level = lv, seq = seq, clip = clip }
         for _, c in ipairs(kids[o] or {}) do
             local k = rawget(c, "kind")
-            if k ~= "Texture" and k ~= "FontString" and k ~= "MaskTexture" then Walk(c, lv + 1) end
+            if k ~= "Texture" and k ~= "FontString" and k ~= "MaskTexture" then Walk(c, lv + 1, clip) end
         end
     end
     Walk(root, rawget(root, "level") or 1)
     table.sort(frames, function(a, b) if a.level ~= b.level then return a.level < b.level end return a.seq < b.seq end)
     local out = {}
+    local clip
     local function Node(o, t)
         local r = RECT(o)
+        if r and clip then
+            if r[3] <= clip[1] or r[1] >= clip[3] or r[4] <= clip[2] or r[2] >= clip[4] then return end
+            if t.t == "text" and (r[2] < clip[2] or r[4] > clip[4]) then return end
+            r = { math.max(r[1], clip[1]), math.max(r[2], clip[2]), math.min(r[3], clip[3]), math.min(r[4], clip[4]) }
+        end
         if not r then t.unplaced = true end
         t.rect, t.name, t.kind, t.alpha = r, NameOf(o), rawget(o, "kind"), Alpha(o)
         if rawget(o, "allsetOver") then t.over = true end      -- drawn over a tooltip line on purpose (Hover.lua)
@@ -260,6 +272,7 @@ function DUMP(root)
     end
     for _, fr in ipairs(frames) do
         local o = fr.o
+        clip = fr.clip
         local p = rawget(o, "parent")
         local hidden = p and (rawget(p, "highlight") == o or (rawget(p, "checkedTex") == o and not rawget(p, "checked")))
         if not hidden then

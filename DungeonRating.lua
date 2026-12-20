@@ -19,6 +19,13 @@
 -- Each dungeon's start comes from the same model, worked out once at load (Holger, 20 Dec 2026: one source for the
 -- math, no start numbers shipped): the lowest level where five players of that level (tank, healer, three damage) at
 -- 90% own readiness score green on both pulls, at most the last level with experience (PR.DungeonStart; d.start).
+-- A party of fewer than five is rated as five (Holger, 20 Dec 2026, title-tabs/decisions.md in the project files): each
+-- empty seat gets a stand-in at the party's average level (rounded down) with 90% own readiness, a missing tank first,
+-- then a missing healer, then damage (PR.DungeonStandIns). Only the real players' own readiness counts for the score's
+-- cap and the no-experience dimming. The tile hover's chart (PR.DungeonChart) puts the party and the two fights on one
+-- scale, in levels of a standard party (tank, healer, three damage, one level): the party's bar is the level of the
+-- standard party that does as well as this party on the dungeon's worse fight, each fight's the level that standard
+-- party needs to score green (ratio 100%) and orange (120%) on it.
 -- Reads only the cache and static data.
 local _, ns = ...
 local PR = ns.PR
@@ -116,15 +123,51 @@ local function Members(guids)
 end
 PR.DungeonMembers = Members
 
+-- The stand-ins for a party of fewer than five (members: Members(guids)): { level, role, stand = true } for each empty
+-- seat, at the party's average known level rounded down, a missing tank first, then a missing healer, then damage;
+-- none for a party of five or without a level known
+M.SEATS = 5
+function PR.DungeonStandIns(members)
+    local out = {}
+    local n = M.SEATS - #members
+    if n <= 0 then return out end
+    local sum, known = 0, 0
+    for _, m in ipairs(members) do
+        if m.level then sum, known = sum + m.level, known + 1 end
+    end
+    if known == 0 then return out end
+    local level = math.floor(sum / known)
+    local noTank, noHealer = PR.DungeonMissing(members)
+    for _ = 1, n do
+        local role = "DAMAGER"
+        if noTank then role, noTank = "TANK", false
+        elseif noHealer then role, noHealer = "HEALER", false end
+        out[#out + 1] = { level = level, role = role, own = M.START_OWN, stand = true }
+    end
+    return out
+end
+
+-- The party as the fights see it: the members and their stand-ins (a list of its own, the members' entries in it)
+local seated = {}
+local function Seated(members)
+    for i = #seated, 1, -1 do seated[i] = nil end
+    for i, m in ipairs(members) do seated[i] = m end
+    for _, s in ipairs(PR.DungeonStandIns(members)) do seated[#seated + 1] = s end
+    return seated
+end
+
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:
---   { score, grade, phrase, ratio (the hardest pull's), bossRatio, noXp (a list of the players who get no experience
---   there), nobodyXp (true when nobody does), dimmed, own (the lowest own readiness) }; nil when no level is known.
+--   { score, grade, phrase, ratio (the hardest pull's), bossRatio, worse ("pull" or "boss": the fight that counts),
+--   noXp (a list of the players who get no experience there), nobodyXp (true when nobody does), dimmed, own (the lowest
+--   own readiness) }; nil when no level is known. The fights are rated with the stand-ins of a party under five; noXp,
+--   nobodyXp and own read only the real players.
 -- members: Members(guids), when the caller already has them.
 function PR.DungeonRating(d, guids, list)
     list = list or Members(guids)
-    local ratio = PR.DungeonRatio(d.pullParts, list)
+    local party = Seated(list)
+    local ratio = PR.DungeonRatio(d.pullParts, party)
     if not ratio then return nil end
-    local bossRatio = PR.DungeonRatio(d.bossParts, list)
+    local bossRatio = PR.DungeonRatio(d.bossParts, party)
     local own
     for _, m in ipairs(list) do
         if m.own and (not own or m.own < own) then own = m.own end
@@ -139,7 +182,62 @@ function PR.DungeonRating(d, guids, list)
     local nobodyXp = known and #noXp == #list
     local grade = PR.ReadinessGradeFor(score)
     return { score = score, grade = grade, phrase = PR.ReadinessPhraseFor(score).text, ratio = ratio,
-             bossRatio = bossRatio, noXp = noXp, nobodyXp = nobodyXp, dimmed = nobodyXp or grade == "bad", own = own }
+             bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", noXp = noXp, nobodyXp = nobodyXp,
+             dimmed = nobodyXp or grade == "bad", own = own }
+end
+
+-- How many of the dungeons (a list of PR.DUNGEON_RANGES entries) the party is ready for: green and not dimmed; and how
+-- many there are
+function PR.DungeonReadyCount(dungeons, guids, members)
+    members = members or Members(guids)
+    local n = 0
+    for _, d in ipairs(dungeons) do
+        local r = PR.DungeonRating(d, guids, members)
+        if r and r.grade == "good" and not r.dimmed then n = n + 1 end
+    end
+    return n, #dungeons
+end
+
+-- The lowest level (to a hundredth, between 1 and M.TOP) where test(level) holds for a standard party, test rising
+-- with the level; M.TOP when it never does
+M.TOP = 90
+M.REF_RATIO = { green = 1.0, warn = 1.2 }    -- the ratios of the score's green (80) and orange (50) edges
+local function LevelWhere(test)
+    local lo, hi = 1, M.TOP
+    if not test(hi) then return hi end
+    if test(lo) then return lo end
+    while hi - lo > 0.01 do
+        local mid = (lo + hi) / 2
+        if test(mid) then hi = mid else lo = mid end
+    end
+    return hi
+end
+local function RefRatio(parts, level)
+    for _, m in ipairs(REFERENCE) do m.level = level end
+    return PR.DungeonRatio(parts, REFERENCE)
+end
+-- The fight's levels: the standard party's level to score green on it and orange
+local function Need(parts)
+    return { green = LevelWhere(function(l) return RefRatio(parts, l) <= M.REF_RATIO.green end),
+             warn = LevelWhere(function(l) return RefRatio(parts, l) <= M.REF_RATIO.warn end) }
+end
+-- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
+--   { party (the standard party's level that does as well as this party on the worse fight), pull, boss (each
+--   { green, warn: the levels it needs; grade: "good" when the party's level reaches green, "warn" orange, else
+--   "bad" }) }; nil when no level is known
+function PR.DungeonChart(d, guids, members)
+    members = members or Members(guids)
+    local party = Seated(members)
+    local a, b = PR.DungeonRatio(d.pullParts, party), PR.DungeonRatio(d.bossParts, party)
+    if not (a and b) then return nil end
+    local parts, worse = d.pullParts, a
+    if b > a then parts, worse = d.bossParts, b end
+    local level = LevelWhere(function(l) return RefRatio(parts, l) <= worse + 1e-9 end)
+    local out = { party = level, pull = Need(d.pullParts), boss = Need(d.bossParts) }
+    for _, fight in ipairs({ out.pull, out.boss }) do
+        fight.grade = level >= fight.green - 1e-6 and "good" or level >= fight.warn - 1e-6 and "warn" or "bad"
+    end
+    return out
 end
 
 -- A dungeon's runs and quest count for a faction ("Horde" takes hordeRuns and hordeQuests where a dungeon has them)

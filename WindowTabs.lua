@@ -1,0 +1,110 @@
+-- Layer: presentation
+-- AllSet: the AllSet window's side tabs (Holger, 20 Dec 2026, refine/dungeons-tab/brief.md and title-tabs/decisions.md
+-- in the project files; the window mock-up https://claude.ai/artifact/TGSYW5NQZuPngX346Qyn85, D). One window titled
+-- "AllSet" with Forever's side tabs on its right edge, as the character window has them: Party (AllSet's thumbs-up, the
+-- party panel, PartyPanel.lua) and Dungeons (the gate, the Dungeons tab, DungeonPanel.lua). Each tab is its own frame
+-- of the game's window template; a click on a side tab opens the other in the window's place (its top left kept) and
+-- closes the one shown, and the new tab's content fades in (Motion.lua). The tab shown is lit (the game's selected art).
+-- Forever's art (LargeSideTabButtonTemplate's atlases, CharacterTab.lua's PR.DressSideTab): 44 x 50, the icon filling
+-- the tab under its mask; without the game's window template the classic 32 px tab. Esc, X, the minimap button's
+-- right-click and `/allset dungeons` close the window, whichever tab shows. Display only: reads no player state.
+local _, ns = ...
+local PR = ns.PR
+local Motion = PR.Motion
+
+local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
+PR.WINDOW_TABS = {
+    { id = "party", name = "Party", icon = MEDIA .. "AllSet" },
+    { id = "dungeons", name = "Dungeons", icon = MEDIA .. "Dungeons" },
+}
+local TOP = 34                     -- the window's top to the first tab
+local X = -2                       -- the tabs' left edge under the window's right edge (as the mock-up's)
+local GAP = 2                      -- between two of Forever's tabs
+local GAP_CLASSIC = 14             -- between two classic tabs (their art reaches 11 above each)
+
+local frames = { party = PR.partyPanel, dungeons = PR.dungeonPanel }
+local show = { party = PR.ShowPartyPanel, dungeons = PR.ShowDungeonPanel }
+local hide = { party = PR.HidePartyPanel, dungeons = PR.HideDungeonPanel }
+-- What fades in when a tab opens from the other: the tab's content, not its frame or its tabs
+local content = { party = { PR.partyPanel.body }, dungeons = { PR.dungeonPanel.header, PR.dungeonPanel.scroll } }
+
+-- The tab the window shows, or nil when it is closed
+function PR.WindowTab()
+    if frames.dungeons:IsShown() then return "dungeons" end
+    if frames.party:IsShown() then return "party" end
+    return nil
+end
+
+local function ApplyFade(list, a) for _, r in ipairs(list) do r:SetAlpha(a) end end
+
+-- Opens the window on a tab: in the place of the tab shown (closed then), else as the tab opens by itself (anchor)
+function PR.ShowWindowTab(id, anchor)
+    local cur = PR.WindowTab()
+    if cur == id or not frames[id] then return end
+    local at
+    if cur then
+        local left, top = frames[cur]:GetLeft(), frames[cur]:GetTop()
+        if left and top and not PR.Secret(left) then at = { x = math.floor(left + 0.5), y = math.floor(top + 0.5) } end
+        hide[cur]()
+    end
+    show[id](anchor, at)
+    local win = frames[id]
+    Motion.To(win, "tab", "alpha", cur and 0 or 1, "snap", ApplyFade, content[id])
+    Motion.To(win, "tab", "alpha", 1, "fade", ApplyFade, content[id])
+end
+-- The window closed (Esc, X, a toggle): whichever tab shows
+function PR.HideWindow()
+    local cur = PR.WindowTab()
+    if cur then hide[cur]() end
+end
+-- `/allset dungeons` and the minimap button's right-click: the window closes while it shows that tab, else it opens on
+-- it (from the other tab: in its place)
+function PR.ToggleWindowTab(id, anchor)
+    if PR.WindowTab() == id then hide[id]() else PR.ShowWindowTab(id, anchor) end
+end
+-- The minimap button's right-click: the window closes, whichever tab shows; closed, it opens on Party
+function PR.ToggleWindow(anchor)
+    if PR.WindowTab() then PR.HideWindow() else PR.ShowWindowTab("party", anchor) end
+end
+
+-- A window's side tabs, by tab id (read from outside AllSet only)
+local made = {}
+function PR.WindowTabButtons(win) return made[win] end
+
+local function Light(b, on)
+    b:SetChecked(on)
+    if b.modern then b.selected:SetShown(on) end
+end
+
+local function MakeTabs(win, own)
+    local tabs = {}
+    made[win] = tabs
+    for i, spec in ipairs(PR.WINDOW_TABS) do
+        local b = CreateFrame("CheckButton", nil, win)
+        b:SetFrameLevel(win:GetFrameLevel() + 10)
+        b:RegisterForClicks("LeftButtonUp")
+        b.tabId = spec.id
+        if win.window then PR.DressSideTab(b, spec.icon) else PR.DressSideTabClassic(b, spec.icon) end
+        local h = b:GetHeight()
+        b:SetPoint("TOPLEFT", win, "TOPRIGHT", X, -(TOP + (i - 1) * (h + (b.modern and GAP or GAP_CLASSIC))))
+        Light(b, spec.id == own)
+        PR.Mouse(b, {
+            click = function(self)
+                PR.ShowWindowTab(self.tabId)
+                Light(self, self.tabId == PR.WindowTab())    -- a click on the tab shown keeps it lit
+            end,
+            enter = function(self)
+                local T = PR.HoverTip()
+                PR.HideTips()
+                T:SetOwner(self, "ANCHOR_RIGHT")
+                PR.Hover(T, PR.HoverNew(spec.name))
+                PR.HoverShow(T)
+            end,
+            leave = function() PR.HideTips() end,
+            -- the mouse list names one kind of place, whichever tab
+            does = "opens", name = function() return "AllSet window side tab" end })
+        tabs[spec.id] = b
+    end
+end
+MakeTabs(frames.party, "party")
+MakeTabs(frames.dungeons, "dungeons")

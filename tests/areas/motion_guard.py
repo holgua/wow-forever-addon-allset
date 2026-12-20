@@ -68,9 +68,9 @@ QUEST = {                      # the quest panel (11 Dec 2026), beside the party
                "H": "measures a text's height on a hidden font string of its own; draws nothing"},
     "factories": set(),
 }
-DUNGEON = {                    # the dungeon panel (20 Dec 2026): the grid and the players' top bar
-    "builders": {"MakePlayer", "MakeTile", "Bar", "Edge"},
-    "exempt": {"Layout": "where each dungeon's tile sits in the grid: laid out once for the faction, never moves",
+DUNGEON = {                    # the Dungeons tab (20 Dec 2026): the header, the bands that fold, the tiles
+    "builders": {"MakeTile", "Bar", "Edge", "Arrow", "Rule", "Lamp", "MakeBand"},
+    "exempt": {"Layout": "where each dungeon's tile and lamp sit in their band: laid out once for the faction, never move",
                "PR.ShowDungeonPanel": "where the window opens"},
     "factories": set(),
 }

@@ -2655,55 +2655,94 @@ Step({ name = "Panels overlapping",
     end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
--- The dungeon panel (/allset dungeons, 20 Dec 2026): the players' top bar, one tile per player in the order of the
--- party frames (alone with the simulated party, theirs), the grid of the faction's dungeons; a dungeon's hover and a
--- player's, the click that selects a dungeon; closed again once its screenshots are taken
-Step({ name = "Dungeon panel",
+-- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Party tab, its side tabs): the
+-- header's count, the faction's dungeons in level bands, each with a readiness bar; a dungeon's hover (its chart agreed
+-- with its tile, TooltipChecks.lua) and the click that selects it; the Lit button; then a band folded (its lamps), and
+-- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
+Step({ name = "Dungeons tab",
     prepare = function()
         Windows.HideDetailsPanel()
-        Windows.HidePartyPanel()
-        Windows.ShowDungeonPanel()
+        Windows.HideWindow()
+        Windows.ShowWindowTab("dungeons")
     end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Dungeon panel: didn't open") end,
+    timeout = function() Report(false, "Dungeons tab: didn't open") end,
     check = function()
         local f = Windows.dungeonPanel
-        CheckFrame("Dungeon panel", f)
-        local want, n = 0, 0
-        for _ in Players.EachPlayer() do want = want + 1 end
-        want = math.max(1, math.min(want, 5))
-        local tiles = Windows.DungeonPanelPlayerTiles()
-        for _, guid in ipairs(Windows.DungeonPanelPlayers()) do
-            local t = tiles:Get(guid)
-            if Visible(t) and t.line:GetText() and t.line:GetText() ~= "" then n = n + 1 end
-        end
-        Report(n == want, ("Dungeon panel: %d of the party's %d players with a tile and its line"):format(n, want))
+        CheckFrame("Dungeons tab", f)
+        local count = f.count:GetText() or ""
+        Report(count:find("^You're ready for %d+ of %d+ dungeons$") ~= nil
+               or count:find("^Your party is ready for %d+ of %d+ dungeons$") ~= nil,
+               ('Dungeons tab: the header says "%s"'):format(count))
+        local tabs = Windows.WindowTabButtons(f)
+        Report(tabs and Visible(tabs.party) and Visible(tabs.dungeons) and tabs.dungeons:GetChecked() and true or false,
+               "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
+        Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
         local shown, bars = 0, 0
         for _, t in pairs(Windows.DungeonPanelTiles()) do
-            if Visible(t) then
+            if t:IsShown() then
                 shown = shown + 1
                 if t.ready.fill:IsShown() then bars = bars + 1 end
             end
         end
-        Report(shown >= 20, ("Dungeon panel: %d dungeons in the grid, %d with a readiness bar"):format(shown, bars))
-        Screen("Dungeon panel", f)
+        Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
+        Screen("Dungeons tab", f)
         -- the Lit button (AllSet-Tests' own): every tile fully lit while it is on, as before once off again
         local lit = Tests.dungeonLitButton
         if lit then
             Windows.SetDungeonLit(true)
             local dim = 0
             for _, t in pairs(Windows.DungeonPanelTiles()) do
-                if Visible(t) and (t:GetAlpha() < 0.99 or t.red:GetAlpha() > 0.01) then dim = dim + 1 end
+                if t:IsShown() and (t:GetAlpha() < 0.99 or t.red:GetAlpha() > 0.01) then dim = dim + 1 end
             end
-            Report(dim == 0, ("Dungeon panel lit: %d tiles still dimmed"):format(dim))
-            Screen("Dungeon panel lit", f)
+            Report(dim == 0, ("Dungeons tab lit: %d tiles still dimmed"):format(dim))
+            Screen("Dungeons tab lit", f)
             Windows.SetDungeonLit(false)
         else
-            Report(false, "Dungeon panel lit: no Lit button on the panel")
+            Report(false, "Dungeons tab lit: no Lit button on the window")
         end
-        CheckMouse("Dungeon panel", f)
-        MouseShots("Dungeon panel", { f }, f, "party")
-        Queue({ name = "Dungeon panel", check = function() Windows.HideDungeonPanel() end })
+        CheckMouse("Dungeons tab", f)
+        MouseShots("Dungeons tab", { f }, f, "party")
+    end })
+
+-- A band folded: a lamp per dungeon on its header row, the bands below up; opened again as it was
+Step({ name = "Dungeons tab folded",
+    prepare = function()
+        Windows.ShowWindowTab("dungeons")
+        local b = Windows.DungeonPanelBands()[1]
+        run.bandWas = Windows.DungeonBandFolded(b.id)
+        if not run.bandWas then b.head:Click() end
+    end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeons tab folded: didn't settle") end,
+    check = function()
+        local f = Windows.dungeonPanel
+        local b = Windows.DungeonPanelBands()[1]
+        local lamps = 0
+        for _, l in ipairs(b.lamps) do if Visible(l) then lamps = lamps + 1 end end
+        Report(Windows.DungeonBandFolded(b.id) and not b.box:IsShown() and lamps == #b.list,
+               ("Dungeons tab folded: %s folded, %d lamps for its %d dungeons"):format(b.name, lamps, #b.list))
+        Screen("Dungeons tab folded", f)
+        Queue({ name = "Dungeons tab folded", check = function()
+            if not run.bandWas then b.head:Click() end
+        end })
+    end })
+
+-- The Party side tab: the party panel opens in the window's place (its top left kept), Party lit; then closed
+Step({ name = "Window tabs",
+    prepare = function() Windows.ShowWindowTab("dungeons") end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Window tabs: the Dungeons tab didn't open") end,
+    check = function()
+        local d, p = Windows.dungeonPanel, Windows.partyPanel
+        local left, top = d:GetLeft(), d:GetTop()
+        Windows.WindowTabButtons(d).party:Click()
+        local ok = Visible(p) and not d:IsShown() and Windows.WindowTab() == "party"
+        local pl, pt = p:GetLeft(), p:GetTop()
+        Report(ok and (not left or (pl and math.abs(pl - left) < 1 and math.abs(pt - top) < 1)) and true or false,
+               "Window tabs: the Party tab opens the party panel in the window's place")
+        Report(Windows.WindowTabButtons(p).party:GetChecked() and true or false, "Window tabs: on the party panel, Party lit")
+        Queue({ name = "Window tabs", check = function() Windows.HideWindow() end })
     end })
 
 Step({ name = "Changelog window",
