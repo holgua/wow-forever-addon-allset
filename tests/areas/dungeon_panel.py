@@ -143,11 +143,16 @@ check(lfg[5] < PR.DUNGEON_ART_SHAPE.screen[6], "dungeon art: the game's darker b
 # The faction filter and the order
 ally = [d.name for d in PR.DungeonsFor("Alliance").values()]
 horde = [d.name for d in PR.DungeonsFor("Horde").values()]
-check("The Deadmines" in ally and "Hall of Thanes" in ally and "Ragefire Chasm" not in ally
-      and "Wailing Caverns" not in ally and "Shadowfang Keep (front)" in ally,
-      "dungeon grid: the Alliance sees its own dungeons and both factions', never the Horde's", ally)
-check("Ragefire Chasm" in horde and "The Deadmines" not in horde and "Stratholme" in horde,
-      "dungeon grid: the Horde sees its own dungeons and both factions', never the Alliance's", horde)
+# Every dungeon a group can reach and enter is open to both (Holger, 20 Dec 2026: "the bosses still drop valuable items,
+# and the 5-man groups get some variety"); only the three inside capitals keep one faction
+check_eq(sorted((d.name, d.faction) for d in PR.DUNGEON_RANGES.values() if d.faction != "both"),
+         [("Hall of Thanes", "Alliance"), ("Ragefire Chasm", "Horde"), ("The Stockade", "Alliance")],
+         "dungeon data: only the dungeons inside capitals keep one faction")
+check("Hall of Thanes" in ally and "The Stockade" in ally and "Ragefire Chasm" not in ally and "Wailing Caverns" in ally
+      and len(ally) == 36, "dungeon grid: the Alliance sees every dungeon but Ragefire Chasm", ally)
+check("Ragefire Chasm" in horde and "The Deadmines" in horde and "Hall of Thanes" not in horde
+      and "The Stockade" not in horde and len(horde) == 35,
+      "dungeon grid: the Horde sees every dungeon but Hall of Thanes and The Stockade", horde)
 check_eq(len(PR.DungeonsFor(None)), 37, "dungeon grid: a faction not known shows every dungeon")
 order = [(d.start, d.last) for d in PR.DungeonsFor("Alliance").values()]
 check_eq(order, sorted(order), "dungeon grid: by start, then by last level")
@@ -333,7 +338,7 @@ sf = sg.AllSetDungeonPanel
 check(sf.IsShown(sf), "dungeon panel: opens alone too")
 check_eq(len(sg.PR.DungeonPanelPlayers()), 1, "dungeon panel: alone, your own tile only")
 sshown = {n for n, t in sg.PR.DungeonPanelTiles().items() if t.IsShown(t)}
-check("Ragefire Chasm" in sshown and "The Deadmines" not in sshown, "dungeon panel: a Horde player sees the Horde's grid",
+check("Ragefire Chasm" in sshown and "The Stockade" not in sshown, "dungeon panel: a Horde player sees the Horde's grid",
       sorted(sshown))
 
 # Holger in game (20 Dec 2026, alone, Thorlas Verringtan): the name ran over the bars. Without a role it starts at the
@@ -373,7 +378,7 @@ ruins = find(g, "Ruins of Lordaeron")
 check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values()]
       and "Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Horde").values()],
       "dungeon grid: Ruins of Lordaeron in the Alliance's grid and the Horde's")
-check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["2-3", 4], ["1-2", 6]],
+check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["1-2", 4], ["1", 6]],
          "dungeon facts: Ruins of Lordaeron's runs and quests for each faction")
 check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["5-8", 5],
          "dungeon facts: a Horde-only dungeon's own runs and quests")
