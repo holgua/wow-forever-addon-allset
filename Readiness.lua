@@ -85,19 +85,17 @@ end
 -- The score, 0 to 100, or nil (see the top of the file)
 function PR.Readiness(guid) return Run(guid) end
 
--- The phrase for a score: its entry in PR.READINESS_PHRASES ({ min, text })
-function PR.ReadinessPhraseFor(n)
-    local list = PR.READINESS_PHRASES
-    for _, p in ipairs(list) do if n >= p.min then return p end end
+-- The first entry of a list, best first, whose min the score reaches (the last one below them all)
+local function Covering(list, n)
+    for _, e in ipairs(list) do if n >= e.min then return e end end
     return list[#list]
 end
 
+-- The phrase for a score: its entry in PR.READINESS_PHRASES ({ min, text })
+function PR.ReadinessPhraseFor(n) return Covering(PR.READINESS_PHRASES, n) end
+
 -- The phrase's grade for a score: "good", "warn" or "bad" (PR.READINESS_GRADES)
-function PR.ReadinessGradeFor(n)
-    local list = PR.READINESS_GRADES
-    for _, g in ipairs(list) do if n >= g.min then return g.grade end end
-    return list[#list].grade
-end
+function PR.ReadinessGradeFor(n) return Covering(PR.READINESS_GRADES, n).grade end
 
 -- This player's phrase and its colour, { text, grade }, or nil without a score; one table, filled again on each call
 local phrase = {}

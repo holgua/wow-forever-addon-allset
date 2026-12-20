@@ -27,7 +27,7 @@ local PR = ns.PR
 -- panel is a reason the player is not ready, and every reason is red there. Before, four rules broke and every other
 -- red value only lowered the score. A rule here only says what the red value means (the violation's
 -- numbers); without grades no check is red, and no rule breaks.
-local function Red(guid, id) return PR.CheckGrade and PR.CheckGrade(guid, id) == "bad" end
+local function Red(guid, id) return PR.CheckGrade(guid, id) == "bad" end
 local function On(s) return s.enabled ~= false end
 
 -- A rule that can be switched off and breaks while it is on and its check (grade) is red; violation(guid, settings)
@@ -41,12 +41,18 @@ local function OnRed(name, grade, uses, violation, settings)
 end
 
 -- A count below the red edge of its kind (Grades.lua): food, drinks and pet food below 5, potions at none
-local function Supply(name, grade, label, kind, count)
+-- field: the count in PR.FoodCounts
+local function Supply(name, grade, label, kind, field)
     return OnRed(name, grade, "food", function(guid)
-        return { rule = name, label = label, count = count(guid), min = PR.GradeEdge(kind) }
+        local food = PR.FoodCounts(guid) or {}
+        return { rule = name, label = label, count = food[field], min = PR.GradeEdge(kind) }
     end)
 end
-local function Food(guid) return PR.FoodCounts(guid) or {} end
+-- What is left of an item or the whole character from Fit's wear: whole, at least 0 (Grades.lua's margin)
+local function FitLeft(wear)
+    local left = 100 - math.ceil(wear - PR.WEAR_EPSILON)
+    return left > 0 and left or 0
+end
 
 PR.DEFAULT_RULES = {
     { name = "has-allset", always = true,
@@ -87,11 +93,10 @@ PR.DEFAULT_RULES = {
         return { rule = "bags", free = space.free, total = space.total,
                  minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
     end),
-    Supply("buff-food", "buffFood", "Buff food", "supply", function(guid) return Food(guid).buff end),
-    Supply("drinks", "drinks", "Drinks", "supply", function(guid) return Food(guid).drinks end),
-    Supply("healing-potions", "healthPotions", "Healing potions", "potions",
-           function(guid) return Food(guid).healthPotions end),
-    Supply("mana-potions", "manaPotions", "Mana potions", "potions", function(guid) return Food(guid).manaPotions end),
+    Supply("buff-food", "buffFood", "Buff food", "supply", "buff"),
+    Supply("drinks", "drinks", "Drinks", "supply", "drinks"),
+    Supply("healing-potions", "healthPotions", "Healing potions", "potions", "healthPotions"),
+    Supply("mana-potions", "manaPotions", "Mana potions", "potions", "manaPotions"),
     OnRed("pet-food", "petFood", "petFood", function(guid)
         return { rule = "pet-food", label = "Pet food", count = PR.PetFoodCount(PR.Row(guid, "petFood")),
                  min = PR.GradeEdge("supply") }
@@ -104,7 +109,7 @@ PR.DEFAULT_RULES = {
     -- item's durability is below min (30% unless the leader set another), the Durability the details panel shows
     -- (PR.WearTotals, Wear.lua). durability: the percent left, whole, rounded down
     OnRed("durability", "durability", "equipment", function(guid, settings)
-        local t = PR.WearTotals and PR.WearTotals(guid)
+        local t = PR.WearTotals(guid)
         if t and t.lowDur then
             return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
         end
@@ -112,11 +117,8 @@ PR.DEFAULT_RULES = {
     -- Fit (Holger, 9 Dec 2026): a player is not ready when the whole character's Fit is red, below 30% (fixed, Grades.lua):
     -- gear outleveled, Pawn's clearly better items in the bags, empty slots to fill. fit: what is left, whole
     OnRed("fit", "fit", "equipment", function(guid)
-        local t = PR.WearTotals and PR.WearTotals(guid)
-        if t and t.wear then
-            local left = 100 - math.ceil(t.wear - PR.WEAR_EPSILON)
-            return { rule = "fit", fit = left > 0 and left or 0 }
-        end
+        local t = PR.WearTotals(guid)
+        if t and t.wear then return { rule = "fit", fit = FitLeft(t.wear) } end
     end),
     -- The paper doll (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill (its bar
     -- is dark red), even while the whole character's Fit passes. slots: PR.ProblemSlots' list
@@ -138,8 +140,7 @@ function PR.ProblemSlots(guid, grade)
         local w = sw and sw.slots[slot]
         local g = w and w.item and w.wear and w.weight > 0 and PR.Grade("wear", w.wear)
         if g == "bad" or (yellow and g == "warn") then
-            local left = 100 - math.ceil(w.wear - PR.WEAR_EPSILON)
-            slots[#slots + 1] = { slot = slot, fit = left > 0 and left or 0, grade = g,
+            slots[#slots + 1] = { slot = slot, fit = FitLeft(w.wear), grade = g,
                                   verb = (w.p and (not w.a or w.p > w.a)) and "Equip" or "Replace" }
         elseif w and not w.item and w.fill then
             slots[#slots + 1] = { slot = slot, verb = "Fill", grade = "bad" }
@@ -289,11 +290,11 @@ end
 -- that a player who passes costs no garbage (the badges ask for every group member on every change)
 local status_scratch = {}
 local NONE = {}
+local STATE_LETTER = { older = "U", newer = "N" }   -- an AllSet whose rows can't be read: older or newer than this one
 function PR.AddOnProblems(guid, required)
     if #required == 0 then return nil end
     local st = PR.RequiredStatus(guid, status_scratch)
-    if st.state == "older" then return { { name = "Required add-ons", letter = "U" } } end
-    if st.state == "newer" then return { { name = "Required add-ons", letter = "N" } } end
+    if st.state then return { { name = "Required add-ons", letter = STATE_LETTER[st.state] } } end
     if not st.row then return nil end
     local out
     for i = 1, st.n do

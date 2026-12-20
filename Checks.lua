@@ -58,6 +58,25 @@ local function Read(guid)
     local food = PR.FoodCounts(guid)
     ctx.food = food and food.known and food or nil
 end
+-- Framerate or Network: the average over the last 15 minutes, nil while none is measured
+local function Measured(key)
+    return function(guid)
+        local r = PR.Row(guid, key)
+        if not (r and r.known) or r.none then return nil end
+        return G(key, r.avg)
+    end
+end
+-- Food, drinks or potions as the rules count them (field: PR.FoodCounts'), graded as kind; false when the count
+-- doesn't apply (drinks and mana potions without mana); low: not counted yet below PR.POTIONS_FROM
+local function Carried(field, kind, low)
+    return function()
+        local food = Food()
+        if not food then return nil end
+        if food[field] == nil then return false end
+        if low and Low() then return NOT_YET end
+        return G(kind, food[field])
+    end
+end
 
 local status = {}
 PR.CHECKS = {
@@ -68,16 +87,8 @@ PR.CHECKS = {
         if not st.row then return nil end
         return G("required", st.have, st.n)
     end },
-    { id = "framerate", key = "Framerate", weight = 5, judge = function(guid)
-        local r = PR.Row(guid, "framerate")
-        if not (r and r.known) or r.none then return nil end
-        return G("framerate", r.avg)
-    end },
-    { id = "network", key = "Network", weight = 5, judge = function(guid)
-        local r = PR.Row(guid, "network")
-        if not (r and r.known) or r.none then return nil end
-        return G("network", r.avg)
-    end },
+    { id = "framerate", key = "Framerate", weight = 5, judge = Measured("framerate") },
+    { id = "network", key = "Network", weight = 5, judge = Measured("network") },
     -- Talents: unspent points from level 10 (the first point comes then)
     { id = "talents", key = "Unspent talent points", weight = 10, judge = function(guid)
         local level = Level()
@@ -103,31 +114,10 @@ PR.CHECKS = {
         return G("bags", math.max(0, space.total - space.free), space.total)
     end },
     -- Consumables, as the rules count them
-    { id = "buffFood", key = "Buff food", weight = 10, judge = function(guid)
-        local food = Food()
-        if not food then return nil end
-        if Low() then return NOT_YET end
-        return G("supply", food.buff)
-    end },
-    { id = "drinks", key = "Drinks", weight = 10, judge = function(guid)
-        local food = Food()
-        if not food then return nil end
-        if not food.drinks then return false end              -- no mana
-        return G("supply", food.drinks)
-    end },
-    { id = "healthPotions", key = "Healing potions", weight = 10, judge = function(guid)
-        local food = Food()
-        if not food then return nil end
-        if Low() then return NOT_YET end
-        return G("potions", food.healthPotions)
-    end },
-    { id = "manaPotions", key = "Mana potions", weight = 5, judge = function(guid)
-        local food = Food()
-        if not food then return nil end
-        if not food.manaPotions then return false end
-        if Low() then return NOT_YET end
-        return G("potions", food.manaPotions)
-    end },
+    { id = "buffFood", key = "Buff food", weight = 10, judge = Carried("buff", "supply", true) },
+    { id = "drinks", key = "Drinks", weight = 10, judge = Carried("drinks", "supply", false) },
+    { id = "healthPotions", key = "Healing potions", weight = 10, judge = Carried("healthPotions", "potions", true) },
+    { id = "manaPotions", key = "Mana potions", weight = 5, judge = Carried("manaPotions", "potions", true) },
     -- Pet food, for a hunter with a pet out: the food's edges
     { id = "petFood", key = "Pet food", weight = 5, judge = function(guid)
         if PR.Get(guid, "game.classFile") ~= "HUNTER" then return false end
@@ -150,7 +140,7 @@ PR.CHECKS = {
     -- red below the durability rule's minimum (30% unless the leader set another), orange below 50%. Nothing with
     -- durability equipped: no word, it counts nothing.
     { id = "durability", key = "Durability", weight = 15, judge = function(guid)
-        local wear = PR.WearTotals and PR.WearTotals(guid)
+        local wear = PR.WearTotals(guid)
         if not wear then return nil end
         if wear.durNone then return NONE end
         return wear.lowDur and G("durability", wear.lowDur, 100) or nil
@@ -158,7 +148,7 @@ PR.CHECKS = {
     -- Fit: how well the gear suits the player now (Wear.lua: age, Pawn, the empty slots to fill), red below 30%, orange
     -- below 50% (fixed edges, Grades.lua)
     { id = "fit", key = "Fit", weight = 15, judge = function(guid)
-        local wear = PR.WearTotals and PR.WearTotals(guid)
+        local wear = PR.WearTotals(guid)
         return wear and wear.wear and G("wear", wear.wear) or nil
     end },
     -- The paper doll's items (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill
@@ -166,7 +156,7 @@ PR.CHECKS = {
     -- (Holger, 7 Dec 2026: "look at the equipment! its by far not green"). No row of its own; weight 5, since Fit counts
     -- the same items
     { id = "items", key = "Equipment", weight = 5, judge = function(guid)
-        local wear = PR.WearTotals and PR.WearTotals(guid)
+        local wear = PR.WearTotals(guid)
         if not wear then return nil end
         return G("problems", wear.reds + wear.empty, wear.warns)
     end },
@@ -299,6 +289,12 @@ local chainPool, chainUsed = {}, 0
 local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
 local NO_QUESTS = {}
 local filterOn = {}
+-- A row of a player AllSet can read (online, has AllSet), held and known; nil else
+local function KnownRow(guid, key)
+    if PR.Get(guid, "game.status") == "offline" or PR.Get(guid, "allset.state") ~= "yes" then return nil end
+    local row = PR.Row(guid, key)
+    return type(row) == "table" and row.known and row or nil
+end
 local function Has(c, guid) return c.sections[guid] ~= nil or c.done[guid] == true end
 -- The first ticked filter that hides quest c from the players guids (nil: none); sets c.why and c.place
 local function Hide(c, guids, myZone, myContinent)
@@ -344,9 +340,8 @@ function PR.PartyQuests(guids)
     chainUsed = 0
     local nKnown = 0
     for _, guid in ipairs(guids) do
-        local row = PR.Get(guid, "game.status") ~= "offline" and PR.Get(guid, "allset.state") == "yes"
-                    and PR.Row(guid, "questList")
-        if type(row) == "table" and row.known then
+        local row = KnownRow(guid, "questList")
+        if row then
             known[guid] = true
             nKnown = nKnown + 1
             for _, l in ipairs(CHAIN_LISTS) do
@@ -378,9 +373,8 @@ function PR.PartyQuests(guids)
     chains.nKnown = nKnown
     -- the quests a player finished long ago (their questsDone row): theirs, as one they have
     for _, guid in ipairs(guids) do
-        local row = PR.Get(guid, "game.status") ~= "offline" and PR.Get(guid, "allset.state") == "yes"
-                    and PR.Row(guid, "questsDone")
-        if type(row) == "table" and row.known then
+        local row = KnownRow(guid, "questsDone")
+        if row then
             for id in pairs(row.ids) do
                 local c = quests[id]
                 if c and not c.sections[guid] then c.done[guid] = true end
