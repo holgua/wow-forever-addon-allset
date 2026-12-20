@@ -43,6 +43,10 @@ A player isn't ready when anything on their panel is red, and anything red makes
 
 The party panel lists each player's quests by level under Ready to turn in and Open, under Not on, while someone lacks one, the quests most of the party has that this player doesn't, and last, in light grey, under Recently turned in (the last 24 hours): at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The game's Filter button on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request each dungeon's quests, other quests, other continents and zones, and lists what it hides. A dungeon quest reads [18D].
 
+## Which dungeon fits your party
+
+Type `/allset dungeons` for every dungeon of your faction in level columns, its painting behind its name, levels and zone. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and against the least ready player. A dungeon that would wipe you, or gives nobody experience any more, is dimmed. Point at it for the pulls, the bosses' levels and who gets no experience. Your players stand along the top, each with what holds them back most; click one for their details panel.
+
 ## Any player's gear, food, bags and talents
 
 Click the AllSet button on the minimap, or the AllSet tab on your character window, to open the details panel, laid out like the character window. Its header gives the player's level and class, where they are and how ready they are ("Kind of ready"), and an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its minutes left, the mail waiting. Tabs down its side switch to each player in your group; point at one for that player's readiness. Point at the minimap button for the same hover on your own readiness.
@@ -72,6 +76,7 @@ Someone still missing it? Their badge stays grey.
 | Command | What it does |
 | --- | --- |
 | `/allset` | Check the group now |
+| `/allset dungeons` | The dungeons, and how ready your party is for each |
 | `/allset help` | All commands |
 
 ## Good to know

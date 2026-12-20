@@ -92,6 +92,12 @@ Tests.SCREENS = {
       visual = { "panels-overlap-party-front" } },
     { name = "Party panel moving", step = "Party panel motion", visual = {} },
     { name = "Party panel settled", step = "Party panel motion", visual = {} },
+    -- the dungeon panel (20 Dec 2026): the grid and the players' top bar, a dungeon's hover and a player's
+    { name = "Dungeon panel", step = "Dungeon panel",
+      visual = { "dungeon-panel", "dungeon-panel-three", "solo-dungeon-panel" } },
+    { name = "Dungeon panel hover", mouse = "hover", step = "Dungeon panel",
+      visual = { "tooltip-dungeon", "tooltip-dungeon-player" } },
+    { name = "Dungeon panel click", mouse = "click", step = "Dungeon panel", visual = {} },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },

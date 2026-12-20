@@ -233,6 +233,8 @@ function PR.Slash(msg)
         PR.StartCheck(false)
     elseif cmd == "changelog" then
         PR.ShowChangelog()
+    elseif cmd == "dungeons" then
+        PR.ToggleDungeonPanel()
     elseif cmd == "errors" then
         PR.PrintErrors()
     elseif cmd == "help" then
