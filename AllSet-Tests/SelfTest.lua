@@ -138,7 +138,11 @@ local function Screen(name, frame, also, extra)
         run.stepShot, run.shotPending = shot, true
     end
     local r = Rect(frame)
-    for _, o in ipairs(also or {}) do
+    also = { unpack(also or {}) }
+    if frame and frame.view and frame.close then
+        also[#also + 1] = frame.view     -- the party panel's View button, level with the close button, rises above the window
+    end
+    for _, o in ipairs(also) do
         local ro = Visible(o) and Rect(o)
         if ro and r then
             r = { math.min(r[1], ro[1]), math.min(r[2], ro[2]), math.max(r[3], ro[3]), math.max(r[4], ro[4]) }
@@ -2111,8 +2115,8 @@ Step({ name = "Party panel special bags",
 
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens the menu
 -- below it; Collapse all folds every category and Expand all opens them again (the setting partyFolded, as each
--- category's own click), the one that would change nothing taking no click; Highlight problems flips its setting and
--- back; the menu stays open through it all and a click on View closes it. A screenshot of the menu open; what was
+-- category's own click), the one that would change nothing taking no click; the menu stays open through it all and a
+-- click on View closes it. A screenshot of the menu open; what was
 -- folded before is put back after
 local function ViewMenuFaults(f)
     local m, faults = f.viewMenu, {}
@@ -2120,7 +2124,7 @@ local function ViewMenuFaults(f)
     if not (vr and mr) then return { "no View button or menu on screen" } end
     if mr[4] > vr[2] + Pixel() then faults[#faults + 1] = "the menu isn't below the View button" end
     local x
-    for _, b in ipairs({ m.dim, m.expand, m.collapse }) do
+    for _, b in ipairs({ m.expand, m.collapse }) do
         local r = Rect(b.label)
         if r then
             if x and math.abs(r[1] - x) > Pixel() then faults[#faults + 1] = "the menu's words don't start in one place" end
@@ -2142,7 +2146,7 @@ Step({ name = "Party panel View menu",
     check = function()
         local f = Windows.partyPanel
         local m = f.viewMenu
-        run.viewWas = { dim = Session.Setting("dimFine") and true or false, bands = {} }
+        run.viewWas = { bands = {} }
         for _, b in ipairs(f.bands) do
             local spec = b.toggle and Places.mouseListed[b.toggle]
             if spec then run.viewWas.bands[b.toggle] = spec.state(b.toggle) and true or false end
@@ -2160,13 +2164,6 @@ Step({ name = "Party panel View menu",
                (all == 4 and none == 0 and still == 0)
                and "Party panel View menu: Collapse all folds the four categories, Expand all opens them, a grey Expand all does nothing"
                or ("Party panel View menu: Collapse all left %d folded, Expand all %d, the grey Expand all %d"):format(all, none, still))
-        local dim = Session.Setting("dimFine") and true or false
-        Click(m.dim)
-        local flipped = (Session.Setting("dimFine") and true or false) ~= dim
-        Click(m.dim)
-        Report(flipped and m:IsShown(), flipped and m:IsShown()
-               and "Party panel View menu: Highlight problems flips its setting, the menu stays open"
-               or "Party panel View menu: Highlight problems didn't flip its setting, or the menu closed")
         run.viewAt = GetTime()
         Queue({ name = "Party panel View menu settled",
             ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
@@ -2184,12 +2181,10 @@ Step({ name = "Party panel View menu",
     end,
     after = function()
         local was = run and run.viewWas
-        if was then                    -- each category folded or open as before, Highlight problems as before
+        if was then                    -- each category folded or open as before
             for t, on in pairs(was.bands) do
                 if (Places.mouseListed[t].state(t) and true or false) ~= on then t:GetScript("OnClick")(t, "LeftButton") end
             end
-            local d = Windows.partyPanel.viewMenu.dim
-            if (Session.Setting("dimFine") and true or false) ~= was.dim then d:GetScript("OnClick")(d, "LeftButton") end
             run.viewWas = nil
         end
         Windows.partyPanel.viewMenu:Hide()
@@ -2233,13 +2228,12 @@ function Tests.PartyHeaderGround(f, report)
         report(ok, ("Party panel: the experience bar %.1f tall, its lowest pixel %.1f from the inset's top")
                :format(bar[1], bar[2]))
     end
-    -- the View button inside the window's top, on its title bar (21 high), left of the close button; off: how far
-    -- its middle is from the close button's
+    -- the View button on the close button's middle (it rises above the window's top with it), left of the close
+    -- button; off: how far its middle is from the close button's
     local dr, cr, wr = f.view and Rect(f.view), f.close and Rect(f.close), Rect(f)
     if dr and cr and wr then
         local off = ((dr[2] + dr[4]) / 2 - (cr[2] + cr[4]) / 2) / s
-        local ok = math.abs(off) <= 3 and dr[4] <= wr[4] + Pixel() and dr[2] >= wr[4] - 24 * s
-            and dr[3] <= cr[1] + Pixel()
+        local ok = math.abs(off) <= 1 and dr[3] <= cr[1] + Pixel()
         report(ok, ("Party panel: the View button %s the title bar, before the close button (%.1f off)")
                :format(ok and "on" or "not on", off))
     end
@@ -2424,12 +2418,13 @@ function Tests.PartyGrid(f, report)
 end
 
 -- The party panel moving (value change animations, 9 Dec 2026, PR 3 of 4): a real change on a real panel, through the
--- same code as any other: "Highlight problems" (in the View menu) turned off, every dimmed cell brightens over 0.4 s. A screenshot mid-way,
+-- same code as any other: "Collapse all" (in the View menu, "Expand all" when every category is folded) folds or opens the
+-- categories, put back after. A screenshot mid-way,
 -- one settled; the frames it took, and the longest of them, as a probe (how it feels at a real framerate is the
 -- player's to see). Every other screenshot waits until nothing moves.
 local motionFrames = CreateFrame("Frame")
-local function ClickDim(f)
-    local item = f.viewMenu and f.viewMenu.dim
+local function ClickFold(f, expand)
+    local item = f.viewMenu and (expand and f.viewMenu.expand or f.viewMenu.collapse)
     local click = item and item:GetScript("OnClick")
     if click then click(item, "LeftButton") end
     return click ~= nil
@@ -2440,9 +2435,11 @@ Step({ name = "Party panel motion",
     timeout = function() Report(false, "Party panel motion: the party panel didn't open") end,
     check = function()
         local f = Windows.partyPanel
-        local dimmed = Session.Setting("dimFine") and true or false
-        run.motion = { frames = 0, longest = 0, dimmed = dimmed }
-        if not ClickDim(f) then return Report(false, "Party panel motion: no \"Highlight problems\" in the View menu to click") end
+        local folded = FoldedNow()
+        run.motion = { frames = 0, longest = 0, expand = folded == 4 }
+        if not ClickFold(f, run.motion.expand) then
+            return Report(false, "Party panel motion: no Collapse all or Expand all in the View menu to click")
+        end
         run.motion.at = GetTime()
         motionFrames:SetScript("OnUpdate", function(_, elapsed)
             local m = run and run.motion
@@ -2451,8 +2448,8 @@ Step({ name = "Party panel motion",
             if elapsed > m.longest then m.longest = elapsed end
         end)
         Report(not Windows.MotionIdle(), Windows.MotionIdle()
-               and "Party panel motion: \"Highlight problems\" clicked, but nothing moves"
-               or "Party panel motion: \"Highlight problems\" clicked, the cells fade to their new alpha")
+               and "Party panel motion: the categories folded or opened, but nothing moves"
+               or "Party panel motion: the categories fold or open, the panel moves")
         Queue({ name = "Party panel moving", moving = true,
             ready = function() return GetTime() - run.motion.at >= 0.15 end,
             check = function()
@@ -2483,8 +2480,8 @@ Step({ name = "Party panel motion",
     end,
     after = function()
         motionFrames:SetScript("OnUpdate", nil)
-        if run and run.motion and (Session.Setting("dimFine") and true or false) ~= run.motion.dimmed then
-            ClickDim(Windows.partyPanel)
+        if run and run.motion and run.motion.at then
+            ClickFold(Windows.partyPanel, not run.motion.expand)
         end
         Windows.HidePartyPanel()
     end })

@@ -331,13 +331,12 @@ end
 -- its filter line, dungeonName), its kind (kind: the line of its kind), whether the filter hides it (hidden: the first
 -- unticked line that covers it, why: its player for red, place: the place's map for continent and zone, from
 -- game.questPlaces), whether a column would draw it (listed: ready, open or recently turned in for someone),
--- whether it is fine (the panel dims it with Highlight problems on): every known player has it in the same section, and
--- at least 2 players' lists are known; and whether the party is on it (usual): not hidden, at least 2 known players have
+-- and whether the party is on it (usual): not hidden, at least 2 known players have
 -- it, more than half of them, so a known player without it who didn't finish it is "Not on" it (Holger's pick B,
 -- 9 Dec 2026; PR.PartyNotOn). A player is known when they have AllSet, are online and their questList row is held; the
 -- others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests = { [id] =
 -- { sections = { [guid] = section }, done = { [guid] = true }, count, level, map, class, prof, owner, dungeon,
--- dungeonName, kind, hidden, why, place, listed, fine, usual } }, hidden = { quest IDs listed and hidden }, dungeons =
+-- dungeonName, kind, hidden, why, place, listed, usual } }, hidden = { quest IDs listed and hidden }, dungeons =
 -- { { id, name } of the dungeons somebody has a quest of, the list's in its order, then by name }, dother = whether
 -- somebody has a dungeon quest whose dungeon has no name here }; one table, reused: read it before the next call.
 local chains = { known = {}, quests = {}, nKnown = 0, hidden = {}, dungeons = {}, dother = false }
@@ -453,7 +452,7 @@ function PR.PartyQuests(guids)
                         if not c then c = { sections = {}, done = {} }; chainPool[chainUsed] = c end
                         for g in pairs(c.sections) do c.sections[g] = nil end
                         for g in pairs(c.done) do c.done[g] = nil end
-                        c.count, c.fine, c.usual, c.level, c.listed = 0, false, false, nil, false
+                        c.count, c.usual, c.level, c.listed = 0, false, nil, false
                         c.map, c.class, c.prof, c.owner, c.hidden, c.why, c.place = nil, nil, nil, nil, nil, nil, nil
                         c.dungeon, c.dungeonName, c.kind = nil, nil, nil
                         quests[q.id] = c
@@ -516,15 +515,6 @@ function PR.PartyQuests(guids)
     for id, c in pairs(quests) do
         c.hidden = Hide(c, guids, myZone, myContinent)
         if c.hidden and c.listed then hidden[#hidden + 1] = id end
-        local fine = nKnown >= 2 and c.count == nKnown
-        if fine then
-            local first
-            for _, section in pairs(c.sections) do
-                if first and section ~= first then fine = false; break end
-                first = section
-            end
-        end
-        c.fine = fine
         c.usual = not c.hidden and c.count >= 2 and c.count * 2 > nKnown
     end
     table.sort(hidden)

@@ -1,5 +1,5 @@
 """The party panel (PartyPanel.lua): every player of the party side by side, in the order of the game's party frames,
-what's fine dimmed ("Highlight problems"), the party's quests by level with the Not on list and the pointed quest's
+the party's quests by level with the Not on list and the pointed quest's
 stages; the watch list that keeps it live (Watch.lua); PR.PartyQuests (Checks.lua)
 
 Run alone: python tests/run_tests.py party_panel   (the harness: tests/harness.py)
@@ -211,13 +211,13 @@ check(ch.nKnown == 3 and ch.known[A] and ch.known[B] and ch.known[C] and not ch.
       "party quests: known are the players with AllSet whose quest list is here; Dax (no AllSet), Eli (offline) "
       "aren't: %r" % [k for k in ch.known.keys()])
 q = ch.quests
-check(q[135].count == 3 and q[135].fine and q[103].fine and q[9].fine and q[135].usual,
-      "party quests: a quest open for all three known players is fine, and the party is on it")
-check(q[153].count == 2 and not q[153].fine and q[153].sections[A] == "ready" and q[153].sections[C] == "ready"
+check(q[135].count == 3 and q[135].usual,
+      "party quests: a quest open for all three known players: the party is on it")
+check(q[153].count == 2 and q[153].sections[A] == "ready" and q[153].sections[C] == "ready"
       and q[153].usual and q[153].level == 18,
-      "party quests: a quest Borin doesn't have isn't fine, though ready for the other two; two of three: usual")
-check(q[65].count == 1 and not q[65].fine and not q[65].usual,
-      "party quests: a quest only Cira has isn't fine, and the party isn't on it")
+      "party quests: a quest Borin doesn't have, ready for the other two; two of three: usual")
+check(q[65].count == 1 and not q[65].usual,
+      "party quests: a quest only Cira has: the party isn't on it")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Integration: the columns, their order, the header states
@@ -393,29 +393,12 @@ g.SORT_BY = None
 roster_update(w); play(w, LEAD, 1)
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Dimming: what's fine at 30 % while "Highlight problems" is on (the default), everything at full when off
+# Nothing dims: "Highlight problems" went (Holger, 20 Dec 2026), everything is at full and the View menu has no such line
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
-check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values()),
-      "dim: off by default (12 Dec 2026), everything at full")
-dim = g.AllSetPartyPanel.viewMenu.dim       # "Highlight problems", in the View menu since 13 Dec 2026
-dim.sc.OnClick(dim, "LeftButton")
-play(w, LEAD, 1)                           # what dims or brightens fades there (0.4 s, Motion.KINDS.fade)
-s = snap(w, LEAD)
-check(P.Setting("dimFine") is True, "dim: on after a click")
-check(s[0]["alpha"][135] == 0.3 and s[2]["alpha"][65] == 1 and s[2]["alpha"][153] == 1,
-      "dim: a quest the whole party shares at 30 %%, a quest some lack at full: %r" % s[2]["alpha"])
-check(all(c["addons"] == 1 and c["durability"] == 1 and c["fit"] == 1 for c in s[:3]),
-      "dim: bars never dim, a green one is unlit instead (15 Dec 2026, calm-party-rows): %r" % [c["addons"] for c in s[:3]])
-dim.sc.OnClick(dim, "LeftButton")
-play(w, LEAD, 1)
-s = snap(w, LEAD)
-check(P.Setting("dimFine") is False and all(a == 1 for c in s[:3] for a in c["alpha"].values())
-      and all(c["addons"] == 1 for c in s[:3]),
-      "dim: off, every row and quest at full")
-dim.sc.OnClick(dim, "LeftButton")
-play(w, LEAD, 1)
-check(P.Setting("dimFine") is True and snap(w, LEAD)[0]["alpha"][135] == 0.3, "dim: on again")
+check(all(a == 1 for c in s[:3] for a in c["alpha"].values()) and all(c["addons"] == 1 for c in s[:3]),
+      "no dimming: every row and quest at full")
+check(g.AllSetPartyPanel.viewMenu.dim is None, "no dimming: no Highlight problems line in the View menu")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Empty cells (Holger's pick A, 9 Dec 2026, bug: a character with no quests showed the three quest keys with nothing
@@ -435,12 +418,9 @@ check(all(c["otherNone"] is None and not any(c["words"].values()) for c in s[3:]
 pf_ = g.AllSetPartyPanel
 bw_ = next(c for c in pf_.columns.values() if c.guid == B)
 nw_ = bw_.status["ready"]
-check(abs(g.rawget(nw_, "alpha") - 0.3) < 1e-6 and abs(g.rawget(bw_.otherNone, "alpha") - 0.3) < 1e-6
+check(g.rawget(nw_, "alpha") == 1 and g.rawget(bw_.otherNone, "alpha") == 1
       and tuple(round(x, 2) for x in nw_.text.GetTextColor(nw_.text)[:3]) == (0.62, 0.62, 0.62),
-      "empty: None and No class reagent in grey, dimmed at 30 %% as fine: %r" % g.rawget(nw_, "alpha"))
-dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
-check(g.rawget(nw_, "alpha") == 1 and g.rawget(bw_.otherNone, "alpha") == 1, "empty: dim off, at full")
-dim.sc.OnClick(dim, "LeftButton"); play(w, LEAD, 1)
+      "empty: None and No class reagent in grey, at full: %r" % g.rawget(nw_, "alpha"))
 
 # A reagent no spell uses yet (Holger, 15 Dec 2026, calm-party-rows round 16; "Not yet" in words until then): Cira's
 # Rebirth seeds an empty grey bar across the whole row, "Seeds from level 20" with the seed's icon in its words
@@ -1059,11 +1039,8 @@ check(len(xpb_) >= 2 and all(b[:7] == (0, 160, 10, 1, 158, 8, 8) and b[7] == b[8
       "lowest pixel: %r" % xpb_)
 d_ = list(P.ScreenRect(pf.view).values())
 c_ = list(P.ScreenRect(pf.close).values())
-w_top_ = P.ScreenRect(pf)[4]
-check(abs((d_[1] + d_[3]) / 2 - (c_[1] + c_[3]) / 2 + 2) <= 0.5 and d_[2] <= c_[0] and d_[1] > w_top_ - 21
-      and d_[3] <= w_top_,
-      "party panel: the View button on the title bar, 2 below the close button's middle, left of it, inside the "
-      "window's top %r %r" % (d_, c_))
+check(abs((d_[1] + d_[3]) / 2 - (c_[1] + c_[3]) / 2) <= 0.5 and d_[2] <= c_[0],
+      "party panel: the View button on the title bar, level with the close button's middle, left of it %r %r" % (d_, c_))
 # broken as in 251-alpha: the inset at the template's place, the box at the header's top: both faults said
 pf.Inset.ClearAllPoints(pf.Inset)
 pf.Inset.SetPoint(pf.Inset, "TOPLEFT", pf, "TOPLEFT", 4, -41)
@@ -1270,7 +1247,6 @@ mw = settled_party(World(quest_world()))
 mg = mw.g(LEAD)
 MP, MF, M = mg.PR, mg.AllSetPartyPanel, mg.PR.Motion
 starts = M.starts
-MP.SetSetting("dimFine", True)         # "Highlight problems" starts off (12 Dec 2026); these motion checks want it on
 MP.ShowPartyPanel()
 check(MP.MotionIdle() and M.starts == starts and MF.shown,
       "motion: opening the party panel draws what it knows in place, nothing moves (%d started)" % (M.starts - starts))
@@ -1504,14 +1480,14 @@ check(not q153.shown, "motion: then it is released (hidden, back to the pool)")
 skey = cc.kc["ready status"]
 st_ = cc.status["ready"]
 frames(1, lambda: None, lambda: M.Channel(MF, skey, "alpha") is None)
-check(st_.shown and st_.text.GetText(st_.text) == "None" and abs(mg.rawget(st_, "alpha") - 0.3) < 1e-6,
-      "motion: Cira's emptied Ready to turn in says None, dimmed: %r" % st_.text.GetText(st_.text))
+check(st_.shown and st_.text.GetText(st_.text) == "None" and mg.rawget(st_, "alpha") == 1,
+      "motion: Cira's emptied Ready to turn in says None: %r" % st_.text.GetText(st_.text))
 gcm.QUESTS = clm.table_from([clm.table_from({"id": q, "level": lv, "ready": r})
                              for q, lv, r in ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False))])
 mw.fire(CIRA, "QUEST_ACCEPTED", 153); mw.fire(CIRA, "QUEST_LOG_UPDATE")
 frames(8, lambda: None, lambda: M.Channel(MF, skey, "alpha") is not None)
 na = frames(1, lambda: mg.rawget(st_, "alpha"), lambda: M.Channel(MF, skey, "alpha") is None)
-check(len(na) > 3 and toward([0.3] + na, 0) and not st_.shown
+check(len(na) > 3 and toward([1] + na, 0) and not st_.shown
       and any(q.quest == 153 for q in cc.lines["ready"].values()),
       "motion: a quest comes: None fades out (%d frames), then hides; the quest's line is drawn" % len(na))
 

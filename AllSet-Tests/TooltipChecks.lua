@@ -527,8 +527,7 @@ end
 -- says under it. Else the score on the title's badge and its reasons as the readiness hover (agree.readiness, the
 -- phrase the header draws), the Hearthstone's Set to and Cooldown (orange while it isn't ready), "Level  Maximum
 -- level" exactly when the bar is full and golden, else To level N one more than the header's level and Rested "None"
--- exactly when the bar draws no rested stretch; Unread mail and the last mailbox visit always listed, the envelope
--- drawn exactly when there is unread mail or a full inbox (Waiting)
+-- exactly when the bar draws no rested stretch; Unread mail and the last mailbox visit always listed, no envelope
 local function Squash(s) return ((s or ""):gsub("%s", "")) end
 function agree.header(ctx, Fault)
     local h, lines = ctx.head, ctx.lines
@@ -585,10 +584,7 @@ function agree.header(ctx, Fault)
     local _, at = Find(lines, "At the last mailbox visit")
     if not (unread and at) then Fault("no Unread mail and last mailbox visit lines"); return end
     local full = Find(lines, "Waiting") ~= nil
-    if (unread.right == "Yes" or full) ~= (h.mail == true) then
-        Fault(h.mail and "an envelope, the overlay says neither unread mail nor a full inbox"
-              or "unread mail or a full inbox, the header draws no envelope")
-    end
+    if h.mail then Fault("an envelope: the party panel's header draws none (20 Dec 2026)") end
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
