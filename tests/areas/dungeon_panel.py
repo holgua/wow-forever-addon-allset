@@ -102,10 +102,10 @@ check(abs(PR.DungeonRatio(mixed, fives20) - load / 5.3) < 1e-9,
 
 # The starts, worked out at load by the model (no start ships): the lowest level where five players of that level at
 # 90% score green on both pulls; the design's own results (refine/dungeon-panel/dungeons.json, 20 Dec 2026)
-EXPECTED_STARTS = {"Hall of Thanes": 13, "Ragefire Chasm": 13, "Ruins of Lordaeron": 16, "Wailing Caverns": 19,
+EXPECTED_STARTS = {"Hall of Thanes": 13, "Ragefire Chasm": 13, "Ruins of Lordaeron": 15, "Wailing Caverns": 17,
     "Shadowfang Keep (front)": 19, "The Deadmines": 20, "Shadowfang Keep (back)": 22, "Blackfathom Deeps": 23,
     "The Stockade": 26, "Excavation Site": 26, "Gnomeregan (front)": 28, "City of Dalaran": 28,
-    "Gnomeregan (back)": 29, "Scarlet Monastery (Graveyard)": 29, "Razorfen Kraul": 30,
+    "Gnomeregan (back)": 29, "Scarlet Monastery (Graveyard)": 29, "Razorfen Kraul": 28,
     "Scarlet Monastery (Library)": 32, "Scarlet Monastery (Armory)": 35, "Uldaman (front)": 37, "Razorfen Downs": 38,
     "The Drowned City": 39, "Scarlet Monastery (Cathedral)": 39, "Krol'Dok Stronghold": 42, "Uldaman (back)": 43,
     "Zul'Farrak": 44, "Maraudon": 46, "Alcaz Island Prison": 49, "Sunken Temple": 51, "Blackrock Depths (front)": 53,
@@ -292,3 +292,22 @@ sshown = {n for n, t in sg.PR.DungeonPanelTiles().items() if t.IsShown(t)}
 check("Ragefire Chasm" in sshown and "The Deadmines" not in sshown, "dungeon panel: a Horde player sees the Horde's grid",
       sorted(sshown))
 check_eq(sf.missing.GetText(sf.missing), "No tank, no healer", "top bar: alone, no tank and no healer")
+
+# The Horde's own runs and quests (20 Dec 2026: the Horde research, dungeon-quest-filter/ladder/data/horde.json)
+check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],
+         "dungeon data: no dungeon is an estimate any more, the five Horde-only ones researched too")
+brd = find(g, "Blackrock Depths (front)")
+check_eq(list(PR.DungeonFacts(brd, "Horde")), ["3-4", 12], "dungeon facts: the Horde's runs and quests where they differ")
+check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["3-5", 10], "dungeon facts: the Alliance's runs and quests")
+check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["5-8", 5],
+         "dungeon facts: a Horde-only dungeon's own runs and quests")
+check_eq(list(PR.DungeonFacts(find(g, "Stratholme"), "Horde")), ["1", 8],
+         "dungeon facts: a Horde quest count without Horde runs keeps the runs")
+for name, runs, quests in (("Blackrock Depths (front)", "3-4", "12"), ("Ragefire Chasm", "5-8", "5")):
+    t = tile(sg, name)
+    t.sc.OnEnter(t)
+    tl = tip_lines(sg)
+    check(any(l.startswith("Runs") and l.endswith(runs) for l in tl)
+          and any(l.startswith("Quests") and l.endswith(quests) for l in tl),
+          "dungeon hover: a Horde player reads the Horde's runs and quests (" + name + ")", tl)
+    t.sc.OnLeave(t)
