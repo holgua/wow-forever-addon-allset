@@ -1,5 +1,10 @@
 # AllSet
 
+## 322-alpha
+
+- **Code janitor: rules.** No change for players. Add-on 21404 to 21383 lines of code (-21), tests' Lua work 7402.6 to 7402.7 million instructions, 3221 checks; Checks.lua's `Measured` and `Carried` judges and `KnownRow` in PR.PartyQuests, Rules.lua's food rules by field with one `FitLeft` and `STATE_LETTER`, Readiness.lua's `Covering`, Wear.lua's `SkillNames` and PR.FitWear through `Inputs`.
+- **Code janitor, tried and dropped.** RequiredList in one loop over both lists: deeper nesting for one line, and a table per call.
+
 ## 321-alpha
 
 - **Code janitor: game readers.** No change for players. Add-on 21423 to 21401 lines of code (-22), tests' Lua work 7403.8 to 7402.6 million instructions, 3221 checks; PR.OwnSetting and PR.SetOwnSetting for the settings kept by character (Quests.lua, Trainer.lua, Mail.lua), PR.ToBase36Two for the experience, mail and pawn rows, Hearthstone.lua's clock from PR.QuestServerTime, Talents.lua's ActiveConfig, Bags.lua's labels built once, Quests.lua's CountsText and InLog, Consumables.lua's ReadFood without parsing its keys again.
