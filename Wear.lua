@@ -151,6 +151,16 @@ PR.UpgradeSlots = Upgrades
 -- a class AllSet has no list for), else nil. Only the Ranged slot: any class can hold an off-hand item.
 local RANGED_SKILLS = { "bow", "cbw", "gun", "thr", "wnd" }
 local rangedOfClass = {}        -- [classFile] = the names of the ranged weapons it can learn: made once per class
+-- The names of the weapon skills codes that are also in classList, in codes' order
+local function SkillNames(codes, classList)
+    local names = {}
+    for _, code in ipairs(codes) do
+        local learns = false
+        for _, c in ipairs(classList) do if c == code then learns = true end end
+        if learns then names[#names + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
+    end
+    return names
+end
 function Unusable(slot, skills, upgrades, class)
     if slot == 17 then
         local need = OFF_HAND_SKILLS[class or ""]
@@ -159,13 +169,8 @@ function Unusable(slot, skills, upgrades, class)
         for _, code in ipairs(need) do
             if skills.skills[code] then return nil end
         end
-        local can = offHandNames[class]
-        if not can then
-            can = {}
-            for _, code in ipairs(need) do can[#can + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
-            offHandNames[class] = can
-        end
-        return can
+        offHandNames[class] = offHandNames[class] or SkillNames(need, need)
+        return offHandNames[class]
     end
     if slot ~= 18 then return nil end
     if not (skills and skills.known and skills.skills) then return nil end
@@ -174,17 +179,8 @@ function Unusable(slot, skills, upgrades, class)
     end
     if upgrades and upgrades[slot] then return nil end
     class = class or ""
-    local can = rangedOfClass[class]
-    if not can then
-        can = {}
-        for _, code in ipairs(RANGED_SKILLS) do
-            for _, c in ipairs(PR.WEAPON_CLASSES[class] or {}) do
-                if c == code then can[#can + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
-            end
-        end
-        rangedOfClass[class] = can
-    end
-    return can
+    rangedOfClass[class] = rangedOfClass[class] or SkillNames(RANGED_SKILLS, PR.WEAPON_CLASSES[class] or {})
+    return rangedOfClass[class]
 end
 function PR.UnusableSlot(guid, slot, upgrades)
     if slot ~= 18 and slot ~= 17 then return nil end
@@ -312,8 +308,8 @@ local function DurKnown(guid)
     local dur = PR.Row(guid, "durability")
     return type(dur) == "table" and dur.known == true
 end
-local function Inputs(guid, into)
-    into.row, into.class, into.level = PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
+local function Inputs(guid, into, row)
+    into.row, into.class, into.level = row or PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
     local up = PR.Row(guid, "pawn")
     into.items, into.upgrades = PR.Get(guid, "game.items"), Upgrades(guid, up)
     into.percent = up and up.known and up.percent or false
@@ -357,10 +353,9 @@ end
 function PR.FitWear(guid, row)
     local t
     if row then
-        local up = PR.Row(guid, "pawn")
-        t = Compute(row, PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level"), PR.Get(guid, "game.items"),
-                    Upgrades(guid, up), PR.Row(guid, "weaponSkills"), false,
-                    up and up.known and up.percent or false, row.durKnown == nil and DurKnown(guid) or row.durKnown)
+        Inputs(guid, inputs, row)
+        t = Compute(row, inputs.class, inputs.level, inputs.items, inputs.upgrades, inputs.skills, false,
+                    inputs.percent, row.durKnown == nil and DurKnown(guid) or row.durKnown)
     else
         t = PR.WearTotals(guid)
     end
