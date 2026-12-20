@@ -1,5 +1,9 @@
 # AllSet
 
+## 324-alpha
+
+- The party panel works alone: one wide column with your portrait and a bigger paper doll. In a party, click a player's header to focus their column; the others narrow, their quests as short lines. Special bags show in the Bags hover and the bag window, folded Quests are one lamp, and an offline player's column stays narrow.
+
 ## 323-alpha
 
 - **Quest filter on the game's menu, by dungeon.** The party panel's Filter button opens the game's own menu: Select All, None or Default, Dungeon Quests with one tick per dungeon your party has a quest of, Class/Race, Profession, Other Quests, Other Continents, Other Zones, Red for Someone, Grey for All, and the hidden quests. "Only The Deadmines" shows what is left; a dungeon quest reads [18D].

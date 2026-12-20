@@ -1,7 +1,8 @@
-# AllSet 323-alpha
+# AllSet 324-alpha
 
 ## Every change since 315
 
+- The party panel works alone: one wide column with your portrait and a bigger paper doll. In a party, click a player's header to focus their column; the others narrow, their quests as short lines. Special bags show in the Bags hover and the bag window, folded Quests are one lamp, and an offline player's column stays narrow.
 - **Quest filter on the game's menu, by dungeon.** The party panel's Filter button opens the game's own menu: Select All, None or Default, Dungeon Quests with one tick per dungeon your party has a quest of, Class/Race, Profession, Other Quests, Other Continents, Other Zones, Red for Someone, Grey for All, and the hidden quests. "Only The Deadmines" shows what is left; a dungeon quest reads [18D].
 - **Ask a player to install AllSet in one click.** "No AllSet" in a player's header, on the party panel and the details panel (its third line), is now a click: your chat box opens with a whisper asking them to install AllSet. Press Enter to send it, or Escape; AllSet never sends it.
 - **AllSet's website has moved.** It's now at allset-forever.pages.dev; the old address forwards there.
