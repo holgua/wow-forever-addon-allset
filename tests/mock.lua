@@ -638,6 +638,124 @@ function GAME_TEMPLATES.MinimalScrollBar(bar)
         thumb:SetPoint("TOP", track, "TOP", 0, -y)
     end
 end
+-- The game's menu system (Blizzard_Menu: MenuUtil's element descriptions, the WowStyle1 look) as far as the party
+-- panel's quest filter uses it (20 Dec 2026): the filter button (WowStyle1FilterDropdownTemplate, a DropdownButton:
+-- SetupMenu, OpenMenu, CloseMenu, IsMenuOpen, GenerateMenu, its reset cross with SetDefaultCallback,
+-- SetIsDefaultCallback and ValidateResetState), and a menu's descriptions (CreateButton, CreateCheckbox, CreateRadio,
+-- CreateDivider, SetEnabled, AddInitializer, AddResetter; a description with children flies out). An open menu draws
+-- every line on a button of its own (fontString: its words; leftTexture1: its box; checked: its tick, from isSelected),
+-- the initializers run on it, and again after a click that answers MenuResponse.Refresh; the resetters run when it
+-- closes. NO_MENU_SYSTEM = true: the game has no such template (CreateFrame fails). MENU_LINES(button) lists an open
+-- menu's lines; MENU_PICK(button, words, ...) clicks the line with those words (a fly-out's line after its parent's).
+MenuResponse = { Open = 1, Refresh = 2, Close = 3, CloseAll = 4 }
+local MENU_DESC = {}
+MENU_DESC.__index = MENU_DESC
+local function MenuDesc(parent, kind, text, isSelected, setSelected, data)
+    local d = setmetatable({ kind = kind, text = text, isSelected = isSelected, setSelected = setSelected, data = data,
+                             enabled = true, children = {}, inits = {}, resets = {} }, MENU_DESC)
+    if parent then parent.children[#parent.children + 1] = d end
+    return d
+end
+function MENU_DESC:CreateButton(text, cb, data) return MenuDesc(self, "button", text, nil, cb, data) end
+function MENU_DESC:CreateCheckbox(text, isSel, setSel, data) return MenuDesc(self, "checkbox", text, isSel, setSel, data) end
+function MENU_DESC:CreateRadio(text, isSel, setSel, data) return MenuDesc(self, "radio", text, isSel, setSel, data) end
+function MENU_DESC:CreateDivider() return MenuDesc(self, "divider") end
+function MENU_DESC:SetEnabled(on) self.enabled = on and true or false end
+function MENU_DESC:AddInitializer(fn) self.inits[#self.inits + 1] = fn end
+function MENU_DESC:AddResetter(fn) self.resets[#self.resets + 1] = fn end
+local function MenuEach(d, fn)
+    for _, c in ipairs(d.children) do fn(c); MenuEach(c, fn) end
+end
+local function MenuInit(d)
+    local b = d.button
+    if d.kind ~= "divider" then b.fontString:SetText(d.text) end
+    if d.isSelected then b.checked = d.isSelected(d.data) and true or false end
+    for _, fn in ipairs(d.inits) do fn(b, d, nil) end
+end
+local function MenuClose(dd)
+    if dd.menuRoot then MenuEach(dd.menuRoot, function(d) for _, fn in ipairs(d.resets) do fn(d.button, d) end end) end
+    dd.menuRoot, dd.menuOpen = nil, false
+end
+local function MenuBuild(dd)
+    if dd.menuRoot then MenuClose(dd) end
+    local root = MenuDesc(nil, "root")
+    dd.menuGenerator(dd, root)
+    MenuEach(root, function(d)
+        local b = Obj("Button", UIParent)
+        b.fontString = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.leftTexture1 = b:CreateTexture(nil, "ARTWORK")
+        d.button = b
+        MenuInit(d)
+    end)
+    dd.menuRoot, dd.menuOpen = root, true
+end
+function GAME_TEMPLATES.WowStyle1FilterDropdownTemplate(b)
+    if NO_MENU_SYSTEM then error("no template WowStyle1FilterDropdownTemplate") end
+    b.mouse = true
+    b:SetSize(93, 22)
+    -- the game's red button, drawn here as one colour (no game art in the pictures)
+    b.Background = b:CreateTexture(nil, "BACKGROUND")
+    b.Background:SetAllPoints(b)
+    b.Background:SetColorTexture(0.42, 0.07, 0.05, 1)
+    b.Text = b:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    b.Text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.Text:SetText("Filter")
+    b.ResetButton = CreateFrame("Button", nil, b)
+    b.ResetButton:SetSize(16, 16)
+    b.ResetButton:SetPoint("CENTER", b, "TOPRIGHT", -3, 0)
+    local x = b.ResetButton:CreateTexture(nil, "ARTWORK")
+    x:SetAllPoints(b.ResetButton)
+    x:SetColorTexture(0.8, 0.1, 0.1, 1)
+    b.ResetButton:Hide()
+    function b.SetupMenu(self, gen) self.menuGenerator = gen end
+    function b.OpenMenu(self) MenuBuild(self) end
+    function b.CloseMenu(self) MenuClose(self) end
+    function b.IsMenuOpen(self) return self.menuOpen == true end
+    function b.GenerateMenu(self) if self.menuOpen then MenuBuild(self) end end
+    function b.SetDefaultCallback(self, fn) self.defaultCallback = fn end
+    function b.SetIsDefaultCallback(self, fn) self.isDefaultCallback = fn end
+    function b.ValidateResetState(self)
+        self.ResetButton:SetShown(self.isDefaultCallback ~= nil and not self.isDefaultCallback())
+    end
+    b.ResetButton:SetScript("OnClick", function()
+        if b.defaultCallback then b.defaultCallback() end
+        b:ValidateResetState()
+    end)
+    b:SetScript("OnMouseDown", function(self) if self.menuOpen then MenuClose(self) else MenuBuild(self) end end)
+end
+-- An open menu's lines, in order: { words, kind, ticked, enabled, depth, dash } (dash: AllSet's dash shown on it)
+function MENU_LINES(dd)
+    local out = {}
+    local function Walk(d, depth)
+        for _, c in ipairs(d.children) do
+            if c.kind ~= "divider" then
+                local b = c.button
+                out[#out + 1] = { words = b.fontString:GetText(), kind = c.kind, ticked = b.checked, enabled = c.enabled,
+                                  depth = depth, dash = b.allsetDash ~= nil and b.allsetDash:IsShown() or false }
+            else
+                out[#out + 1] = { words = "----", kind = "divider", depth = depth }
+            end
+            Walk(c, depth + 1)
+        end
+    end
+    if dd.menuRoot then Walk(dd.menuRoot, 0) end
+    return out
+end
+-- A click on an open menu's line: the words of each line down to it (Select, then All); its answer
+function MENU_PICK(dd, ...)
+    local d = dd.menuRoot
+    for _, words in ipairs({ ... }) do
+        local found
+        for _, c in ipairs(d.children) do if c.button and c.button.fontString:GetText() == words then found = c end end
+        assert(found, "no menu line " .. tostring(words))
+        d = found
+    end
+    assert(d.enabled, "menu line greyed: " .. tostring(d.text))
+    local answer = d.setSelected and d.setSelected(d.data)
+    if answer == MenuResponse.Refresh then MenuEach(dd.menuRoot, MenuInit)
+    elseif answer ~= MenuResponse.Open then MenuClose(dd) end        -- the game closes a menu after any other answer
+    return answer
+end
 -- Blizzard_Statistics/Camelot/StatisticsFrame.xml: StatisticsHeaderTemplate with StatisticsHeaderMixin
 function GAME_TEMPLATES.StatisticsHeaderTemplate(b)
     b.mouse = true

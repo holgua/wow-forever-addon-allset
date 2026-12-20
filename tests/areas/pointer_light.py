@@ -162,7 +162,8 @@ w.run(1)
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The party panel: Unspent talent points and the Bags bar light (not Spells to learn beside them), the quest lines in
-# their difficulty colour, the funnel with a small glow; the fold names, the View button and the menus keep their own
+# their difficulty colour; the quest filter (the game's button), the fold names, the View button and the menus keep
+# their own
 # ---------------------------------------------------------------------------------------------------------------------
 P.ShowPartyPanel()
 w.run(2)
@@ -209,8 +210,5 @@ if line is not None:
     P.ToggleQuestPanel(153)
     w.run(1)
 
-fn = pf.funnel
-fn.sc.OnEnter(fn)
-check(P.MouseLight(fn) == "glow", "party: the quest filter's funnel lights with a small glow")
-fn.sc.OnLeave(fn)
-check(P.MouseLight(fn) is None, "party: and goes dark")
+check(not P.MouseLights(pf.filter) and P.mouseListed[pf.filter].light == "own",
+      "party: the quest filter is the game's own filter button, with the game's own light")

@@ -62,11 +62,8 @@
   "party-panel": {
     "card": "images/09-party.png"
   },
-  "party-panel-filter-menu": {
+  "party-panel-filter": {
     "skip": "the party panel's quest filter: a detail of the party quests card"
-  },
-  "party-panel-filter-more": {
-    "skip": "another state of the quest filter's menu"
   },
   "party-panel-view-menu": {
     "skip": "the party panel's View menu: a detail of the party panel card"

@@ -161,6 +161,12 @@ check(P51.SetSetting("questFilters", c51.eval('{ red = false, zone = true, ["no-
       "settings: a quest filter is true or false by its name; an unknown name or another value is dropped")
 check(not P51.SetSetting("questFilters", c51.eval('{ ["no-such"] = true }')) and setting51("questFilters").zone,
       "settings: quest filters with no name AllSet knows change nothing")
+check(P51.SetSetting("questFilters", c51.eval('{ ["d:deadmines"] = true, ["d:m291"] = true, ["d:no such"] = true, other = true }'))
+      and dict(setting51("questFilters").items()) == {"d:deadmines": True, "d:m291": True, "other": True}
+      and P51.QuestFilterOn("d:deadmines") and not P51.QuestFilterOn("d:stockade"),
+      "settings: a dungeon's line is saved by its name (d: and a key); a name with a space is dropped; an unsaved "
+      "dungeon shows")
+P51.SetSetting("questFilters", None)
 for i in FILTERS51:
     P51.SetQuestFilter(i, False)
 c51.execute("PR.LoadSettings()")

@@ -1922,9 +1922,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
     gs_.PR.HidePartyPanel()
 
-    # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the design page's party, the menu
-    # open on the funnel, 8 quests hidden with why; then Brakka with 14 quests of Burning Steppes: the 10 lowest,
-    # "And 12 more"
+    # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu, 20 Dec 2026): the
+    # design page's party
     fq_ = {101: "Red Leather Bandanas", 102: "Red Silk Bandanas", 103: "The Defias Brotherhood", 104: "Oh Brother. . .",
            105: "The Unsent Letter", 106: "Aquatic Form", 107: "Seasoned Wolf Kabobs", 108: "Winterfall Activity",
            109: "A Plague Upon Thee", 110: "Bounty on Murlocs", 111: "The Tower of Althalaxx", 112: "The Coastal Menace",
@@ -1955,36 +1954,20 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         land(wf, fal)
     ppf = gf.AllSetPartyPanel
 
-    def menu_dump():
-        # the menu is drawn over the panel: what it covers of the panel is under it, hidden for the checks on what shows
-        nodes = dump(wf, fal, ppf)
-        mine = [n for n in nodes if n["name"].startswith("AllSetQuestFilterMenu")]
-        rect = next(n["rect"] for n in mine if n["name"] == "AllSetQuestFilterMenu")
-        rest = [n for n in nodes if not n["name"].startswith("AllSetQuestFilterMenu")]
-        for n in rest:
-            if n.get("rect") and _overlap(n["rect"], rect, 0):
-                n["covered"] = True
-        return rest + mine
-
-    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
-    land(wf, fal)
-    add("party-panel-filter-menu", "Party panel: the quest filter's menu open on the funnel, the first four filters "
-        "ticked, 8 quests hidden with why", menu_dump())
-    ok(ppf.menu.IsShown(ppf.menu), "the quest filter's menu is open for its screen")
-    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
-    gbf = wf.g(fbr)
-    cbf = wf.clients[fbr]
-    gbf.QUESTS = cbf.table_from(list(gbf.QUESTS.values()) + [cbf.table_from({"header": "Burning Steppes"})]
-                                + [cbf.table_from({"id": 4000 + k, "level": 50 + k % 8, "ready": False})
-                                   for k in range(14)])
-    wf.fire(fbr, "QUEST_ACCEPTED", 4000)
-    for _ in range(4):
+    # the game's menu is the game's own drawing (in game only): Select None, then The Deadmines and Red for Someone
+    # ticked: the filter button with its reset cross, "Only The Deadmines", the Deadmines' quest "[26D]"
+    cf_ = wf.clients[fal]
+    cf_.execute('PR.SelectQuestFilters(PR.PartyQuests(PR.PartyPanelPlayers()), "None")')
+    gf.PR.SetQuestFilters(cf_.eval('{ ["d:deadmines"] = false, red = false }'))
+    ppf.Refresh()
+    for _ in range(2):
         land(wf, fal)
-    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
-    land(wf, fal)
-    add("party-panel-filter-more", "Party panel: the quest filter's menu with 22 quests hidden, the 10 lowest, then "
-        "And 12 more", menu_dump())
-    ppf.funnel.sc.OnClick(ppf.funnel, "LeftButton")
+    add("party-panel-filter", "Party panel: the quest filter's game button with its reset cross, Only The Deadmines, "
+        "its quest [26D] the only one shown", dump(wf, fal, ppf))
+    ok(ppf.filter.ResetButton.shown and ppf.filterView.GetText(ppf.filterView) == "Only The Deadmines",
+       "the quest filter shows its reset cross and its view for its screen")
+    gf.PR.SetQuestFilters(cf_.eval("{}"))
+    cf_.execute('PR.SetSetting("questFilters", nil)')
     gf.PR.HidePartyPanel()
 
     # The repair hammer (Holger, 9 Dec 2026, variant C): a level 30 Warrior in new gear, her chest worn to 40% (an

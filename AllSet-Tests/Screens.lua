@@ -74,7 +74,7 @@ Tests.SCREENS = {
       visual = { "quest-panel-other", "quest-panel-checking" } },
     { name = "Quest panel click", mouse = "click", step = "Quest panel", visual = {} },
     { name = "Party panel, quest filter", step = "Party panel quest filter",
-      visual = { "party-panel-filter-menu", "party-panel-filter-more" } },
+      visual = { "party-panel-filter" } },
     -- the View menu (13 Dec 2026): Highlight problems, Expand all, Collapse all
     { name = "Party panel, View menu", step = "Party panel View menu", visual = { "party-panel-view-menu" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
