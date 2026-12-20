@@ -3,8 +3,8 @@
 -- files: 37 dungeons, both factions, Classic's split ones by their parts). Each: its name (a split part in brackets,
 -- "Dire Maul (East)"), faction ("Alliance", "Horde" or "both"), zone, last (the last level that still gives
 -- experience; no start: DungeonRating.lua works each out once at load, with the function that scores a party),
--- runs (how many runs its quests take, nil not known), quests, estimate (no boss data yet: the start is an estimate), new (new in WoW Forever); the hardest pull (pull, its
--- name, and pullParts, each part { level, weight }: adds at their own level) and the highest boss (boss, bossLevel and
+-- runs (how many runs its quests take, nil not known), quests, estimate (no boss data yet: the start is an
+-- estimate), new (new in WoW Forever); the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest boss (boss, bossLevel and
 -- bossParts: 1.25 x 1.5 for the boss plus 0.5 per add, at the boss's level). Rares and optional bosses don't count.
 -- PR.DUNGEON_BANDS: the grid's level columns. Static: no game API.
 local _, ns = ...
