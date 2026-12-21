@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "332-alpha", {
+        { "One AllSet window, two tabs.", "Forever's side tabs on the AllSet window: Party (the party panel) and Dungeons. The minimap button's right-click opens it on Party, /allset dungeons on Dungeons." },
+        { "The Dungeons tab.", "It says how many dungeons you or your party are ready for, folds its level bands into lamps, rates a party under five with stand-ins at its level, and each dungeon's hover charts your party against its hardest pull and highest boss." },
+    } },
     { "331-alpha", {
         { "The quest filter menu opens again.", "The game refuses add-ons drawing on its menu lines, so the Dungeon Quests line no longer shows a dash while only some dungeons are ticked; it is ticked when all are, and the view's name beside the word Quests names what is ticked." },
     } },
