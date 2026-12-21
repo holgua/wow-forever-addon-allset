@@ -29,10 +29,10 @@ What stays as it is.
 | --- | --- |
 | Todo lines, docs wording, changelog | Sonnet, low |
 | One-file fix with a failing test that shows it | Sonnet, medium |
-| Small UI tweak (spacing, colour, wording on screen) | Sonnet, medium |
+| Small UI tweak (spacing, colour, wording on screen) | Sonnet, high (weekly token report, 21 Dec 2026: 2 of 4 Sonnet medium fixes needed follow-ups, on what only the real client shows: the game's menus, font widths) |
 | Design proposal (about 3 variants) | Opus, medium |
-| Feature build across several files, UI with Motion | Opus, high (trial from 14 Dec 2026: back to medium after 4 clean builds; 2 follow-ups in 4 and it goes back too) |
+| Feature build across several files, UI with Motion | Opus, high (trial from 14 Dec 2026: back to medium after 4 clean builds; 2 follow-ups in 4 and it goes back too. Week to 21 Dec: 3 builds started on medium drew 4 fixes, 2 on high 1 small one) |
 | Protocol, cache, sync, layer guard, performance budgets | Opus, high |
 | Code janitor, design review, cost analysis | Opus, medium |
 
-Unclear: take the more expensive row. A class that needed follow-ups moves up a step; the weekly token report changes the table, by pull request.
+Unclear: take the more expensive row. The coordinator starts the thread on the brief's model and effort, both named, never the session's default (Holger, 21 Dec 2026). A class that needed follow-ups moves up a step; the weekly token report changes the table, by pull request.
