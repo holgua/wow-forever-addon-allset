@@ -92,14 +92,16 @@ Tests.SCREENS = {
       visual = { "panels-overlap-party-front" } },
     { name = "Party panel moving", step = "Party panel motion", visual = {} },
     { name = "Party panel settled", step = "Party panel motion", visual = {} },
-    -- the dungeon panel (20 Dec 2026): the grid and the players' top bar, a dungeon's hover and a player's
-    { name = "Dungeon panel", step = "Dungeon panel",
+    -- the AllSet window's Dungeons tab (20 Dec 2026): the header, the bands, the tiles, a dungeon's hover with its chart;
+    -- a band folded; the side tabs (the Party tab is the party panel's screens)
+    { name = "Dungeons tab", step = "Dungeons tab",
       visual = { "dungeon-panel", "dungeon-panel-three", "solo-dungeon-panel" } },
-    { name = "Dungeon panel hover", mouse = "hover", step = "Dungeon panel",
-      visual = { "tooltip-dungeon", "tooltip-dungeon-player" } },
-    { name = "Dungeon panel click", mouse = "click", step = "Dungeon panel", visual = {} },
+    { name = "Dungeons tab hover", mouse = "hover", step = "Dungeons tab",
+      visual = { "tooltip-dungeon", "tooltip-dungeon-orange", "tooltip-dungeon-red", "tooltip-dungeon-solo" } },
+    { name = "Dungeons tab click", mouse = "click", step = "Dungeons tab", visual = {} },
     -- AllSet-Tests' Lit button on it (Holger in game, 20 Dec 2026): every tile without dimming
-    { name = "Dungeon panel lit", step = "Dungeon panel", visual = { "dungeon-panel-lit" } },
+    { name = "Dungeons tab lit", step = "Dungeons tab", visual = { "dungeon-panel-lit" } },
+    { name = "Dungeons tab folded", step = "Dungeons tab folded", visual = { "dungeon-panel-folded" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },

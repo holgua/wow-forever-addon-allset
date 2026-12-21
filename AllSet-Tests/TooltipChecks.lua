@@ -114,8 +114,8 @@ function Tests.TooltipDrawFaults(owner, name)
 end
 
 -- The one hover's shape (Hover.lua, 13 Dec 2026), on AllSet's own tooltip: the header first (a title, not small, not
--- gold), a gap before the content, a gold heading never last, the scale the content's last item, the footer the last
--- line after a gap of 8 and the only one after it; nil when AllSet's own tooltip doesn't show
+-- gold), a gap before the content, a gold heading never last, the chart the content's first item, the scale its last,
+-- the footer the last line after a gap of 8 and the only one after it; nil when AllSet's own tooltip doesn't show
 function Tests.HoverShapeFaults()
     local T = Places.ShownTip()
     local F = Places.HoverFonts and Places.HoverFonts()
@@ -128,6 +128,7 @@ function Tests.HoverShapeFaults()
         if font == F[H.GAP_SECTION] then return "gap" end
         if font == F[H.GAP_FOOT] then return "gap8" end
         if font == F.scale then return "scale" end
+        if F.chart and font == F.chart then return "chart" end
         local c = ln.lc
         if c and math.abs(c[1] - H.GOLD[1]) < 0.02 and math.abs(c[2] - H.GOLD[2]) < 0.02 and math.abs(c[3] - H.GOLD[3]) < 0.02 then
             return "head"
@@ -151,6 +152,9 @@ function Tests.HoverShapeFaults()
         end
         if k == "head" and (i == n or kinds[i + 1] == "gap" or kinds[i + 1] == "gap8") then
             faults[#faults + 1] = ("the heading \"%s\" has nothing under it"):format(Plain(lines[i].left))
+        end
+        if k == "chart" and not (kinds[i - 1] == "chart" or (i == 3 and kinds[2] == "gap")) then
+            faults[#faults + 1] = "its chart isn't the content's first item"
         end
         if k == "scale" and not (i == n or (kinds[i + 1] == "gap8" and i + 2 == n)) then
             faults[#faults + 1] = "something follows its scale other than the footer"
@@ -597,6 +601,32 @@ function agree.filter(ctx, Fault)
     local said = lines[2] and not lines[2].left:find("%S") and lines[3] or lines[2]      -- after the header's gap
     if not (said and said.left == want) then
         Fault(("says \"%s\", the menu %d hidden"):format(said and said.left or "", n))
+    end
+end
+
+-- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
+-- tile's levels, its chart drawn (three bars: Party, Hardest pull, Highest boss) with each fight's row in its bar's
+-- colour; and a red tile (red, not only dimmed for experience) shows why: a fight or a player that isn't green
+function agree.dungeon(ctx, Fault)
+    local lines = ctx.lines
+    if not (lines[1] and lines[1].left == ctx.name) then
+        Fault(('the title is "%s", the tile "%s"'):format(lines[1] and lines[1].left or "", ctx.name))
+    end
+    local range
+    for _, ln in ipairs(lines) do if ln.left == "Suggested level range" then range = ln end end
+    if not (range and range.right == ctx.levels) then
+        Fault(('Suggested level range says "%s", the tile "%s"'):format(range and range.right or "", ctx.levels or ""))
+    end
+    local _, bars = Places.HoverChartDrawn()
+    if not (bars and #bars == 3) then Fault("no chart of three bars") end
+    if ctx.grade == "bad" and not ctx.nobodyXp then
+        local why = false
+        local at = Find(lines, ctx.solo and "Your own readiness" or "The party")
+        for i = (at or 1) + (ctx.solo and 0 or 1), #lines do
+            local g = lines[i].right and GradeOf(lines[i].rc)
+            if g and g ~= "good" then why = true end
+        end
+        if not why then Fault("the tile is red, but every fight and every player reads green") end
     end
 end
 

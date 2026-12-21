@@ -131,18 +131,3 @@ function PR.ReadinessStamp(guid)
     if not n then return nil end
     return (mask * 1000 + n) * 2 + (worst == "bad" and 1 or 0)
 end
-
--- The check that holds this player back most (the dungeon panel's player tile, Holger, 20 Dec 2026): the one that
--- takes the score down furthest, a red one before any orange one (red means not ready, whatever its weight), then by
--- weight, then the panel's order. { key, check, grade } as PR.ReadinessFails gives it, or nil (no score, or every
--- check green).
-function PR.ReadinessWorst(guid)
-    local best
-    for _, f in ipairs(PR.ReadinessFails(guid) or {}) do
-        if not best or (f.grade == "bad" and best.grade ~= "bad")
-           or (f.grade == best.grade and f.check.weight > best.check.weight) then
-            best = f
-        end
-    end
-    return best
-end

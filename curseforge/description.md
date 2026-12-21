@@ -23,7 +23,7 @@ When your next leader uses AllSet, you already have it: they see you're set with
 
 ## The whole party at once
 
-Right-click the AllSet button on the minimap for the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Alone, it is one wide column with your portrait and a bigger paper doll. In a party you start in focus: your column wide, the others narrow with lamps and their quests as short lines; click a player's header to focus them, or the focused one to see everyone at the same width, and the panel remembers your choice. An offline player's column stays narrow, its rows drawn as grey outlines. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. Yellow and red bars light up where something needs doing. Click a category's name to fold it into one row: a small lamp per value for each player, lit yellow or red where something needs doing, and for the quests one lamp filled like the quest log, its hover with the quests a player shares with the party, has alone and misses; View folds or opens them all at once. Point at a lamp for the details. A player's Bags hover lists their special bags (a Reagent Bag, a quiver) under their own headings, and a click on the Bags bar opens their bags, the special ones in a section of their own.
+Right-click the AllSet button on the minimap for the AllSet window on its Party tab, the party panel: every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Alone, it is one wide column with your portrait and a bigger paper doll. In a party you start in focus: your column wide, the others narrow with lamps and their quests as short lines; click a player's header to focus them, or the focused one to see everyone at the same width, and the panel remembers your choice. An offline player's column stays narrow, its rows drawn as grey outlines. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. Yellow and red bars light up where something needs doing. Click a category's name to fold it into one row: a small lamp per value for each player, lit yellow or red where something needs doing, and for the quests one lamp filled like the quest log, its hover with the quests a player shares with the party, has alone and misses; View folds or opens them all at once. Point at a lamp for the details. A player's Bags hover lists their special bags (a Reagent Bag, a quiver) under their own headings, and a click on the Bags bar opens their bags, the special ones in a section of their own.
 
 ## How ready, and why not
 
@@ -45,7 +45,7 @@ The party panel lists each player's quests by level under Ready to turn in and O
 
 ## Which dungeon fits your party
 
-Type `/allset dungeons` for every dungeon of your faction in level columns, its painting behind its name, levels and zone. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and against the least ready player. A dungeon that would wipe you, or gives nobody experience any more, is dimmed. Point at it for the pulls, the bosses' levels and who gets no experience. Your players stand along the top, each with what holds them back most; click one for their details panel.
+The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) says how many dungeons of your faction you are ready for, and shows them in level bands, each its painting behind its name and levels. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and against the least ready player. Alone or in a smaller party, the empty seats are filled with stand-ins at your party's level, so you see which dungeons you could go to once the party is full. A dungeon that would wipe you, or gives nobody experience any more, is dimmed. Click a band's name to fold it into a lamp per dungeon. Point at a dungeon for a chart of your party against its hardest pull and highest boss, each player's readiness and who gets no experience there, its zone and its quests.
 
 ## Any player's gear, food, bags and talents
 
@@ -76,7 +76,7 @@ Someone still missing it? Their badge stays grey.
 | Command | What it does |
 | --- | --- |
 | `/allset` | Check the group now |
-| `/allset dungeons` | The dungeons, and how ready your party is for each |
+| `/allset dungeons` | The AllSet window's Dungeons tab: the dungeons, and how ready your party is for each |
 | `/allset help` | All commands |
 
 ## Good to know

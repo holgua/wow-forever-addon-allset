@@ -62,10 +62,11 @@ function PR.ShowTooltip(owner, anchor)
 end
 
 -- A click on AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): left, your own details panel; right, the
--- party panel; each closes again when it is open. The menu closes on the click, so the panels open by the minimap.
+-- AllSet window on its Party tab (WindowTabs.lua); each closes again when it is open.
+-- The menu closes on the click, so the panels open by the minimap.
 function PR.AddonMenuClick(mouseButton)
     if mouseButton == "RightButton" then
-        PR.TogglePartyPanel(Minimap)
+        PR.ToggleWindow(Minimap)
     else
         local p = PR.detailsPanel
         if p and p:IsShown() and p.guid == PR.myGUID then PR.HideDetailsPanel()
@@ -102,9 +103,10 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    -- left: your own details panel; right: the party panel (Holger, 9 Dec 2026)
+    -- left: your own details panel; right: the AllSet window on its Party tab (Holger, 9 Dec 2026; one window with the
+    -- Dungeons tab since 20 Dec 2026), closed again whichever tab shows
     PR.Mouse(b, { click = function(self, mouseButton)
-                      if mouseButton == "RightButton" then PR.TogglePartyPanel(self) else PR.ShowOwnDetailsPanel(self, true) end
+                      if mouseButton == "RightButton" then PR.ToggleWindow(self) else PR.ShowOwnDetailsPanel(self, true) end
                   end,
                   enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT") end,
                   leave = function() PR.HideTips() end,

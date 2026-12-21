@@ -1167,7 +1167,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # bags four screenshots (175 screenshots before, 184 after; 213 s and 3005 KB)
     # 219 s and 3.1 MB since the dungeon panel (20 Dec 2026): its step's five screenshots (the window, a dungeon tile's
     # and a player tile's hover, a tile's click before and after), 189 in all; the window is about 300 pieces a shot
-    ok(t_[-1] - t_[0] < 224 and size_ < 3200000,
+    # 227 s and 3.2 MB since the AllSet window's Dungeons tab (20 Dec 2026): the dungeon panel's player tiles and their
+    # hover went, the tabs' hover (one kind), a lamp's, a band's click before and after, and the folded band's step came:
+    # 195 screenshots
+    ok(t_[-1] - t_[0] < 232 and size_ < 3200000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1941,9 +1944,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     g.PR.HideDetailsPanel()
 
     # ------------------------------------------------------------------------------------------------------------
-    # The dungeon panel (Holger, 20 Dec 2026, refine/dungeon-panel/brief.md): /allset dungeons; the players' top bar in
-    # the order of the party frames, the Alliance's dungeons in level columns, each tile's bar the party's readiness for
-    # it, what is red or gives nobody experience dimmed
+    # The AllSet window's Dungeons tab (Holger, 20 Dec 2026, refine/dungeons-tab/brief.md): /allset dungeons; the header's
+    # count, the side tabs, the faction's dungeons in level bands (the body scrolls), each tile's bar the party's
+    # readiness for it, what is red or gives nobody experience dimmed; the tile hover with its chart
     def dungeon_panel(w, viewer):
         gd = w.g(viewer)
         gd.NOW = w.now
@@ -1951,44 +1954,79 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         land(w, viewer)
         return gd, gd.AllSetDungeonPanel
 
+    def dungeon_tip(w, viewer, gd, grade):
+        """The first tile shown in the body of a grade ("good", "warn", "bad": red, not only for experience), hovered"""
+        players_ = gd.PR.DungeonPanelPlayers()
+        for d in gd.PR.DungeonsFor(gd.PR.Get(gd.PR.myGUID, "game.faction")).values():
+            r = gd.PR.DungeonRating(d, players_)
+            if r and r.grade == grade and not r.nobodyXp:
+                t = gd.PR.DungeonPanelTiles()[d.name]
+                t.sc.OnEnter(t)
+                return d.name, tooltip(w, viewer), t
+        return None, None, None
+
     gd_, dp_ = dungeon_panel(w, LEAD)
-    add("dungeon-panel", "Dungeon panel, a party of 5 (levels 18 to 21): the players' tiles with the check that holds "
-        "each back, Dax without AllSet and Eli offline; the grid with the dungeons around 20 lit", dump(w, LEAD, dp_))
+    add("dungeon-panel", "Dungeons tab, a party of 5 (levels 18 to 21): Your party is ready for N of 36 dungeons, the "
+        "side tabs, the level bands with the dungeons around 20 lit", dump(w, LEAD, dp_))
+    ok(dp_.title.GetText(dp_.title) == "AllSet" and gd_.PR.WindowTab() == "dungeons",
+       "dungeons tab: the window's title is AllSet, its Dungeons tab shows")
     # Lit (AllSet-Tests' button, Holger in game, 20 Dec 2026): every tile without dimming or red
     litb_ = gd_.LOAD_TESTS().dungeonLitButton
     litb_.sc.OnClick(litb_, "LeftButton")
     land(w, LEAD)
-    ok(gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeon panel: the Lit button turns the dimming off")
-    add("dungeon-panel-lit", "Dungeon panel lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red",
+    ok(gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeons tab: the Lit button turns the dimming off")
+    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red",
         dump(w, LEAD, dp_))
     litb_.sc.OnClick(litb_, "LeftButton")
     land(w, LEAD)
-    ok(not gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeon panel: the Lit button again, dimmed again")
-    dtile_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]
-    dtile_.sc.OnEnter(dtile_)
-    add("tooltip-dungeon", "Tooltip: The Deadmines' tile: Levels, Readiness, the hardest pull and the highest boss with "
-        "their share of what the party can take, Runs, Quests, who gets no experience", tooltip(w, LEAD))
-    dtile_.sc.OnLeave(dtile_)
+    ok(not gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeons tab: the Lit button again, dimmed again")
+    # The hover on a red tile of the party of five (Cira's own readiness caps every score): the chart, The party, The
+    # fights, The dungeon
+    name_, tip_, t_ = dungeon_tip(w, LEAD, gd_, "bad")
+    ok(name_ is not None, "dungeons tab: a red tile for the party of five")
+    if name_:
+        add("tooltip-dungeon-red", "Tooltip: a red tile (%s): the chart (Party, Hardest pull, Highest boss, the dashed "
+            "party line), The party, The fights, The dungeon" % name_, tip_)
+        t_.sc.OnLeave(t_)
     g.HIDE_TIPS()
-    ptiles_ = gd_.PR.DungeonPanelPlayerTiles()
-    btile_ = ptiles_.Get(ptiles_, w.guid("Borin Stonehand"))
-    btile_.sc.OnEnter(btile_)
-    add("tooltip-dungeon-player", "Tooltip: Borin's player tile: Role, Level, Location, Readiness, Experience, "
-        "Hearthstone, Quests ready, what holds him back; a click opens his details panel", tooltip(w, LEAD))
-    btile_.sc.OnLeave(btile_)
-    g.HIDE_TIPS()
-    ok(getattr(dp_, "missing", None) is None, "dungeon panel: no words for missing roles at the bar's right edge")
+    # A band folded: its lamps on its header row, the bands below up
+    b1_ = gd_.PR.DungeonPanelBands()[1]
+    b1_.head.sc.OnClick(b1_.head, "LeftButton")
+    land(w, LEAD)
+    ok(gd_.PR.DungeonBandFolded(b1_.id), "dungeons tab: a click folds a band")
+    add("dungeon-panel-folded", "Dungeons tab, Level 10 to 19 folded: a lamp per dungeon in its grade's colour, the bands "
+        "below up", dump(w, LEAD, dp_))
+    b1_.head.sc.OnClick(b1_.head, "LeftButton")
+    land(w, LEAD)
     gd_.PR.HideDungeonPanel()
-    # Three players, no healer: no words for it (Holger in game, 20 Dec 2026), the grid rated for three
+    # Three players, no healer: two stand-ins (a healer, a damage dealer) at their average level, said under the count
     p3_ = [dict(m) for m in party()[:3]]
     p3_[0].update(record=True, window=True)
     p3_[2]["role"] = "DAMAGER"
     w3_ = World(p3_)
     settle(w3_, [m["name"] for m in p3_])
     g3_, d3_ = dungeon_panel(w3_, LEAD)
-    add("dungeon-panel-three", "Dungeon panel, three players (levels 19 to 21), no healer: the grid rated for three",
-        dump(w3_, LEAD, d3_))
+    add("dungeon-panel-three", "Dungeons tab, three players (levels 19 to 21), no healer, with the game's window: Forever's "
+        "side tabs; rated as five with a healer and a damage dealer standing in", dump(w3_, LEAD, d3_))
+    ok((d3_.stand.GetText(d3_.stand) or "").startswith("Rated as a party of five: your 3 and 2 stand-ins at level "),
+       "dungeons tab: three players, 2 stand-ins said under the count")
     g3_.PR.HideDungeonPanel()
+    # The hover on a green and an orange tile: Borin alone, rated with 4 stand-ins at 20, his own readiness set to 92 for
+    # the picture (no player of these worlds is ready enough for a green tile: the lowest own readiness caps the score)
+    pb_ = [dict(party()[1], record=True, window=True)]
+    wb_ = World(pb_)
+    settle(wb_, ["Borin Stonehand"])
+    wb_.clients["Borin Stonehand"].execute("PR.Readiness = function() return 92 end")
+    gb_, _ = dungeon_panel(wb_, "Borin Stonehand")
+    for sid_, grade_, word_ in (("tooltip-dungeon", "good", "green"), ("tooltip-dungeon-orange", "warn", "orange")):
+        name_, tip_, t_ = dungeon_tip(wb_, "Borin Stonehand", gb_, grade_)
+        ok(name_ is not None, "dungeons tab: a %s tile for Borin alone" % word_)
+        if name_:
+            add(sid_, "Tooltip: a %s tile (%s), Borin alone: the chart, Your own readiness, The fights, The dungeon"
+                % (word_, name_), tip_)
+            t_.sc.OnLeave(t_)
+        gb_.HIDE_TIPS()
+    gb_.PR.HideDungeonPanel()
 
     # ------------------------------------------------------------------------------------------------------------
     # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
@@ -2026,8 +2064,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.PR.HidePartyPanel()
     gs_.PR.Slash("dungeons")
     land(ws, solo[0]["name"])
-    add("solo-dungeon-panel", "Dungeon panel alone (level 12): your tile, no role, every dungeon red for one",
-        dump(ws, solo[0]["name"], gs_.AllSetDungeonPanel))
+    add("solo-dungeon-panel", "Dungeons tab alone (level 12): You're ready for N of 36 dungeons, rated as a party of five "
+        "with 4 stand-ins at your level", dump(ws, solo[0]["name"], gs_.AllSetDungeonPanel))
+    st_ = gs_.PR.DungeonPanelTiles()["Hall of Thanes"]
+    st_.sc.OnEnter(st_)
+    add("tooltip-dungeon-solo", "Tooltip alone: Hall of Thanes, the chart, Your own readiness, The fights, The dungeon",
+        tooltip(ws, solo[0]["name"]))
+    st_.sc.OnLeave(st_)
+    gs_.HIDE_TIPS()
     gs_.PR.HideDungeonPanel()
 
     # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu, 20 Dec 2026): the

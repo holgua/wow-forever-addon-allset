@@ -117,7 +117,8 @@ else
 end
 PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
 
--- The title, "Party", on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
+-- The title, "AllSet" (the AllSet window's: its Party tab, WindowTabs.lua; "Party" until 20 Dec 2026),
+-- on a layer above the template's title bar art: the game draws its border (NineSlice) at a frame
 -- level of its own, far above the window's, so the layer goes above that (until 9 Dec 2026 it sat 20 above the window,
 -- under the border, and the game showed no title)
 f.titleLayer = CreateFrame("Frame", nil, f)
@@ -125,7 +126,7 @@ f.titleLayer:SetAllPoints()
 f.titleLayer:SetFrameLevel(math.max(f:GetFrameLevel() + 20, f.NineSlice and f.NineSlice:GetFrameLevel() + 2 or 0))
 f.title = f.titleLayer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 f.title:SetPoint("TOP", f, "TOP", 0, -5)
-f.title:SetText("Party")
+f.title:SetText("AllSet")
 
 local Text = PR.WrapText
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
@@ -2868,10 +2869,12 @@ function FOLD.LogTooltip(self, T)
     return d
 end
 
-function PR.ShowPartyPanel(anchor)
+-- Opens it: at at ({ x, y }, its top left from the screen's bottom left: the AllSet window's place when it switches
+-- tabs), else where it was left, else beside anchor, else in the middle
+function PR.ShowPartyPanel(anchor, at)
     PR.Call("RefreshSelf")
     f:ClearAllPoints()
-    local pos = PR.Setting("partyPanelPos")
+    local pos = at or PR.Setting("partyPanelPos")
     if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
     elseif anchor then f:SetPoint("TOPRIGHT", anchor, "BOTTOMLEFT", 0, 0)
     else f:SetPoint("CENTER") end
