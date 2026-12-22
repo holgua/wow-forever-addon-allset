@@ -764,7 +764,8 @@ function PR.DrawHeader(h, m, owner, key, width)
             h.mail:SetPoint("TOPLEFT", fr, "TOPLEFT", cx + math.floor(nw / 2) + 3, -(nameY + 2))    -- snap: after the name
             if h.pip then
                 h.pip:ClearAllPoints()
-                h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", cx - math.floor(nw / 2) - S.pip - S.pipGap, -(nameY + S.pipDown))   -- snap: before the name
+                local px = cx - math.floor(nw / 2) - S.pip - S.pipGap
+                h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", px, -(nameY + S.pipDown))   -- snap: before the name
             end
         end
         if zoneY then One(h.zone, zoneY) end
