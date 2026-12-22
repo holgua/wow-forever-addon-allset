@@ -1973,25 +1973,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "side tabs, the level bands with the dungeons around 20 lit", dump(w, LEAD, dp_))
     ok(dp_.title.GetText(dp_.title) == "AllSet" and gd_.PR.WindowTab() == "dungeons",
        "dungeons tab: the window's title is AllSet, its Dungeons tab shows")
-    # Lit (AllSet-Tests' button, Holger in game, 20 Dec 2026): every tile without dimming or red
-    litb_ = gd_.LOAD_TESTS().dungeonLitButton
-    litb_.sc.OnClick(litb_, "LeftButton")
-    land(w, LEAD)
-    ok(gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeons tab: the Lit button turns the dimming off")
-    first_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]          # the first of its row: its rim whole on the left
-    first_.sc.OnClick(first_, "LeftButton")
-    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red; "
-        "The Deadmines, the first in its row, selected, its gold rim whole on every side", dump(w, LEAD, dp_))
-    first_.sc.OnClick(first_, "LeftButton")
-    litb_.sc.OnClick(litb_, "LeftButton")
-    land(w, LEAD)
-    ok(not gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeons tab: the Lit button again, dimmed again")
     # The hover on a red tile of the party of five (Cira's own readiness caps every score): the chart, The party, The
     # fights, The dungeon
     name_, tip_, t_ = dungeon_tip(w, LEAD, gd_, "bad")
     ok(name_ is not None, "dungeons tab: a red tile for the party of five")
     if name_:
-        add("tooltip-dungeon-red", "Tooltip: a red tile (%s): the chart (Typical party, Your party, the fights, the dashed "
+        add("tooltip-dungeon-red", "Tooltip: a red tile (%s): the chart (Your party, the fights' colour zones, the dashed "
             "line at Your party), The party, The fights, The dungeon" % name_, tip_)
         t_.sc.OnLeave(t_)
     g.HIDE_TIPS()
@@ -2009,13 +1996,28 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     p3_ = [dict(m) for m in party()[:3]]
     p3_[0].update(record=True, window=True)
     p3_[2]["role"] = "DAMAGER"
+    for m in p3_:                      # Holger's Stockade (22 Dec 2026): the lowest dungeons give nobody experience
+        m["level"] = 25
     w3_ = World(p3_)
     settle(w3_, [m["name"] for m in p3_])
     g3_, d3_ = dungeon_panel(w3_, LEAD)
-    add("dungeon-panel-three", "Dungeons tab, three players (levels 19 to 21), no healer, with the game's window: Forever's "
+    add("dungeon-panel-three", "Dungeons tab, three players at 25, no healer, dungeons too low for them dimmed with a grey bar, red ones lit, with the game's window: Forever's "
         "side tabs; rated as five with a healer and a damage dealer standing in", dump(w3_, LEAD, d3_))
     ok((d3_.stand.GetText(d3_.stand) or "").startswith("Rated as a party of five: your 3 and 2 stand-ins at level "),
        "dungeons tab: three players, 2 stand-ins said under the count")
+    # Lit (AllSet-Tests' button, Holger in game, 20 Dec 2026): every tile without dimming
+    litb_ = g3_.LOAD_TESTS().dungeonLitButton
+    litb_.sc.OnClick(litb_, "LeftButton")
+    land(w3_, LEAD)
+    ok(g3_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeons tab: the Lit button turns the dimming off")
+    first_ = g3_.PR.DungeonPanelTiles()["The Deadmines"]          # the first of its row: its rim whole on the left
+    first_.sc.OnClick(first_, "LeftButton")
+    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): the same party, every tile fully lit; "
+        "The Deadmines, the first in its row, selected, its gold rim whole on every side", dump(w3_, LEAD, d3_))
+    first_.sc.OnClick(first_, "LeftButton")
+    litb_.sc.OnClick(litb_, "LeftButton")
+    land(w3_, LEAD)
+    ok(not g3_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeons tab: the Lit button again, dimmed again")
     g3_.PR.HideDungeonPanel()
     # The hover on a green and an orange tile: Borin alone, rated with 4 stand-ins at 20, his own readiness set to 92 for
     # the picture (no player of these worlds is ready enough for a green tile: the lowest own readiness caps the score)
