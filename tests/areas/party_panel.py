@@ -1824,6 +1824,20 @@ check([r_[4] for r_ in m_ if r_ != "----" and r_[0] in ("All", "The Deadmines", 
       and all(not r_[3] for r_ in m_ if r_ != "----" and r_[0].startswith("[")),
       "menu: All, None, Default, the dungeons and the hidden quests fly out; the hidden quests are greyed")
 
+# The menu hangs on a button of its own (22 Dec 2026, Holger's probe in game: the menu of the funnel button built in the
+# panel came up empty; a fresh game button with the same lines drew them all): unseen, over the funnel, no mouse; the
+# funnel's press opens and closes it
+mb_ = FF.menuButton
+check(mb_ is not None and mb_ != FF and mb_.template == "WowStyle1FilterDropdownTemplate" and mb_.menuOpen
+      and mb_.GetAlpha(mb_) == 0 and not mb_.mouse and FF.IsMenuOpen(FF),
+      "menu: the menu hangs on a button of its own (unseen, taking no mouse), open, and the funnel reports it")
+FF.sc.OnMouseDown(FF, "LeftButton")
+closed_ = not FF.IsMenuOpen(FF) and not mb_.menuOpen
+FF.sc.OnMouseDown(FF, "LeftButton")
+check(closed_ and mb_.menuOpen and FF.IsMenuOpen(FF),
+      "menu: a press on the funnel closes the open menu and opens it again")
+m_ = fmenu()
+
 # A tick: the quests it hid come back in their columns, the menu stays open, Select says Custom, the reset cross shows
 check(pick("Class/Race Quests") == fca_.eval("MenuResponse.Refresh") and FF.IsMenuOpen(FF),
       "menu: a click keeps the menu open")

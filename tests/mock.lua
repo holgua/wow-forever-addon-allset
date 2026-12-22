@@ -733,6 +733,7 @@ function GAME_TEMPLATES.WowStyle1FilterDropdownTemplate(b)
 end
 -- An open menu's lines, in order: { words, kind, ticked, enabled, depth }
 function MENU_LINES(dd)
+    dd = dd.menuButton or dd      -- the quest filter's menu hangs on a button of its own (PartyPanel.lua)
     local out = {}
     local function Walk(d, depth)
         for _, c in ipairs(d.children) do
@@ -751,6 +752,7 @@ function MENU_LINES(dd)
 end
 -- A click on an open menu's line: the words of each line down to it (Select, then All); its answer
 function MENU_PICK(dd, ...)
+    dd = dd.menuButton or dd
     local d = dd.menuRoot
     for _, words in ipairs({ ... }) do
         local found

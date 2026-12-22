@@ -2652,7 +2652,23 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         end)
     end
     if f.filter then
-        f.filter:SetupMenu(BuildMenu)
+        -- The menu hangs on a button of its own (Holger's probe in game, 22 Dec 2026: the menu of the funnel button built
+        -- in the panel came up an empty box whatever AllSet's lines, a fresh button with the same lines drew all 20 of
+        -- them): a plain game button over the funnel, unseen and taking no mouse, anchored to it so the menu opens
+        -- under the funnel; the funnel's click opens and closes it, and its menu calls go to it
+        local menuButton = CreateFrame("DropdownButton", nil, UIParent, "WowStyle1FilterDropdownTemplate")
+        menuButton:SetPoint("TOPLEFT", f.filter, "TOPLEFT", 0, 0)
+        menuButton:SetPoint("BOTTOMRIGHT", f.filter, "BOTTOMRIGHT", 0, 0)
+        menuButton:SetAlpha(0)       -- snap: never seen, only its menu
+        menuButton:EnableMouse(false)
+        menuButton:SetupMenu(BuildMenu)
+        f.filter.menuButton = menuButton
+        for _, call in ipairs({ "OpenMenu", "CloseMenu", "IsMenuOpen", "GenerateMenu" }) do
+            f.filter[call] = function(_, ...) return menuButton[call](menuButton, ...) end
+        end
+        f.filter:SetScript("OnMouseDown", function()
+            if menuButton:IsMenuOpen() then menuButton:CloseMenu() else menuButton:OpenMenu() end
+        end)
         if f.filter.SetDefaultCallback then
             f.filter:SetDefaultCallback(function() PR.SelectQuestFilters(Party(), "Default"); f.Refresh() end)
         end
