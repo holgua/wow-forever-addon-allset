@@ -103,6 +103,7 @@ Tests.SCREENS = {
     -- AllSet-Tests' Lit button on it (Holger in game, 20 Dec 2026): every tile without dimming
     { name = "Dungeons tab lit", step = "Dungeons tab", visual = { "dungeon-panel-lit" } },
     { name = "Dungeons tab folded", step = "Dungeons tab folded", visual = { "dungeon-panel-folded" } },
+    { name = "Dungeons tab, View menu", step = "Dungeons tab View menu", visual = { "dungeon-panel-view-menu" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },

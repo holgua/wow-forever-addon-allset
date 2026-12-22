@@ -550,6 +550,48 @@ play(w, LEAD, 2)
 check(not g.PR.DungeonBandFolded("10-19") and b10.box.shown and band_y(b30) == y30, "bands: a second click opens it again")
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The View menu (Holger, 22 Dec 2026: the party panel's, on this tab too): Expand all and Collapse all for the bands
+# ---------------------------------------------------------------------------------------------------------------------
+VM = f.viewMenu
+shown_ids = [b.id for b in bands_ if b.list]
+check(f.view is not None and VM is not f.view and VM.GetName(VM) == "AllSetDungeonViewMenu" and not VM.IsShown(VM),
+      "view: the Dungeons tab has its View button and a closed menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(VM.IsShown(VM), "view: a click on View opens its menu")
+
+
+def grey_(b):
+    return abs(b.label.r - 1) > 0.01
+
+
+def folded_ids():
+    return [i for i in shown_ids if g.PR.DungeonBandFolded(i)]
+
+
+check(grey_(VM.expand) and not grey_(VM.collapse), "view: all bands open, Expand all is grey and Collapse all isn't")
+VM.expand.sc.OnClick(VM.expand, "LeftButton")
+check(VM.IsShown(VM) and not folded_ids(), "view: a click on the grey Expand all changes nothing and leaves the menu open")
+VM.collapse.sc.OnClick(VM.collapse, "LeftButton")
+play(w, LEAD, 2)
+check(folded_ids() == shown_ids and not VM.IsShown(VM), "view: Collapse all folds every band and closes the menu", folded_ids())
+check(set(PR.Setting("dungeonFolded")) == set(shown_ids), "view: Collapse all is saved")
+check(all(not b.box.shown and b.lampRow.GetAlpha(b.lampRow) == 1 for b in bands_ if b.list), "view: folded, every band shows its lamps")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(grey_(VM.collapse) and not grey_(VM.expand), "view: all folded, Collapse all is grey and Expand all isn't")
+b10.head.sc.OnClick(b10.head, "LeftButton")
+play(w, LEAD, 2)
+check(not grey_(VM.collapse) and not grey_(VM.expand), "view: one band opened, both commands white")
+VM.expand.sc.OnClick(VM.expand, "LeftButton")
+play(w, LEAD, 2)
+check(not folded_ids() and not VM.IsShown(VM) and band_y(b30) == y30, "view: Expand all opens every band and closes the menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(not VM.IsShown(VM), "view: a click on View again closes the menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+f.sc.OnHide(f)
+check(not VM.IsShown(VM), "view: closing the window closes the menu")
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The side tabs: Party and Dungeons; a click opens the other in the window's place, its content fading in
 # ---------------------------------------------------------------------------------------------------------------------
 tabs_ = g.PR.WindowTabButtons(f)

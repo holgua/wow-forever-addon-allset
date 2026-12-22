@@ -259,3 +259,134 @@ function PR.NewMenu(name, parent, opener, lines)
     PR.Popup(menu, opener, fly)
     return menu
 end
+
+---------------------------------------------------------------------------
+-- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; on the Dungeons tab too since 22 Dec
+-- 2026): the button at a window's title bar's right end, before the close button (three gold bars, lit under the pointer
+-- and while its menu is open; 18 by 18, level with the close button), and below it the menu in the quest filter's look:
+-- "Expand all" (every group open) and "Collapse all" (every group folded; the setting cfg.setting, a table of the folded
+-- ids, the panel's own redraw moving it). The one that would change nothing is grey and takes no click. A click on a
+-- live command does it and closes the menu (22 Dec 2026); a click on a grey one leaves it open; a click on View
+-- again, a press anywhere else or Esc (closing the window) closes it.
+--   PR.NewViewMenu(win, cfg): win has titleLayer and close; cfg = { name (the menu's frame name), setting, ids() (the
+--   groups' ids now shown), refresh() (draws the window again), hint (the button's hover footer) }.
+--   Returns { button, menu, Paint }; the menu has the lines expand and collapse; Paint draws it again after a redraw.
+---------------------------------------------------------------------------
+local VIEW = { icon = 18, gap = 2, down = 0, minW = 120 }
+local MENU_PAD, ITEM_H = 10, 16                -- the menu's edge (its border inside); a line
+function PR.NewViewMenu(win, cfg)
+    local v = {}
+    local b = CreateFrame("Button", nil, win.titleLayer)
+    b:SetSize(VIEW.icon, VIEW.icon)
+    b:SetPoint("RIGHT", win.close, "LEFT", -VIEW.gap, -VIEW.down)
+    b.light = b:CreateTexture(nil, "HIGHLIGHT")
+    b.light:SetAllPoints()
+    b.light:SetColorTexture(1, 1, 1, 0.08)
+    b.open = b:CreateTexture(nil, "BACKGROUND")
+    b.open:SetAllPoints()
+    b.open:SetColorTexture(1, 0.82, 0, 0.14)
+    b.open:Hide()
+    b.bars = {}
+    for k = 1, 3 do
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+        t:SetSize(VIEW.icon - 7, 2)
+        t:SetPoint("TOP", b, "TOP", 0, -(4 + (k - 1) * 4))
+        b.bars[k] = t
+    end
+    v.button = b
+    local function Tip(_, T)
+        PR.Hover(T or PR.HoverTip(), PR.HoverNew("View"):Foot("Click: Expand all, Collapse all"))
+    end
+
+    local m = CreateFrame("Frame", cfg.name, win, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    v.menu = m
+    m:SetFrameLevel(win.titleLayer:GetFrameLevel() + 10)
+    m:SetClampedToScreen(true)
+    m:EnableMouse(true)
+    m:Hide()
+    if m.SetBackdrop then
+        m:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+                        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        m:SetBackdropColor(0.05, 0.05, 0.07, 1)
+        m:SetBackdropBorderColor(0.62, 0.62, 0.62)
+    end
+    m:SetPoint("TOPRIGHT", b, "BOTTOMRIGHT", MENU_PAD - 2, -2)
+    PR.Mouse(m, { does = "press", tip = NO_TIP, name = function() return "the View menu" end })
+    PR.Popup(m, b)
+
+    -- whether any group is folded, and whether any is open
+    local function Folded()
+        local saved, any, open = PR.Setting(cfg.setting), false, false
+        for _, k in ipairs(cfg.ids()) do
+            if type(saved) == "table" and saved[k] == true then any = true else open = true end
+        end
+        return any, open
+    end
+    local function FoldAll(on)
+        local out
+        if on then out = {}; for _, k in ipairs(cfg.ids()) do out[k] = true end end
+        PR.SetSetting(cfg.setting, out)
+        cfg.refresh()
+    end
+    -- a command line: grey and no click while it would change nothing
+    local function Command(id, label, fold)
+        local c = CreateFrame("Button", nil, m)
+        c:SetHeight(ITEM_H)
+        c.light = c:CreateTexture(nil, "HIGHLIGHT")
+        c.light:SetAllPoints()
+        c.light:SetColorTexture(0.31, 0.47, 0.78, 0.35)
+        c.label = PR.WrapText(c, "GameFontHighlightSmall")
+        c.label:SetPoint("LEFT", c, "LEFT", 4 + M.box + M.gap, 0)
+        c.label:SetJustifyH("LEFT")
+        c.label:SetJustifyV("MIDDLE")
+        c.label:SetText(label)
+        c.id = id
+        -- it would change something: Expand all while any is folded, Collapse all while any is open
+        function c.Live()
+            local any, open = Folded()
+            if fold then return open end
+            return any
+        end
+        PR.Mouse(c, { click = function(self) if self.Live() then FoldAll(fold); m:Hide() end end,
+                      does = "press", tip = NO_TIP, light = "own",
+                      clickable = function(self) return self.Live() end,
+                      name = function() return label end })
+        m[id] = c
+    end
+    Command("expand", "Expand all", false)
+    Command("collapse", "Collapse all", true)
+    -- the menu drawn again: the commands white or grey; its size follows its words
+    function v.Paint()
+        if not m:IsShown() then return end
+        local w = 0
+        for _, c in ipairs({ m.expand, m.collapse }) do
+            local live = c.Live()
+            local col = live and WHITE or GREY
+            c.label:SetTextColor(col[1], col[2], col[3])      -- snap: a menu's line, drawn at once as the game's
+            c.light:SetShown(live)
+            w = math.max(w, 4 + M.box + M.gap + (c.label:GetStringWidth() or 0) + 4)
+        end
+        w = math.max(VIEW.minW, math.ceil(w))
+        local y = MENU_PAD
+        for _, c in ipairs({ m.expand, m.collapse }) do
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the commands, one below the other
+            c:SetWidth(w)                                           -- snap: as wide as the menu
+            y = y + ITEM_H
+        end
+        m:SetSize(w + 2 * MENU_PAD, y + MENU_PAD)                   -- snap: as large as what it lists
+    end
+    PR.Mouse(b, { click = function()
+                      if m:IsShown() then m:Hide() else PR.HideTips(); m:Show(); v.Paint() end
+                      b.open:SetShown(m:IsShown())
+                  end,
+                  enter = function(self) if not m:IsShown() then PR.TooltipBeside(self, Tip, PR.HoverTip()) end end,
+                  leave = function() PR.HideTips() end,
+                  does = "toggle", tip = function() return not m:IsShown() end, light = "own",
+                  state = function() return m:IsShown() end,
+                  name = function() return "View" end })
+    win:HookScript("OnHide", function() m:Hide() end)
+    m:HookScript("OnHide", function() b.open:Hide() end)
+    return v
+end
