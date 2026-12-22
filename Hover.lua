@@ -664,8 +664,8 @@ local function DrawChart(T, st, f, w)
         for k, z in ipairs(r.zones) do                 -- red's edge at warn, orange's at the value
             z:SetShown(b.warn ~= nil)
             if b.warn then
-                local at = H.CHART_H * ((k == 1 and b.value or b.warn) - lo) / (hi - lo)
-                Motion.To(c, "bar" .. i, "zone" .. k, at, "bar", ApplyChartH, z)
+                local top = H.CHART_H * ((k == 1 and b.value or b.warn) - lo) / (hi - lo)
+                Motion.To(c, "bar" .. i, "zone" .. k, top, "bar", ApplyChartH, z)
             end
         end
         Motion.To(c, "bar" .. i, "height", y, "bar", ApplyChartH, r)
