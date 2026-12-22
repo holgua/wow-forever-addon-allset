@@ -22,7 +22,8 @@
 --   standard party, "lvl 12.2" under each; a fight's column shows the levels where it is red, orange and green, and the
 --   dashed line, your party's level, crosses the colour it is for you; The party (each player's own readiness
 --   phrase; alone "Your own readiness"; no "no experience" note since 22 Dec 2026, Holger: it squeezed the phrase onto a
---   second line, and the dimmed tile says it); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
+--   second line, and the dimmed tile says it); The fights (by name, their bars' colours); The dungeon (Suggested level
+--   range, Zone, Quests).
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
 -- counts; a band folding fades its tiles out and its lamps in, the bands below glide; the hover's chart bars glide.
 -- Opening it or switching to it draws in place. Reads only the cache and the rules.
