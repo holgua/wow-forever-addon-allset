@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "350-alpha", {
+        { "The AllSet window's side tabs are spaced like the game's.", "Party and Dungeons no longer overlap; they sit as far apart as the character sheet's side tabs." },
+    } },
     { "349-alpha", {
         { "A tidier dungeon hover.", "The dungeon tile's hover no longer squeezes \"no experience\" into your readiness line (the dimmed tile already says it), the chart's top number no longer touches the dungeon's name, and the gap under the chart is as small as between the other sections." },
     } },

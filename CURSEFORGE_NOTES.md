@@ -1,7 +1,8 @@
-# AllSet 349-alpha
+# AllSet 350-alpha
 
 ## Every change since 315
 
+- **The AllSet window's side tabs are spaced like the game's.** Party and Dungeons no longer overlap; they sit as far apart as the character sheet's side tabs.
 - **A tidier dungeon hover.** The dungeon tile's hover no longer squeezes "no experience" into your readiness line (the dimmed tile already says it), the chart's top number no longer touches the dungeon's name, and the gap under the chart is as small as between the other sections.
 - **A View menu on the Dungeons tab.** The three-bar View button now sits at the top right of the Dungeons tab too: Expand all opens every level band, Collapse all folds them into lamps.
 - **Dungeons tab: a level band opens and folds cleanly.** Its tiles are revealed from the top, or covered from the bottom, as the bands below glide with them, instead of showing over the next band while it moves.
