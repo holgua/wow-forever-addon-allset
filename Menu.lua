@@ -46,7 +46,8 @@ local function Box(line, round)
     local b = CreateFrame("Frame", nil, line)
     b:SetSize(M.box, M.box)
     b:SetPoint("LEFT", line, "LEFT", M.inset, 0)
-    local rim, ground = Block(b, "BACKGROUND", M.box, M.box, { 0.53, 0.53, 0.53 }), Block(b, "BORDER", M.box - 2, M.box - 2, { 0.07, 0.07, 0.07 })
+    local rim = Block(b, "BACKGROUND", M.box, M.box, { 0.53, 0.53, 0.53 })
+    local ground = Block(b, "BORDER", M.box - 2, M.box - 2, { 0.07, 0.07, 0.07 })
     rim:SetPoint("CENTER"); ground:SetPoint("CENTER")
     if round then Round(b, rim); Round(b, ground) end
     b.marks = {}
@@ -93,8 +94,8 @@ local function Ground(name, parent)
 end
 
 function PR.NewMenu(name, parent, opener, lines)
-    local menu, fly = Ground(name, parent), nil
-    fly = Ground(name .. "FlyOut", menu)
+    local menu = Ground(name, parent)
+    local fly = Ground(name .. "FlyOut", menu)
     menu.fly = fly
     fly:SetFrameLevel(menu:GetFrameLevel() + 10)
 
