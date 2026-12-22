@@ -24,7 +24,8 @@
 --   phrase, "no experience" small and grey after the name of one over the dungeon's last level; alone "Your own
 --   readiness"); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
--- counts; a band folding fades its tiles out and its lamps in, the bands below glide; the hover's chart bars glide.
+-- counts; a band folding covers its tiles from the bottom (its box, which clips them, shrinks) while they fade out and its
+-- lamps fade in, the bands below glide with the box's edge, never over a tile (Holger, 22 Dec 2026); the hover's chart bars glide.
 -- Opening it or switching to it draws in place. Reads only the cache and the rules.
 local _, ns = ...
 local PR = ns.PR
@@ -175,7 +176,35 @@ local function ApplyRed(t, v) t.cr = v; t:SetColorTexture(v, t.cg or 0, t.cb or 
 local function ApplyGreen(t, v) t.cg = v; t:SetColorTexture(t.cr or 0, v, t.cb or 0) end
 local function ApplyBlue(t, v) t.cb = v; t:SetColorTexture(t.cr or 0, t.cg or 0, v) end
 local function ApplyHeight(r, h) r:SetHeight(h) end
-local function ApplyBandY(b, y) b.head:SetPoint("TOPLEFT", f.content, "TOPLEFT", SEL, -y) end
+local bands = {}                     -- in PR.DUNGEON_BANDS' order: { id, name, head, arrow, label, rule, box, lamps, list }
+-- Each header sits under the band above as that band's box is drawn now (Holger, 22 Dec 2026: the tiles overlapped the
+-- bands below while a band opened or folded): the box's revealed height is what moves, the headers follow it on the
+-- same curve, so nothing is ever drawn over what is below
+local function ApplyBands()
+    local y = BODY_TOP
+    for _, b in ipairs(bands) do
+        if b.list[1] then
+            b.head:SetPoint("TOPLEFT", f.content, "TOPLEFT", SEL, -y)
+            local h, full = b.revealH or 0, b.full or 0
+            y = y + BAND_H + BAND_GAP + h + (BAND_GAP + BAND_FOOT) * (full > 0 and math.min(1, h / full) or 0)
+        end
+    end
+end
+-- A band's box clips its tiles: it reveals them from the top as its height grows, and covers them as it shrinks; it is
+-- hidden while closed or faded out
+local function ShowBox(b) b.box:SetShown((b.revealH or 0) > 0.01 and (b.boxAlpha or 0) > 0.01) end
+local function ApplyBoxH(b, h)
+    b.revealH = h
+    -- the rim's room under the last row comes in with the tiles, so the box never reaches below the next header
+    b.box:SetHeight(h + SEL + SEL * ((b.full or 0) > 0 and math.min(1, h / b.full) or 0))
+    ShowBox(b)
+    ApplyBands()
+end
+local function ApplyBoxAlpha(b, a)
+    b.boxAlpha = a
+    b.box:SetAlpha(a)
+    ShowBox(b)
+end
 local function ApplyBody(_, h)
     f.scroll:SetHeight(h)
     f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)
@@ -277,7 +306,6 @@ end
 ---------------------------------------------------------------------------
 local selected                       -- the dungeon clicked (its name), or nil
 local tiles = {}                     -- by dungeon name
-local bands = {}                     -- in PR.DUNGEON_BANDS' order: { id, name, head, arrow, label, rule, box, lamps, list }
 local folded = {}                    -- [band id] = true while folded (the setting dungeonFolded)
 local BAND_IDS = {}
 for i, b in ipairs(PR.DUNGEON_BANDS) do BAND_IDS[b[1] .. "-" .. b[2]] = i end
@@ -455,8 +483,10 @@ local function MakeBand(i, spec)
     b.label:SetText(b.name)
     b.rule = Rule(b.head)
     b.box = CreateFrame("Frame", nil, f.content)
-    b.box:SetPoint("TOPLEFT", b.head, "BOTTOMLEFT", 0, -BAND_GAP)
-    b.box:SetSize(GRID_W, ROW)
+    -- SEL bigger than the tiles' area on every side, so a selected tile's gold rim (2 outside it) isn't clipped
+    b.box:SetPoint("TOPLEFT", b.head, "BOTTOMLEFT", -SEL, -BAND_GAP + SEL)
+    b.box:SetSize(GRID_W + 2 * SEL, 2 * SEL)
+    b.box:SetClipsChildren(true)
     b.lampRow = CreateFrame("Frame", nil, b.head)
     b.lampRow:SetAllPoints()
     b.lampRow:SetAlpha(0)
@@ -577,7 +607,7 @@ local function Layout(faction)
         local t = tiles[d.name] or MakeTile(d, b.box)
         tiles[d.name] = t
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", b.box, "TOPLEFT", ((k - 1) % COLS) * (TILE_W + GAP), -math.floor((k - 1) / COLS) * ROW)
+        t:SetPoint("TOPLEFT", b.box, "TOPLEFT", SEL + ((k - 1) % COLS) * (TILE_W + GAP), -SEL - math.floor((k - 1) / COLS) * ROW)
         t:Show()
         local l = b.lamps[k] or Lamp(b.lampRow)
         b.lamps[k] = l
@@ -588,7 +618,7 @@ local function Layout(faction)
     end
     for _, b in ipairs(bands) do
         b.rows = math.ceil(#b.list / COLS)
-        b.box:SetHeight(math.max(1, b.rows * ROW - GAP))
+        b.full = math.max(0, b.rows * ROW - GAP)        -- the tiles' height when open
         b.head:SetShown(#b.list > 0)
     end
 end
@@ -649,12 +679,13 @@ Redraw = function()
             local key = "band:" .. b.id
             local open = not folded[b.id]
             PointArrow(b.arrow, open)
-            Motion.To(f, key, "y", y, "layout", ApplyBandY, b)
-            Motion.To(f, key .. ":tiles", "alpha", open and 1 or 0, "fade", ApplyShownAlpha, b.box)
+            Motion.To(f, key .. ":tiles", "h", open and b.full or 0, "layout", ApplyBoxH, b)
+            Motion.To(f, key .. ":tiles", "alpha", open and 1 or 0, "fade", ApplyBoxAlpha, b)
             Motion.To(f, key .. ":lamps", "alpha", open and 0 or 1, "fade", ApplyShownAlpha, b.lampRow)
             y = y + BAND_H + BAND_GAP + (open and (b.rows * ROW + BAND_FOOT) or 0)
         end
     end
+    ApplyBands()                                                  -- a band that came or went with the faction
     Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
     Motion.To(f, "window", "body", math.min(BodyMax(), y + 4), "layout", ApplyBody)
 end
