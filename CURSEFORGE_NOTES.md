@@ -1,7 +1,10 @@
-# AllSet 341-alpha
+# AllSet 346-alpha
 
 ## Every change since 315
 
+- **Dungeons tab: the classic dungeons' pictures are bright.** They were nearly black; now they are the loading screens' paintings, sharper too, and the shade behind every dungeon's name is lighter.
+- **AllSet's tabs look like the game's.** The hovers of the character sheet tab and of the AllSet window's Party and Dungeons tabs show the name in gold in a box only as wide as the word, as on the game's own side tabs.
+- **The minimap button's clicks.** Left-click opens the AllSet window on its Party tab, right-click on its Dungeons tab; the same in the add-on menu. Your own details panel opens from the character window's AllSet tab.
 - **Cleaner bars.** The thin dark line where a bar's fill ends is gone, so a short bar such as "45 ms" no longer shows a stray line inside its green.
 - **Smoother focus on the party panel.** When you focus a player or clear the focus, each header's texts now move with their column as single lines, cut at its edge, and wrap once it has landed, instead of jumping first.
 - **The quest window opens beside the Party and Dungeons tabs**, no longer underneath them.

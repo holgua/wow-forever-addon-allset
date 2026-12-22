@@ -330,6 +330,9 @@ local function AnyWindow()
     return false
 end
 
+-- Rows whose change the party panel may not show: durability is judged by the most worn item (Wear.lua), so a change
+-- to another slot moves nothing (the self test's moving step skips such changes, 22 Dec 2026)
+local HIDDEN_ROWS = { durability = true }
 -- One recorded change put in: a row (announced as its owner's AllSet would) or a game fact (AFK: the game's event)
 local function Apply(c)
     local p = sim.players[c.who]
@@ -338,10 +341,12 @@ local function Apply(c)
         if p.allset and PutRow(p, c.row, c.value) then
             local item = ITEM_BY_NAME[c.row]
             AnnounceSoon(p, item.quick or (p.watchedUntil or 0) > Now())
+            return not HIDDEN_ROWS[c.row]
         end
     elseif c.fact then
         p[c.fact] = c.value
         Game.GameEvent("PLAYER_FLAGS_CHANGED", p.unit)
+        return true
     end
 end
 
@@ -349,11 +354,12 @@ end
 local function Advance()
     local changes = sim.data.changes
     local first, at = sim.next, changes[sim.next].at
+    local shows = false
     while changes[sim.next] and changes[sim.next].at == at do
-        Apply(changes[sim.next])
+        if Apply(changes[sim.next]) then shows = true end
         sim.next = sim.next + 1
     end
-    return first
+    return first, shows
 end
 
 local End
@@ -474,7 +480,9 @@ end
 function Tests.SimulationStep()
     if not sim or #sim.data.changes == 0 then return nil end
     if not sim.data.changes[sim.next] then sim.next, sim.loop = 1, sim.loop + 1 end
-    local first = Advance()
+    -- the next moment that changes something the panel shows; the moments before it are put in as they come
+    local first, shows = Advance()
+    while not shows and sim.data.changes[sim.next] do first, shows = Advance() end
     sim.clock = sim.data.changes[first].at
     local who, seen = {}, {}
     for i = first, sim.next - 1 do

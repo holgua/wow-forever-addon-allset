@@ -21,32 +21,36 @@ check(len(tl) == 4 and tl[2].startswith("Left-click") and tl[3].startswith("Righ
 mb.sc.OnLeave(mb)
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 am = [g37.SHOWN_TIP().doubles[i] for i in sorted(g37.SHOWN_TIP().doubles)]
-check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Your details"),
-                                      ("Right-click", "Party panel")],
+check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Party panel"),
+                                      ("Right-click", "Dungeons")],
       "minimap: the add-on menu's tooltip: AllSet and the version, the two clicks: %r" % (am,))
 check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.SHOWN_TIP().lines.values()),
       "minimap: the add-on menu's click keys in light blue, no check the group line")
+# The minimap button's clicks (Holger, 22 Dec 2026): left the Party tab, right the Dungeons tab; it no longer opens
+# your details panel and checks nothing
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
 w37.deliver(); w37.run(4)
-check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37
-      and w37.last(LEAD) is None, "minimap: a click opens your own details panel only and checks nothing")
-# The add-on menu's clicks (Holger, 12 Dec 2026): left your details, right the party panel, each again closes
-mb.sc.OnClick(mb, "LeftButton")                 # closes it, the minimap button's click only opens
-g37.PR.HideDetailsPanel()
-sent37 = len(w37.sent)
+check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel) and not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel)
+      and len(w37.sent) == sent37 and w37.last(LEAD) is None, "minimap: left-click opens the party panel and checks nothing")
+mb.sc.OnClick(mb, "LeftButton")
+check(not g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "minimap: left-click again closes it")
+mb.sc.OnClick(mb, "RightButton")
+check(g37.PR.WindowTab() == "dungeons", "minimap: right-click opens the dungeons tab")
+mb.sc.OnClick(mb, "RightButton")
+check(g37.PR.WindowTab() is None, "minimap: right-click again closes it")
+# The add-on menu's clicks are the button's
 g37.AllSet_OnAddonCompartmentClick("AllSet", "LeftButton")
-w37.deliver(); w37.run(4)
-check(g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel) and w37.details(LEAD)["name"] == LEAD,
-      "add-on menu: left-click opens your own details panel")
+w37.run(4)
+check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: left-click opens the party panel")
 g37.AllSet_OnAddonCompartmentClick("AllSet", "LeftButton")
-check(not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel), "add-on menu: left-click again closes it")
+check(not g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: left-click again closes it")
 check(len(w37.sent) == sent37 and w37.last(LEAD) is None, "add-on menu: a click no longer checks the group")
 g37.AllSet_OnAddonCompartmentClick("AllSet", "RightButton")
 w37.run(4)
-check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: right-click opens the party panel")
+check(g37.PR.WindowTab() == "dungeons", "add-on menu: right-click opens the dungeons tab")
 g37.AllSet_OnAddonCompartmentClick("AllSet", "RightButton")
-check(not g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "add-on menu: right-click again closes it")
+check(g37.PR.WindowTab() is None, "add-on menu: right-click again closes it")
 # Drag: the cursor straight above the minimap's centre (1000, 700) puts the button at the top
 mb.sc.OnDragStart(mb)
 g37.CURSOR_X, g37.CURSOR_Y = 1000, 900
@@ -148,6 +152,8 @@ check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
 check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: tooltip")
+_ln = g37.PR.TooltipLines(g37.SHOWN_TIP())[1]
+check(_ln and _ln.lc and abs(_ln.lc[1] - 1) < 0.01 and abs(_ln.lc[2] - 0.82) < 0.01, "character tab: the tooltip's name is gold, like the game's side tabs'")
 g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
