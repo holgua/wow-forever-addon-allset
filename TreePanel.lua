@@ -86,7 +86,8 @@ end
 -- round 18) a bar is drawn as the party panel's folded lamps are (FOLD.Lamp): 16 high, the whole bar a lamp of its
 -- grade, dimmed (the track), the filled part the same lamp lit (the fill), a light along the top (white 22% over the
 -- fill, 12% over the track) and a shade along the foot (black 35%), a black edge 1 outside; no line where the fill ends
--- (Holger, 22 Dec 2026: it landed a pixel short of the snapped fill and left a bright sliver). The track's light says where to look (PR.BarLight): a yellow or red bar's track lit, a green one's dim.
+-- (Holger, 22 Dec 2026: it landed a pixel short of the snapped fill and left a bright sliver). The track's light says
+-- where to look (PR.BarLight): a yellow or red bar's track lit, a green one's dim.
 PR.BAR_H = 16
 -- Every fill flat, one colour at any length, no texture (Holger, 8 Dec 2026: "no emboss", every bar like the
 -- empty ones; the modern unit frames' health fill atlas until then, whose dark-to-light gradient and dark inner
