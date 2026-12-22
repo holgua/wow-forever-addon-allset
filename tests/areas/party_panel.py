@@ -1296,6 +1296,15 @@ check(MF.insetTop == 30 + max(heads_) and MF.insetTop < top0 and len(set(tops)) 
       "motion: a header that shrinks takes the inset's top up with it, gliding (%r -> %r over %d frames)"
       % (top0, MF.insetTop, len(tops)))
 
+# No line where a fill ends (Holger, 22 Dec 2026: the line sat a pixel short of the snapped fill, a bright sliver after
+# it): a short bar ("45 ms" of 600) and a long one draw no seam texture, only the fill's light
+sb_ = MP.NewBar(MF, 136)
+MP.PaintBar(sb_, "45 ms", 45, 600, MP.GRADE_BAR.good, None, None, MF, "test seam bar", "snap")
+sb2_ = MP.NewBar(MF, 136)
+MP.PaintBar(sb2_, "81%", 81, 100, MP.GRADE_BAR.good, None, None, MF, "test seam bar 2", "snap")
+check(getattr(sb_, "seam", None) is None and getattr(sb2_, "seam", None) is None and sb_.fillLight is not None,
+      "bars: no dark line where the fill ends, short or long (it left a bright sliver after it)")
+
 # Framerate and Network as bars (15 Dec 2026, calm-party-rows): their kind is still perf, so a bar of theirs moves at
 # most once every 2 s: 30 fps drawn, 45 comes and glides, 55 half a second later waits its turn, then glides and lands
 pb_ = MP.NewBar(MF, 50)

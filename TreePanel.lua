@@ -85,8 +85,8 @@ end
 -- panel's cells, 9 Dec 2026). width: the bar's. Since 15 Dec 2026 (Holger, "the bar is a lamp", L3, calm-party-rows
 -- round 18) a bar is drawn as the party panel's folded lamps are (FOLD.Lamp): 16 high, the whole bar a lamp of its
 -- grade, dimmed (the track), the filled part the same lamp lit (the fill), a light along the top (white 22% over the
--- fill, 12% over the track) and a shade along the foot (black 35%), a black edge 1 outside, a dark seam where the fill
--- ends. The track's light says where to look (PR.BarLight): a yellow or red bar's track lit, a green one's dim.
+-- fill, 12% over the track) and a shade along the foot (black 35%), a black edge 1 outside; no line where the fill ends
+-- (Holger, 22 Dec 2026: it landed a pixel short of the snapped fill and left a bright sliver). The track's light says where to look (PR.BarLight): a yellow or red bar's track lit, a green one's dim.
 PR.BAR_H = 16
 -- Every fill flat, one colour at any length, no texture (Holger, 8 Dec 2026: "no emboss", every bar like the
 -- empty ones; the modern unit frames' health fill atlas until then, whose dark-to-light gradient and dark inner
@@ -130,9 +130,6 @@ function PR.NewBar(parent, width)
     b.shade = Line(b, "ARTWORK", 2, 0, 0, 0, 0.35)              -- the shade along the foot
     b.shade:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
     b.shade:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
-    b.seam = b:CreateTexture(nil, "ARTWORK", nil, 4)            -- where the fill (and tail) ends, 1 wide
-    b.seam:SetColorTexture(0, 0, 0, 0.55)
-    b.seam:SetWidth(1)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     local file, size = b.text:GetFont()       -- outlined: readable over the fill's bright edge (found in game)
     if file then b.text:SetFont(file, size, "OUTLINE") end
@@ -141,7 +138,7 @@ function PR.NewBar(parent, width)
 end
 -- What Motion draws on a bar (PR.PaintBar): its fill as a share of the track, its tail (the Quest log's open quests:
 -- the same flat fill in the tail's colour, right after the fill as drawn, as long as its share of the track), its
--- colour, a part at a time, the track's light and the words' grey; the fill's light and seam follow the fill and tail
+-- colour, a part at a time, the track's light and the words' grey; the fill's light follows the fill and tail
 local function ApplyLit(b)
     local fill = math.min(b.drawnFill or 0, 1)
     local n = math.min(b.drawnTail or 0, 1 - fill)
@@ -153,18 +150,14 @@ local function ApplyLit(b)
         b.tail:Show()
     end
     local w = b.width * (fill + n)
-    if w == b.litW and b.width == b.litOf then return end     -- the light and seam where they are: no calls
+    if w == b.litW and b.width == b.litOf then return end     -- the light where it is: no calls
     b.litW, b.litOf = w, b.width
     b.fillLight:SetShown(w >= 1)
     b.fillLight:ClearAllPoints()
     b.fillLight:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
     b.fillLight:SetWidth(math.max(1, w))
-    b.seam:SetShown(w >= 1 and w <= b.width - 1)
-    b.seam:ClearAllPoints()
-    b.seam:SetPoint("TOPLEFT", b, "TOPLEFT", math.max(0, w - 1), 0)
-    b.seam:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", math.max(0, w - 1), 0)
 end
--- A bar w wide (the party panel's columns glide their widths): its fill, tail, light and seam at the shares drawn
+-- A bar w wide (the party panel's columns glide their widths): its fill, tail and light at the shares drawn
 function PR.ApplyBarWidth(b, w)
     if b.width == w then return end
     b:SetWidth(w)
