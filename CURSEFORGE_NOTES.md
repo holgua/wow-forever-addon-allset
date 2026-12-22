@@ -1,7 +1,8 @@
-# AllSet 339-alpha
+# AllSet 340-alpha
 
 ## Every change since 315
 
+- **Smoother focus on the party panel.** When you focus a player or clear the focus, each header's texts now move with their column as single lines, cut at its edge, and wrap once it has landed, instead of jumping first.
 - **The quest window opens beside the Party and Dungeons tabs**, no longer underneath them.
 - **The View menu closes after a click.** Expand all and Collapse all now close the menu once they have done their work.
 - The quest filter's menu in the party panel opens again: AllSet now draws it itself, with the same lines and fly-outs, because the game's menu came up empty. Dungeon Quests shows a dash while only some dungeons are ticked.
