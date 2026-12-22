@@ -31,7 +31,7 @@ MAGE_TRAINER = dict(services=[
 def trainer_party():
     p = party()
     p[2].update(cls="MAGE", level=18, book=MAGE_BOOK, trainer=MAGE_TRAINER)
-    p[0]["new_rules"] = True                # new spells are red, so not ready (red means not ready, 7 Dec 2026)
+    p[0]["new_rules"] = True                # AllSet's own rules
     return p
 
 
@@ -54,17 +54,20 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       and dp["bars"].get("Talents/Spells to learn") == (0, 1, (0.353, 0.333, 0.306)),
       "trainer: not seen at a class trainer yet: one row, Spells to learn, says so on an empty grey bar, no grade (Holger's pick A, 6 Dec "
       "2026: no Last class trainer visit row; 7 Dec 2026: the words instead of Unknown): %r" % dp["groups"][1])
-# No visit seen is unknown (Holger's pick, 7 Dec 2026: Born ready needs every row to count): with every other check
-# green the score stays at 99
-cg48 = w48.clients[LEAD].eval("PR.CheckGrade(%r, 'spells')" % C)
-w48.clients[LEAD].execute("_G.SAVED_CG = PR.CheckGrade; PR.CheckGrade = function(g, id) "
-                          "if id == 'spells' then return _G.SAVED_CG(g, id) end return 'good' end; "
-                          "_G.SAVED_LK = PR.Look; PR.Look = function() return 'installed' end")
-born48 = w48.clients[LEAD].eval("PR.Readiness(%r)" % C)
-w48.clients[LEAD].execute("PR.CheckGrade, PR.Look = _G.SAVED_CG, _G.SAVED_LK")
-check(cg48 is None and born48 == 99,
-      "trainer: no visit seen: unknown, and with every other check green the score is 99, not Born ready (%r, %r)"
-      % (cg48, born48))
+# Spells to learn counts in nothing (Holger, 22 Dec 2026: what a missing spell is worth is still to be found out): no visit
+# seen has no word, new spells have none either, and no number of them moves the score
+def spells48(value):
+    """The spells check and what readiness is worked out from, with this trainer row; the row she has put back"""
+    before = g48.PR.RowFp(C, "trainer")
+    g48.PR.PutRow(C, "trainer", value, g48.PR.DecodeTrainer(value), None, "network")
+    out = w48.clients[LEAD].eval("PR.CheckGrade(%r, 'spells')" % C), g48.PR.ReadinessExact(C)
+    g48.PR.PutRow(C, "trainer", before, g48.PR.DecodeTrainer(before), None, "network")
+    return out
+
+
+sp48 = [spells48(v) for v in ("x", "0_18_-_0", "2_18_-_0", "3_18_20_2")]
+check([x for x, _ in sp48] == ["none", "good", "none", "none"] and len({y for _, y in sp48}) == 1,
+      "trainer: spells to learn, new ones too, have no colour and never move readiness: %r" % sp48)
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
 gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
@@ -164,7 +167,7 @@ check(gc48.PR.OwnRow("trainer").value == "1_18_-_0"
       "trainer: a spell learned counts no more, and the leader knows within 3 s: %s" % gc48.PR.OwnRow("trainer").value)
 w48.run(28.5)
 
-# Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it: red
+# Four levels later without a visit: Blizzard (20) and Fireball 5 (24) came in after it
 w48.member(C48)["level"] = 24
 w48.sync_roster()
 w48.fire(C48, "PLAYER_LEVEL_UP", 24); w48.run(31)
@@ -173,24 +176,18 @@ check(gc48.PR.OwnRow("trainer").value == "3_18_20_2",
 w48.check(LEAD)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, 2 new; Weapon skills = 0/4"
-      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.6, 0.17, 0.14)),
-      "trainer: spells came in after the visit: \"3, 2 new\" on a red bar, 3 of the 10 that fill it (15 Dec 2026), the "
+      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.353, 0.333, 0.306)),
+      "trainer: spells came in after the visit: \"3, 2 new\" on a grey bar, 3 of the 10 that fill it (15 Dec 2026), the "
       "words say it, not the colour alone "
       "(Holger's pick A, 6 Dec 2026): %r %r" % (dp["groups"][1], dp["textColors"]))
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
-# Red means not ready (test coverage audit, 9 Dec 2026: no test reached the rule's own result): the spells-to-learn
-# rule breaks with the count the row says, and she is Not ready
-v48 = g48.PR.Violation(C, "spells-to-learn")
-check(v48 is not None and v48.new == 2 and w48.look(LEAD, C48) == "notready",
-      "trainer: spells new since the visit break the spells-to-learn rule, 2 new, and she is Not ready: %r"
-      % (v48 and v48.new))
 # An AllSet from before 6 Dec 2026 sends no count of the new spells: the words still say it
 g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0/4"
-      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.6, 0.17, 0.14)),
-      "trainer: from an older AllSet without the count: \"3, new spells\" on a red bar: %r" % dp["groups"][1])
+      and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.353, 0.333, 0.306)),
+      "trainer: from an older AllSet without the count: \"3, new spells\" on a grey bar: %r" % dp["groups"][1])
 g48.PR.PutRow(C, "trainer", "3_18_20_2", g48.PR.DecodeTrainer("3_18_20_2"), None, "network")
 g48.PR.ShowDetailsPanel(C)
 
@@ -213,11 +210,11 @@ SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 check(lines == ["Spells to learn  3, 2 new", " ", "Last class trainer visit  Level 18", " ", "Level 18",
                 "|T135846:16:16|t Frostbolt          18" + SILVER, " ", "Level 20, new", Q + "Blizzard  20" + SILVER, " ",
                 "Level 24, new", "|T135812:16:16|t Fireball          50" + SILVER, " ",
-                "Total training cost  88" + SILVER] and details == ["Rank 4", "Rank 5"],
+                "Total training cost  88" + SILVER, " ", g48.PR.SPELLS_TEXT] and details == ["Rank 4", "Rank 5"],
       "trainer: the tooltip (Holger's pick A, 5 Dec 2026; the visit's level first, his pick A, 6 Dec 2026): a header per level, a gap above each, "
       "a level that came in after the visit says so, each spell on one line with its icon and its cost in coins, a "
-      "spell the trainer gave no icon for a question mark, then a gap and the cost in all: %r %r" % (lines, details))
-check(len(colors) == 14 and colors[2][:3] == (1, 1, 1) and colors[4][:3] == (1, 0.82, 0)
+      "spell the trainer gave no icon for a question mark, then a gap and the cost in all, and that it doesn't count in readiness: %r %r" % (lines, details))
+check(len(colors) == 16 and colors[2][:3] == (1, 1, 1) and colors[4][:3] == (1, 0.82, 0)
       and colors[7][:3] == (1, 0.82, 0) and colors[5][:3] == (1, 1, 1) and colors[8][:3] == (1, 1, 1),
       "trainer: the visit line white, level headings gold (new ones too, the words say it), every spell white: %r"
       % colors)

@@ -830,8 +830,8 @@ check(all(keys_[at_[k] - 1] == " " for k in ("Hearthstone", "Experience", "Mail"
       and all(abs(hd_[at_[k] + 1][2] - 0.82) < 0.01 for k in ("Hearthstone", "Experience", "Mail")),
       "header overlay: Hearthstone, Experience and Mail gold headings, each after a gap %r" % keys_)
 check(not any(k in ("Zone", "Location", "Readiness", "Score") for k in keys_)
-      and P.READINESS_TIP.about.text not in bl_ and cols_[B].hd.phrase.GetText(cols_[B].hd.phrase) not in bl_,
-      "header overlay: no zone, no Score line, no phrase and no explanation %r" % bl_)
+      and bl_[-1] == P.READINESS_TIP.about.text and cols_[B].hd.phrase.GetText(cols_[B].hd.phrase) not in bl_,
+      "header overlay: no zone, no Score line, no phrase; what the score is last, in the footer %r" % bl_)
 check(P.Readiness(B) is not None and bl_[0] == "%s  %d%%" % (BORIN, P.Readiness(B)),
       "header overlay: the badge's number is the readiness score %r" % bl_[0])
 # without AllSet, and offline: the name and the state only

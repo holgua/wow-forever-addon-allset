@@ -22,7 +22,7 @@ check(1 <= len(beats) <= 2, "heartbeat: one hello a minute (%d in 64 s)" % len(b
 h2 = World(addon_party()[:3])
 h2.require(LEAD, "BugSack"); h2.check(LEAD)
 h2.loading.add(LEAD); turn_on(h2, CIRA, "BugSack"); h2.run(3); h2.loading.discard(LEAD)
-check(h2.look(LEAD, CIRA) == "notready", "dropped F: the leader didn't hear it")
+check(h2.look(LEAD, CIRA) == "broken", "dropped F: the leader didn't hear it")
 h2.run(65)
 check(h2.look(LEAD, CIRA) == "installed" and mismatches(h2, LEAD) == [], "dropped F: the heartbeat makes it good")
 
@@ -70,7 +70,7 @@ for seed in range(1, 26):    # 25 seeds: the parties are cheap (about 0.1 s each
     check(looks(n1, LEAD) == TRUTH and mismatches(n1, LEAD) == [] and stuck(n1, LEAD) == (0, 0, 0),
           "flaky network (seed %d): the party is right within 90 s %r %r %r"
           % (seed, looks(n1, LEAD), mismatches(n1, LEAD), stuck(n1, LEAD)))
-    check(n1.last(LEAD)["installed"] == 3 and n1.last(LEAD)["notready"] == [CIRA],
+    check(n1.last(LEAD)["installed"] == 3 and n1.last(LEAD)["broken"] == [CIRA],
           "flaky network (seed %d): the summary too" % seed)
 n2 = World(big_raid(), raid=True, net=dict(FLAKY, seed=7))
 for n in LONG[:2]:

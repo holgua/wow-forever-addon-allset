@@ -450,7 +450,8 @@ end
 -- spending five points one after the other sends one F message, not five
 local function RefreshTalents()
     local points = PR.RefreshOwnRows("unspentTalentPoints")
-    if PR.RefreshOwnRows("talents") or points then
+    local talents = PR.RefreshOwnRows("talents")
+    if PR.RefreshOwnRows("fight") or talents or points then       -- the fight row names the tree with the most points
         PR.StoreOwnRows()
         PR.SendFingerprints()
         Changed()
@@ -521,6 +522,9 @@ pcall(f.RegisterEvent, f, "ITEM_DATA_LOAD_RESULT")
 local PET_EVENTS = { UNIT_PET = "player", UNIT_LEVEL = "pet" }
 for e in pairs(PET_EVENTS) do pcall(f.RegisterEvent, f, e) end
 
+-- A weapon's poison goes on or runs out (UNIT_INVENTORY_CHANGED; it fires for every unit in the group), for a Rogue
+pcall(f.RegisterEvent, f, "UNIT_INVENTORY_CHANGED")
+
 -- A trainer window opened (Holger, 4 Dec 2026): when it is this player's class trainer, AllSet keeps the level and the
 -- trainer's list (Items.lua), and the group hears the new trainer row right away. A frame later: the list is filled
 -- after the event (and PR.TRAINER_READ_DELAY later when AllSet had to turn a filter on, Trainer.lua).
@@ -583,6 +587,8 @@ local function OnEvent(_, event, a1, a2, a3, a4)
         Changed()
     elseif PET_EVENTS[event] then
         if a1 == PET_EVENTS[event] and select(2, PR.GameAPI.UnitClass("player")) == "HUNTER" then QueueFrequent() end
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        if a1 == "player" and select(2, PR.GameAPI.UnitClass("player")) == "ROGUE" then QueueFrequent() end
     elseif event == "ITEM_DATA_LOAD_RESULT" then
         if Pending() then QueueFrequent() end
     elseif TALENT_EVENTS[event] then

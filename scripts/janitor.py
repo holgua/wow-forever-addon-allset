@@ -52,7 +52,7 @@ MAX_CHANGED_LINES = 400
 # against, the recorders the proof stands on (the harness, the fake client, the screens and the runner), the layer
 # guard's lists, the scripts that run releases and CI (nothing here measures them), the changelog, and the janitor
 OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "curseforge/", "CHANGELOG.md",
-              "Changelog.lua", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
+              "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
               "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
               "CLAUDE.md", "README.md"]
@@ -75,10 +75,9 @@ NOISE = {"work_pct": 0.5, "memory_pct": 0.5, "cpu_pct": 25.0}
 # text is no longer in its file is left out of both snapshots (the note says so; give it a new text here)
 CANARIES = [("offline words", "Chat.lua", '"Offline for " .. m .. " min"', '"Offline for " .. m .. "  min"'),
             ("message separator", "Messages.lua", 'return table.concat(out, ";")', 'return table.concat(out, ",")'),
-            ("check weight", "Checks.lua", 'key = "AddOns", weight = 15,', 'key = "AddOns", weight = 14,'),
+            ("network's max counts double", "Costs.lua", 'return (avg + spikes * (max or avg))', 'return (avg + avg)'),
             ("durability step", "Equipment.lua", "local STEP = 5", "local STEP = 10"),
-            ("readiness phrase", "Readiness.lua", '{ min = 100, text = "Born ready" }',
-             '{ min = 100, text = "Born Ready" }'),
+            ("readiness phrase", "ReadinessSpec.lua", '{ 100, "Born ready" }', '{ 100, "Born Ready" }'),
             ("food tries", "Consumables.lua", "local FOOD_TRIES = 3", "local FOOD_TRIES = 1")]
 
 EPOCH = datetime.date(2026, 12, 7)

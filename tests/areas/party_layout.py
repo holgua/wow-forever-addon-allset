@@ -68,7 +68,7 @@ cols, at, gone, _ = layout(["offline", "installed"], "me")
 check(at is None and not gone and cols[0][0] == 115 and cols[1][1] == 31,
       "party layout: you offline (never in focus) stays focus me, not gone %r" % cols)
 # a focused column beside an offline one: the offline one squeezed, no figure
-cols, at, gone, _ = layout(["installed", "notready", "offline", "checking", "missing"], "Player-1-2")
+cols, at, gone, _ = layout(["installed", "installed", "offline", "checking", "missing"], "Player-1-2")
 check(at == 2 and [c[0] for c in cols] == [115, 284, 115, 115, 115] and cols[2][4] is False and cols[2][5] is True,
       "party layout: focus beside an offline player: 284, the rest 115, the offline one without figure %r" % cols)
 # more than five seats: only the first five count

@@ -59,7 +59,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 - **Rendered pictures, about 3 variants side by side**, in the first round (Holger's project instructions); no text-only design. For a change to an existing screen, render it with the real panel: change the add-on on a scratch branch and draw it with `tests/visual.py`, or `python tests/visual_report.py`, and take before and after. A new window or a quick sketch may be HTML rendered with Playwright, made to look like the game's frames.
 - Then the picked variant in **every state**: own, another player, no AllSet, not known yet, offline, secret, low level, party and alone, longest name and value (wraps, never cut short).
-- Every word against the design rules (precision, no redundancy, no ellipsis, keys always in the same place, the game's own words, no fixing advice). Colours come from a grade; red only while a rule that is on belongs to it ("red means not ready"); a colour never says something alone.
+- Every word against the design rules (precision, no redundancy, no ellipsis, keys always in the same place, the game's own words, no fixing advice). Colours come from a grade; red means "fix this", never a verdict on the player; a colour never says something alone. A change to a weight, limit, colour edge or phrase of the readiness math starts on the double pyramid (`docs/readiness/pyramid.html`).
 - Interactions: hover (tooltips and where they sit), click, what opens, what updates while it is open. Badges take no mouse input.
 - Save the pictures to the project files under `refine/<slug>/` and name them in the task.
 

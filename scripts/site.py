@@ -5,8 +5,9 @@ The old address, holgua.github.io/wow-forever-addon-allset/, only forwards here 
 The page is hand-written in docs/site/ (index.html, site.css, site.js, fonts/). This script builds it into _site/:
 - the screenshots, cut out of the CurseForge gallery cards (curseforge/images/*.png) inside each card's gold frame,
   so no picture is kept twice; the readiness section uses only the hover's part of 06-readiness;
-- the eleven readiness phrases, their scores and colours, read from Readiness.lua (PR.READINESS_PHRASES and
-  PR.READINESS_GRADES), so the page can't drift from the game;
+- the eleven readiness phrases, their scores and colours, read from the double pyramid, the spec of the
+  readiness math (docs/readiness/pyramid.html, scripts/readiness_spec.py), as the add-on's own are, so the page can't
+  drift from the game;
 - each picture's width and height, so the page doesn't jump while they load.
 It fails when a gallery card made again since the hero's hover areas or the readiness hover's cut were measured on it
 (spots()), and when a gallery card is neither on the page nor named as left out (unshown()): the deploy skill's website
@@ -96,7 +97,7 @@ LOGO = os.path.join(REPO, "curseforge", "logo.png")
 LOGO_SIZE = 76                      # shown at 38 px, sharp on a double-density screen
 
 GRADE_CLASS = {"good": "g1", "warn": "g2", "bad": "g3"}
-SCALE_MARK = "<!-- build: readiness phrases from Readiness.lua -->"
+SCALE_MARK = "<!-- build: readiness phrases from docs/readiness/pyramid.html -->"
 
 
 def _cp():
@@ -170,25 +171,16 @@ def unshown(gallery=GALLERY, shown=None, left_out=None):
             "or say why in LEFT_OUT (scripts/site.py)" % n for n in _gallery(gallery) if n not in shown and n not in out]
 
 
-# --- Readiness.lua ------------------------------------------------------------------------------------------------
-def _lua_table(text, name):
-    m = re.search(r"^" + re.escape(name) + r"\s*=\s*\{(.*?)^\}", text, re.S | re.M)
-    return m.group(1) if m else ""
-
-
-def readiness(path=os.path.join(REPO, "Readiness.lua")):
-    """The phrases best first, [(min, text, grade)], from PR.READINESS_PHRASES and PR.READINESS_GRADES"""
-    with open(path, encoding="utf-8") as f:
-        text = f.read()
-    phrases = [(int(n), t) for n, t in re.findall(r'min\s*=\s*(\d+),\s*text\s*=\s*"([^"]+)"',
-                                                   _lua_table(text, "PR.READINESS_PHRASES"))]
-    grades = [(int(n), g) for n, g in re.findall(r'min\s*=\s*(\d+),\s*grade\s*=\s*"([a-z]+)"',
-                                                 _lua_table(text, "PR.READINESS_GRADES"))]
-    out = []
-    for n, t in phrases:
-        grade = next((g for m, g in grades if n >= m), grades[-1][1] if grades else "bad")
-        out.append((n, t, grade))
-    return out
+# --- The readiness phrases ----------------------------------------------------------------------------------------
+def readiness(page=None):
+    """The phrases best first, [(min, text, grade)], from the spec block of docs/readiness/pyramid.html (or page)"""
+    spec = importlib.util.spec_from_file_location("readiness_spec", os.path.join(REPO, "scripts", "readiness_spec.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    s = m.load(page)
+    edges = s["readinessColors"]
+    return [(n, t, "good" if n >= edges["green"] else "warn" if n >= edges["orange"] else "bad")
+            for n, t in sorted(s["phrases"], reverse=True)]
 
 
 def scale_html(phrases):
@@ -213,7 +205,7 @@ def _sizes(page, out):
     return re.sub(r'<img [^>]*src="(img/[^"]+)"[^>]*>', add, page)
 
 
-def build(out=OUT, src=SRC, cards=CARDS, readiness_lua=os.path.join(REPO, "Readiness.lua")):
+def build(out=OUT, src=SRC, cards=CARDS):
     """Write the site into out (emptied first); returns the problems problems() finds in it"""
     if os.path.isdir(out):
         shutil.rmtree(out)
@@ -226,7 +218,7 @@ def build(out=OUT, src=SRC, cards=CARDS, readiness_lua=os.path.join(REPO, "Readi
         logo.convert("RGBA").resize((LOGO_SIZE, LOGO_SIZE), Image.LANCZOS).save(os.path.join(out, "img", "logo.png"))
     with open(os.path.join(src, "index.html"), encoding="utf-8") as f:
         page = f.read()
-    page = page.replace(SCALE_MARK, scale_html(readiness(readiness_lua)))
+    page = page.replace(SCALE_MARK, scale_html(readiness()))
     page = _sizes(page, out)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
         f.write(page)

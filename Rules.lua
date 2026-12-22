@@ -19,16 +19,13 @@ local PR = ns.PR
 --   check     function(guid, settings) -> a violation table, or nil when the player passes. It reads the
 --             player's values in the cache only (PR.Get, PR.Row, PR.RowStatus)
 --
--- Red means not ready, and not ready means red (Holger, 7 Dec 2026: "take the current panel colors as the truth",
--- then "combine red and not ready at the rules layer, so that they don't drift apart again"; mockups:
--- /mnt/project-files/not-ready/). A rule breaks exactly when its check (Checks.lua, the one place that judges) is red,
--- and a check can only be red while a rule that is on belongs to it: Checks.lua takes this list as the one map between
--- them and turns a red grade with no rule, or with its rule switched off, orange. So every red value on the details
--- panel is a reason the player is not ready, and every reason is red there. Before, four rules broke and every other
--- red value only lowered the score. A rule here only says what the red value means (the violation's
--- numbers); without grades no check is red, and no rule breaks.
+-- A rule breaks exactly when its check (Checks.lua, the one place that judges) is red (the required add-ons', which are
+-- never red: when it is orange), and says what that means (the violation's numbers). A broken rule makes no one "not
+-- ready" (Holger, 22 Dec 2026; from 7 Dec until then it did): how ready a player is comes from Readiness.lua alone. A
+-- rule switched off names nothing any more; the colour and what the value costs stay.
 local function Red(guid, id) return PR.CheckGrade(guid, id) == "bad" end
 local function On(s) return s.enabled ~= false end
+local SPEC = PR.SPEC
 
 -- A rule that can be switched off and breaks while it is on and its check (grade) is red; violation(guid, settings)
 -- says what the red value means. settings: the defaults, { enabled = true } unless given
@@ -40,15 +37,14 @@ local function OnRed(name, grade, uses, violation, settings)
       end }
 end
 
--- A count below the red edge of its kind (Grades.lua): food, drinks and pet food below 5, potions at none
--- field: the count in PR.FoodCounts
-local function Supply(name, grade, label, kind, field)
+-- A count below the red edge of its kind (Grades.lua): food, drinks and potions. field: the count in PR.FoodCounts
+local function Supply(name, grade, label, field)
     return OnRed(name, grade, "food", function(guid)
         local food = PR.FoodCounts(guid) or {}
-        return { rule = name, label = label, count = food[field], min = PR.GradeEdge(kind) }
+        return { rule = name, label = label, count = food[field], min = PR.GradeEdge(grade) }
     end)
 end
--- What is left of an item or the whole character from Fit's wear: whole, at least 0 (Grades.lua's margin)
+-- What is left of the whole character from Fit's wear: whole, at least 0 (Grades.lua's margin)
 local function FitLeft(wear)
     local left = 100 - math.ceil(wear - PR.WEAR_EPSILON)
     return left > 0 and left or 0
@@ -61,77 +57,73 @@ PR.DEFAULT_RULES = {
       end },
     { name = "required-addons", grade = "required", uses = "addons",
       -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
-      -- player needs most; they fill the Required bar in the details panel's AddOns group, and a player without them is not ready)
+      -- player needs most; they fill the Required bar in the details panel's AddOns group)
       settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
-          if not Red(guid, "required") then return nil end
+          if PR.CheckGrade(guid, "required") ~= "warn" then return nil end
           local problems = PR.AddOnProblems(guid, settings.required)
           if problems and #problems > 0 then return { rule = "required-addons", problems = problems } end
-          -- red with nothing on the list to name: an AllSet whose rows can't be read (older or newer than this one)
+          -- nothing on the list to name: an AllSet whose rows can't be read (older or newer than this one)
           local newer = PR.RowStatus(guid, "addons") == "newer"
           return { rule = "required-addons", problems = { { name = "Required add-ons", letter = newer and "N" or "U" } } }
       end },
-    -- Framerate and Network (Holger, 7 Dec 2026: red is not ready, these too): the average over the last 15 minutes
+    -- Framerate and Network: over the last 15 minutes, Network's Avg and Max together (PR.NetworkLatency)
     OnRed("framerate", "framerate", "framerate", function(guid)
         return { rule = "framerate", value = PR.Row(guid, "framerate").avg, min = PR.GradeEdge("framerate") }
     end),
     OnRed("network", "network", "network", function(guid)
-        return { rule = "network", value = PR.Row(guid, "network").avg, max = PR.GradeEdge("network") }
+        local r = PR.Row(guid, "network")
+        return { rule = "network", value = PR.NetworkLatency(r.avg, r.max), max = PR.GradeEdge("network") }
     end),
-    -- on: any unspent talent point makes a player not ready
     OnRed("unspent-talent-points", "talents", "unspentTalentPoints", function(guid)
         local points = PR.Row(guid, "unspentTalentPoints")
         if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
     end),
-    -- Spells that came in after the last class trainer visit
-    OnRed("spells-to-learn", "spells", "trainer", function(guid)
-        return { rule = "spells-to-learn", new = PR.Row(guid, "trainer").newCount }
-    end),
-    -- The normal bags at 80% used or more: the fewest free slots that pass
+    -- No free slot left in the normal bags
     OnRed("bags", "bags", "space", function(guid)
         local space = PR.Row(guid, "space")
-        return { rule = "bags", free = space.free, total = space.total,
-                 minFree = math.floor(space.total * (100 - PR.GradeEdge("bags")) / 100) + 1 }
+        return { rule = "bags", free = space.free, total = space.total, minFree = 1 }
     end),
-    Supply("buff-food", "buffFood", "Buff food", "supply", "buff"),
-    Supply("drinks", "drinks", "Drinks", "supply", "drinks"),
-    Supply("healing-potions", "healthPotions", "Healing potions", "potions", "healthPotions"),
-    Supply("mana-potions", "manaPotions", "Mana potions", "potions", "manaPotions"),
+    Supply("buff-food", "buffFood", "Buff food", "buff"),
+    Supply("drinks", "drinks", "Drinks", "drinks"),
+    Supply("healing-potions", "healthPotions", "Healing potions", "healthPotions"),
+    Supply("mana-potions", "manaPotions", "Mana potions", "manaPotions"),
     OnRed("pet-food", "petFood", "petFood", function(guid)
         return { rule = "pet-food", label = "Pet food", count = PR.PetFoodCount(PR.Row(guid, "petFood")),
-                 min = PR.GradeEdge("supply") }
+                 min = PR.GradeEdge("petFood") }
     end),
-    -- on: a Hunter, Warlock, Shaman or Druid who carries none of their reagent
+    -- A Hunter, Warlock, Shaman or Druid short of their reagent
     OnRed("reagents", "reagents", "reagents", function(guid)
-        return { rule = "reagents", label = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""].label }
+        local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+        if not def.poison then return { rule = "reagents", label = def.label } end
     end),
-    -- Durability (Holger, 9 Dec 2026: Condition split into Durability and Fit): a player is not ready when the most worn
-    -- item's durability is below min (30% unless the leader set another), the Durability the details panel shows
-    -- (PR.WearTotals, Wear.lua). durability: the percent left, whole, rounded down
+    -- A Rogue without poison on any weapon (the reagents check too, its value in the fight row)
+    OnRed("weapon-poison", "reagents", "fight", function(guid)
+        local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
+        if def.poison then return { rule = "weapon-poison", label = def.label } end
+    end),
+    -- Durability (Holger, 9 Dec 2026: Condition split into Durability and Fit): the most worn item's durability is below
+    -- min (30% unless the leader set another), the Durability the details panel shows (PR.WearTotals, Wear.lua).
+    -- durability: the percent left, whole, rounded down
     OnRed("durability", "durability", "equipment", function(guid, settings)
         local t = PR.WearTotals(guid)
         if t and t.lowDur then
             return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
         end
-    end, { enabled = true, min = 30 }),   -- on: Durability below 30% makes a player not ready
-    -- Fit (Holger, 9 Dec 2026): a player is not ready when the whole character's Fit is red, below 30% (fixed, Grades.lua):
-    -- gear outleveled, Pawn's clearly better items in the bags, empty slots to fill. fit: what is left, whole
+    end, { enabled = true, min = SPEC.scales.Durability.redBelow }),
+    -- Fit (Holger, 9 Dec 2026): the whole character's Fit is red (fixed, Grades.lua): gear outleveled, Pawn's clearly
+    -- better items in the bags, empty slots to fill. fit: what is left, whole
     OnRed("fit", "fit", "equipment", function(guid)
         local t = PR.WearTotals(guid)
         if t and t.wear then return { rule = "fit", fit = FitLeft(t.wear) } end
-    end),
-    -- The paper doll (Holger, 7 Dec 2026): an item whose own Fit is red, or an empty slot the player could fill (its bar
-    -- is dark red), even while the whole character's Fit passes. slots: PR.ProblemSlots' list
-    OnRed("items", "items", "equipment", function(guid)
-        return { rule = "items", slots = PR.ProblemSlots(guid) }
     end),
 }
 
 -- The paper doll's problem slots, in the slots' order: { { slot, fit, verb, grade } }: fit what is left of the item
 -- (nil for an empty slot), verb what to do (Holger, 9 Dec 2026): "Replace" (age), "Fill" (an empty slot the player
 -- could fill), "Equip" (Pawn's share the higher: a better item is in the bags), grade the item's (wear grade; "bad"
--- for an empty slot). What the items rule names, and what the readiness hover lists while the rule is off too.
--- grade "warn" (the items check orange): the yellow items too, so the hover names what makes it orange
+-- for an empty slot). What the readiness and the Fit hover list.
+-- grade "warn" (Fit orange): the yellow items too, so the hover names what makes it orange
 function PR.ProblemSlots(guid, grade)
     local sw = PR.SlotWear(guid)
     local yellow = grade == "warn"
@@ -315,15 +307,6 @@ function PR.Violation(guid, name)
     local rule = BY_NAME[name]
     if not rule then return nil end
     return rule.check(guid, PR.RuleSettings(name))
-end
-
--- Whether this player breaks any rule other than has-allset: whether any of their checks is red (Checks.lua makes a
--- check red only while a rule that is on belongs to it). Makes no garbage: a raid check asks for 40 players
-function PR.NotReady(guid)
-    for _, rule in ipairs(PR.DEFAULT_RULES) do
-        if rule.grade and Red(guid, rule.grade) then return true end
-    end
-    return false
 end
 
 -- Whether a rule that is on waits for a row of this player's that the cache doesn't hold yet: none held and one
@@ -511,15 +494,10 @@ function PR.State(guid)
     return "checking"        -- not asked yet, e.g. just joined; the automatic check is on its way
 end
 
--- What the badges and panels show: the state, with rule violations on top of it, calculated on
--- every call. "notready" is a player who has AllSet and breaks a rule (required add-ons, unspent talent points,
--- durability, no class reagent).
+-- What the badges and panels show: the state, "checking" too while a row a rule reads is still on its way and none is
+-- held (PR.RuleRowPending). Calculated on every call.
 function PR.Look(guid)
     local state = PR.State(guid)
-    if state == "installed" then
-        -- a row a rule reads still on its way, none held: checking (PR.RuleRowPending)
-        if PR.RuleRowPending(guid) then return "checking" end
-        if PR.NotReady(guid) then return "notready" end
-    end
+    if state == "installed" and PR.RuleRowPending(guid) then return "checking" end
     return state
 end

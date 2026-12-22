@@ -27,17 +27,16 @@ Right-click the AllSet button on the minimap for the AllSet window on its Party 
 
 ## How ready, and why not
 
-Every player's readiness is one of eleven phrases, from "Born ready" down to "Technically present". Point at it for the score, what makes them not ready, then the rows to improve, each as the panel shows it ("Buff food 0 left"), and a line on what Readiness means.
+Every player's readiness is one of eleven phrases, from "Born ready" down to "Technically present". Point at it for the score, what to fix, then the rows to improve, each as the panel shows it ("Buff food 0 left"), and a line on what Readiness means.
 
-A player isn't ready when anything on their panel is red, and anything red makes them not ready:
+The score weighs what hurts a run: what makes a player weaker in a fight, and what makes the group wait for them. A weapon counts more than a ring, and more for a Rogue than for a Mage. A value goes yellow before it hurts much, and red when it needs fixing:
 
-- their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, or Pawn finds a clearly better item in the bags (empty slots count from level 10); or a single item's Fit is in the red, or a slot they could fill is empty
-- they have unspent talent points, or new spells to learn at the class trainer
-- Pawn or Questie is missing or turned off
-- a Hunter is out of Ammo, a Warlock from level 18 out of Soul Shards, a Shaman has no Ankh or a Druid no Rebirth seeds
-- they carry fewer than 5 buff food or drinks, or no healing or mana potion (buff food and potions from level 10), or a Hunter's pet has fewer than 5 food
-- their bags are 80% full
-- their framerate is below 15 fps or their latency above 400 ms
+- their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, Pawn finds clearly better items in the bags, or slots they could fill are empty (from level 10)
+- they have unspent talent points
+- a Hunter has fewer than 650 Ammo, a Rogue from level 20 has no poison on any weapon, a Warlock from level 18 is out of Soul Shards, a Shaman from level 30 has no Ankh or a Druid from level 20 no Rebirth seeds
+- they carry no buff food, healing potion or mana potion (from level 10), fewer than 5 drinks, or a Hunter's pet has fewer than 5 food
+- their bags are full
+- their framerate is below 15 fps, or their latency spikes far above what's playable
 
 ## The party's quests lined up
 
@@ -45,7 +44,7 @@ The party panel lists each player's quests by level under Ready to turn in and O
 
 ## Which dungeon fits your party
 
-The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) says how many dungeons of your faction you are ready for, and shows them in level bands, each its painting behind its name and levels. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and against the least ready player. Alone or in a smaller party, the empty seats are filled with stand-ins at your party's level, so you see which dungeons you could go to once the party is full. A dungeon that would wipe you, or gives nobody experience any more, is dimmed. Click a band's name to fold it into a lamp per dungeon. Point at a dungeon for a chart of your party against its hardest pull and highest boss, each player's readiness and who gets no experience there, its zone and its quests.
+The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) says how many dungeons of your faction you are ready for, and shows them in level bands, each its painting behind its name and levels. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and how strong each player is right now: gear, talents, food, potions. What only costs time, such as a trip to the repair vendor, doesn't count against a dungeon. Alone or in a smaller party, the empty seats are filled with stand-ins at your party's level, so you see which dungeons you could go to once the party is full. A dungeon that would wipe you, or gives nobody experience any more, is dimmed. Click a band's name to fold it into a lamp per dungeon. Point at a dungeon for a chart, in levels, of your party and a typical one like it against the hardest pull and highest boss, each player's readiness and who gets no experience there, its zone and its quests.
 
 ## Any player's gear, food, bags and talents
 

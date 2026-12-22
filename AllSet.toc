@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means not ready: add-ons, talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, mail; right-click: the party and its dungeons, side by side in one window. Everyone needs AllSet.
+## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means fix this: talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, mail; right-click: the party and its dungeons, side by side in one window. Everyone needs AllSet.
 ## Author: TooOldForThisGroup
 ## Version: @project-version@
 ## SavedVariables: AllSetDB
@@ -14,6 +14,7 @@
 ## X-Curse-Project-ID: 1846214
 
 Util.lua
+ReadinessSpec.lua
 Comm.lua
 Messages.lua
 Settings.lua
@@ -45,6 +46,7 @@ Watch.lua
 Game.lua
 Rules.lua
 Grades.lua
+Costs.lua
 Checks.lua
 Readiness.lua
 DungeonRating.lua

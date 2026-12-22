@@ -2,10 +2,10 @@
 -- AllSet: one badge per player on the game's raid-style group frames, round, right below the frame's role icon and the
 -- same size, in the gold ring the role icon has (Holger, 5 Dec 2026, variant B). Two states (Holger, 8 Dec 2026: "only
 -- two states from now on: has allset (green), doesnt have allset (grey)"; a party of five level 9 players all showed
--- Not ready from their starting gear):
+-- Not ready, a state until 22 Dec 2026, from their starting gear):
 --   has AllSet:  the AllSet icon, thumbs-up on green (offline too: their AllSet answered before)
 --   otherwise:   the grey background alone (no AllSet, or not known yet: just joined, the answer on its way)
--- Whether a player is ready is the details panel's (Not ready, the reasons); the badge doesn't judge.
+-- Whether a player is ready is the details panel's (the phrase, the red rows); the badge doesn't judge.
 -- The badge takes no mouse input at all (Holger, 5 Dec 2026: "we will show the badge, but it will do nothing"): every
 -- click, hover, click-cast and mouseover macro goes to the group frame under it, as without AllSet (the badges were
 -- dropped on 5 Dec 2026 because a clickable one took healers' clicks). What it means is told in the game's own unit
@@ -206,8 +206,8 @@ function PR.ColorText(text, c)
 end
 
 -- The line for one player (Holger, 6 Dec 2026): { { text, colour } }, one line, no name (the game's lines above have
--- it). With AllSet: the readiness phrase in its score's colour (Readiness.lua), "As ready as it gets"; why a player is
--- not ready is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
+-- it). With AllSet: the readiness phrase in its score's colour (Readiness.lua), "As ready as it gets"; what to fix
+-- is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
 -- this client saw them go offline; offline since before that, how long is unknown: "Offline"), muted grey (the one
 -- hover's palette, Hover.lua: nothing there, unknown, waiting); "Has AllSet" (without rules) in the grade green.
 function PR.BadgeTooltipLines(guid)
@@ -216,7 +216,6 @@ function PR.BadgeTooltipLines(guid)
     local MUTED = PR.HOVER.MUTED
     if p then return { { p.text, PR.GRADE_TEXT[p.grade] } } end
     if state == "installed" then return { { "Has AllSet", PR.GRADE_TEXT.good } } end         -- without rules
-    if state == "notready" then return { { "Not ready", PR.GRADE_TEXT.bad } } end
     if state == "missing" then return { { "No AllSet", MUTED } } end      -- grey like its badge (8 Dec 2026)
     if state == "checking" then return { { "Checking...", MUTED } } end
     return { { PR.OfflineText(guid) or "Offline", MUTED } }          -- "Offline for 28 min" (Core.lua)

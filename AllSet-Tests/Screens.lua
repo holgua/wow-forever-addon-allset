@@ -25,7 +25,7 @@ Tests.SCREENS = {
     { name = "Character window click", mouse = "click", step = "Character window", needs = "character",
       visual = { "character-window-open" } },
     { name = "Details panel", step = "Details panel",
-      visual = { "party-details-own", "solo-details-plain", "pawn-details-own" } },
+      visual = { "party-details-own", "solo-details-plain", "pawn-details-own", "details-weapon-poison" } },
     { name = "Details panel hover", mouse = "hover", step = "Details panel",
       visual = { "tooltip-slot-head-new", "tooltip-slot-ranged-cant-use", "tooltip-slot-finger-no-durability",
                  "tooltip-slot-finger-pawn", "tooltip-slot-off-hand-upgrade", "tooltip-slot-ranged-relic" } },
@@ -55,6 +55,7 @@ Tests.SCREENS = {
     { name = "Party panel", step = "Party panel", visual = { "party-panel", "solo-party-panel",
                                                                 "simulated-party-panel" } },
     { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
+                                                                                       "tooltip-weapon-poison",
                                                                                        "tooltip-party-header",
                                                                                        "party-panel-pointer-bags",
                                                                                        "tooltip-party-no-allset",
@@ -132,7 +133,7 @@ Tests.SCREEN_NEEDS = {
 
 -- The states a run can meet, in the words of its last lines: whose panel (the badge's look, Rules.lua's PR.Look) and
 -- each grade a row or slot is drawn in (Grades.lua)
-Tests.OWNER_STATES = { own = "yours", installed = "has AllSet", notready = "not ready", missing = "no AllSet",
+Tests.OWNER_STATES = { own = "yours", installed = "has AllSet", missing = "no AllSet",
                        offline = "offline", checking = "not known yet", party = "the party's" }
-Tests.OWNER_ORDER = { "own", "installed", "notready", "missing", "offline", "checking" }
+Tests.OWNER_ORDER = { "own", "installed", "missing", "offline", "checking" }
 Tests.GRADE_STATES = { "good", "warn", "bad", "plain" }

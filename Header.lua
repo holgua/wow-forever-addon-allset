@@ -198,8 +198,8 @@ local function WholeHeader(guid)
     XpRows(d, guid)
     d:Head("Mail")
     MailRows(d, guid)
-    -- what the score is, "every row in their column" (Holger, 20 Dec 2026, readiness-line.png in the project files)
-    d:Foot(PR.READINESS_TIP.about.column)
+    -- what the score is (Holger, 20 and 22 Dec 2026)
+    d:Foot(PR.READINESS_TIP.about.text)
     return d
 end
 -- The overlay's description: "header" (a party column's), "experience", "location", "mail" (the details panel's)

@@ -75,8 +75,12 @@ PR.INVTYPE_SLOTS = {
 -- Soulstone, summons). Shaman: Ankh (Reincarnation). Druid: the seeds for Rebirth. Spell and item IDs are WoW
 -- Forever's (checked against ReReagent's table, built from the Forever client data, Interface 16001).
 --   label    what the panel and chat call it
+--   scale    the spec's name for it (ReadinessSpec.lua): its colour's scale and its cost
 --   from     the level it counts from (no row, rule or readiness before it): a Warlock's Soul Shards from 18, Create
---            Soulstone (Holger, 7 Dec 2026: at 10 Minor Healthstone and the Voidwalker made every new Warlock Not ready)
+--            Soulstone (Holger, 7 Dec 2026: at 10 Minor Healthstone and the Voidwalker held every new Warlock back); a
+--            Rogue's poison from 20
+--   shards   true: Soul Shards, counted with the stones already made (the fight row)
+--   poison   true: no count, but weapon poison on each hand (the fight row; Holger, 22 Dec 2026)
 --   ammo     true: count the ammo slot's item, in the bags (INVSLOT_AMMO: to check in game, the modern client has none)
 --   counts   { { item, spells } }: the item is counted (bags only) when this player knows one of its spells; every
 --            counted item adds to the one number (Rebirth: each rank's own seed, only for the ranks learned)
@@ -87,11 +91,16 @@ PR.SHARD_SPELLS = { 6366, 17951, 17952, 17953, 6201, 6202, 5699, 11729, 11730, 6
 -- The words for a reagent before it counts (Holger, 15 Dec 2026, calm-party-rows round 16): below   below its level
 -- (from), words only; before  before a spell uses it, a grey bar in the party panel
 PR.REAGENTS = {
-    HUNTER = { label = "Ammo", ammo = true },
-    WARLOCK = { label = "Soul Shard", from = 18, below = "Soul Shards from level 18",
+    HUNTER = { label = "Ammo", scale = "Ammo", ammo = true },
+    ROGUE = { label = "Weapon poison", scale = "Weapon poison", poison = true, from = PR.SPEC.weaponPoison.fromLevel,
+              below = "Weapon poison from level " .. PR.SPEC.weaponPoison.fromLevel },
+    WARLOCK = { label = "Soul Shard", scale = "Soul Shards", shards = true, from = PR.SPEC.soulShards.fromLevel,
+                below = "Soul Shards from level " .. PR.SPEC.soulShards.fromLevel,
                 counts = { { item = 6265, spells = PR.SHARD_SPELLS } } },
-    SHAMAN = { label = "Ankh", before = "Ankh with Reincarnation", counts = { { item = 17030, spells = { 20608, 21169 } } } },
-    DRUID = { label = "Rebirth seeds", before = "Seeds from level 20", counts = {
+    SHAMAN = { label = "Ankh", scale = "Ankh", before = "Ankh with Reincarnation",
+               counts = { { item = 17030, spells = { 20608, 21169 } } } },
+    DRUID = { label = "Rebirth seeds", scale = "Rebirth seeds",
+              before = "Seeds from level " .. PR.SPEC.rebirthSeeds.fromLevel, counts = {
         { item = 17034, spells = { 20484 } },     -- Maple Seed, Rebirth rank 1 (level 20)
         { item = 17035, spells = { 20739 } },     -- Stranglethorn Seed, rank 2 (30)
         { item = 17036, spells = { 20742 } },     -- Ashwood Seed, rank 3 (40)
@@ -99,6 +108,10 @@ PR.REAGENTS = {
         { item = 17038, spells = { 20748 } },     -- Ironwood Seed, rank 5 (60)
     } },
 }
+
+-- The classes readiness needs the fight row of (Consumables.lua): the talent tree for what gear is worth to them, weapon
+-- poison, the stones already made. The others send none
+PR.FIGHT_CLASSES = { PALADIN = true, SHAMAN = true, DRUID = true, ROGUE = true, WARLOCK = true }
 
 -- Healthstones by item ID, in every game language: Minor, Lesser, plain, Greater and Major, each with its two
 -- Improved Healthstone versions. WoW Forever's items (endgametools.com/en/wow-forever, gamemaps.net; 5509, 19008 and
@@ -108,6 +121,9 @@ for _, id in ipairs({ 5512, 19004, 19005, 5511, 19006, 19007, 5509, 19008, 19009
                       19013 }) do
     PR.HEALTHSTONES[id] = true
 end
+-- Soulstones by item ID: Minor, Lesser, plain, Greater and Major (the plain one's page on a WoW Forever database, 22 Dec
+-- 2026; the others Classic's: to check in game)
+PR.SOULSTONES = { [5232] = true, [16892] = true, [16893] = true, [16895] = true, [16896] = true }
 
 -- The classes by the game's class ID (a quest list row names a class quest's class by it, Quests.lua; the same IDs in
 -- every language and on every client): Classic's, with the later classes WoW Forever may know

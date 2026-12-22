@@ -86,6 +86,9 @@ PR.ITEMS = {
     -- The talent trees: each tab's IDs (every client names it in its own language), name, icon and points, every
     -- talent's place, rank, spell and arrows (key g carried no tab IDs until 8 Dec 2026)
     { name = "talents", key = "1", onDemand = true, read = PR.ReadTalents, decode = PR.DecodeTalents },
+    -- What readiness needs that no other row says (22 Dec 2026): the talent tree with the most points (from the read right
+    -- above), a Rogue's weapon poison on each hand, a Warlock's Healthstone and Soulstone made
+    { name = "fight", key = "B", inline = true, frequent = true, quick = true, read = PR.ReadFight, decode = PR.DecodeFight },
     -- The quest log: how many quests are ready to turn in, how many it holds, and the most it can hold
     { name = "quests", key = "j", inline = true, frequent = true, quick = true, read = PR.ReadQuests, decode = PR.DecodeQuests },
     -- Each quest in the log (ID, level, ready to turn in or not, its log header's place: a map, a class or a
