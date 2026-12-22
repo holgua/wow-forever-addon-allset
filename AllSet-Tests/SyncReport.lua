@@ -54,11 +54,14 @@ end
 -- Joins "Name (a, b)" parts with ", "
 local function Append(text, part) return text and (text .. ", " .. part) or part end
 
--- Whether this player sends the item at all: the reagent only for a class with one, pet food only for a Hunter
+-- Whether this player sends the item at all: the reagent only for a class that carries one (a Rogue's weapon poison is in
+-- the fight row), the fight row only for a class readiness needs it of, pet food only for a Hunter
 local function Sends(guid, name)
     local e = Players.Peek(guid, "game.classFile")
     local class = e and e.value or ""
-    if name == "reagents" then return Data.REAGENTS[class] ~= nil end
+    local reagent = Data.REAGENTS[class]
+    if name == "reagents" then return reagent ~= nil and not reagent.poison end
+    if name == "fight" then return Data.FIGHT_CLASSES[class] ~= nil end
     if name == "petFood" then return class == "HUNTER" end
     return true
 end

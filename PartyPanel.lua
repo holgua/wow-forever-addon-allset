@@ -1320,11 +1320,13 @@ local FOOD_ICON = { "Interface\\Icons\\INV_Misc_Food_15", "Interface\\Icons\\INV
                     "Interface\\Icons\\INV_Potion_51", "Interface\\Icons\\INV_Potion_72" }
 local FOOD_KEY = { "Buff food", "Drinks", "Healing potions", "Mana potions" }
 local AMMO_ICON, PET_FOOD_ICON = "Interface\\Icons\\INV_Ammo_Arrow_02", "Interface\\Icons\\INV_Misc_Food_14"
+local POISON_ICON = "Interface\\Icons\\Ability_Poisons"
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 local function OthersIcon(guid, key)
     if key == "Pet food" then return PET_FOOD_ICON end
     local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
     if def and def.ammo then return AMMO_ICON end
+    if def and def.poison then return POISON_ICON end
     local items = PR.Get(guid, "game.items")
     local it = def and def.counts and items and items[def.counts[1].item]
     return it and it.icon or UNKNOWN_ICON

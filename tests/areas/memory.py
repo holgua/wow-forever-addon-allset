@@ -10,7 +10,7 @@ from harness import *  # noqa: F401,F403
 # (a raid of 10: every joiner's AllSet now checks the group and takes every row, which a raid of 40 makes slow to simulate
 # 200 times; the leader's memory per join is what is measured)
 _p7 = big_raid()[:10]
-_p7[0]["new_rules"] = True              # AllSet's own rules: joiners with nothing in their bags are not ready
+_p7[0]["new_rules"] = True              # AllSet's own rules: joiners with nothing in their bags have red rows
 wp7 = World(_p7, raid=True)
 wp7.require(RL, LONG[0]); wp7.slash(RL, ""); wp7.run(15)
 g7 = wp7.g(RL)

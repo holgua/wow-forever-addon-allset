@@ -265,7 +265,7 @@ check_eq(sorted("PR.%s: %s" % (n, sorted(fs)) for n, fs in assigned.items() if l
          "layers: every PR. name is assigned in one file")
 
 # 6. What says whether something counts or how good it is lives in the rules layer (review F3: the talent and reagent
-# levels a check counts from, the quests' colour bands, and the look that makes a badge Not ready)
+# levels a check counts from, the quests' colour bands, and the badge's look)
 RULE_NAMES = ("BelowTalentLevel", "ReagentBelowLevel", "QuestDifficulty", "State", "Look")
 check_eq(sorted("PR.%s in %s" % (n, owner.get(n)) for n in RULE_NAMES if layer.get(owner.get(n)) != "rules"), [],
          "layers: every rule is defined in the rules layer")

@@ -102,8 +102,9 @@ function Desc:Gap() return Item(self, { gap = true }) end
 -- The chart, always the content's first item: bars (a list of { value, color (the bar's), label, name, nameColor }, on
 -- one scale), line (where the dashed line goes across, on the same scale; nil: none)
 function Desc:Chart(bars, line) self.chart, self.chartAt = bars, line; return self end
--- The scale, always the content's last item: kind (PR.HOVER_SCALES), value (where this player is; nil: no mark)
-function Desc:Scale(kind, value) self.scale, self.scaleValue = kind, value; return self end
+-- The scale, always the content's last item: kind (PR.HOVER_SCALES), value (where this player is; nil: no mark), arg what
+-- the scale depends on (PR.GradeScale: the level for the bags', true for the drinks of one who conjures water)
+function Desc:Scale(kind, value, arg) self.scale, self.scaleValue, self.scaleArg = kind, value, arg; return self end
 -- A sentence for the footer (they join in one paragraph, in the order given)
 function Desc:Foot(text)
     if not text or text == "" then return self end
@@ -407,7 +408,7 @@ function PR.Hover(T, d)
             end
         end
     end
-    if d.scale and PR.HoverScale(d.scale) then
+    if d.scale and PR.HoverScale(d.scale, d.scaleArg) then
         Gap(T, st, drawn > 0 and H.GAP_SCALE or H.GAP_HEAD)
         T:AddLine(" ")
         st.scaleLine = T:NumLines()
@@ -462,16 +463,18 @@ end
 PR.HOVER_SCALES = {
     durability = { kind = "durability", names = { "Repair", "Worn", "Fine" } },
     fit = { kind = "wear", names = { "Old", "Worn", "New" }, wear = true },
-    bags = { kind = "bags", ticks = { "%d%% used", "%d%%", "%d%%", "%d%%" } },
-    supply = { kind = "supply", ticks = { "%d", "%d", "%d", "%d or more" } },
-    potions = { kind = "potions", ticks = { "%d", "%d", "%d", "%d or more left" } },
+    bags = { kind = "bags", ticks = { "%d", "%d", "%d", "%d or more" } },
+    buffFood = { kind = "buffFood", ticks = { "%d", "%d", "%d", "%d or more" } },
+    drinks = { kind = "drinks", ticks = { "%d", "%d", "%d", "%d or more" } },
+    healthPotions = { kind = "healthPotions", ticks = { "%d", "%d", "%d", "%d or more left" } },
+    manaPotions = { kind = "manaPotions", ticks = { "%d", "%d", "%d", "%d or more left" } },
 }
 local tickText, tickAt = {}, {}
 -- The scale's bands: { edges (4, in the scale's own units, low first), grades (3), names or ticks (the words), max };
 -- nil without grades
-function PR.HoverScale(which)
+function PR.HoverScale(which, arg)
     local def = PR.HOVER_SCALES[which]
-    local sc = def and PR.GradeScale and PR.GradeScale(def.kind)
+    local sc = def and PR.GradeScale and PR.GradeScale(def.kind, arg)
     if not sc then return nil end
     local out = def.out or {}
     def.out = out
@@ -497,7 +500,7 @@ local TICK_POINT = { "TOPLEFT", "TOP", "TOP", "TOPRIGHT" }
 local TICK_JUSTIFY = { "LEFT", "CENTER", "CENTER", "RIGHT" }
 local function DrawScale(T, st, f, w)
     local L = Line(T, "Left", st.scaleLine)
-    local sc = PR.HoverScale(st.d.scale)
+    local sc = PR.HoverScale(st.d.scale, st.d.scaleArg)
     if not (L and sc) then return end
     local function X(v) return math.max(0, math.min(sc.max, v)) * w / sc.max end
     local bars, texts = PR.GRADE_BAR or {}, PR.GRADE_TEXT
@@ -513,7 +516,7 @@ local function DrawScale(T, st, f, w)
     end
     if sc.ticks then
         for i = 1, 4 do
-            local t = f.Text(Fonts().small, sc.ticks[i], H.MUTED)
+            local t = f.Text(Fonts().small, i > 1 and sc.edges[i] == sc.edges[i - 1] and "" or sc.ticks[i], H.MUTED)
             t:SetJustifyH(TICK_JUSTIFY[i])
             t:SetPoint(TICK_POINT[i], L, "TOPLEFT", X(sc.edges[i]), -H.BAR_H - 2)
         end

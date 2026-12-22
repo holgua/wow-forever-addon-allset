@@ -33,8 +33,10 @@ check(len(P.EncodePerf(1295, 1295, 1295, 15)) <= 12 and P.WireValue("z_z_z_f") =
       "perf: short enough to travel inline")
 check([P.Grade("framerate", n) for n in (14, 15, 29, 30)] == ["bad", "warn", "warn", "good"],
       "perf: framerate under 15 red, under 30 orange, from 30 green")
-check([P.Grade("network", n) for n in (149, 150, 400, 401)] == ["good", "warn", "warn", "bad"],
-      "perf: network under 150 ms green, up to 400 orange, over 400 red")
+check([P.Grade("network", n, n) for n in (179, 180, 259, 260)] == ["good", "warn", "warn", "bad"],
+      "perf: network under 180 ms green, orange from there, red from 260")
+check([P.Grade("network", a, m) for a, m in ((60, 239), (60, 240), (60, 360))] == ["good", "warn", "bad"],
+      "perf: network's color comes from Avg and Max together, Max counted twice (Holger, 22 Dec 2026)")
 
 # The game gives a world latency of 0 until it has measured one (about every 30 s): asked again the next second, not
 # 30 s later (210-alpha self test, 8 Dec 2026: right after a login the Network row said "Not measured yet" for half a
@@ -183,7 +185,7 @@ p[1]["latency"] = [62, 85, 90, 85, 310]
 p[2]["fps"] = 24
 p[2]["cvars"] = {"useMaxFPSBk": "0"}
 p[2]["latency"] = 500
-p[0]["new_rules"] = True                    # 500 ms is red, so not ready (red means not ready, 7 Dec 2026)
+p[0]["new_rules"] = True                    # AllSet's own rules
 w = World(p)
 w.slash(LEAD, ""); w.run(3)
 w.open(LEAD, B)
@@ -193,9 +195,9 @@ check(d["groups"][0] == "System: AddOns = 1/1; Framerate = Measuring...; Network
 w.run(160)
 d = w.details(LEAD)
 # a bar since 15 Dec 2026 (calm-party-rows round 12): Framerate fills up over 0 to 60 fps, Network with the ms over 0
-# to 600, in the grade's colour
+# to 600, in the grade's colour. Borin's spikes (310 ms) make his Network orange at an average of 85 ms
 check(d["groups"][0] == "System: AddOns = 1/1; Framerate = 57 fps; Network = 85 ms"
-      and d["bars"]["System/Framerate"] == (57, 60, GREEN_B) and d["bars"]["System/Network"] == (85, 600, GREEN_B),
+      and d["bars"]["System/Framerate"] == (57, 60, GREEN_B) and d["bars"]["System/Network"] == (85, 600, YELLOW_B),
       "perf: the Avg on a bar in its grade's colour, filled over 60 fps and 600 ms: %r %r"
       % (d["groups"][0], d["bars"].get("System/Framerate")))
 t = w.hover(LEAD, "System/Framerate", 0)
@@ -204,8 +206,9 @@ check(t is not None and t[0] == ["Framerate  57 fps", " ", "Min  9 fps", "Avg  5
       and t[1][2:5] == [RED_T, GREEN_T, GREEN_T],
       "perf: the Framerate tooltip: the minutes sampled, Min, Avg and Max, each in its colour: %r" % (t,))
 t = w.hover(LEAD, "System/Network", 0)
-check(t is not None and t[0] == ["Network  85 ms", " ", "Min  62 ms", "Avg  85 ms", "Max  310 ms", " ", "Min, Avg and Max over the last 3 min."]
-      and t[1][4] == ORANGE_T, "perf: the Network tooltip, 310 ms orange: %r" % (t,))
+check(t is not None and t[0] == ["Network  85 ms", " ", "Min  62 ms", "Avg  85 ms", "Max  310 ms", " ", "Min, Avg and Max over the last 3 min. " + w.g(LEAD).PR.NETWORK_TEXT]
+      and t[1][0] == ORANGE_T and t[1][2:5] == [(1, 1, 1)] * 3,
+      "perf: the Network tooltip: the badge in the row's colour, Min, Avg and Max white, where the colour comes from: %r" % (t,))
 w.open(LEAD, "Cira Moonwhisper")
 d = w.details(LEAD)
 check(d["rows"]["System/Framerate"] == "24 fps" and d["bars"]["System/Framerate"] == (24, 60, YELLOW_B)

@@ -207,7 +207,7 @@ def run(ns):
                 nodes += dump(w, viewer, uf)
         return nodes
 
-    add("party-group-frames", "Group frames: a party of 5 after a check (green for the 3 with AllSet, one of them not ready; grey for no AllSet and offline), "
+    add("party-group-frames", "Group frames: a party of 5 after a check (green for the 3 with AllSet, one of them with red rows; grey for no AllSet and offline), "
         "each badge round, right below the role icon", unit_frames(w, LEAD))
 
     def details(w, viewer, member, how="panel"):
@@ -1170,7 +1170,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # 227 s and 3.2 MB since the AllSet window's Dungeons tab (20 Dec 2026): the dungeon panel's player tiles and their
     # hover went, the tabs' hover (one kind), a lamp's, a band's click before and after, and the folded band's step came:
     # 195 screenshots
-    ok(t_[-1] - t_[0] < 232 and size_ < 3200000,
+    # 234 s and 3.2 MB since the new readiness math (22 Dec 2026): AddOns can be orange, Spells to learn grey with new
+    # ones, so the hovers met have more colours, one screenshot each: 202 screenshots
+    ok(t_[-1] - t_[0] < 240 and size_ < 3250000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1832,7 +1834,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
                 L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn) } }),
             perf = AGREE({ kind = "perf", row = { key = "Network", text = "85 ms", color = T.good }, lines = {
-                L("Network, last 4 min"), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
+                L("Network", "85 ms", W, T.good), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
                 L("Max", "310 ms", W, T.warn) } }),
             slot = AGREE({ kind = "slot", fill = 0.5, fillColor = G.bad, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
@@ -1888,8 +1890,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2/3"],
        "tooltips agree: the AddOns row counts the green required add-ons of its tooltip %r" % A["addons"])
     ok(A["perf"] == ["Built tooltip: Min 90, Avg 80, Max 310", "Built tooltip: Avg 80, the row says 85 ms",
-                     "Built tooltip: Avg is yellow, the row green"],
-       "tooltips agree: Framerate and Network: Min, Avg, Max in order, the row's number and colour Avg's %r" % A["perf"])
+                     "Built tooltip: Avg is yellow, the badge green"],
+       "tooltips agree: Framerate and Network: Min, Avg, Max in order, the row's number Avg's, one colour for the row, "
+       "the badge and a coloured Avg %r" % A["perf"])
     ok(A["slot"] == ["Built tooltip: its bar is 50% full, the tooltip says Fit 15%"],
        "tooltips agree: a slot's bar as full as the Fit its tooltip says %r" % A["slot"])
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
@@ -2139,6 +2142,31 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(hammers == [5, 7], "the hammer only on the chest and the legs %r" % hammers)
     gh.PR.HideDetailsPanel()
 
+    # A Rogue's Weapon poison (Holger, 22 Dec 2026): on the main hand only, orange; its hover says each hand
+    rogue = [dict(name="Nyra Quickstep", cls="ROGUE", addon=True, level=30, map="Westfall", record=True, poison=(True, False),
+                  equipped={s_: 30 for s_ in gear_}, req={50000 + s_: 30 for s_ in gear_},
+                  contents={0: {1: [3220, 20], 2: [929, 5]}})]
+    wv = World(rogue)
+    settle(wv, [rogue[0]["name"]])
+    add("details-weapon-poison", "Details panel: a level 30 Rogue with poison on the main hand only, Weapon poison under "
+        "her consumables", details(wv, rogue[0]["name"], rogue[0]["name"], "minimap"))
+    gv = wv.g(rogue[0]["name"])
+    gv.PR.HideDetailsPanel()
+    gv.PR.ShowPartyPanel()
+    wv.run(5)
+    icon = [o_ for col_ in gv.PR.partyPanel.columns.values() for o_ in col_.others.values()
+            if o_.shown and o_.other == "Weapon poison"]
+    ok(len(icon) == 1, "party panel: a Rogue's Weapon poison among the Others")
+    if icon:
+        icon[0].sc.OnEnter(icon[0])
+        add("tooltip-weapon-poison", "Tooltip: her Weapon poison on the party panel, each hand",
+            tooltip(wv, rogue[0]["name"]))
+        said = [(l_["text"]) for l_ in screens[-1]["nodes"] if l_.get("text")]
+        ok(all(s_ in said for s_ in ("Main Hand", "Poison on", "Off Hand", "No poison")),
+           "the Weapon poison hover says each hand %r" % said)
+        gv.HIDE_TIPS()
+    gv.PR.HidePartyPanel()
+
     # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
@@ -2194,14 +2222,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gsim.PR.RefreshPartyPanel()
     land(wsim, sp_.YOU)
     land(wsim, sp_.YOU)             # the quest lists come in the first 2 s: the rows below them glide down after
-    add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn not ready and red "
+    add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn red "
         "on most checks, Brakka in between, Tobin without AllSet and dead", dump(wsim, sp_.YOU, gsim.AllSetPartyPanel))
     gsim.PR.HidePartyPanel()
     gsim.PR.ShowDetailsPanel(sp_.GUIDS[sp_.MAELWYN])
     wsim.run(3)
     gsim.NOW = wsim.now
     gsim.PR.RefreshDetailsPanel()
-    add("simulated-details-maelwyn", "Details panel: Maelwyn of the simulated party, not ready, red on most checks",
+    add("simulated-details-maelwyn", "Details panel: Maelwyn of the simulated party, red on most checks",
         dump(wsim, sp_.YOU, gsim.AllSetDetailsPanel))
     gsim.PR.HideDetailsPanel()
     wsim.tests(sp_.YOU).SimulationEnd()

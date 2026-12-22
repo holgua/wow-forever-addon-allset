@@ -98,6 +98,9 @@ function Tests.BarShare(text, hi, value)
     -- Unspent talent points ("2 unspent", "2": of the points the level gives) and Spells to learn ("12, 2 new", "2": the
     -- spells left, full at 10); words on an empty bar: nothing to count yet ("None", "Measuring...", "No trainer visit
     -- seen", "None before level 10", the party panel's "Not yet", "Soon...", "Seeds from level 20")
+    -- a Rogue's Weapon poison (22 Dec 2026): full with every weapon poisoned, half with one of two; "None" is empty
+    if t == "Both weapons" or t == "Main hand" or t == "Off hand" then return 1 end
+    if t == "Main hand only" or t == "Off hand only" then return 0.5 end
     local n = t:match("^(%d+) fps$") or t:match("^(%d+) ms$") or t:match("^(%d+) unspent$") or t:match("^(%d+)$")
         or t:match("^(%d+), %d+ new$") or t:match("^(%d+), new spells$")
     if n then return hi > 0 and math.min(n + 0, hi) / hi or 0 end

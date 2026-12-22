@@ -52,7 +52,7 @@ check_all("green for AllSet, grey for the rest",
           you=badge(w, LEAD, LEAD) == "installed",
           borin=badge(w, LEAD, "Borin Stonehand") == "installed",
           cira_not_ready_still_green=badge(w, LEAD, "Cira Moonwhisper") == "installed"
-          and w.look(LEAD, "Cira Moonwhisper") == "notready",
+          and w.look(LEAD, "Cira Moonwhisper") == "broken",
           dax=badge(w, LEAD, "Dax Ironfoot") == "none",
           eli=badge(w, LEAD, "Eli Dawnshade") == "none")
 g = w.g(LEAD)
@@ -83,19 +83,18 @@ check_all("below the role icon, the same size",
 # 4. The tooltip: the game's own, AllSet's lines under it only while the pointer is on the badge
 check(tip(w, LEAD, "Borin Stonehand", on_badge=False) == ["Borin Stonehand"],
       "pointer on the frame beside the badge: the game's tooltip alone")
-# One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin scores 87 (the scenarios
+# One line, the readiness phrase in its grade's colour, no name (Holger, 6 Dec 2026): Borin is green (the scenarios
 # switch the rules red values gained on 7 Dec 2026 off, so his empty food bars are orange, harness.NEW_RULES)
 check(tip(w, LEAD, "Borin Stonehand") == ["Borin Stonehand", "As ready as it gets"], "tooltip: ready, the phrase alone")
-check(tip_colors(w, LEAD)[1] == (0.25, 0.9, 0.25), "a phrase at 87 is green, its score's colour (Holger's pick C, 11 Dec 2026)")
+check(tip_colors(w, LEAD)[1] == (0.25, 0.9, 0.25), "a green score's phrase is green, its score's colour (Holger's pick C, 11 Dec 2026)")
 check(tip(w, LEAD, "Dax Ironfoot") == ["Dax Ironfoot", "No AllSet"], "tooltip: no AllSet")
 check(tip_colors(w, LEAD)[1] == (0.5, 0.5, 0.5), "not installed is muted grey, like its badge")
 check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
-check(lines == ["Cira Moonwhisper", "Not ready, but trying"],
-      "tooltip: not ready, one line, the phrase (the reasons are in the details panel): %r" % lines)
-check(tip_colors(w, LEAD)[1] == (1, 0.3, 0.3), "a phrase below 50 is red")
-check(tip_colors(w, LEAD)[1:] == [(1, 0.3, 0.3)], "a phrase of a player who isn't ready is red")
+check(lines == ["Cira Moonwhisper", "Ready enough, I suppose"],
+      "tooltip: something to fix, one line, the phrase (the reasons are in the details panel): %r" % lines)
+check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase from 50 to 79 is orange")
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
 g.MOUSE_OVER = b.mark.icon
 g.UNIT_TOOLTIP(g.PlayerFrame, "player")
@@ -188,7 +187,7 @@ wu = World(party())
 wu.slash(LEAD, ""); wu.run(5)
 gu = wu.g(LEAD)
 lines = [l[1] for l in gu.PR.BadgeTooltipLines(wu.guid(LEAD)).values()]
-check(lines == ["Acceptably ready"], "BadgeTooltipLines: your own phrase, no name (the weights of 7 Dec 2026): %r" % lines)
+check(lines == ["Ready enough, I suppose"], "BadgeTooltipLines: your own phrase, no name: %r" % lines)
 
 # 12. Unit: the two icons are there, 64x64 (Media/AllSet.tga, Media/Offline.tga)
 import os
@@ -224,8 +223,8 @@ def paints(fn):
     return (gt.COUNT.PaintMark or 0) - before
 
 
-check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and wt.look(LEAD, "Cira Moonwhisper") == "notready",
-      "redraw: Cira has unspent talent points, Not ready, her badge green")
+check(badge(wt, LEAD, "Cira Moonwhisper") == "installed" and wt.look(LEAD, "Cira Moonwhisper") == "broken",
+      "redraw: Cira has unspent talent points, her badge green")
 check(paints(lambda: None) == 0, "redraw: nothing changed, no badge painted again")
 n = paints(lambda: wt.run(30))
 check(n <= 1, "redraw: 30 s with nothing new from the others, at most your own badge painted again (your Framerate and "

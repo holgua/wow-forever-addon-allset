@@ -74,8 +74,10 @@ check_eq([round(PR.DungeonPullScore(r), 2) for r in (0.3, 0.6, 0.8, 1.0, 1.1, 1.
          "dungeon model: the pull score is 100 up to 60%, 80 at 100%, 50 at 120%, 0 at 150%, straight between")
 
 
-def members(*spec):
-    lit = ", ".join("{ level = %s, role = %s }" % ("nil" if l is None else l, '"%s"' % r) for l, r in spec)
+def members(*spec, power=None):
+    """(level, role) or (level, role, power) each; power: everyone's, None the typical player's"""
+    lit = ", ".join("{ level = %s, role = %s, power = %s }" % ("nil" if m[0] is None else m[0], '"%s"' % m[1],
+                                                                 (m[2] if len(m) > 2 else power) or "nil") for m in spec)
     return w.clients[LEAD].eval("{ %s }" % lit)
 
 
@@ -84,27 +86,42 @@ def pull(*parts):
     return w.clients[LEAD].eval("{ %s }" % ", ".join("{ %d, %s }" % p for p in parts))
 
 
-check(abs(PR.DungeonRatio(pull((21, 5.3)), five) - 1.0) < 1e-9,
-      "dungeon model: five players at the pull's level, tank and healer, take a pull of 5.3 exactly")
-no_healer = members((21, "TANK"), (21, "DAMAGER"), (21, "DAMAGER"), (21, "DAMAGER"), (21, "DAMAGER"))
+# Five at 100 Power make the fight score of before Power (20 Dec 2026): what a dungeon asks for didn't move
+FIVE21 = ((21, "TANK"), (21, "HEALER"), (21, "DAMAGER"), (21, "DAMAGER"), (21, "DAMAGER"))
+check(abs(PR.DungeonRatio(pull((21, 5.3)), members(*FIVE21, power=100)) - 1.0) < 1e-9,
+      "dungeon model: five players at the pull's level and 100 Power, tank and healer, take a pull of 5.3 exactly")
+no_healer = members((21, "TANK"), (21, "DAMAGER"), (21, "DAMAGER"), (21, "DAMAGER"), (21, "DAMAGER"), power=100)
 strength = (2 + 4) / 5.75
 check(abs(PR.DungeonRatio(pull((21, 5.3)), no_healer) - 1 / (strength * 0.7)) < 1e-9,
       "dungeon model: no healer: the roles' weights (a damage dealer in the healer's place) and 0.7")
-alone = members((21, "NONE"))
+alone = members((21, "NONE"), power=100)
 check(abs(PR.DungeonRatio(pull((21, 5.3)), alone) - 1 / (1 / 5.75 * 0.49)) < 1e-9,
       "dungeon model: alone without a role: a damage dealer's weight, no tank and no healer (0.7 each)")
+# A dungeon reads each player's Power (Holger, 21 Dec 2026): their strength times it, and the 0.7 of a missing tank or
+# healer fades in with a weak one's; a Power not known is the typical one
+weak = lambda **p: members(*[(21, r, p.get(r, 100)) for r in ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")])
+ratio = lambda m: PR.DungeonRatio(pull((21, 5.3)), m)
+half = 1 / ((2 * 0.5 + 0.75 + 3) / 5.75 * (0.7 + 0.3 * 0.5))
+check(abs(ratio(weak(TANK=50)) - half) < 1e-9,
+      "dungeon model: a tank at 50 Power: half their strength, and half of what a missing tank costs", (ratio(weak(TANK=50)), half))
+typical = PR.DUNGEON_MODEL.TYPICAL
+check(ratio(members(*FIVE21)) == ratio(members(*FIVE21, power=typical)) > 1,
+      "dungeon model: a Power not known counts as the typical one")
+steps = [ratio(weak(**{r: n})) for r in ("TANK", "HEALER", "DAMAGER") for n in range(1, 101, 3)]
+check(all(b < a for i in range(3) for a, b in zip(steps[i * 34:(i + 1) * 34], steps[i * 34 + 1:(i + 1) * 34])),
+      "dungeon model: more Power never makes a fight harder, for any role")
 check_eq(list(PR.DungeonMissing(no_healer)), [False, True], "dungeon model: the missing roles of a party (no healer)")
 check(PR.DungeonRatio(pull((20, 3)), members((None, "TANK"))) is None, "dungeon model: no level known, no ratio")
 # a pull of parts: each at its own level (a boss of 25 and wolves of 19): a level 20 party's load is each part's weight
 # through the curve at its own level
 mixed = pull((25, 1.875), (19, 1), (19, 1))
 load = 1.875 * 1.04 ** 3 * 1.35 ** 2 + 2 * 1.12 ** -1
-fives20 = members((20, "TANK"), (20, "HEALER"), (20, "DAMAGER"), (20, "DAMAGER"), (20, "DAMAGER"))
+fives20 = members((20, "TANK"), (20, "HEALER"), (20, "DAMAGER"), (20, "DAMAGER"), (20, "DAMAGER"), power=100)
 check(abs(PR.DungeonRatio(mixed, fives20) - load / 5.3) < 1e-9,
       "dungeon model: a pull's parts each at their own level: the adds below the party weigh less than the boss above")
 
-# The starts, worked out at load by the model (no start ships): the lowest level where five players of that level at
-# 90% score green on both pulls; the design's own results (refine/dungeon-panel/dungeons.json, 20 Dec 2026)
+# The starts, worked out at load by the model (no start ships): the lowest level where five players of that level with
+# typical Power score green on both pulls (90% own readiness until 22 Dec 2026: no start moved); the design's own results (refine/dungeon-panel/dungeons.json, 20 Dec 2026)
 EXPECTED_STARTS = {"Hall of Thanes": 13, "Ragefire Chasm": 13, "Ruins of Lordaeron": 15, "Wailing Caverns": 17,
     "Shadowfang Keep (front)": 19, "The Deadmines": 20, "Shadowfang Keep (back)": 22, "Blackfathom Deeps": 23,
     "The Stockade": 26, "Excavation Site": 26, "Gnomeregan (front)": 28, "City of Dalaran": 28,
@@ -116,7 +133,7 @@ EXPECTED_STARTS = {"Hall of Thanes": 13, "Ragefire Chasm": 13, "Ruins of Lordaer
     "Blackmaw Hold": 57, "Scholomance": 57, "Stratholme": 57, "Dire Maul (North)": 58, "Shaper's Terrace": 59}
 starts = {d.name: (EXPECTED_STARTS.get(d.name), d.start) for d in g.PR.DUNGEON_RANGES.values()}
 check_eq({n: s for n, s in starts.items() if s[0] != s[1]}, {},
-         "dungeon data: every start worked out at load is the design's: five at 90% green on both pulls")
+         "dungeon data: every start worked out at load is the design's: five typical players green on both pulls")
 check_eq({d.name: d.start for d in g.PR.DUNGEON_RANGES.values() if d.start != PR.DungeonStart(d)}, {},
          "dungeon data: each start is PR.DungeonStart, the function that scores a party")
 check_eq(len(starts), 37, "dungeon data: 37 dungeons, both factions (Blackrock Depths in two)")
@@ -166,7 +183,7 @@ check_eq([list(PR.DungeonNameParts(n)) for n in ("Scarlet Monastery (Cathedral)"
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Unit: stand-ins for a party under five (Holger, 20 Dec 2026, title-tabs/decisions.md): at the party's average level
-# rounded down, a missing tank first, then a missing healer, then damage; 90% own; none for five or no level known
+# rounded down, a missing tank first, then a missing healer, then damage; typical Power; none for five or no level known
 # ---------------------------------------------------------------------------------------------------------------------
 def stand(*spec):
     return [(s_.level, s_.role) for s_ in PR.DungeonStandIns(members(*spec)).values()]
@@ -186,8 +203,8 @@ check_eq(stand((20, "TANK"), (20, "HEALER"), (20, "DAMAGER"), (20, "DAMAGER"), (
 check_eq(stand((None, "TANK"), (24, "DAMAGER")), [(24, "HEALER"), (24, "DAMAGER"), (24, "DAMAGER")],
          "stand-ins: a level not known doesn't count for the average")
 check_eq(stand((None, "TANK")), [], "stand-ins: no level known, none")
-check(all(s_.own == 90 and s_.stand for s_ in PR.DungeonStandIns(members((25, "DAMAGER"))).values()),
-      "stand-ins: 90% own readiness each")
+check(all(s_.power is None and s_.stand for s_ in PR.DungeonStandIns(members((25, "DAMAGER"))).values()),
+      "stand-ins: none has a Power of its own, so each counts as a typical player")
 # The header's stand-in line
 lone = members((25, "DAMAGER"))
 check_eq(PR.DungeonStandInsLine(1, None, PR.DungeonStandIns(lone)),
@@ -197,14 +214,13 @@ check_eq(PR.DungeonStandInsLine(4, None, PR.DungeonStandIns(members((20, "TANK")
 check_eq(PR.DungeonStandInsLine(5, None, PR.DungeonStandIns(five)), "", "header: five, no stand-in line")
 
 # A party under five is rated with its stand-ins: alone at 21 the same fights as five at 21 (a tank, a healer, three
-# damage), the dimming and the cap from the one real player only
+# damage), the dimming from the one real player only
 solo21 = members((21, "DAMAGER"))
 rs = PR.DungeonRating(vc, None, solo21)
 check(abs(rs.ratio - PR.DungeonRatio(vc.pullParts, members((21, "DAMAGER"), (21, "TANK"), (21, "HEALER"), (21, "DAMAGER"),
                                                              (21, "DAMAGER")))) < 1e-9,
       "stand-ins: alone at 21, the fights as a tank, a healer and two damage dealers at 21 beside you")
-check(rs.noXp[1] is None and not rs.nobodyXp and rs.own is None,
-      "stand-ins: no-experience and the cap read only the real players (no readiness known here: none)")
+check(rs.noXp[1] is None and not rs.nobodyXp, "stand-ins: no-experience reads only the real players")
 
 # The chart's levels (title-tabs/decisions.md): a fight's green level is where a standard party's ratio is 100%, its
 # orange 120%; the party's level is the standard party that does as well on the worse fight
@@ -306,10 +322,24 @@ check(hall.noXp[1] is not None and not hall.nobodyXp,
 check(PR.DungeonRating(find(g, "Stratholme"), g.PR.DungeonPanelPlayers()).dimmed,
       "dungeon tile: Stratholme is red for a party around 20, so dimmed")
 r = PR.DungeonRating(vc, g.PR.DungeonPanelPlayers())
-own = min(x for x in (PR.Readiness(p) for p in ps) if x is not None)
-want = round(min(PR.DungeonPullScore(r.ratio), PR.DungeonPullScore(r.bossRatio)) * own / 100)
-check_eq(r.score, want, "dungeon rating: the worse of the two pulls' scores times the lowest own readiness")
-check_eq(r.own, own, "dungeon rating: own readiness is the lowest of the players who have a score")
+want = math.floor(min(PR.DungeonPullScore(r.ratio), PR.DungeonPullScore(r.bossRatio)) + 0.5)
+check_eq(r.score, want, "dungeon rating: the worse of the two fights' scores, no cap by the lowest player")
+check_eq([m.power for m in PR.DungeonMembers(g.PR.DungeonPanelPlayers()).values()], [PR.Power(p) for p in ps],
+         "dungeon rating: each player's own Power, none for a player without a score")
+# What only makes the group wait changes no dungeon: Arin's Drinks gone, his readiness falls, every score stays
+scores = lambda: [PR.DungeonRating(d, g.PR.DungeonPanelPlayers()).score for d in PR.DUNGEON_RANGES.values()]
+before = scores()
+arin = w.guid(LEAD)
+was = PR.Readiness(arin)
+w.clients[LEAD].execute("_G.SAVED_DRINKS, PR.COST.drinks = PR.COST.drinks, function() return 0, 30 end; PR.ForgetCheckGrades()")
+check(PR.Readiness(arin) < was and scores() == before,
+      "dungeon rating: 30 minutes of drinking lower a player's readiness and move no dungeon", (was, PR.Readiness(arin)))
+w.clients[LEAD].execute("PR.COST.drinks = _G.SAVED_DRINKS; PR.ForgetCheckGrades()")
+w.clients[LEAD].execute("_G.SAVED_TALENTS, PR.COST.talents = PR.COST.talents, function() return 40, 0 end; PR.ForgetCheckGrades()")
+after = scores()
+check(all(a <= b for a, b in zip(after, before)) and after != before,
+      "dungeon rating: 40% less Power lowers the dungeons, raises none")
+w.clients[LEAD].execute("PR.COST.talents = _G.SAVED_TALENTS; PR.ForgetCheckGrades()")
 
 # The bands: in the faction's order, each with its dungeons by start, 6 tiles to a row
 bands_ = list(g.PR.DungeonPanelBands().values())

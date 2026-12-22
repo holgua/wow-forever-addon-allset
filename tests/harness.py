@@ -163,7 +163,7 @@ QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red L
 PROTOCOL = "3"
 KEYS = {"a": "addons", "t": "unspentTalentPoints", "s": "space", "G": "equipment", "u": "durability", "r": "reagents", "o": "food",
         "h": "petFood", "b": "bagList", "c": "bagContents", "i": "foodList", "p": "pawn", "n": "trainer", "d": "spells",
-        "k": "weaponSkills", "1": "talents", "j": "quests", "Q": "questList", "D": "questsDone", "v": "framerate", "m": "maxima",
+        "k": "weaponSkills", "1": "talents", "B": "fight", "j": "quests", "Q": "questList", "D": "questsDone", "v": "framerate", "m": "maxima",
         "y": "network", "E": "experience", "H": "hearthstone", "M": "mail", "L": "language", "C": "questCounts",
         "P": "questPage"}
 KEY_OF = {v: k for k, v in KEYS.items()}
@@ -370,6 +370,9 @@ class World:
         g.ITEMS = lua.table_from(m.get("items", {}))
         if "ammo" in m:
             g.AMMO = lua.table_from(m["ammo"]) if m["ammo"] else False
+        if "poison" in m:                   # weapon poison on the main hand and the off hand
+            g.POISON = lua.table_from({0: m["poison"][0], 1: m["poison"][1]})
+        g.OLD_ENCHANT_API = m.get("old_enchant_api", False)
         g.SPELLBOOK_MISSING = m.get("no_spellbook", False)
         if "book" in m:                     # the spellbook by name: [(name, rank)] or [(name, rank, future)]
             g.BOOK = lua.table_from([lua.table_from(list(b)) for b in m["book"]])
@@ -441,10 +444,10 @@ class World:
         if req is not None:                 # saved as changes to the defaults (Settings.lua)
             settings["requiredRemoved"] = lua.table_from([n for n in DEFAULT_REQUIRED if n not in req])
             settings["requiredAdded"] = lua.table_from([n for n in req if n not in DEFAULT_REQUIRED])
-        # The rules red values gained on 7 Dec 2026 (red means not ready, Rules.lua): switched off, as a leader who
-        # turned them off, so the scenarios about syncing, checks and the first four rules aren't about food, bags and
-        # the paper doll of players the fixtures give none; new_rules=True (and every visual test, record) for AllSet's
-        # defaults. Switched off, their red values are orange (Checks.lua)
+        # The rules red values gained on 7 Dec 2026 (Rules.lua): switched off, as a leader who turned them off, so the
+        # scenarios about syncing, checks and the first four rules aren't about food, bags and gear of players the
+        # fixtures give none; new_rules=True (and every visual test, record) for AllSet's defaults. Switched off, a rule
+        # names nothing; the value keeps its colour and its cost
         if not m.get("new_rules", m.get("record", False)):
             settings["rulesOff"] = lua.table_from({n: True for n in NEW_RULES})
         if m.get("character_button"):       # the character sheet button is off by default
@@ -495,12 +498,12 @@ class World:
         return next(m["guid"] for m in self.members + list(self.known.values()) if key_of(m) == member)
 
     def look(self, viewer, member):
-        """What the viewer's AllSet holds about the member's state, with the rules on top (PR.Look): None before the
-        first check"""
+        """What the viewer's AllSet holds about the member's state (PR.Look), "broken" for a member with AllSet who
+        breaks a rule that is on: None before the first check"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
-        return g.LOOK_OF(self.guid(member))
+        return judged(g, self.guid(member), g.LOOK_OF(self.guid(member)))
 
     def open(self, viewer, member):
         """Open the member's details panel and return it as drawn (details())"""
@@ -787,21 +790,24 @@ class World:
 
     def last(self, name):
         """The last check's result as this player's badges and panels show it (AllSet keeps no summary since 9 Dec
-        2026, when its chat lines went): None before the first check is done; counts and names by look"""
+        2026, when its chat lines went): None before the first check is done; counts and names by look; broken: who has
+        AllSet and breaks a rule that is on (a red value, or a required add-on missing; "Not ready" until 22 Dec 2026)"""
         g = self.g(name)
         check_ = g.PR.check
         if check_ is None or not check_.done:
             return None
-        out = {"installed": 0, "total": 0, "missing": [], "offline": [], "notready": [], "checking": []}
+        out = {"installed": 0, "total": 0, "missing": [], "offline": [], "broken": [], "checking": []}
         for m in check_.roster.values():
             guid = m.guid
             look = g.PR.Look(guid)
             who = g.PR.Get(guid, "game.displayName") or m.name
             out["total"] += 1
-            if look in ("installed", "notready") or (look == "checking" and g.PR.Get(guid, "allset.state") == "yes"):
+            if look == "installed" or (look == "checking" and g.PR.Get(guid, "allset.state") == "yes"):
                 out["installed"] += 1
-            if look in ("missing", "offline", "notready", "checking"):
+            if look in ("missing", "offline", "checking"):
                 out[look].append(who)
+            if look == "installed" and len(g.PR.Violations(guid)):
+                out["broken"].append(who)
         return out
 
     def allset_lines(self, name):
@@ -871,9 +877,9 @@ def own_food_counts(client):
     end""")(client.eval(_COUNTS_LUA))
 
 
-# The rules that came with "red means not ready" (7 Dec 2026, Rules.lua): off in the scenarios unless asked for
-NEW_RULES = ["framerate", "network", "spells-to-learn", "bags", "buff-food", "drinks", "healing-potions",
-             "mana-potions", "pet-food", "items", "fit"]          # fit: 9 Dec 2026, the paper doll as items
+# The rules that came on 7 Dec 2026 or later (Rules.lua): off in the scenarios unless asked for
+NEW_RULES = ["framerate", "network", "bags", "buff-food", "drinks", "healing-potions", "mana-potions", "pet-food",
+             "weapon-poison", "fit"]
 
 
 def party():
@@ -1019,7 +1025,7 @@ def pet_party():
 
 def details_party():
     p = party()
-    p[0]["new_rules"] = True                # the panel's colours as AllSet's own rules make them (red means not ready)
+    p[0]["new_rules"] = True                # the panel's colours as AllSet's own rules make them
     # Arin, paladin level 21 (mana): two normal bags and a reagent bag, buff and plain food, no drinks; shoulders
     # with durability, a ring without
     p[0]["bags"] = {0: dict(total=16, free=2), 1: dict(total=20, free=10),
@@ -1160,11 +1166,17 @@ def turn_on(w, who, folder):
     w.fire(who, "ADDON_LOADED", folder)
 
 
+def judged(g, guid, look):
+    """The look, "broken" for a player with AllSet who breaks a rule that is on (a red value, or a required add-on
+    missing)"""
+    return "broken" if look == "installed" and len(g.PR.Violations(guid)) else look
+
+
 def looks(w, viewer):
-    """What the viewer's state and chat say about every member"""
+    """What the viewer's state says about every member, with the rules on top (judged)"""
     g = w.g(viewer)
     g.NOW = w.now
-    return {key_of(m): g.PR.Look(m["guid"]) for m in w.members}
+    return {key_of(m): judged(g, m["guid"], g.PR.Look(m["guid"])) for m in w.members}
 
 
 
@@ -1182,4 +1194,4 @@ def roster_update(w):
 
 
 CIRA, BORIN, DAX, ELI = "Cira Moonwhisper", "Borin Stonehand", "Dax Ironfoot", "Eli Dawnshade"
-TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", ELI: "offline"}
+TRUTH = {LEAD: "installed", BORIN: "installed", CIRA: "broken", DAX: "missing", ELI: "offline"}

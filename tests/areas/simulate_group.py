@@ -135,7 +135,7 @@ check_eq(dict(three), {sp.GUIDS[sp.ALDRIC]: "ready", sp.GUIDS[sp.BRAKKA]: "open"
                        "states": "Not on quest: Maelwyn Silverbrook-Featherstone; No AllSet: Tobin Ashgrove"},
          "simulated party: The Defias Brotherhood [18] ready for Aldric, in Brakka's log, Maelwyn not on it")
 # The party panel's value formats (design review, 11 Dec 2026, Holger's picks): Maelwyn's spells with new ones say only
-# the new, "2 new", on a red bar (a bar since 15 Dec 2026, calm-party-rows), the hover keeping "3, 2 new" (finding 5);
+# the new, "2 new", on a grey bar (they don't count in readiness, Holger, 22 Dec 2026; a bar since 15 Dec 2026, calm-party-rows), the hover keeping "3, 2 new" (finding 5);
 # Brakka's one spell to learn, no grade, a grey bar with grey words (finding 9); his Ammo a bar like his Pet food, full
 # and green while any is left (finding 4)
 CELLS = """function()
@@ -154,9 +154,9 @@ CELLS = """function()
 end"""
 cells = wb.clients[YOU].eval(CELLS)()
 mae, bra = cells[sp.GUIDS[sp.MAELWYN]], cells[sp.GUIDS[sp.BRAKKA]]
-check(mae.text == "2 new" and mae.full == "3, 2 new" and abs(mae.r - 0.6) < 0.01 and abs(mae.g - 0.17) < 0.01
-      and mae.wr == 1,
-      "party panel: spells with new ones say only the new, \"2 new\" on a red bar, the hover the details panel's words: "
+check(mae.text == "2 new" and mae.full == "3, 2 new" and abs(mae.r - 0.353) < 0.01 and abs(mae.g - 0.333) < 0.01
+      and abs(mae.wr - 0.66) < 0.01,
+      "party panel: spells with new ones say only the new, \"2 new\" on a grey bar, the hover the details panel's words: "
       "%r" % ((mae.text, mae.full, mae.r, mae.g),))
 check(bra.text == "1" and bra.full is None and abs(bra.r - 0.353) < 0.01 and abs(bra.wr - 0.66) < 0.01,
       "party panel: a spell to learn with no grade a grey bar, its words grey, not white: %r"
@@ -189,7 +189,7 @@ s1 = T2.SimulationState()
 heard1, said1 = dict(s1.heard.items()), dict(s1.said.items())
 check(heard1.get("Q", 0) >= 1 and said1.get("H", 0) >= 3 * heard1.get("Q", 0),
       "the four: every query of AllSet's answered by each of the three with AllSet (heard %r, said %r)" % (heard1, said1))
-check(all(g2.PR.State(gd) in ("installed", "notready") for gd in FOUR_GUIDS[:3])
+check(all(g2.PR.State(gd) in ("installed", "broken") for gd in FOUR_GUIDS[:3])
       and g2.PR.State(FOUR_GUIDS[3]) == "missing",
       "the four: Aldric, Maelwyn and Brakka have AllSet, Tobin hasn't %r" % [g2.PR.State(gd) for gd in FOUR_GUIDS])
 check(heard1.get("K", 0) >= 1 and said1.get("I", 0) > heard1.get("K", 0),
@@ -272,7 +272,7 @@ for n in list(w5.clients):
 w5.run(10)
 cira = w5.guid("Cira Moonwhisper")
 check(not T5.Simulating(), "a real group: the simulated party ends")
-check(any(s == YOU for s, _, _ in w5.sent[n5:]) and g5.PR.State(cira) in ("installed", "notready"),
+check(any(s == YOU for s, _, _ in w5.sent[n5:]) and g5.PR.State(cira) in ("installed", "broken"),
       "a real group: AllSet's messages reach the real party, and Cira shows as having AllSet (%s)" % g5.PR.State(cira))
 check(not any(g5.PR.Get(gd, "game.unit") for gd in FOUR_GUIDS),
       "a real group: none of the four is left in AllSet's roster")

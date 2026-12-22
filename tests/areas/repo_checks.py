@@ -20,7 +20,7 @@ check("X-Notes-Checked" not in toc,
 # The Notes name Durability and Fit, the two equipment checks (Holger, 9 Dec 2026: Condition split in two), and no
 # longer Condition
 check("Durability, Fit" in notes and "Condition" not in notes,
-      "toc: Notes name Durability and Fit among what makes a player not ready, not Condition: %r" % notes)
+      "toc: Notes name Durability and Fit among what a red row says to fix, not Condition: %r" % notes)
 
 # The add-on's own icon (AddOns list and add-on menu) ships in the add-on folder
 check(toc.get("IconTexture") == "Interface\\AddOns\\AllSet\\Media\\AllSet", "toc: icon is AllSet's own texture")
@@ -370,7 +370,7 @@ check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secret
 MADE_UP_NAMES = {
     "Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade", "Fen Ashgrove",
     "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
-    "Solo Person", "Solo Wanderer", "Bare Slots", "Lia Brightforge",
+    "Solo Person", "Solo Wanderer", "Bare Slots", "Lia Brightforge", "Nyra Quickstep",
     "Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind",
     "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
     "Ice Barrier", "Righteous Fury", "Turn Undead",

@@ -37,7 +37,7 @@ read_globals = {
     "GetLocale", "GetQuestLogQuestText", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo", "GetNumQuestLogRewards",
     "GetQuestLogRewardInfo", "GetQuestLogRewardXP", "GetQuestLogRewardMoney", "QuestLogPushQuest", "StaticPopup_Show",
     "QuestMapQuestOptions_AbandonQuest", "QuestMapQuestOptions_ShareQuest", "BreakUpLargeNumbers", "GetUnitName", "time", "RETRIEVING_ITEM_INFO", "DURABILITY_TEMPLATE", "ITEM_LEVEL", "UnitPowerMax", "UnitHealthMax",
-    "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink", "INVSLOT_AMMO", "NUM_BAG_SLOTS",
+    "GetInventoryItemDurability", "GetInventoryItemID", "GetInventoryItemLink", "GetWeaponEnchantInfo", "INVSLOT_AMMO", "NUM_BAG_SLOTS",
     "NUM_REAGENTBAG_SLOTS", "C_ClassTalents", "C_Texture", "SetPortraitTexture", "GameTooltip_InsertFrame", "C_XMLUtil", "ButtonFrameTemplate_HideButtonBar", "ButtonFrameTemplate_HidePortrait", "ButtonFrameTemplate_ShowPortrait", "GameFontNormal", "CLASS_ICON_TCOORDS", "C_Traits", "C_ChatInfo", "C_Map", "C_Timer", "CompactUnitFrame_SetUnit", "TooltipDataProcessor", "UnitIsGroupLeader",
     "CreateFrame", "DEFAULT_CHAT_FRAME", "GetAddOnEnableState", "Enum", "EditModeManagerFrame", "C_EditMode", "EventRegistry", "GameTooltip", "GetAddOnMetadata",
     "GetNumGroupMembers", "GetNumSubgroupMembers", "GetTime", "InCombatLockdown", "IsInGroup", "IsInRaid",

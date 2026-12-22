@@ -51,7 +51,7 @@ const W = window.WoW;
 const READY = [{ t: "As ready as it gets", c: "bad" }, { l: "Score", r: "83%", rc: "bad" }, { gap: true },
   { t: "Fix these", c: "bad" }, { l: "Mana potions", r: "0 left", rc: "bad" }, { gap: true },
   { t: "Improve these", c: "gold" }, { l: "Equipment", r: "Waist 43%", rc: "warn" }, { gap: true },
-  { wrap: "How ready this player is for a dungeon run: 100% when every row in their details panel is green. A red row makes them not ready. Each orange or red row lowers the score, the important ones more." }];
+  { wrap: "How ready this player is for a dungeon run: 100% with nothing left to improve. What hurts a run more lowers it more." }];
 let drinks = 14;
 const drinkBar = n => [Math.min(1, n / 20), n + " left", n < 5 ? "bad" : n < 10 ? "warn" : "good"];
 // The categories laid out as the game lays them out (WoW.column), the game's boxes and baselines over them (WoW.guides)

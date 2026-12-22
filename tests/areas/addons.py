@@ -35,10 +35,10 @@ check(list(w20.g(LEAD).PR.Required().values()) == ["BugSack", "Details"]
 
 w20.check(LEAD)
 check(w20.look(LEAD, "Borin Stonehand") == "installed", "all required add-ons loaded: green")
-check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "a required add-on fails: orange with outline")
+check(w20.look(LEAD, "Cira Moonwhisper") == "broken", "a required add-on fails: orange with outline")
 check(w20.look(LEAD, "Dax Ironfoot") == "missing", "no AllSet: still orange")
 r = w20.last(LEAD)
-check(r["notready"] == ["Cira Moonwhisper"] and r["installed"] == 3, "summary: Cira not ready")
+check(r["broken"] == ["Cira Moonwhisper"] and r["installed"] == 3, "summary: Cira breaks a rule")
 check(r["missing"] == ["Dax Ironfoot"] and r["offline"] == ["Eli Dawnshade"], "summary: Dax no AllSet, Eli offline: %r" % r)
 k20 = kinds_of(w20.sent)
 check(k20 == {"Q": 1, "A": 2, "K": 10, "I": 15},  # the hearthstone row since 9 Dec 2026: 2 asks, 3 rows
@@ -60,7 +60,7 @@ e20 = w20.g("Borin Stonehand").PR.CacheEntry(w20.guid("Cira Moonwhisper"), "addo
 check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.value is not None,
       "players who didn't type /allset hold the rows too (they come to the whole group)")
 w20.run(121)
-check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "not ready stays like no AllSet does")
+check(w20.look(LEAD, "Cira Moonwhisper") == "broken", "a broken rule stays like no AllSet does")
 
 # 21. Cira turns BugSack on, installs Details and reloads: her hello brings the new row, no re-check
 q_before = len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD])
@@ -72,23 +72,23 @@ check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "after her reload Cira 
 check(len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD]) == q_before,
       "a changed row needs no new check from the leader")
 w20.check(LEAD)
-check(w20.last(LEAD)["notready"] == [] and w20.last(LEAD)["installed"] == 3,
+check(w20.last(LEAD)["broken"] == [] and w20.last(LEAD)["installed"] == 3,
       "everyone with AllSet is set up: %r" % w20.last(LEAD))
 n_before = len(w20.sent)
 w20.check(LEAD)
 check(kinds_of(w20.sent[n_before:]) == {"Q": 1, "A": 2}, "rows the leader holds aren't sent again: %r" % kinds_of(w20.sent[n_before:]))
 
-# 22. A player on an older AllSet can't send rows: unknown, and not ready when add-ons are required
+# 22. A player on an older AllSet can't send rows: unknown, and a broken rule when add-ons are required
 w22 = World(addon_party()[:3])
 w22.clients["Borin Stonehand"].execute("PR.PROTOCOL = 1")
 w22.check(LEAD)
-# red means not ready (7 Dec 2026): his AddOns are red ("Unknown, older AllSet"), so he is not ready, list or not
-check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet, no required list: AddOns red, so not ready")
+# his AddOns can't be read ("Unknown, older AllSet"), so the required add-ons rule names him, list or not
+check(w22.look(LEAD, "Borin Stonehand") == "broken", "older AllSet, no required list: the required add-ons rule names him")
 o = w22.open(LEAD, "Borin Stonehand")
 check(held(w22, LEAD, "Borin Stonehand") == "older", "older AllSet: " + held(w22, LEAD, "Borin Stonehand"))
 w22.require(LEAD, "BugSack")
-check(w22.look(LEAD, "Borin Stonehand") == "notready", "older AllSet with a required add-on: not ready")
-check(w22.look(LEAD, "Cira Moonwhisper") == "notready", "BugSack off with BugSack required: not ready")
+check(w22.look(LEAD, "Borin Stonehand") == "broken", "older AllSet with a required add-on: the rule broken")
+check(w22.look(LEAD, "Cira Moonwhisper") == "broken", "BugSack off with BugSack required: the rule broken")
 
 # 23. Every state the AddOns menu knows
 w23 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True,
@@ -102,7 +102,7 @@ o = w23.open(LEAD, "Borin Stonehand")
 check(held(w23, LEAD, "Borin Stonehand") == "2 of 6; AllSet L; Aa L; Bb V; "
       "Cc D; Dd B; Ee E",
       "labels in the game's words; load-on-demand counts as loaded: " + held(w23, LEAD, "Borin Stonehand"))
-check(w23.look(LEAD, "Borin Stonehand") == "notready", "every state but loaded and load on demand: not ready")
+check(w23.look(LEAD, "Borin Stonehand") == "broken", "every state but loaded and load on demand: the rule broken")
 
 # An older client: no C_AddOns.GetAddOnEnableState, the global one takes the character first (review finding 16,
 # 5 Dec 2026: it was given the add-on first); the state is read by the game's index, not looked up again by name
@@ -139,8 +139,8 @@ rows24 = [m for s, m, ch in w24.sent if is_kind(m, "I")]
 check(len(rows24) >= 78 and all(len(m) <= 255 for m in rows24), "rows split into parts of at most 255 bytes (%d)" % len(rows24))
 check(len([1 for s, m, ch in w24.sent if is_kind(m, "K", "addons") and s == L24]) <= 2,
       "39 rows asked for in at most 2 messages")
-nr = w24.last(L24)["notready"]
-check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: every third player not ready (%d)" % len(nr))
+nr = w24.last(L24)["broken"]
+check(nr == ["Raider %02d Longlastname" % i for i in range(3, 40, 3)], "raid: every third player breaks the rule (%d)" % len(nr))
 o = w24.open(L24, "Raider 03 Longlastname")
 check(held(w24, L24, "Raider 03 Longlastname").count(" O") == 5 and names[0] + " O" in held(w24, L24, "Raider 03 Longlastname"),
       "every add-on listed with its name in full")
@@ -151,7 +151,7 @@ w20.members[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded", "Deta
 add_client(w20, "Cira Moonwhisper")
 w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
 w20.run(15)
-check(w20.look(LEAD, "Cira Moonwhisper") == "notready", "Cira reloaded with BugSack off: not ready again")
+check(w20.look(LEAD, "Cira Moonwhisper") == "broken", "Cira reloaded with BugSack off: the rule broken again")
 sent_before = len(w20.sent)
 w20.set_required(LEAD, ["Details"])
 w20.run(3.5)
@@ -162,9 +162,9 @@ check(held(w20, LEAD, "Cira Moonwhisper") == "3 of 4; AllSet L; BugSack O; BugGr
       "Details L", "plain state: " + held(w20, LEAD, "Cira Moonwhisper"))
 w20.set_required(LEAD, [])
 w20.check(LEAD)
-check(w20.last(LEAD)["installed"] == 3 and w20.last(LEAD)["notready"] == [], "empty list: nobody not ready for add-ons")
+check(w20.last(LEAD)["installed"] == 3 and w20.last(LEAD)["broken"] == [], "empty list: nobody breaks a rule for add-ons")
 
-# 26. Not ready, then offline
+# 26. A broken rule, then offline
 w26 = World(addon_party()[:3])
 w26.require(LEAD, "BugSack"); w26.check(LEAD)
 w26.members[2]["online"] = False
@@ -195,7 +195,7 @@ check(held(w27, LEAD, "Borin Stonehand") == "4 of 4; AllSet L; BugSack L; BugGra
 # 29. An add-on loads after login (load on demand): the row changes without a reload
 w29 = World(addon_party()[:3])
 w29.require(LEAD, "BugSack"); w29.check(LEAD)
-check(w29.look(LEAD, "Cira Moonwhisper") == "notready", "before: BugSack off")
+check(w29.look(LEAD, "Cira Moonwhisper") == "broken", "before: BugSack off")
 gc = w29.g("Cira Moonwhisper")
 for a in gc.ADDONS.values():
     if a.folder == "BugSack":
@@ -281,30 +281,30 @@ pr[2]["addons"] = {"Pawn": "loaded", "Questie": "loaded"}
 wr_ = World(pr)
 wr_.slash(LEAD, ""); wr_.run(10)
 gr_ = wr_.g(LEAD)
-check(wr_.look(LEAD, "Borin Stonehand") == "notready" and wr_.look(LEAD, "Cira Moonwhisper") == "installed"
-      and wr_.look(LEAD, "Arin Lightbringer") == "notready",
-      "required by default: Questie disabled or both missing is not ready, both loaded is ready")
-GREEN_BAR, RED_BAR = (0.38, 0.56, 0.22), (0.6, 0.17, 0.14)
+check(wr_.look(LEAD, "Borin Stonehand") == "broken" and wr_.look(LEAD, "Cira Moonwhisper") == "installed"
+      and wr_.look(LEAD, "Arin Lightbringer") == "broken",
+      "required by default: Questie disabled or both missing breaks the rule, both loaded keeps it")
+GREEN_BAR, ORANGE_BAR = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15)      # never red (Holger, 22 Dec 2026)
 wr_.open(LEAD, "Borin Stonehand")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "2/3" and d_["bars"]["System/AddOns"] == (2, 3, RED_BAR),
-      "required: 2 of 3 loaded, a red bar two thirds full: %r %r"
+check(d_["rows"]["System/AddOns"] == "2/3" and d_["bars"]["System/AddOns"] == (2, 3, ORANGE_BAR),
+      "required: 2 of 3 loaded, an orange bar two thirds full: %r %r"
       % (d_["rows"].get("System/AddOns"), d_["bars"].get("System/AddOns")))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
 check(t_ is not None and t_[0] == ["AddOns  2/3", " ", "Required",
                                    "AllSet  %s" % gr_.PR.Get(wr_.guid("Borin Stonehand"), "allset.version"),
                                    "Pawn  2.9.6", "Questie  Disabled", " ", "Others", "Bagnon  Unknown"]
-      and t_[1][3] == (0.25, 0.9, 0.25) and t_[1][4] == (0.25, 0.9, 0.25) and t_[1][5] == (1, 0.3, 0.3),
-      "required in the tooltip: AllSet first, versions green, the state red; then Bagnon, the one other, alone: %r"
+      and t_[1][3] == (0.25, 0.9, 0.25) and t_[1][4] == (0.25, 0.9, 0.25) and t_[1][5] == (1, 0.6, 0.2),
+      "required in the tooltip: AllSet first, versions green, the state orange; then Bagnon, the one other, alone: %r"
       % (t_ and (t_[0], t_[1]),))
 wr_.open(LEAD, "Arin Lightbringer")
 d_ = wr_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "1/3" and d_["bars"]["System/AddOns"] == (1, 3, RED_BAR),
+check(d_["rows"]["System/AddOns"] == "1/3" and d_["bars"]["System/AddOns"] == (1, 3, ORANGE_BAR),
       "required and missing: 1/3: %r" % (d_["rows"],))
 t_ = wr_.hover(LEAD, "System/AddOns", 0)
-check(t_ is not None and t_[0][4:] == ["Pawn  Missing", "Questie  Missing"] and t_[1][5] == (1, 0.3, 0.3)
+check(t_ is not None and t_[0][4:] == ["Pawn  Missing", "Questie  Missing"] and t_[1][5] == (1, 0.6, 0.2)
       and "Others" not in t_[0],
-      "required and missing in the tooltip, red; no others: no Others section: %r" % (t_ and (t_[0], t_[1]),))
+      "required and missing in the tooltip, orange; no others: no Others section: %r" % (t_ and (t_[0], t_[1]),))
 wr_.set_required(LEAD, ["Questie"]); wr_.run(1)
 d_ = wr_.details(LEAD)
 check(d_["rows"]["System/AddOns"] == "1/2", "the bar follows the leader's list at once: %r" % (d_["rows"],))
