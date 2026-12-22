@@ -21,8 +21,8 @@
 --   Hardest pull and Highest boss ("Pull and boss", one bar and one row, when both are the same enemy) in levels of a
 --   standard party, "lvl 12.2" under each; a fight's column shows the levels where it is red, orange and green, and the
 --   dashed line, your party's level, crosses the colour it is for you; The party (each player's own readiness
---   phrase, "no experience" small and grey after the name of one over the dungeon's last level; alone "Your own
---   readiness"); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
+--   phrase; alone "Your own readiness"; no "no experience" note since 22 Dec 2026, Holger: it squeezed the phrase onto a
+--   second line, and the dimmed tile says it); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
 -- counts; a band folding fades its tiles out and its lamps in, the bands below glide; the hover's chart bars glide.
 -- Opening it or switching to it draws in place. Reads only the cache and the rules.
@@ -480,15 +480,8 @@ end
 ---------------------------------------------------------------------------
 -- The hover
 ---------------------------------------------------------------------------
-local NO_XP = "no experience"
 local function Levels(d) return d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last) end
 local function Cap(text) return (text:gsub("^%l", string.upper)) end
--- Whether a player gets no experience in a dungeon any more (over its last level): the hover says so, small and grey
--- after their name (the hover component's detail)
-local function NoXp(guid, d)
-    local level = PR.Get(guid, "game.level")
-    return type(level) == "number" and not PR.Secret(level) and level > d.last
-end
 -- A player's own readiness as the hover says it, and its colour: the phrase in its score's colour
 local function OwnPhrase(guid)
     local state = PR.State(guid)
@@ -522,12 +515,12 @@ function PR.DungeonHover(d, players)
     end
     if #players == 1 then
         local text, c = OwnPhrase(players[1])
-        h:Row("Your own readiness", text, c, nil, { detail = NoXp(players[1], d) and NO_XP or nil })
+        h:Row("Your own readiness", text, c)
     else
         h:Head("The party")
         for _, guid in ipairs(players) do
             local text, c = OwnPhrase(guid)
-            h:Row(FirstName(guid), text, c, nil, { kc = ClassColour(guid), detail = NoXp(guid, d) and NO_XP or nil })
+            h:Row(FirstName(guid), text, c, nil, { kc = ClassColour(guid) })
         end
     end
     h:Head("The fights")

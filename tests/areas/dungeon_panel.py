@@ -491,7 +491,29 @@ check(len(b4) == 3 and [len(zones(c4, i)) for i in (1, 2, 3)] == [0, 2, 2] and a
 tl = tip_lines(g)
 check(any(l.startswith("Hardest pull  ") and l.endswith("Lord Pythas") for l in tl) and any(l.startswith("Highest boss  ") for l in tl),
       "dungeon hover: two enemies, a row each", tl)
+# The chart's room (Holger, 22 Dec 2026: the "26" crowded the name, a gap of 22 under the last text where sections have 10):
+# 4 above the scale's top number, and blank lines that end exactly on the last text, the last one as high as what is left
+rows4, last4 = PR.HoverChartRows(c4.list)
+room4 = PR.HoverChartRoom(c4.list)
+check_eq(room4, 4 + PR.HoverChartHeight(c4.list), "dungeon hover chart: the room is the chart's height and 4 above it")
+check(1 <= last4 <= 10 and 12 * (rows4 - 1) + last4 == room4,
+      "dungeon hover chart: the blank lines end on the chart's last text, no spare line height", (rows4, last4, room4))
+for bars_n in (1, 2, 3):
+    for lines_n in (0, 1, 2, 3, 4, 5):
+        fake = w.clients[LEAD].eval("{ %s }" % ", ".join("{ value = 20, label = 'a', name = '%s', level = 'x' }" % " ".join(["w"] * lines_n) for _ in range(bars_n)))
+        r_, l_ = PR.HoverChartRows(fake)
+        rm_ = PR.HoverChartRoom(fake)
+        check(rm_ < 11 or 12 * (r_ - 1) + l_ == rm_, "chart room: %d bars, %d name lines: no spare" % (bars_n, lines_n), (r_, l_, rm_))
+check_eq(list(c4.GetPoint(c4))[4], -4, "dungeon hover chart: drawn 4 below its first line, the top number clear of the name")
 wt.sc.OnLeave(wt)
+# No "no experience" note on a row: Hall of Thanes (13-18) has players above 18
+ht = tile(g, "Hall of Thanes")
+ht.sc.OnEnter(ht)
+ov = PR.HoverOverlay(g.SHOWN_TIP())
+check(not any("experience" in (t.GetText(t) or "") for t in ov.texts.values() if t.IsShown(t)),
+      "dungeon hover: no \"no experience\" note after a name, the dimmed tile says it")
+check(not any("experience" in l for l in tip_lines(g)), "dungeon hover: no experience line", tip_lines(g))
+ht.sc.OnLeave(ht)
 st = tile(g, "Stratholme")
 st.sc.OnEnter(st)
 _, sbars, _ = PR.HoverChartDrawn(g.SHOWN_TIP())
