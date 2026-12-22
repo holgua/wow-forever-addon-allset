@@ -239,7 +239,8 @@ local function PartyLevel(d, party)
 end
 -- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
 --   { party, partyGrade (its level and its grade on the worse fight), pull, boss (each { green, warn: the levels it
---     needs; grade: "good" when the party's level reaches green, "warn" orange, else "bad" }), one (the harder of the two when both are the same enemy, else nil) }; nil when no level is known
+--     needs; grade: "good" when the party's level reaches green, "warn" orange, else "bad" }), one (the harder of
+--     the two when both are the same enemy, else nil) }; nil when no level is known
 function PR.DungeonChart(d, guids, members)
     local party = Seated(members or Members(guids))
     local level, grade = PartyLevel(d, party)
