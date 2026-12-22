@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "339-alpha", {
+        { "The quest window opens beside the Party and Dungeons tabs", ", no longer underneath them." },
+    } },
     { "338-alpha", {
         { "The View menu closes after a click.", "Expand all and Collapse all now close the menu once they have done their work." },
     } },

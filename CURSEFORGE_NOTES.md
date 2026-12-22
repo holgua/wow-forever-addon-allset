@@ -1,7 +1,8 @@
-# AllSet 338-alpha
+# AllSet 339-alpha
 
 ## Every change since 315
 
+- **The quest window opens beside the Party and Dungeons tabs**, no longer underneath them.
 - **The View menu closes after a click.** Expand all and Collapse all now close the menu once they have done their work.
 - The quest filter's menu in the party panel opens again: AllSet now draws it itself, with the same lines and fly-outs, because the game's menu came up empty. Dungeon Quests shows a dash while only some dungeons are ticked.
 - The red reset cross beside the funnel is gone; Select, Default does the same.
