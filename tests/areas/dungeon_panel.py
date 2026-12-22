@@ -504,7 +504,29 @@ check(len(b4) == 3 and [len(zones(c4, i)) for i in (1, 2, 3)] == [0, 2, 2] and a
 tl = tip_lines(g)
 check(any(l.startswith("Hardest pull  ") and l.endswith("Lord Pythas") for l in tl) and any(l.startswith("Highest boss  ") for l in tl),
       "dungeon hover: two enemies, a row each", tl)
+# The chart's room (Holger, 22 Dec 2026: the "26" crowded the name, a gap of 22 under the last text where sections have 10):
+# 4 above the scale's top number, and blank lines that end exactly on the last text, the last one as high as what is left
+rows4, last4 = PR.HoverChartRows(c4.list)
+room4 = PR.HoverChartRoom(c4.list)
+check_eq(room4, 4 + PR.HoverChartHeight(c4.list), "dungeon hover chart: the room is the chart's height and 4 above it")
+check(1 <= last4 <= 10 and 12 * (rows4 - 1) + last4 == room4,
+      "dungeon hover chart: the blank lines end on the chart's last text, no spare line height", (rows4, last4, room4))
+for bars_n in (1, 2, 3):
+    for lines_n in (0, 1, 2, 3, 4, 5):
+        fake = w.clients[LEAD].eval("{ %s }" % ", ".join("{ value = 20, label = 'a', name = '%s', level = 'x' }" % " ".join(["w"] * lines_n) for _ in range(bars_n)))
+        r_, l_ = PR.HoverChartRows(fake)
+        rm_ = PR.HoverChartRoom(fake)
+        check(rm_ < 11 or 12 * (r_ - 1) + l_ == rm_, "chart room: %d bars, %d name lines: no spare" % (bars_n, lines_n), (r_, l_, rm_))
+check_eq(list(c4.GetPoint(c4))[4], -4, "dungeon hover chart: drawn 4 below its first line, the top number clear of the name")
 wt.sc.OnLeave(wt)
+# No "no experience" note on a row: Hall of Thanes (13-18) has players above 18
+ht = tile(g, "Hall of Thanes")
+ht.sc.OnEnter(ht)
+ov = PR.HoverOverlay(g.SHOWN_TIP())
+check(not any("experience" in (t.GetText(t) or "") for t in ov.texts.values() if t.IsShown(t)),
+      "dungeon hover: no \"no experience\" note after a name, the dimmed tile says it")
+check(not any("experience" in l for l in tip_lines(g)), "dungeon hover: no experience line", tip_lines(g))
+ht.sc.OnLeave(ht)
 st = tile(g, "Stratholme")
 st.sc.OnEnter(st)
 _, sbars, _ = PR.HoverChartDrawn(g.SHOWN_TIP())
@@ -612,6 +634,54 @@ play(w, LEAD, 2)
 check_eq([(b.box.shown, b.box.GetHeight(b.box)) for b in bands_ if b.list],
          [(True, math.ceil(len(b.list) / 6) * 60 - 4 + 4) for b in bands_ if b.list],
          "band motion: lands open, each box its rows and the rim's room")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The View menu (Holger, 22 Dec 2026: the party panel's, on this tab too): Expand all and Collapse all for the bands
+# ---------------------------------------------------------------------------------------------------------------------
+VM = f.viewMenu
+shown_ids = [b.id for b in bands_ if b.list]
+check(f.view is not None and VM is not f.view and VM.GetName(VM) == "AllSetDungeonViewMenu" and not VM.IsShown(VM),
+      "view: the Dungeons tab has its View button and a closed menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(VM.IsShown(VM), "view: a click on View opens its menu")
+
+
+def grey_(b):
+    return abs(b.label.r - 1) > 0.01
+
+
+def folded_ids():
+    return [i for i in shown_ids if g.PR.DungeonBandFolded(i)]
+
+
+check(grey_(VM.expand) and not grey_(VM.collapse), "view: all bands open, Expand all is grey and Collapse all isn't")
+VM.expand.sc.OnClick(VM.expand, "LeftButton")
+check(VM.IsShown(VM) and not folded_ids(), "view: a click on the grey Expand all changes nothing and leaves the menu open")
+VM.collapse.sc.OnClick(VM.collapse, "LeftButton")
+worst_, partial_ = watch(w, 0.8)                         # the menu's own command, frame by frame
+check(worst_ <= 0.001 and partial_, "view: Collapse all moves through the band motion, no tile reaches below the next header",
+      (worst_, partial_))
+play(w, LEAD, 2)
+check(folded_ids() == shown_ids and not VM.IsShown(VM), "view: Collapse all folds every band and closes the menu", folded_ids())
+check(set(PR.Setting("dungeonFolded")) == set(shown_ids), "view: Collapse all is saved")
+check(all(not b.box.shown and b.lampRow.GetAlpha(b.lampRow) == 1 for b in bands_ if b.list), "view: folded, every band shows its lamps")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(grey_(VM.collapse) and not grey_(VM.expand), "view: all folded, Collapse all is grey and Expand all isn't")
+b10.head.sc.OnClick(b10.head, "LeftButton")
+play(w, LEAD, 2)
+check(not grey_(VM.collapse) and not grey_(VM.expand), "view: one band opened, both commands white")
+VM.expand.sc.OnClick(VM.expand, "LeftButton")
+worst_, partial_ = watch(w, 0.8)
+check(worst_ <= 0.001 and partial_, "view: Expand all moves through the band motion, no tile reaches below the next header",
+      (worst_, partial_))
+play(w, LEAD, 2)
+check(not folded_ids() and not VM.IsShown(VM) and band_y(b30) == y30, "view: Expand all opens every band and closes the menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+f.view.sc.OnClick(f.view, "LeftButton")
+check(not VM.IsShown(VM), "view: a click on View again closes the menu")
+f.view.sc.OnClick(f.view, "LeftButton")
+f.sc.OnHide(f)
+check(not VM.IsShown(VM), "view: closing the window closes the menu")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The side tabs: Party and Dungeons; a click opens the other in the window's place, its content fading in

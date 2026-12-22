@@ -1,7 +1,9 @@
-# AllSet 347-alpha
+# AllSet 349-alpha
 
 ## Every change since 315
 
+- **A tidier dungeon hover.** The dungeon tile's hover no longer squeezes "no experience" into your readiness line (the dimmed tile already says it), the chart's top number no longer touches the dungeon's name, and the gap under the chart is as small as between the other sections.
+- **A View menu on the Dungeons tab.** The three-bar View button now sits at the top right of the Dungeons tab too: Expand all opens every level band, Collapse all folds them into lamps.
 - **Dungeons tab: a level band opens and folds cleanly.** Its tiles are revealed from the top, or covered from the bottom, as the bands below glide with them, instead of showing over the next band while it moves.
 - **Dungeons tab: the classic dungeons' pictures are bright.** They were nearly black; now they are the loading screens' paintings, sharper too, and the shade behind every dungeon's name is lighter.
 - **AllSet's tabs look like the game's.** The hovers of the character sheet tab and of the AllSet window's Party and Dungeons tabs show the name in gold in a box only as wide as the word, as on the game's own side tabs.

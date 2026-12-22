@@ -53,7 +53,8 @@ H.CHART_H, H.CHART_BAR_W, H.CHART_MIN, H.CHART_GAP, H.CHART_TEXT, H.CHART_FONT =
 H.CHART_AXIS, H.CHART_AXIS_LINE, H.CHART_AXIS_C = 16, 12, { 0.54, 0.54, 0.54 }
 H.CHART_DASH, H.CHART_LINE_ALPHA = 3, 0.55
 H.CHART_ROOM = 0.25
-H.CHART_ROW = 10               -- the blank lines that keep the chart's room: 10 high each (no more than one over)
+H.CHART_ROW = 10               -- the blank lines that keep the chart's room: 10 high each, the last as high as what is left
+H.CHART_TOP = 4                -- the room above the scale's top number, which is centred on the top of the bars (half of it, 4, sticks up)
 H.INDENT = "    "              -- a row's parts: about 10 in from the rows (the small font's spaces)
 -- The palette (every colour has one job): white; gold, headings only; the grades' green, orange and red
 -- (PR.GRADE_TEXT); muted grey .50 (nothing there, unknown, waiting); secondary grey .66 (the footer, details); the
@@ -156,6 +157,7 @@ local function Fonts()
         [H.GAP_FOOT] = Font("AllSetHoverGap8", H.GAP_FOOT - 2 * H.LINE_GAP),
         scale = Font("AllSetHoverScale", H.SCALE_H),
         chart = Font("AllSetHoverChart", H.CHART_ROW),
+        chartLast = {},                      -- the last blank line's font by its height, made when first needed
         chartText = Font("AllSetHoverChartText", H.CHART_FONT),
         badge = Font("AllSetHoverBadge", 10),
         dots = Font("AllSetHoverDots", 10),
@@ -165,6 +167,13 @@ local function Fonts()
     return fonts
 end
 PR.HoverFonts = Fonts
+-- The font of the chart's last blank line, h high
+local function ChartLastFont(h)
+    local F = Fonts()
+    if h >= H.CHART_ROW then return F.chart end
+    F.chartLast[h] = F.chartLast[h] or Font("AllSetHoverChartLast" .. h, h)
+    return F.chartLast[h]
+end
 
 ---------------------------------------------------------------------------
 -- What a hover changed on a frame, put back when it clears or hides
@@ -371,10 +380,10 @@ function PR.Hover(T, d)
     local drawn, gapNext = 0, false
     if d.chart then
         if T:NumLines() > 0 then Gap(T, st, H.GAP_HEAD) end
-        local rows = PR.HoverChartRows(d.chart)
+        local rows, last = PR.HoverChartRows(d.chart)
         for k = 1, rows do
             T:AddLine(" ", 1, 1, 1)
-            SetFont(T, st, T:NumLines(), F.chart)
+            SetFont(T, st, T:NumLines(), k == rows and ChartLastFont(last) or F.chart)
             if k == 1 then st.chartLine = T:NumLines() end
         end
         drawn, gapNext = 1, true
@@ -569,9 +578,15 @@ function PR.HoverChartHeight(bars)
     end
     return H.CHART_H + H.CHART_GAP + H.CHART_TEXT * lines
 end
--- The blank lines (H.CHART_ROW high, H.LINE_GAP apart) that keep the chart's room
+-- The chart's room: what is above the bars (H.CHART_TOP) and the chart itself
+function PR.HoverChartRoom(bars) return H.CHART_TOP + PR.HoverChartHeight(bars) end
+-- The blank lines that keep it (Holger, 22 Dec 2026: the gap under the last text was 11 too much, whole lines of 10):
+-- full lines of H.CHART_ROW, H.LINE_GAP apart, and a last one as high as what is left (at least 1), so the room
+-- ends on the chart's last text. Gives their number and the last one's height
 function PR.HoverChartRows(bars)
-    return math.max(1, math.ceil((PR.HoverChartHeight(bars) + H.LINE_GAP) / (H.CHART_ROW + H.LINE_GAP)))
+    local room = PR.HoverChartRoom(bars)
+    local n = 1 + math.max(0, math.ceil((room - H.CHART_ROW) / (H.CHART_ROW + H.LINE_GAP)))
+    return n, math.min(H.CHART_ROW, math.max(1, room - (n - 1) * (H.CHART_ROW + H.LINE_GAP)))
 end
 -- The scale's two ends, whole levels, each at least H.CHART_ROOM from every value (the bars', their zones', the line's)
 function PR.HoverChartScale(bars, line)
@@ -642,7 +657,7 @@ local function DrawChart(T, st, f, w)
     if not (L and bars) then return end
     local c = ChartFrame(f)
     c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", L, "TOPLEFT", 0, 0)
+    c:SetPoint("TOPLEFT", L, "TOPLEFT", 0, -H.CHART_TOP)     -- the scale's top number clears what is above
     c:SetSize(w, PR.HoverChartHeight(bars))
     c:Show()
     local same = f.chartFor == st.d.title

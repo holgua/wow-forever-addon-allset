@@ -269,6 +269,9 @@
   "tooltip-dungeon-solo": {
     "skip": "a tooltip inside the Dungeons tab"
   },
+  "dungeon-panel-view-menu": {
+    "skip": "the Dungeons tab's View menu: a detail of the Dungeons tab"
+  },
   "dungeon-panel-folded": {
     "skip": "another state of a screen a card will show"
   },
