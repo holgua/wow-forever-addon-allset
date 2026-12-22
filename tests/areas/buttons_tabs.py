@@ -152,6 +152,8 @@ check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
 check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: tooltip")
+_ln = g37.PR.TooltipLines(g37.SHOWN_TIP())[1]
+check(_ln and _ln.lc and abs(_ln.lc[1] - 1) < 0.01 and abs(_ln.lc[2] - 0.82) < 0.01, "character tab: the tooltip's name is gold, like the game's side tabs'")
 g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
