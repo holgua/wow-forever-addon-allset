@@ -1,7 +1,8 @@
-# AllSet 333-alpha
+# AllSet 334-alpha
 
 ## Every change since 315
 
+- **Framerate is green from 36 fps.** It was green from 30; from 15 to 35 it is orange now. What it costs in Readiness stays the same.
 - **Readiness, worked out anew.** How strong a player is in a fight, times how rarely the group has to stop for them. Every value counts for what it costs a run, now with a Rogue's poison on each weapon and a Warlock's stones. Red only means "fix this": a player can be ready with a red row. A dungeon reads how strong the whole party is, and one unready player no longer caps it.
 - **Colors by the same rules.** Network counts its worst moments too, Bags and Ammo what a run needs at the player's level, missing AddOns are orange at most, and Spells to learn no longer count. Readiness stays at 99% while a value is not known yet, such as from an older AllSet.
 - **One AllSet window, two tabs.** Forever's side tabs on the AllSet window: Party (the party panel) and Dungeons. The minimap button's right-click opens it on Party, `/allset dungeons` on Dungeons.

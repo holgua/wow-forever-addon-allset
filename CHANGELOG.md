@@ -1,5 +1,9 @@
 # AllSet
 
+## 334-alpha
+
+- **Framerate is green from 36 fps.** It was green from 30; from 15 to 35 it is orange now. What it costs in Readiness stays the same.
+
 ## 333-alpha
 
 - **Readiness, worked out anew.** How strong a player is in a fight, times how rarely the group has to stop for them. Every value counts for what it costs a run, now with a Rogue's poison on each weapon and a Warlock's stones. Red only means "fix this": a player can be ready with a red row. A dungeon reads how strong the whole party is, and one unready player no longer caps it.
