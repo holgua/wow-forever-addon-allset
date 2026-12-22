@@ -559,6 +559,10 @@ check(tabs_.party.icon.tex.endswith("Media\\AllSet") and tabs_.dungeons.icon.tex
       "side tabs: AllSet's thumbs-up for Party, the gate for Dungeons")
 check_eq((tabs_.party.GetWidth(tabs_.party), tabs_.party.GetHeight(tabs_.party)), (32, 32),
          "side tabs: without the game's window template, the classic 32 px tab")
+tabs_.party.sc.OnEnter(tabs_.party)
+_ln = g.PR.TooltipLines(g.SHOWN_TIP())[1]
+check(_ln and _ln.left == "Party" and abs(_ln.lc[2] - 0.82) < 0.01, "side tabs: the hover is the tab's name in gold, like the game's side tabs'")
+tabs_.party.sc.OnLeave(tabs_.party)
 f.left, f.top = 300, 700
 tabs_.party.sc.OnClick(tabs_.party, "LeftButton")
 pp = g.AllSetPartyPanel
