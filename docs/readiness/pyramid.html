@@ -95,7 +95,7 @@ button:active{filter:brightness(.8);scale:.97}
 "ankh": {"minutes": 2, "fromLevel": 30}
 }</script>
 <script>{
-const M=JSON.parse(document.getElementById('spec').textContent);
+const M=JSON.parse(document.getElementById('spec').textContent.replace(/</g,''));   // numbers and words, never markup
 const $=i=>document.getElementById(i);
 // MATH: everything down to END MATH uses the numbers in the spec block above and touches no page element
 const PH=M.phrases;

@@ -319,12 +319,6 @@ end
 -- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
 -- is never let go)
 local KEYS = { "class", "level", "items", "upgrades", "percent", "skills", "role", "tree" }
--- Whether this player's durability is known: their own exact values, or the durability row, here and known
-local function DurKnown(guid)
-    if PR.Get(guid, "game.durability") then return true end
-    local dur = PR.Row(guid, "durability")
-    return type(dur) == "table" and dur.known == true
-end
 local function Inputs(guid, into, row)
     into.row, into.class, into.level = row or PR.Gear(guid), PR.Get(guid, "game.classFile"), PR.Get(guid, "game.level")
     local up = PR.Row(guid, "pawn")

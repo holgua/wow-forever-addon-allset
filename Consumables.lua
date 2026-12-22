@@ -464,11 +464,11 @@ end
 local HAND = { ["1"] = true, ["0"] = false, [""] = "none", ["-"] = "none" }
 local STONE = { ["1"] = true, ["0"] = false }
 local function DecodeFight(value)
-    local tree, main, off, healthstone, soulstone = (value or ""):match("^([%d?])([-01?]?)([-01?]?)([-01?]?)([-01?]?)")
+    local tree, main, off, stone, soul = (value or ""):match("^([%d?])([-01?]?)([-01?]?)([-01?]?)([-01?]?)")
     if not tree then return { known = false } end
     tree = tonumber(tree)
     return { known = true, tree = tree and tree > 0 and tree or nil, main = HAND[main], off = HAND[off],
-             healthstone = STONE[healthstone], soulstone = STONE[soulstone] }
+             healthstone = STONE[stone], soulstone = STONE[soul] }
 end
 
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)
