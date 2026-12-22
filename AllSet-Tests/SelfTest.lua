@@ -2730,13 +2730,23 @@ Step({ name = "Dungeons tab",
         Report(tabs and Visible(tabs.party) and Visible(tabs.dungeons) and tabs.dungeons:GetChecked() and true or false,
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
-        local shown, bars = 0, 0
-        for _, t in pairs(Windows.DungeonPanelTiles()) do
+        local shown, bars, red, off = 0, 0, 0, {}
+        for name, t in pairs(Windows.DungeonPanelTiles()) do
             if t:IsShown() then
                 shown = shown + 1
                 if t.ready.fill:IsShown() then bars = bars + 1 end
+                -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
+                local a = Windows.DungeonTileAgree(t)
+                if a then
+                    local isRed = a.grade == "bad" and not a.nobodyXp
+                    if isRed then red = red + 1 end
+                    if (t:GetAlpha() < 0.99) ~= (a.nobodyXp and true or false)
+                        or (isRed and t.ready.fill:GetWidth() < t.ready.w - 0.5) then off[#off + 1] = name end
+                end
             end
         end
+        Report(#off == 0, ("Dungeons tab: only the dungeons without experience dimmed, %d red ones lit with a whole bar"):format(red)
+               .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
         Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
         -- the gold rim of a selected tile, 2 around it, isn't cut by the scroll frame beside any tile (22 Dec 2026)
         local view, cut = Rect(f.scroll), {}
@@ -2759,7 +2769,7 @@ Step({ name = "Dungeons tab",
             Windows.SetDungeonLit(true)
             local dim = 0
             for _, t in pairs(Windows.DungeonPanelTiles()) do
-                if t:IsShown() and (t:GetAlpha() < 0.99 or t.red:GetAlpha() > 0.01) then dim = dim + 1 end
+                if t:IsShown() and t:GetAlpha() < 0.99 then dim = dim + 1 end
             end
             Report(dim == 0, ("Dungeons tab lit: %d tiles still dimmed"):format(dim))
             Screen("Dungeons tab lit", f)

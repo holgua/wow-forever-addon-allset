@@ -589,10 +589,10 @@ function agree.header(ctx, Fault)
 end
 
 -- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
--- tile's levels, its chart drawn: Typical party, Your party in the tile's own colour, and a bar per fight (one when
+-- tile's levels, its chart drawn: Your party in the tile's own colour, and a column of zones per fight (one when
 -- the hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in
--- whole levels, each fight's row under The fights in its bar's colour; and a red tile (red, not only dimmed for
--- experience) shows why: a fight or a player that isn't green
+-- whole levels with room under and over every bar, the dashed line crossing each fight's own colour, its row under The
+-- fights in that colour too; and a red tile (somebody gets experience there) shows why: a fight or a player that isn't green
 function agree.dungeon(ctx, Fault)
     local lines = ctx.lines
     if not (lines[1] and lines[1].left == ctx.name) then
@@ -605,21 +605,29 @@ function agree.dungeon(ctx, Fault)
     end
     local chart = Places.HoverChartDrawn()
     local list = chart and chart.list or {}
-    local want = ctx.fights == 1 and { "Typical party", "Your party", "Hardest pull and highest boss" }
-        or { "Typical party", "Your party", "Hardest pull", "Highest boss" }
+    local want = ctx.fights == 1 and { "Your party", "Pull and boss" }
+        or { "Your party", "Hardest pull", "Highest boss" }
     if #list ~= #want then Fault(("a chart of %d bars, not %d"):format(#list, #want)) end
     for i, label in ipairs(want) do
         local b = list[i]
         if b then
             if b.label ~= label then Fault(('the chart\'s bar %d says "%s", not "%s"'):format(i, b.label or "", label)) end
             if not (b.level or ""):find("^lvl %d+%.%d$") then Fault(('the bar "%s" has no level'):format(label)) end
-            local row = i > 2 and Find(lines, label)
-            if i > 2 and not (row and lines[row].rc and GradeOf(lines[row].rc) == GradeOf(b.nameColor)) then
+            local row = i > 1 and Find(lines, label)
+            if i > 1 and not (row and lines[row].rc and GradeOf(lines[row].rc) == GradeOf(b.nameColor)) then
                 Fault(('the row "%s" isn\'t in its bar\'s colour'):format(label))
+            end
+            if i > 1 and list[1] then
+                local v = list[1].value + 1e-6
+                local zone = b.warn and (v >= b.value and "good" or v >= b.warn and "warn" or "bad")
+                if zone ~= GradeOf(b.nameColor) then Fault(('Your party\'s line crosses "%s" in another colour'):format(label)) end
+            end
+            if chart and not (chart.lo < (b.warn or b.value) and chart.hi > b.value) then
+                Fault(('the bar "%s" is cut off by the scale'):format(label))
             end
         end
     end
-    if list[2] and GradeOf(list[2].nameColor) ~= ctx.grade then Fault("Your party's bar isn't in the tile's colour") end
+    if list[1] and GradeOf(list[1].nameColor) ~= ctx.grade then Fault("Your party's bar isn't in the tile's colour") end
     if chart and not (chart.lo == math.floor(chart.lo) and chart.hi == math.floor(chart.hi) and chart.hi > chart.lo) then
         Fault("the chart's scale doesn't end in whole levels")
     end

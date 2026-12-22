@@ -52,6 +52,16 @@ def fill_share(t):
     return (f.GetWidth(f) if f.shown else 0) / t.ready.w
 
 
+def bar_share(r):
+    """A tile's bar for a rating: as long as the score, a red one whole (Holger, 22 Dec 2026)"""
+    return 1 if r.grade == "bad" and not r.nobodyXp else r.score / 100
+
+
+def off_tile(t, r):
+    """Whether a tile isn't as its rating asks: its bar, dimmed only without experience"""
+    return abs(fill_share(t) - bar_share(r)) > 0.01 or (t.GetAlpha(t) < 1) != bool(r.nobodyXp)
+
+
 w = world()
 g = w.g(LEAD)
 PR = g.PR
@@ -244,25 +254,17 @@ check(abs(PR.DungeonRatio(worse_parts, members(*[(chw.party, r) for r in ("TANK"
           - max(PR.DungeonRatio(vc.pullParts, weak), PR.DungeonRatio(vc.bossParts, weak))) < 0.01,
       "chart: the party's level takes the worse fight as this party does")
 check(PR.DungeonChart(vc, None, members((None, "TANK"))) is None, "chart: no level known, no chart")
-# Typical party (Holger, 22 Dec 2026): the same players at typical Power (88); its own colour and your party's
-ROLES5 = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
+# The party's level follows its Power (typical Power: 88)
 def strong(power, *lr):
     ms = members(*lr)
     for m_ in ms.values():
         m_.power = power
     return ms
-low5 = strong(60, *[(21, r) for r in ROLES5])
-chl = PR.DungeonChart(vc, None, low5)
-check(abs(chl.typical - ch_.party) < 0.02 and chl.party < chl.typical - 0.5,
-      "chart: five at 21 at Power 60: Typical party reads 21, Your party less", (chl.typical, chl.party))
-chh = PR.DungeonChart(vc, None, strong(100, *[(21, r) for r in ROLES5]))
-check(chh.party > chh.typical + 0.2 and abs(chh.typical - chl.typical) < 1e-9,
-      "chart: at Power 100 Your party is above, Typical party the same", (chh.typical, chh.party))
-check_eq(chl.partyGrade, PR.DungeonRating(vc, None, low5).grade, "chart: Your party's colour is the tile's")
-check_eq(chl.typicalGrade, PR.DungeonRating(vc, None, members(*[(21, r) for r in ROLES5])).grade,
-         "chart: Typical party's colour is what the tile would have at typical Power")
-check(chl.typicalGrade != chl.partyGrade, "chart: the two parties' colours can differ", (chl.typicalGrade, chl.partyGrade))
-check(all(m_.power == 60 for m_ in low5.values()), "chart: the typical party leaves the members' Power alone")
+chl = PR.DungeonChart(vc, None, strong(60, *FIVE21))
+check(chl.party < ch_.party - 0.5, "chart: five at 21 at Power 60 stand lower than at typical Power", (chl.party, ch_.party))
+chh = PR.DungeonChart(vc, None, strong(100, *FIVE21))
+check(chh.party > ch_.party + 0.2, "chart: at Power 100 higher", (chh.party, ch_.party))
+check_eq(chl.partyGrade, PR.DungeonRating(vc, None, strong(60, *FIVE21)).grade, "chart: Your party's colour is the tile's")
 # One enemy for both fights: one bar at the harder of the two; two enemies: none
 hot = [d_ for d_ in PR.DUNGEON_RANGES.values() if d_.name == "Hall of Thanes"][0]
 wcv = [d_ for d_ in PR.DUNGEON_RANGES.values() if d_.name == "Wailing Caverns"][0]
@@ -270,8 +272,8 @@ cho = PR.DungeonChart(hot, None, strong(70, (13, "TANK")))
 check(cho.one is not None and cho.one.green == max(cho.pull.green, cho.boss.green),
       "chart: Hall of Thanes, one enemy: the harder of the pull and the boss")
 check(PR.DungeonChart(wcv, None, five).one is None, "chart: Wailing Caverns, two enemies: no single fight")
-check_eq(["%.1f" % x for x in (cho.typical, cho.party, cho.one.green)], ["13.0", "12.6", "12.2"],
-         "chart: Hall of Thanes a tank alone at 13 with Power 70 reads as the mock-up: 13.0, 12.6, 12.2")
+check_eq(["%.1f" % x for x in (cho.party, cho.one.green)], ["12.6", "12.2"],
+         "chart: Hall of Thanes a tank alone at 13 with Power 70 reads as the mock-up: 12.6, 12.2")
 # The starts are the mock-up's (Holger asked, 22 Dec 2026)
 MOCK_STARTS = {
     "Hall of Thanes": 13, "Ruins of Lordaeron": 15, "Wailing Caverns": 17,
@@ -287,11 +289,16 @@ MOCK_STARTS = {
     "Stratholme": 57, "Dire Maul (North)": 58, "Shaper's Terrace": 59}
 check_eq({d_.name: PR.DungeonStart(d_) for d_ in PR.DUNGEON_RANGES.values() if d_.name in MOCK_STARTS}, MOCK_STARTS,
          "dungeon starts: every dungeon's as in the mock-up")
-# The count: green and not dimmed
-cnt_, all_ = PR.DungeonReadyCount(PR.DungeonsFor("Alliance"), None, five)
-want_cnt = sum(1 for d in PR.DungeonsFor("Alliance").values()
-               if PR.DungeonRating(d, None, five).grade == "good" and not PR.DungeonRating(d, None, five).dimmed)
-check(cnt_ == want_cnt and all_ == 36 and 0 < cnt_ < 36, "header: the count is the dungeons green and not dimmed, of 36", (cnt_, all_))
+# The count: green and orange, where somebody gets experience (Holger, 22 Dec 2026: at 25 with Shadowfang Keep front and
+# back and Blackfathom Deeps green, The Stockade orange, the header said 3)
+at25 = members((25, "DAMAGER", 75))
+at25[1].guid = "Player-1"                  # who gets no experience is listed by GUID
+cnt_, all_ = PR.DungeonReadyCount(PR.DungeonsFor("Alliance"), None, at25)
+rated_ = {d.name: PR.DungeonRating(d, None, at25) for d in PR.DungeonsFor("Alliance").values()}
+check_eq({n: r_.grade for n, r_ in rated_.items() if r_.grade != "bad" and not r_.nobodyXp},
+         {"Shadowfang Keep (front)": "good", "Shadowfang Keep (back)": "good", "Blackfathom Deeps": "good", "The Stockade": "warn"},
+         "header: alone at 25, three green dungeons and one orange")
+check_eq((cnt_, all_), (4, 36), "header: the count is the green and the orange ones, of 36")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Integration: a party of five (Arin 21 tank, Borin 20 damage, Cira 19 healer, Dax 18 no AllSet, Eli 20 offline)
@@ -313,7 +320,7 @@ check_eq(f.count.GetText(f.count), "Your party is ready for %d of %d dungeons" %
          "header: a party: Your party is ready for N of 36 dungeons")
 check_eq(f.stand.GetText(f.stand) or "", "", "header: a party of five, no stand-in line")
 
-# The tiles: each the party's rating, its bar as long as the score, dimmed when red or nobody gets experience
+# The tiles: each the party's rating, its bar as long as the score (a red one whole), dimmed when nobody gets experience
 shown = [n for n, t in g.PR.DungeonPanelTiles().items() if t.IsShown(t)]
 check_eq(sorted(shown), sorted(d.name for d in PR.DungeonsFor(faction).values()),
          "dungeons tab: a tile for each of the faction's dungeons")
@@ -321,11 +328,14 @@ bad = []
 for n in shown:
     t = tile(g, n)
     r = PR.DungeonRating(t.d, g.PR.DungeonPanelPlayers())
-    if abs(fill_share(t) - r.score / 100) > 0.01 or (t.GetAlpha(t) < 1) != bool(r.dimmed):
-        bad.append((n, r.score, fill_share(t), t.GetAlpha(t), r.dimmed))
-check_eq(bad, [], "dungeon tile: its bar as long as the party's score, dimmed exactly when red or nobody gets experience")
+    if off_tile(t, r):
+        bad.append((n, r.score, fill_share(t), t.GetAlpha(t), r.nobodyXp))
+check_eq(bad, [], "dungeon tile: its bar as long as the party's score, whole when red, lit wherever somebody gets experience")
+reds = [n for n in shown if PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).score == 0]
+check(reds and all(fill_share(tile(g, n)) == 1 and tile(g, n).GetAlpha(tile(g, n)) == 1 for n in reds),
+      "dungeon tile: a red dungeon that scores 0 is lit with its red bar whole", reds)
 dm = tile(g, "The Deadmines")
-check_eq((dm.GetWidth(dm), dm.GetHeight(dm)), (167, 52), "dungeon tile: 167 x 52")
+check_eq((dm.GetWidth(dm), dm.GetHeight(dm)), (167, 56), "dungeon tile: 167 x 56")
 check_eq(dm.ready.fill.GetHeight(dm.ready.fill), 6, "dungeon tile: its readiness bar 6 high")
 check(getattr(dm, "zone", None) is None, "dungeon tile: no zone on the tile (the hover has it)")
 check_eq(dm.range.GetText(dm.range), "%d-%d" % (vc.start, vc.last), "dungeon tile: its levels at the top right")
@@ -333,37 +343,16 @@ sm = tile(g, "Scarlet Monastery (Cathedral)")
 check(sm.name.GetText(sm.name) == "Scarlet Monastery" and sm.part.GetText(sm.part) == "(Cathedral)"
       and list(sm.part.GetPoint(sm.part))[:3][0] == "TOPLEFT",
       "dungeon tile: a split part on the name's second line")
-# Red over a red tile's painting, none over one dimmed only for experience (Holger in game, 20 Dec 2026)
-bad = []
-for n, t in g.PR.DungeonPanelTiles().items():
-    if not t.IsShown(t):
-        continue
-    r = PR.DungeonRating(t.d, g.PR.DungeonPanelPlayers())
-    want = 0.3 if r.dimmed and not r.nobodyXp else 0
-    if abs(t.red.GetAlpha(t.red) - want) > 0.01:
-        bad.append((n, t.red.GetAlpha(t.red), r.dimmed, r.nobodyXp))
-check_eq(bad, [], "dungeon tile: a red tile's painting slightly red, a tile without experience only dimmed")
-check(any(t.red.GetAlpha(t.red) > 0 for t in g.PR.DungeonPanelTiles().values() if t.IsShown(t)),
-      "dungeon tile: this party has red tiles")
-# Lit, from outside AllSet only (AllSet-Tests' button): no dimming, no red; off again, as before
-g.PR.SetDungeonLit(True)
-play(w, LEAD, 1)
-lit_bad = [n for n, t in g.PR.DungeonPanelTiles().items() if t.IsShown(t) and (t.GetAlpha(t) < 0.99 or t.red.GetAlpha(t.red) > 0.01)]
-check(g.PR.DungeonLit() and lit_bad == [], "dungeons tab lit: every tile fully lit, no red", lit_bad)
-g.PR.SetDungeonLit(False)
-play(w, LEAD, 1)
-check(not g.PR.DungeonLit() and any(t.GetAlpha(t) < 1 for t in g.PR.DungeonPanelTiles().values() if t.IsShown(t)),
-      "dungeons tab lit: off again, the dimming back")
 check_eq([g.AllSetDungeonName.fontSize, g.AllSetDungeonPart.fontSize, g.AllSetDungeonLine.fontSize,
-          g.AllSetDungeonCount.fontSize, g.AllSetDungeonStandIns.fontSize], [13, 10, 11, 14, 10],
-         "dungeons tab: the name in Morpheus 13 (its part 10), the levels 11, the count 14, the stand-in line 10")
+          g.AllSetDungeonCount.fontSize, g.AllSetDungeonStandIns.fontSize], [14, 11, 11, 14, 10],
+         "dungeons tab: the name in Morpheus 14 (its part 11), the levels 11, the count 14, the stand-in line 10")
 grades = {PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).grade for n in shown}
 check("warn" in grades or "good" in grades, "dungeon tile: a party around 20 is not red everywhere", grades)
 hall = PR.DungeonRating(find(g, "Hall of Thanes"), g.PR.DungeonPanelPlayers())
 check(hall.noXp[1] is not None and not hall.nobodyXp,
       "dungeon tile: Hall of Thanes (13-18): the players above 18 get no experience, the others still do")
-check(PR.DungeonRating(find(g, "Stratholme"), g.PR.DungeonPanelPlayers()).dimmed,
-      "dungeon tile: Stratholme is red for a party around 20, so dimmed")
+check_eq(PR.DungeonRating(find(g, "Stratholme"), g.PR.DungeonPanelPlayers()).grade, "bad",
+         "dungeon tile: Stratholme is red for a party around 20")
 r = PR.DungeonRating(vc, g.PR.DungeonPanelPlayers())
 want = math.floor(min(PR.DungeonPullScore(r.ratio), PR.DungeonPullScore(r.bossRatio)) + 0.5)
 check_eq(r.score, want, "dungeon rating: the worse of the two fights' scores, no cap by the lowest player")
@@ -392,12 +381,12 @@ check_eq([b.label.GetText(b.label) for b in bands_],
 check_eq(sum(len(b.list) for b in bands_), len(shown), "bands: every tile in one band")
 b20 = bands_[1]
 pts = [list(tile(g, d.name).GetPoint(tile(g, d.name)))[3:5] for d in b20.list.values()]
-check_eq(pts[:7], [[0, 0], [171, 0], [342, 0], [513, 0], [684, 0], [855, 0], [0, -56]],
-         "bands: 6 tiles to a row, 171 apart, the next row 56 down")
+check_eq(pts[:7], [[0, 0], [171, 0], [342, 0], [513, 0], [684, 0], [855, 0], [0, -60]],
+         "bands: 6 tiles to a row, 171 apart, the next row 60 down")
 
 # The body's height (Holger, 22 Dec 2026): every open band up to the screen's height, scrolled only past it
 def body_wants():
-    return 4 + 4 + sum(28 + (0 if g.PR.DungeonBandFolded(b.id) else math.ceil(len(b.list) / 6) * 56 + 4) for b in bands_ if len(b.list))
+    return 4 + 4 + sum(28 + (0 if g.PR.DungeonBandFolded(b.id) else math.ceil(len(b.list) / 6) * 60 + 4) for b in bands_ if len(b.list))
 def body():
     return f.scroll.GetHeight(f.scroll)
 UI = g.UIParent
@@ -423,7 +412,7 @@ for b in bands_:
         tx, ty = list(t_.GetPoint(t_))[3:5]
         left, top = hx + tx, -hy + 28 - ty
         if not (left - RIM >= 0 and left + 167 + RIM <= f.scroll.GetWidth(f.scroll) and top - RIM >= 0
-                and top + 52 + RIM <= f.content.GetHeight(f.content)):
+                and top + 56 + RIM <= f.content.GetHeight(f.content)):
             cut.append((d_.name, left, top))
 check_eq(cut, [], "dungeon tile: the selected one's rim inside the body on every side, in every row")
 check_eq(list(f.scroll.GetPoint(f.scroll))[3] + list(bands_[0].head.GetPoint(bands_[0].head))[3], 12,
@@ -438,7 +427,7 @@ ch5 = PR.DungeonChart(vc, g.PR.DungeonPanelPlayers())
 heads_ = [l for l in tl if l in ("The party", "The fights", "The dungeon")]
 check(tl[0] == "The Deadmines" and heads_ == ["The party", "The fights", "The dungeon"],
       "dungeon hover: the name, then The party, The fights, The dungeon", tl)
-for k in ("Arin", "Borin", "Cira", "Dax", "Eli", "Hardest pull and highest boss", "Suggested level range", "Zone", "Quests"):
+for k in ("Arin", "Borin", "Cira", "Dax", "Eli", "Pull and boss", "Suggested level range", "Zone", "Quests"):
     check(any(l.startswith(k) for l in tl), "dungeon hover: a row %s" % k, tl)
 for k in ("Readiness", "Runs", "Levels", "No experience"):
     check(not any(l.startswith(k) for l in tl), "dungeon hover: no %s row" % k, tl)
@@ -447,20 +436,29 @@ check("Edwin VanCleef" in " ".join(tl[tl.index("The fights"):tl.index("The dunge
       and any(l.startswith("Suggested level range") and l.endswith("%d-%d" % (vc.start, vc.last)) for l in tl),
       "dungeon hover: the fights by name (no level), the zone, the suggested level range", tl)
 check(any(l.startswith("Dax") and l.endswith("No AllSet") for l in tl), "dungeon hover: a player without AllSet says it", tl)
-check(chart_ is not None and len(bars_) == 3, "dungeon hover: the chart, three bars (one enemy for both fights)")
-check(any(l.startswith("Hardest pull and highest boss") for l in tl) and not any(l.startswith("Highest boss") for l in tl),
+check(chart_ is not None and len(bars_) == 2, "dungeon hover: the chart, two bars (one enemy for both fights)")
+check(any(l.startswith("Pull and boss") for l in tl) and not any(l.startswith("Highest boss") for l in tl),
       "dungeon hover: one row for one enemy", tl)
 heights = list(bars_.values())
-vals = [ch5.typical, ch5.party, ch5.one.green]
-lo_, hi_ = math.floor(min(vals) + 0.05), math.ceil(max(vals) - 0.05)
-hi_ = max(hi_, lo_ + 1)
-check_eq((chart_.lo, chart_.hi), (lo_, hi_), "dungeon hover chart: the scale from the lowest level rounded down to the highest up")
-check(all(abs(h_ - min(56, max(3, 56 * (v_ - lo_) / (hi_ - lo_)))) < 1e-6 for h_, v_ in zip(heights, vals)),
-      "dungeon hover chart: each bar at its level on that scale, a stub of 3 at least", (vals, heights))
-order_ = sorted(range(3), key=lambda i: vals[i])
-check(sorted(range(3), key=lambda i: heights[i]) == order_ or len(set(round(v, 2) for v in vals)) < 3,
-      "dungeon hover chart: the bars in the order of their levels (one scale)", (vals, heights))
-check(abs(line_ - heights[1]) < 1e-6, "dungeon hover chart: the dashed line at Your party's bar", (line_, heights[1]))
+one_ = ch5.one
+lo_ = math.floor(min(ch5.party, one_.warn) - 0.25)
+hi_ = math.ceil(max(ch5.party, one_.green) + 0.25)
+at_ = lambda v: 56 * (v - lo_) / (hi_ - lo_)
+check_eq((chart_.lo, chart_.hi), (lo_, hi_), "dungeon hover chart: whole levels, a quarter level clear of every value")
+check(abs(heights[0] - at_(ch5.party)) < 1e-6 and heights[1] == 56,
+      "dungeon hover chart: Your party's bar at its level, the fight's column as high as the chart", heights)
+check(abs(line_ - heights[0]) < 1e-6, "dungeon hover chart: the dashed line at Your party's bar", (line_, heights[0]))
+# The fight's zones (Holger, 22 Dec 2026: "go with C colour zones"): red up to its orange level, orange up to its green
+def zones(c, i):
+    b = c.bars[i]
+    return [z.GetHeight(z) for z in b.zones.values() if z.shown]
+check_eq(zones(chart_, 1), [], "dungeon hover chart: Your party's bar has no zones")
+check(all(abs(a - b) < 1e-6 for a, b in zip(zones(chart_, 2), (at_(one_.green), at_(one_.warn)))) and len(zones(chart_, 2)) == 2,
+      "dungeon hover chart: the fight orange up to its green level, red up to its orange", zones(chart_, 2))
+rgb = lambda t: tuple(round(x, 2) for x in (t.r, t.g, t.b))
+bar_rgb = {k: tuple(round(x, 2) for x in v.values()) for k, v in PR.GRADE_BAR.items()}
+check_eq([rgb(chart_.bars[2])] + [rgb(z) for z in chart_.bars[2].zones.values()],
+         [bar_rgb["good"], bar_rgb["warn"], bar_rgb["bad"]], "dungeon hover chart: the zones in the grades' colours")
 # each fight's name under its bar in its colour; the fights' rows in the same colour
 ov = PR.HoverOverlay(T)
 grade_text = {k: tuple(round(x, 2) for x in v.values()) for k, v in PR.GRADE_TEXT.items()}
@@ -470,23 +468,25 @@ def colour_of(text):
         if t_.GetText(t_) == text and t_.shown:
             return tuple(round(x, 2) for x in list(t_.GetTextColor(t_))[:3])
 for nm, gr in (("Edwin VanCleef", ch5.one.grade), ("lvl %.1f" % ch5.one.green, ch5.one.grade),
-               ("lvl %.1f" % ch5.party, ch5.partyGrade), ("lvl %.1f" % ch5.typical, ch5.typicalGrade)):
+               ("lvl %.1f" % ch5.party, ch5.partyGrade)):
     check_eq(colour_of(nm), grade_text[gr], "dungeon hover chart: %s under its bar in its grade's colour" % nm)
-check(all(colour_of(x) is not None for x in ("Typical party", "Your party", "Hardest pull and highest boss", str(lo_), str(hi_))),
+check(all(colour_of(x) is not None for x in ("Your party", "Pull and boss", str(lo_), str(hi_))),
       "dungeon hover chart: the bars' labels and the scale's two ends")
 check(chart_.axis.IsShown(chart_.axis) and list(chart_.axis.GetPoint(chart_.axis))[4] == -56,
       "dungeon hover chart: a line along the bars' feet")
-check_eq([tuple(PR.HoverChartScale(w.clients[LEAD].eval("{ %s }" % ", ".join("{ value = %s }" % v for v in vs)), None))
-          for vs in ((12.2, 13.0, 12.6), (24.8, 25.1), (21.004, 21.0), (21.2, 21.6), (19.9, 23.4))],
-         [(12, 13), (24, 26), (21, 22), (21, 22), (19, 24)], "chart scale: whole levels around the bars, at least one apart")
+scale = lambda text: tuple(PR.HoverChartScale(w.clients[LEAD].eval("{ %s }" % text), None))
+check_eq([scale(", ".join("{ value = %s }" % v for v in vs)) for vs in ((12.2, 13.0, 12.6), (25.0, 25.1), (24.9, 25.1), (19.9, 57))],
+         [(11, 14), (24, 26), (24, 26), (19, 58)],
+         "chart scale: whole levels with room at both ends, a party at exactly 25.0 as at 24.9 (Holger's Stockade)")
+check_eq(scale("{ value = 25 }, { value = 25.09, warn = 23.9 }"), (23, 26), "chart scale: a fight's orange level has its room too")
 dm.sc.OnLeave(dm)
-# Two enemies: four bars and a row for each fight, no text wider than its column by more than the gap of 4
+# Two enemies: three bars and a row for each fight, no text wider than its column by more than the gap of 4
 wt = tile(g, "Wailing Caverns")
 wt.sc.OnEnter(wt)
 c4, b4, l4 = PR.HoverChartDrawn(g.SHOWN_TIP())
-check_eq([b.label for b in c4.list.values()], ["Typical party", "Your party", "Hardest pull", "Highest boss"],
-         "dungeon hover chart: two enemies, four bars in this order")
-check(len(b4) == 4 and abs(l4 - b4[2]) < 1e-6 and all(b.level == "lvl %.1f" % b.value for b in c4.list.values()),
+check_eq([b.label for b in c4.list.values()], ["Your party", "Hardest pull", "Highest boss"],
+         "dungeon hover chart: two enemies, three bars in this order")
+check(len(b4) == 3 and [len(zones(c4, i)) for i in (1, 2, 3)] == [0, 2, 2] and abs(l4 - b4[1]) < 1e-6 and all(b.level == "lvl %.1f" % b.value for b in c4.list.values()),
       "dungeon hover chart: each with its exact level, the dashed line at Your party's")
 tl = tip_lines(g)
 check(any(l.startswith("Hardest pull  ") and l.endswith("Lord Pythas") for l in tl) and any(l.startswith("Highest boss  ") for l in tl),
@@ -526,10 +526,10 @@ check(g.PR.DungeonBandFolded("10-19") and PR.Setting("dungeonFolded")["10-19"], 
 check(0 < b10.box.GetAlpha(b10.box) < 1 and 0 < b10.lampRow.GetAlpha(b10.lampRow) < 1,
       "band fold motion: its tiles fade out and its lamps in (mid-way)",
       (b10.box.GetAlpha(b10.box), b10.lampRow.GetAlpha(b10.lampRow)))
-check(y30 - 56 < band_y(b30) < y30, "band fold motion: the bands below glide up (mid-way)", (y30, band_y(b30)))
+check(y30 - 60 < band_y(b30) < y30, "band fold motion: the bands below glide up (mid-way)", (y30, band_y(b30)))
 play(w, LEAD, 2)
-check(not b10.box.shown and b10.lampRow.GetAlpha(b10.lampRow) == 1 and band_y(b30) == y30 - 60,
-      "band fold motion: lands folded, its row (56) and its foot (4) higher", band_y(b30))
+check(not b10.box.shown and b10.lampRow.GetAlpha(b10.lampRow) == 1 and band_y(b30) == y30 - 64,
+      "band fold motion: lands folded, its row (60) and its foot (4) higher", band_y(b30))
 lamps_ = [l for l in b10.lamps.values() if l.shown]
 check_eq(len(lamps_), len(b10.list), "bands: folded, a lamp per dungeon on its header row")
 bar_c = {k: tuple(round(x, 2) for x in v.values()) for k, v in PR.GRADE_BAR.items()}
@@ -604,6 +604,7 @@ before = {n: fill_share(tile(g, n)) for n in shown}
 dm.sc.OnEnter(dm)
 _, h0, _ = PR.HoverChartDrawn(g.SHOWN_TIP())
 h0 = list(h0.values())
+z0 = zones(PR.HoverChartDrawn(g.SHOWN_TIP())[0], 2)
 for m in w.members:
     m["level"] = 40
 roster_update(w)
@@ -612,23 +613,38 @@ f.sc.OnUpdate(f, 0.6)          # the panel's next look: new targets (the hover d
 w.run(0.2)
 d.sc.OnUpdate(d, 0.2)
 mid_bar = [n for n in shown if abs(fill_share(tile(g, n)) - before[n]) > 0.01
-           and abs(fill_share(tile(g, n)) - PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).score / 100) > 0.01]
+           and abs(fill_share(tile(g, n)) - bar_share(PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()))) > 0.01]
 mid_fade = [n for n in shown if 0.42 + 0.01 < tile(g, n).GetAlpha(tile(g, n)) < 0.99]
 check(mid_bar, "dungeons tab motion: a party change glides the bars (some mid-way)")
 check(mid_fade, "dungeons tab motion: a party change fades tiles between dimmed and not (some mid-way)")
 chart2, h1, _ = PR.HoverChartDrawn(g.SHOWN_TIP())
 h1 = list(h1.values())
-drawn_h = [chart2.bars[i].GetHeight(chart2.bars[i]) for i in (1, 2, 3)]
+drawn_h = [chart2.bars[i].GetHeight(chart2.bars[i]) for i in (1, 2)]
 check(h1 != h0 and any(abs(a - b) > 0.5 and abs(a - c) > 0.5 for a, b, c in zip(drawn_h, h0, h1)),
       "chart motion: the bars glide to the party's new levels while the hover shows (mid-way)", (h0, drawn_h, h1))
+zmid = zones(chart2, 2)
 play(w, LEAD, 2)
 chart3, h2, _ = PR.HoverChartDrawn(g.SHOWN_TIP())
-check(all(abs(chart3.bars[i].GetHeight(chart3.bars[i]) - list(h2.values())[i - 1]) < 1e-6 for i in (1, 2, 3)),
+check(all(abs(chart3.bars[i].GetHeight(chart3.bars[i]) - list(h2.values())[i - 1]) < 1e-6 for i in (1, 2)),
       "chart motion: the bars land on their targets")
+z2 = zones(chart3, 2)
+check(z0 != z2 and all(min(a, c) + 0.01 < b < max(a, c) - 0.01 for a, b, c in zip(z0, zmid, z2)),
+      "chart motion: a fight's zones glide with the scale (mid-way) and land", (z0, zmid, z2))
 dm.sc.OnLeave(dm)
-landed = [n for n in shown if abs(fill_share(tile(g, n)) - PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).score / 100) > 0.01
-          or (tile(g, n).GetAlpha(tile(g, n)) < 1) != bool(PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).dimmed)]
+landed = [n for n in shown if off_tile(tile(g, n), PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()))]
 check_eq(landed, [], "dungeons tab motion: the bars and fades land on the party's new ratings")
+# Only the dungeons too low for everyone are dimmed, their bar grey; lit from outside AllSet only (AllSet-Tests' button)
+low_ = [n for n in shown if PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).nobodyXp]
+grey_ = {tuple(round(x, 2) for x in (t_.ready.fill.cr, t_.ready.fill.cg, t_.ready.fill.cb)) for t_ in (tile(g, n) for n in low_)}
+check("The Deadmines" in low_ and grey_ == {(0.54, 0.52, 0.49)}, "dungeon tile: nobody gets experience: dimmed, its bar grey", (low_, grey_))
+g.PR.SetDungeonLit(True)
+play(w, LEAD, 1)
+lit_bad = [n for n in shown if tile(g, n).GetAlpha(tile(g, n)) < 0.99]
+check(g.PR.DungeonLit() and lit_bad == [], "dungeons tab lit: every tile fully lit", lit_bad)
+g.PR.SetDungeonLit(False)
+play(w, LEAD, 1)
+check(not g.PR.DungeonLit() and tile(g, "The Deadmines").GetAlpha(tile(g, "The Deadmines")) < 1,
+      "dungeons tab lit: off again, the dimming back")
 n40 = PR.DungeonReadyCount(PR.DungeonsFor(faction), g.PR.DungeonPanelPlayers())[0]
 check_eq(f.count.GetText(f.count), "Your party is ready for %d of %d dungeons" % (n40, n_all), "header: the count follows the party")
 for m, lv in zip(w.members, (21, 20, 19, 18, 20)):
@@ -647,7 +663,7 @@ check_eq([(s_.level, s_.role) for s_ in three.values()], [(20, "DAMAGER"), (20, 
          "party change: three with a tank and a healer: two damage stand-ins at 20")
 check_eq(f.stand.GetText(f.stand), "Rated as a party of five: your 3 and 2 stand-ins at level 20",
          "header: three players and 2 stand-ins")
-bad = [n for n in shown if abs(fill_share(tile(g, n)) - PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).score / 100) > 0.01]
+bad = [n for n in shown if off_tile(tile(g, n), PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()))]
 check_eq(bad, [], "party change: the tiles follow the party of three with its stand-ins")
 dm.sc.OnEnter(dm)
 tl = tip_lines(g)
@@ -678,7 +694,7 @@ check_eq(sf.stand.GetText(sf.stand), "Rated as a party of five: you and 4 stand-
          "header: alone, you and 4 stand-ins at your level")
 swc = sg.PR.DungeonChart(find(sg, "Wailing Caverns"), sg.PR.DungeonPanelPlayers())
 check(swc.pull.grade == "good" and swc.boss.grade == "good" and not sg.PR.DungeonRating(find(sg, "Wailing Caverns"),
-      sg.PR.DungeonPanelPlayers()).dimmed,
+      sg.PR.DungeonPanelPlayers()).nobodyXp,
       "dungeons tab: alone at 22, rated with stand-ins, Wailing Caverns' fights are green (no longer red for one)")
 sshown = {n for n, t in sg.PR.DungeonPanelTiles().items() if t.IsShown(t)}
 check("Ragefire Chasm" in sshown and "The Stockade" not in sshown, "dungeons tab: a Horde player sees the Horde's dungeons",
