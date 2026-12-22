@@ -41,9 +41,6 @@ local PAD, TOP = 12, 30                  -- the window's edge to the body; the t
 -- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row FOLD.first
 -- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
 local HEAD_TOP = 7
--- The View button (Holger, 20 Dec 2026, View B: at the title bar's right end, before the close button): its size, its gap
--- to the close button, on its middle (Holger, 20 Dec 2026: 2 below it read as misaligned), and its menu's smallest width
-local VIEW = { icon = 18, gap = 2, down = 0, minW = 120 }
 -- The headers' edge (the fold arrow, the rule's left end, the View button); the keys start under the section names
 -- (FOLD.keyX, 23), 110 wide, so the key column is 13 wider than the keys' edge and the width (Holger, 15 Dec 2026,
 -- section-headers/ in the project files)
@@ -2432,35 +2429,6 @@ f:SetScript("OnUpdate", function(_, elapsed)
     elseif f.lighting then Lights() end            -- a moved quest's light fades between the ticks
 end)
 
--- The View button (Holger, 20 Dec 2026, View B: a menu button at the title bar's right end, before the close button;
--- the corner's dropdown went): three gold bars on the title bar, lit under the pointer and while its menu is open; a
--- click opens the View menu below it (built with the quest filter's menu, below), a click again closes it
-do
-    local b = CreateFrame("Button", nil, f.titleLayer)
-    b:SetSize(VIEW.icon, VIEW.icon)
-    b:SetPoint("RIGHT", f.close, "LEFT", -VIEW.gap, -VIEW.down)
-    b.light = b:CreateTexture(nil, "HIGHLIGHT")
-    b.light:SetAllPoints()
-    b.light:SetColorTexture(1, 1, 1, 0.08)
-    b.open = b:CreateTexture(nil, "BACKGROUND")
-    b.open:SetAllPoints()
-    b.open:SetColorTexture(1, 0.82, 0, 0.14)
-    b.open:Hide()
-    b.bars = {}
-    for k = 1, 3 do
-        local t = b:CreateTexture(nil, "ARTWORK")
-        t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-        t:SetSize(VIEW.icon - 7, 2)
-        t:SetPoint("TOP", b, "TOP", 0, -(4 + (k - 1) * 4))
-        b.bars[k] = t
-    end
-    f.view = b
-end
--- Its hover: what it opens
-function VIEW.Tip(_, T)
-    PR.Hover(T or PR.HoverTip(), PR.HoverNew("View"):Foot("Click: Expand all, Collapse all"))
-end
-
 ---------------------------------------------------------------------------
 -- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; with dungeon quests, 20 Dec 2026,
 -- refine/quest-filters/brief.md; on AllSet's own menu, Menu.lua, since 22 Dec 2026, refine/own-filter-menu/brief.md: the
@@ -2478,8 +2446,6 @@ end
 -- A click ticks or unticks and the menu stays open. What a line covers is the rules' (PR.PartyQuests, Checks.lua); the
 -- words are the menu's.
 ---------------------------------------------------------------------------
-local MENU_PAD, ITEM_H, BOX, BOX_GAP = 10, 16, 12, 6  -- the View menu's edge (its border inside); a line; its tick box; box to label
-local MENU_GREY = { 0.62, 0.62, 0.62 }
 local NO_MENU_TIP = function() return false end
 -- Why the filter hides a quest of PR.PartyQuests (c), in words (the folded Quests' hover): "Druid quest", "Cooking
 -- quest", "The Deadmines", "Other quest", "Red for Tobin Ashgrove", "Grey for everyone", "Kalimdor" (the quest's
@@ -2653,109 +2619,13 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     f:HookScript("OnHide", function() f.filterMenu:Hide() end)
 end)()
 
----------------------------------------------------------------------------
--- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
--- View button, in the quest filter menu's look: "Expand all" (every category open) and "Collapse all" (every
--- category folded; the setting partyFolded, as a category's own click, Motion moving it the same way). The one that
--- would change nothing is grey and takes no click. A click on a live command does it and closes the menu (Holger,
--- 22 Dec 2026); a click on a grey one leaves it open; a click on View again, a press anywhere else or Esc (closing
--- the panel) closes it.
----------------------------------------------------------------------------
-VIEW.menu = CreateFrame("Frame", "AllSetViewMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+-- The View button and its menu (Menu.lua's PR.NewViewMenu, the Dungeons tab's too): Expand all and Collapse all for the
+-- four categories (the setting partyFolded, Motion moving the rows as for one category's click)
 do
-    local m = VIEW.menu
-    f.viewMenu = m
-    m:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)
-    m:SetClampedToScreen(true)
-    m:EnableMouse(true)
-    m:Hide()
-    if m.SetBackdrop then
-        m:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-                        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        m:SetBackdropColor(0.05, 0.05, 0.07, 1)
-        m:SetBackdropBorderColor(0.62, 0.62, 0.62)
-    end
-    m:SetPoint("TOPRIGHT", f.view, "BOTTOMRIGHT", MENU_PAD - 2, -2)
-    PR.Mouse(m, { does = "press", tip = NO_MENU_TIP, name = function() return "the View menu" end })
-    PR.Popup(m, f.view)
+    local v = PR.NewViewMenu(f, { name = "AllSetViewMenu", setting = "partyFolded", ids = function() return FOLD.ids end,
+                                  refresh = function() f.Refresh() end })
+    f.view, f.viewMenu, f.PaintView = v.button, v.menu, v.Paint
 end
--- Whether any category is folded, and whether any is open
-function VIEW.Folded()
-    local saved, any, open = PR.Setting("partyFolded"), false, false
-    for _, k in ipairs(FOLD.ids) do
-        if type(saved) == "table" and saved[k] == true then any = true else open = true end
-    end
-    return any, open
-end
--- Every category folded (true) or open
-function VIEW.FoldAll(on)
-    local out
-    if on then out = {}; for _, k in ipairs(FOLD.ids) do out[k] = true end end
-    PR.SetSetting("partyFolded", out)
-    f.Refresh()
-end
--- A command line: its label where the tick lines' labels start; grey and no click while it would change nothing
-function VIEW.Command(id, label, fold)
-    local m = VIEW.menu
-    local b = CreateFrame("Button", nil, m)
-    b:SetHeight(ITEM_H)
-    b.light = b:CreateTexture(nil, "HIGHLIGHT")
-    b.light:SetAllPoints()
-    b.light:SetColorTexture(0.31, 0.47, 0.78, 0.35)
-    b.label = Text(b, "GameFontHighlightSmall")
-    b.label:SetPoint("LEFT", b, "LEFT", 4 + BOX + BOX_GAP, 0)
-    b.label:SetJustifyV("MIDDLE")
-    b.label:SetText(label)
-    b.id = id
-    -- it would change something: Expand all while any is folded, Collapse all while any is open
-    function b.Live()
-        local any, open = VIEW.Folded()
-        if fold then return open end
-        return any
-    end
-    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold); VIEW.menu:Hide() end end,
-                  does = "press", tip = NO_MENU_TIP, light = "own",
-                  clickable = function(self) return self.Live() end,
-                  name = function() return label end })
-    m[id] = b
-    return b
-end
-VIEW.Command("expand", "Expand all", false)
-VIEW.Command("collapse", "Collapse all", true)
--- The menu drawn again: the tick, the commands white or grey; its size follows its words
-function f.PaintView()
-    local m = VIEW.menu
-    if not m:IsShown() then return end
-    local w = 0
-    for _, b in ipairs({ m.expand, m.collapse }) do
-        local live = b.Live()
-        local c = live and WHITE or MENU_GREY
-        b.label:SetTextColor(c[1], c[2], c[3])      -- snap: a menu's line, drawn at once as the game's
-        b.light:SetShown(live)
-        w = math.max(w, 4 + BOX + BOX_GAP + (b.label:GetStringWidth() or 0) + 4)
-    end
-    w = math.max(VIEW.minW, math.ceil(w))
-    local y = MENU_PAD
-    for _, b in ipairs({ m.expand, m.collapse }) do
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", m, "TOPLEFT", MENU_PAD, -y)       -- snap: the commands, one below the other
-        b:SetWidth(w)                                           -- snap: as wide as the menu
-        y = y + ITEM_H
-    end
-    m:SetSize(w + 2 * MENU_PAD, y + MENU_PAD)                   -- snap: as large as what it lists
-end
-PR.Mouse(f.view, { click = function()
-                       local m = VIEW.menu
-                       if m:IsShown() then m:Hide() else PR.HideTips(); m:Show(); f.PaintView() end
-                       f.view.open:SetShown(m:IsShown())
-                   end,
-                   enter = function(self) if not VIEW.menu:IsShown() then PR.TooltipBeside(self, VIEW.Tip, PR.HoverTip()) end end,
-                   leave = function() PR.HideTips() end,
-                   does = "toggle", tip = function() return not VIEW.menu:IsShown() end, light = "own",
-                   state = function() return VIEW.menu:IsShown() end,
-                   name = function() return "View" end })
-f:HookScript("OnHide", function() VIEW.menu:Hide() end)
-VIEW.menu:HookScript("OnHide", function() f.view.open:Hide() end)
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 ---------------------------------------------------------------------------

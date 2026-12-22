@@ -213,7 +213,7 @@ local function Make(window, model)
             local T = PR.HoverTip()
             PR.HideTips()
             T:SetOwner(self, "ANCHOR_RIGHT")
-            PR.Hover(T, PR.HoverNew("AllSet"))
+            PR.Hover(T, PR.HoverNew("AllSet"):Tab())
             PR.HoverShow(T)
         end,
         leave = function() PR.HideTips() end, light = "own",

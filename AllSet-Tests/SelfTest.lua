@@ -654,9 +654,9 @@ Step({ name = "Add-on menu hover", check = function()
     Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
-        and lines[3].left == "Left-click" and lines[3].right == "Your details"
-        and lines[4].left == "Right-click" and lines[4].right == "Party panel"
-    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Your details, Right-click: Party panel"
+        and lines[3].left == "Left-click" and lines[3].right == "Party panel"
+        and lines[4].left == "Right-click" and lines[4].right == "Dungeons"
+    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Party panel, Right-click: Dungeons"
         or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
     Screen("Add-on menu hover", Minimap, { Places.ShownTip() }, { tip = true, place = Minimap })
 end, after = function() Places.HideTips() end })
@@ -2750,10 +2750,14 @@ Step({ name = "Dungeons tab",
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
         local shown, bars, red, off = 0, 0, 0, {}
+        local lifted, bare = 0, {}
         for name, t in pairs(Windows.DungeonPanelTiles()) do
             if t:IsShown() then
                 shown = shown + 1
                 if t.ready.fill:IsShown() then bars = bars + 1 end
+                -- its painting set; a dark classic one lifted by a copy added to it (22 Dec 2026)
+                if not t.art:GetTexture() then bare[#bare + 1] = name end
+                if t.copy:IsShown() and t.copy:GetBlendMode() == "ADD" then lifted = lifted + 1 end
                 -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
                 local a = Windows.DungeonTileAgree(t)
                 if a then
@@ -2766,6 +2770,8 @@ Step({ name = "Dungeons tab",
         end
         Report(#off == 0, ("Dungeons tab: only the dungeons without experience dimmed, %d red ones lit with a whole bar"):format(red)
                .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
+        Report(#bare == 0 and lifted > 0, ("Dungeons tab: every tile has its painting, %d dark ones lifted"):format(lifted)
+               .. (bare[1] and (", none on " .. table.concat(bare, ", ")) or ""))
         Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
         -- the gold rim of a selected tile, 2 around it, isn't cut by the scroll frame beside any tile (22 Dec 2026)
         local view, cut = Rect(f.scroll), {}
@@ -2807,6 +2813,69 @@ Step({ name = "Dungeons tab folded",
         Queue({ name = "Dungeons tab folded", check = function()
             if not run.bandWas then b.head:Click() end
         end })
+    end })
+
+-- The Dungeons tab's View menu (Holger, 22 Dec 2026: the party panel's on this tab too): Collapse all folds every band and
+-- closes the menu, Expand all opens them, the grey one leaves it open; a screenshot of the menu open; the bands as they were
+local function BandsFolded()
+    local n = 0
+    for _, b in ipairs(Windows.DungeonPanelBands()) do if Windows.DungeonBandFolded(b.id) then n = n + 1 end end
+    return n
+end
+Step({ name = "Dungeons tab View menu",
+    prepare = function()
+        Windows.ShowWindowTab("dungeons")
+        run.bandsWas = {}
+        for _, b in ipairs(Windows.DungeonPanelBands()) do run.bandsWas[b.id] = Windows.DungeonBandFolded(b.id) end
+    end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeons tab View menu: the Dungeons tab didn't open") end,
+    check = function()
+        local f = Windows.dungeonPanel
+        local m = f.viewMenu
+        local function Click(b) b:GetScript("OnClick")(b, "LeftButton") end
+        if BandsFolded() > 0 then Click(f.view); Click(m.expand) end
+        Click(f.view)
+        if not m:IsShown() then return Report(false, "Dungeons tab View menu: a click on View opens no menu") end
+        local shown = 0
+        for _, b in ipairs(Windows.DungeonPanelBands()) do if b.list[1] then shown = shown + 1 end end
+        Click(m.collapse)
+        local all, closedA = BandsFolded(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)
+        local none, closedB = BandsFolded(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)                -- grey: nothing changes, the menu stays open
+        local still, keptOpen = BandsFolded(), m:IsShown()
+        local good = all >= shown and none == 0 and still == 0 and closedA and closedB and keptOpen
+        Report(good, good
+               and "Dungeons tab View menu: Collapse all and Expand all fold and open the bands and close the menu"
+               or ("Dungeons tab View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
+        run.viewAt = GetTime()
+        if not m:IsShown() then Click(f.view) end
+        Queue({ name = "Dungeons tab View menu settled",
+            ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                local off = ViewMenuFaults(f)
+                Report(#off == 0, #off == 0 and "Dungeons tab View menu: below the View button, its words in one column inside it"
+                       or ("Dungeons tab View menu: %s"):format(List(off)))
+                CheckFrame("Dungeons tab View menu", m)
+                Screen("Dungeons tab, View menu", f)
+                Click(f.view)
+                Report(not m:IsShown(), not m:IsShown() and "Dungeons tab View menu: a click on View again closes it"
+                       or "Dungeons tab View menu: a click on View again leaves it open")
+            end })
+    end,
+    after = function()
+        local was = run and run.bandsWas
+        if was then                    -- each band folded or open as before
+            for _, b in ipairs(Windows.DungeonPanelBands()) do
+                if Windows.DungeonBandFolded(b.id) ~= (was[b.id] or false) then b.head:Click() end
+            end
+            run.bandsWas = nil
+        end
+        Windows.dungeonPanel.viewMenu:Hide()
     end })
 
 -- The Party side tab: the party panel opens in the window's place (its top left kept); its Dungeons tab opens the

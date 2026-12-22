@@ -215,7 +215,7 @@ def run(ns):
         g.NOW = w.now
         if how == "minimap":
             mb = g.PR.MinimapButton()
-            mb.sc.OnClick(mb, "LeftButton")
+            g.PR.ShowOwnDetailsPanel(mb, True)   # the panel as the character sheet's button opens it, by the minimap
         else:
             g.PR.ShowDetailsPanel(w.guid(member))
         w.run(3)                        # what the panel asks for arrives, and it redraws
@@ -613,13 +613,13 @@ def run(ns):
         tooltip(w, LEAD))
     g.AllSet_OnAddonCompartmentLeave()
 
-    # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
+    # The party panel (Holger, 9 Dec 2026, refine/group-panel): left-click on the minimap button (right-click until 22 Dec 2026); one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
     g.PR.SetSetting("partyFocus", "none") # you in focus by default (20 Dec 2026); these pictures show every column at its
                                           # party size, the focus has its own screens below
     g.NOW = w.now
-    mb.sc.OnClick(mb, "RightButton")
+    mb.sc.OnClick(mb, "LeftButton")
     w.run(4)
     g.NOW = w.now
     g.PR.RefreshPartyPanel()
@@ -1172,7 +1172,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # 195 screenshots
     # 234 s and 3.2 MB since the new readiness math (22 Dec 2026): AddOns can be orange, Spells to learn grey with new
     # ones, so the hovers met have more colours, one screenshot each: 202 screenshots
-    ok(t_[-1] - t_[0] < 240 and size_ < 3250000,
+    # 245 s since the Dungeons tab's View menu (22 Dec 2026): its step's screenshot of the menu, and the View button's
+    # hover and click in the sweeps: 206 screenshots at 240 s
+    ok(t_[-1] - t_[0] < 245 and size_ < 3250000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1991,6 +1993,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "below up", dump(w, LEAD, dp_))
     b1_.head.sc.OnClick(b1_.head, "LeftButton")
     land(w, LEAD)
+    # The View menu (Holger, 22 Dec 2026): open below its button, Expand all grey while every band is open
+    dp_.view.sc.OnClick(dp_.view, "LeftButton")
+    land(w, LEAD)
+    add("dungeon-panel-view-menu", "Dungeons tab: the View menu open below its button, Expand all grey while every band "
+        "is open, Collapse all", dump(w, LEAD, dp_))
+    ok(dp_.viewMenu.IsShown(dp_.viewMenu), "the Dungeons tab's View menu is open for its screen")
+    dp_.view.sc.OnClick(dp_.view, "LeftButton")
     gd_.PR.HideDungeonPanel()
     # Three players, no healer: two stand-ins (a healer, a damage dealer) at their average level, said under the count
     p3_ = [dict(m) for m in party()[:3]]

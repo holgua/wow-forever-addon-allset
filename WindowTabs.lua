@@ -109,7 +109,7 @@ local function MakeTabs(win, own)
                 local T = PR.HoverTip()
                 PR.HideTips()
                 T:SetOwner(self, "ANCHOR_RIGHT")
-                PR.Hover(T, PR.HoverNew(spec.name))
+                PR.Hover(T, PR.HoverNew(spec.name):Tab())
                 PR.HoverShow(T)
             end,
             leave = function() PR.HideTips() end,
