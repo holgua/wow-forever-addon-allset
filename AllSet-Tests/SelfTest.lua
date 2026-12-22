@@ -2750,7 +2750,8 @@ Step({ name = "Dungeons tab",
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         -- spaced like the game's side tabs (22 Dec 2026): the gap between them is the one Forever's tabs have
         local m = Windows.ForeverTabMetrics()
-        local py, dy = tabs and tabs.party and select(5, tabs.party:GetPoint()), tabs and tabs.dungeons and select(5, tabs.dungeons:GetPoint())
+        local py = tabs and tabs.party and select(5, tabs.party:GetPoint())
+        local dy = tabs and tabs.dungeons and select(5, tabs.dungeons:GetPoint())
         local apart = py and dy and tabs.party:GetHeight() and (py - dy) - tabs.party:GetHeight()
         Report(m ~= nil and apart ~= nil and math.abs(apart - m.gap) < 0.6,
                ("Dungeons tab: Party and Dungeons tabs %s apart, Forever's gap is %s"):format(

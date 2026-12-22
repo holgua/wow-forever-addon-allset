@@ -59,7 +59,8 @@ local groups = {
                       "DungeonTileAgree", "ShowWindowTab", "HideWindow", "ToggleWindowTab", "ToggleWindow",
                       "WindowTab", "WindowTabButtons", "WINDOW_TABS",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
-                      "CharacterSideTabs", "ForeverTabMetrics", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
+                      "CharacterSideTabs", "ForeverTabMetrics", "MinimapButton", "ShowTooltip", "BadgeFor",
+                      "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- tooltips as drawn (the game's and AllSet's own, the hovers' overlay and measurements)
