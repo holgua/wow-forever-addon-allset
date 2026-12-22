@@ -11,12 +11,13 @@
 --   folds like the party panel's categories (a click on its name, an arrow before it; saved, dungeonFolded): folded,
 --   a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience there), and the
 --   bands below glide up.
---   A dungeon's tile (167 x 56): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
---   the top behind the texts); the name white in Morpheus 14, a split part on its second line smaller; its levels in
---   gold at the top right; the party's readiness for it as a bar along the bottom edge (6 high), as long as the score,
---   in its grade's colour (DungeonRating.lua judges, this only draws); a red one always whole, as most red dungeons
---   score 0. Dimmed (.42, texts and bar grey) when nobody in the party gets experience there any more, and only then
---   (Holger, 22 Dec 2026, dungeon-chart-scale/decisions.md in the project files). A click selects it (a gold rim).
+--   A dungeon's tile (167 x 56): its painting scaled up to cover it, Forever's "Rich" (a second copy multiplied over
+--   it), a dark classic one lifted (a copy added to it), darker at the top behind the texts; the name white in
+--   Morpheus 14, a split part on its second line smaller; its levels in gold at the top right; the party's readiness
+--   for it as a bar along the bottom edge (6 high), as long as the score, in its grade's colour (DungeonRating.lua
+--   judges, this only draws); a red one always whole, as most red dungeons score 0. Dimmed (.42, texts and bar grey)
+--   when nobody in the party gets experience there any more, and only then (Holger, 22 Dec 2026,
+--   dungeon-chart-scale/decisions.md in the project files). A click selects it (a gold rim).
 --   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Your party in the colour the dungeon is for it, then
 --   Hardest pull and Highest boss ("Pull and boss", one bar and one row, when both are the same enemy) in levels of a
 --   standard party, "lvl 12.2" under each; a fight's column shows the levels where it is red, orange and green, and the
@@ -82,40 +83,42 @@ for _, font in ipairs({ nameFont, partFont, lineFont, countFont, standFont }) do
     if font.SetShadowOffset then font:SetShadowOffset(1, -1); font:SetShadowColor(0, 0, 0, 1) end
 end
 
--- The paintings: the game's dungeon backgrounds (Interface/LFGFrame) and Forever's loading screens, by file ID where
--- known (Holger's thread, 20 Dec 2026; in game: Hall of Thanes, Ruins of Lordaeron, Blackmaw Hold, The Drowned City
--- and The Deadmines draw; the rest is on the in-game list in docs/TESTING.md)
-local LFG = "Interface\\LFGFrame\\UI-LFG-BACKGROUND-"
+-- The paintings, by file ID: Forever's loading screens for its own dungeons, the game's loading screens for the classic
+-- ones (Holger, 22 Dec 2026, dungeon-art-bright/decisions.md in the project files: the dungeon backgrounds of
+-- Interface/LFGFrame, until 341-alpha, hold the same paintings half as bright and an eighth as wide)
 PR.DUNGEON_ART = {
     ["Hall of Thanes"] = 7963781, ["Ruins of Lordaeron"] = 7963782, ["Excavation Site"] = 7963777,
     ["City of Dalaran"] = 7963775, ["The Drowned City"] = 7963741, ["Krol'Dok Stronghold"] = 7963780,
     ["Alcaz Island Prison"] = 7963734, ["Blackmaw Hold"] = 7963784, ["Shaper's Terrace"] = 7963783,
-    ["Ragefire Chasm"] = 340682, ["Wailing Caverns"] = 340702, ["The Deadmines"] = LFG .. "Deadmines",
-    ["Shadowfang Keep"] = 340687, ["Blackfathom Deeps"] = 340655, ["The Stockade"] = 340688,
-    ["Gnomeregan"] = 340665, ["Razorfen Kraul"] = 340684, ["Scarlet Monastery"] = 340685, ["Razorfen Downs"] = 340683,
-    ["Uldaman"] = 340697, ["Zul'Farrak"] = 340704, ["Maraudon"] = 340677, ["Sunken Temple"] = 340690,
-    ["Blackrock Depths"] = 340656, ["Blackrock Spire"] = 340657, ["Dire Maul"] = 340663, ["Stratholme"] = 340689,
-    ["Scholomance"] = 340686,
+    ["Ragefire Chasm"] = 131862, ["Wailing Caverns"] = 131882, ["The Deadmines"] = 131833,
+    ["Shadowfang Keep"] = 131869, ["Blackfathom Deeps"] = 131823, ["The Stockade"] = 131870,
+    ["Gnomeregan"] = 131841, ["Razorfen Kraul"] = 131865, ["Scarlet Monastery"] = 131852, ["Razorfen Downs"] = 131864,
+    ["Uldaman"] = 131876, ["Zul'Farrak"] = 131885, ["Maraudon"] = 131850, ["Sunken Temple"] = 131872,
+    ["Blackrock Depths"] = 131824, ["Blackrock Spire"] = 131825, ["Dire Maul"] = 131835, ["Stratholme"] = 131871,
+    ["Scholomance"] = 131868,
 }
--- Where the painting sits in its file (left, right, top, bottom) and its width over its height in pixels: the game's
--- dungeon backgrounds are 512 x 256 files, the Dungeon Finder showing their left 330 (its frame is that wide);
--- Forever's loading screens are taken as 16:9 paintings filling the file; Shaper's Terrace's loading screen has a
--- frame and the logo, the painting cut out of it. Last, how strong the multiplied copy is ("Rich"): the game's
--- backgrounds are darker paintings, so theirs is weaker (Holger in game, 20 Dec 2026: "the classic dungeon images seem
--- much darker"). Measured in game is still to do (docs/TESTING.md).
+-- How much of itself a classic painting darker than the others gets added, so its part on the tile is about as bright
+-- as theirs (a quarter of white): .25 / its own brightness - 1, at most 1, measured on the files of client 1.60.1
+PR.DUNGEON_ART_LIFT = {
+    ["The Stockade"] = 1, ["Stratholme"] = 0.8, ["Uldaman"] = 0.6, ["Blackrock Depths"] = 0.31, ["Ragefire Chasm"] = 0.25,
+    ["Wailing Caverns"] = 0.12, ["Razorfen Downs"] = 0.12, ["Zul'Farrak"] = 0.09, ["Blackrock Spire"] = 0.08,
+    ["Shadowfang Keep"] = 0.07,
+}
+-- Where the painting sits in its file (left, right, top, bottom) and its width over its height in pixels: a classic
+-- loading screen is a 4:3 picture in a square file with a wooden frame and the logo, the painting cut out between them;
+-- Forever's are 16:9 and fill the file, but Shaper's Terrace's has a frame and the logo too.
 PR.DUNGEON_ART_SHAPE = {
-    lfg = { 0, 330 / 512, 0, 1, 330 / 256, 0.25 },
-    screen = { 0, 1, 0, 1, 16 / 9, 0.6 },
-    ["Shaper's Terrace"] = { 0.1, 0.9, 0.12, 0.72, 16 / 9 * 0.8 / 0.6, 0.6 },
+    classic = { 0.02, 0.98, 0.24, 0.76, 4 / 3 * 0.96 / 0.52 },
+    screen = { 0, 1, 0, 1, 16 / 9 },
+    ["Shaper's Terrace"] = { 0.1, 0.9, 0.12, 0.72, 16 / 9 * 0.8 / 0.6 },
 }
--- A dungeon's painting: by its name, else by the name without its part; and where it sits in its file
+-- A dungeon's painting: by its name, else by the name without its part; where it sits in its file; how much of itself
+-- is added (a classic one), nil for Forever's, which are multiplied with themselves ("Rich")
 function PR.DungeonArt(name)
     local base = PR.DungeonNameParts(name)
     local file = PR.DUNGEON_ART[name] or PR.DUNGEON_ART[base]
-    local shape = PR.DUNGEON_ART_SHAPE[name]
-        or ((type(file) == "string" or (type(file) == "number" and file < 1000000)) and PR.DUNGEON_ART_SHAPE.lfg)
-        or PR.DUNGEON_ART_SHAPE.screen
-    return file, shape
+    if file and file < 1000000 then return file, PR.DUNGEON_ART_SHAPE.classic, PR.DUNGEON_ART_LIFT[base] or 0 end
+    return file, PR.DUNGEON_ART_SHAPE[name] or PR.DUNGEON_ART_SHAPE.screen
 end
 -- The painting scaled up to cover a w x h place, keeping its shape, what goes over cut evenly on both sides
 -- (Holger in game, 20 Dec 2026): the texture coordinates left, right, top, bottom
@@ -321,19 +324,22 @@ local function MakeTile(d, parent)
     t.ground:SetPoint("TOPLEFT", EDGE, -EDGE)
     t.ground:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     t.ground:SetColorTexture(GROUND[1], GROUND[2], GROUND[3], 1)
-    -- the painting, "Rich": the texture, a second copy multiplied over it (.6, the game's darker backgrounds .25)
-    local file, shape = PR.DungeonArt(d.name)
+    -- the painting and a second copy of it over it: Forever's multiplied ("Rich"; the game multiplies at full strength
+    -- whatever the copy's alpha, measured on Holger's screenshot, 22 Dec 2026), a dark classic one's added
+    local file, shape, lift = PR.DungeonArt(d.name)
     local l, r, top, bottom = PR.DungeonArtCoords(shape, TILE_W - 2 * EDGE, TILE_H - 2 * EDGE)
-    t.art, t.mod = t:CreateTexture(nil, "BACKGROUND", nil, 1), t:CreateTexture(nil, "BACKGROUND", nil, 2)
-    for _, x in ipairs({ t.art, t.mod }) do
+    t.art, t.copy = t:CreateTexture(nil, "BACKGROUND", nil, 1), t:CreateTexture(nil, "BACKGROUND", nil, 2)
+    for _, x in ipairs({ t.art, t.copy }) do
         x:SetPoint("TOPLEFT", EDGE, -EDGE)
         x:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
         if file then x:SetTexture(file) end
         x:SetTexCoord(l, r, top, bottom)
     end
-    t.mod:SetBlendMode("MOD")
-    t.mod:SetAlpha(shape[6])
-    -- darker at the top, behind the texts: from .72 at the top to .35 a little under halfway, then to .05 at the bottom
+    t.copy:SetBlendMode(lift and "ADD" or "MOD")
+    if lift then t.copy:SetAlpha(lift) end
+    t.copy:SetShown(lift ~= 0)
+    -- darker at the top, behind the texts: from .55 at the top to .22 a little under halfway, then to none at the bottom
+    -- (Holger, 22 Dec 2026: "C, Lighter"; .72, .35 and .05 until 341-alpha)
     t.shadeTop, t.shadeLow = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
     t.shadeTop:SetPoint("TOPLEFT", EDGE, -EDGE)
     t.shadeTop:SetPoint("TOPRIGHT", -EDGE, -EDGE)
@@ -342,8 +348,8 @@ local function MakeTile(d, parent)
     t.shadeLow:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     for _, x in ipairs({ t.shadeTop, t.shadeLow }) do x:SetTexture(FLAT) end
     if CreateColor then
-        t.shadeTop:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(0, 0, 0, 0.72))
-        t.shadeLow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.05), CreateColor(0, 0, 0, 0.35))
+        t.shadeTop:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.22), CreateColor(0, 0, 0, 0.55))
+        t.shadeLow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.22))
     end
     -- the levels at the top right, the name beside them on two lines at most, a split part on the second
     t.range = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonLine")

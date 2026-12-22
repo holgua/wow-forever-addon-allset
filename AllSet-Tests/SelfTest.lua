@@ -2750,10 +2750,14 @@ Step({ name = "Dungeons tab",
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
         local shown, bars, red, off = 0, 0, 0, {}
+        local lifted, bare = 0, {}
         for name, t in pairs(Windows.DungeonPanelTiles()) do
             if t:IsShown() then
                 shown = shown + 1
                 if t.ready.fill:IsShown() then bars = bars + 1 end
+                -- its painting set; a dark classic one lifted by a copy added to it (22 Dec 2026)
+                if not t.art:GetTexture() then bare[#bare + 1] = name end
+                if t.copy:IsShown() and t.copy:GetBlendMode() == "ADD" then lifted = lifted + 1 end
                 -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
                 local a = Windows.DungeonTileAgree(t)
                 if a then
@@ -2766,6 +2770,8 @@ Step({ name = "Dungeons tab",
         end
         Report(#off == 0, ("Dungeons tab: only the dungeons without experience dimmed, %d red ones lit with a whole bar"):format(red)
                .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
+        Report(#bare == 0 and lifted > 0, ("Dungeons tab: every tile has its painting, %d dark ones lifted"):format(lifted)
+               .. (bare[1] and (", none on " .. table.concat(bare, ", ")) or ""))
         Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
         -- the gold rim of a selected tile, 2 around it, isn't cut by the scroll frame beside any tile (22 Dec 2026)
         local view, cut = Rect(f.scroll), {}
