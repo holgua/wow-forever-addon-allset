@@ -588,18 +588,6 @@ function agree.header(ctx, Fault)
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
--- The party panel's quest filter (Holger, 10 Dec 2026): "Filter quests", then how many quests the filters hide, the
--- number the menu's "Hidden: N quests" says (ctx.hidden)
-function agree.filter(ctx, Fault)
-    local lines, n = ctx.lines, ctx.hidden or 0
-    if not (lines[1] and lines[1].left == "Filter quests") then Fault("the first line isn't \"Filter quests\"") end
-    local want = n == 0 and "No quests hidden" or n == 1 and "1 quest hidden" or (n .. " quests hidden")
-    local said = lines[2] and not lines[2].left:find("%S") and lines[3] or lines[2]      -- after the header's gap
-    if not (said and said.left == want) then
-        Fault(("says \"%s\", the menu %d hidden"):format(said and said.left or "", n))
-    end
-end
-
 -- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
 -- tile's levels, its chart drawn: Typical party, Your party in the tile's own colour, and a bar per fight (one when
 -- the hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in

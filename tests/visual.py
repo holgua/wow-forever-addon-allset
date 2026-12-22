@@ -2080,8 +2080,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.HIDE_TIPS()
     gs_.PR.HideDungeonPanel()
 
-    # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu, 20 Dec 2026): the
-    # design page's party
+    # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the design page's party
     fq_ = {101: "Red Leather Bandanas", 102: "Red Silk Bandanas", 103: "The Defias Brotherhood", 104: "Oh Brother. . .",
            105: "The Unsent Letter", 106: "Aquatic Form", 107: "Seasoned Wolf Kabobs", 108: "Winterfall Activity",
            109: "A Plague Upon Thee", 110: "Bounty on Murlocs", 111: "The Tower of Althalaxx", 112: "The Coastal Menace",
@@ -2112,18 +2111,87 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         land(wf, fal)
     ppf = gf.AllSetPartyPanel
 
-    # the game's menu is the game's own drawing (in game only): Select None, then The Deadmines and Red for Someone
-    # ticked: the filter button with its reset cross, "Only The Deadmines", the Deadmines' quest "[26D]"
+    # Its menu (Menu.lua, 22 Dec 2026, refine/own-filter-menu/brief.md, variant A), read where it is drawn: every line inside
+    # its menu, its words clear of its arrow, one below the other; each fly-out beside its line with no gap, its first line
+    # level with it, on the screen; on the left where the right has no room
     cf_ = wf.clients[fal]
+    fmenu_, rect_ = ppf.filterMenu, lambda o_: _box(gf.PR.ScreenRect(o_))
+    screen_ = rect_(gf.UIParent)
+
+    def fline(m_, words_):
+        return next(b_ for b_ in m_.lines.values() if b_.text.GetText(b_.text).startswith(words_))
+
+    def ffly(words_):
+        fline(fmenu_, words_).sc.OnEnter(fline(fmenu_, words_))
+        wf.run(0.3)
+
+    def ffaults():
+        bad_ = []
+        for m_ in [m_ for m_ in (fmenu_, fmenu_.fly) if m_.IsVisible(m_)]:
+            mr_, last_ = rect_(m_), None
+            if not _inside(mr_, screen_):
+                bad_.append("a menu off the screen %r" % (mr_,))
+            for b_ in m_.lines.values():
+                r_, t_, words_ = rect_(b_), rect_(b_.text), b_.text.GetText(b_.text)
+                edge_ = rect_(b_.arrow)[0] if b_.arrow.IsShown(b_.arrow) else r_[2]
+                if not words_ or not b_.IsVisible(b_):
+                    bad_.append("%r isn't drawn" % words_)
+                if not _inside(r_, mr_, 0):
+                    bad_.append("%s outside its menu" % words_)
+                if t_[0] < r_[0] or t_[2] > edge_ + 0.01:
+                    bad_.append("%s %r runs into %r" % (words_, t_, edge_))
+                if last_ is not None and r_[3] > last_ + 0.01:
+                    bad_.append("%s over the line above" % words_)
+                last_ = r_[1]
+        return bad_
+
+    def fshot(sid, title_):
+        nodes_ = dump(wf, fal, ppf)
+        over_ = [n["rect"] for n in nodes_ if n["name"] in ("AllSetFilterMenu", "AllSetFilterMenuFlyOut")]
+        for n in nodes_:
+            if not n["name"].startswith("AllSetFilterMenu") and n.get("rect") and any(_overlap(n["rect"], o_, 0) for o_ in over_):
+                n["covered"] = True
+        add(sid, title_, nodes_)
+
+    ppf.filter.sc.OnClick(ppf.filter, "LeftButton")
+    ok(fmenu_.IsVisible(fmenu_) and rect_(fmenu_)[3] < rect_(ppf.filter)[1], "filter menu: a click on the funnel opens it, below it")
+    for words_ in ("Select", "Dungeon Quests", "Hidden"):
+        ffly(words_)
+        own_, first_, mr_, xr_ = (rect_(o_) for o_ in (fline(fmenu_, words_), fmenu_.fly.lines[1], fmenu_, fmenu_.fly))
+        ok(not ffaults() and mr_[2] - 3 < xr_[0] <= mr_[2] and (words_ == "Hidden" or abs(own_[3] - first_[3]) < 0.01),
+           "filter menu: %s's fly-out beside its line, every line inside its menu %r" % (words_, ffaults()))
+    fshot("party-panel-filter-hidden", "Party panel: the quest filter's menu, the pointer on Hidden: the hidden quests, grey, beside it")
+    was_ = cf_.eval("{ AllSetPartyPanel:GetPoint() }")
+    ppf.ClearAllPoints(ppf)
+    ppf.SetPoint(ppf, "TOPLEFT", gf.UIParent, "TOPRIGHT", -280, -40)
+    ppf.SetClampedToScreen(ppf, False)
+    ffly("Dungeon Quests")
+    fmenu_.Paint()
+    mr_, xr_ = rect_(fmenu_), rect_(fmenu_.fly)
+    ok(fmenu_.fly.left and mr_[0] <= xr_[2] < mr_[0] + 3 and not ffaults(),
+       "filter menu: with no room at the screen's right the fly-out opens on the left %r %r %r" % (mr_, xr_, ffaults()))
+    ppf.SetClampedToScreen(ppf, True)
+    ppf.ClearAllPoints(ppf)
+    ppf.SetPoint(ppf, *[was_[i_] for i_ in range(1, 6)])
+
+    # Select None, then The Deadmines and Red for Someone ticked: "Only The Deadmines", the Deadmines' quest "[26D]", a dash
+    # on Dungeon Quests (Aldric has a Shadowfang Keep quest too)
+    gf.QUEST_TITLES[1013] = "The Book of Ur"
+    gf.QUESTS = cf_.table_from(list(gf.QUESTS.values()) + [cf_.table_from({"id": 1013, "level": 22, "ready": False})])
+    wf.fire(fal, "QUEST_ACCEPTED", 1013)
+    for _ in range(3):
+        land(wf, fal)
     cf_.execute('PR.SelectQuestFilters(PR.PartyQuests(PR.PartyPanelPlayers()), "None")')
     gf.PR.SetQuestFilters(cf_.eval('{ ["d:deadmines"] = false, red = false }'))
     ppf.Refresh()
+    ffly("Dungeon Quests")
     for _ in range(2):
         land(wf, fal)
-    add("party-panel-filter", "Party panel: the quest filter's game button with its reset cross, Only The Deadmines, "
-        "its quest [26D] the only one shown", dump(wf, fal, ppf))
-    ok(ppf.filter.ResetButton.shown and ppf.filterView.GetText(ppf.filterView) == "Only The Deadmines",
-       "the quest filter shows its reset cross and its view for its screen")
+    ok(not ffaults() and fline(fmenu_, "Dungeon Quests").check.tick == "some", "filter menu: a dash while some dungeons are ticked %r" % ffaults())
+    fshot("party-panel-filter", "Party panel: the quest filter's menu, Dungeon Quests with a dash and its fly-out: "
+          "Only The Deadmines, its quest [26D] the only one shown")
+    ok(ppf.filterView.GetText(ppf.filterView) == "Only The Deadmines", "the quest filter shows its view for its screen")
+    fmenu_.Hide(fmenu_)
     gf.PR.SetQuestFilters(cf_.eval("{}"))
     cf_.execute('PR.SetSetting("questFilters", nil)')
     gf.PR.HidePartyPanel()
