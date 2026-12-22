@@ -8,7 +8,7 @@ ns.PR.SPEC = {
     runMinutes = 45,
     scales = {
         Network = { orangeFrom = 180, redFrom = 260 },
-        Framerate = { orangeBelow = 30, redBelow = 15 },
+        Framerate = { orangeBelow = 36, redBelow = 15 },
         Fit = { orangeBelow = 50, redBelow = 30 },
         Ammo = { orangeBelow = 750, redBelow = 650 },
         ["Unspent talent points"] = { redFrom = 1 },
