@@ -2657,8 +2657,9 @@ end)()
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
 -- View button, in the quest filter menu's look: "Expand all" (every category open) and "Collapse all" (every
 -- category folded; the setting partyFolded, as a category's own click, Motion moving it the same way). The one that
--- would change nothing is grey and takes no click. It stays open after a click, as the quest filter's; a click on View
--- again, a press anywhere else or Esc (closing the panel) closes it.
+-- would change nothing is grey and takes no click. A click on a live command does it and closes the menu (Holger,
+-- 22 Dec 2026); a click on a grey one leaves it open; a click on View again, a press anywhere else or Esc (closing
+-- the panel) closes it.
 ---------------------------------------------------------------------------
 VIEW.menu = CreateFrame("Frame", "AllSetViewMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 do
@@ -2712,7 +2713,7 @@ function VIEW.Command(id, label, fold)
         if fold then return open end
         return any
     end
-    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold) end end,
+    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold); VIEW.menu:Hide() end end,
                   does = "press", tip = NO_MENU_TIP, light = "own",
                   clickable = function(self) return self.Live() end,
                   name = function() return label end })
