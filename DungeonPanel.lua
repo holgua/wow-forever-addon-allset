@@ -694,6 +694,7 @@ Redraw = function()
     ApplyBands()                                                  -- a band that came or went with the faction
     Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
     Motion.To(f, "window", "body", math.min(BodyMax(), y + 4), "layout", ApplyBody)
+    if f.PaintView then f.PaintView() end
 end
 
 local function Update()
@@ -719,6 +720,18 @@ function f.Tick()
     f.ReportShowing()
 end
 PR.RefreshDungeonPanel = f.Tick
+
+-- The View button and its menu (Menu.lua's PR.NewViewMenu, the party panel's): Expand all and Collapse all for the level
+-- bands shown (the setting dungeonFolded, the bands gliding as for one band's click)
+do
+    local v = PR.NewViewMenu(f, { name = "AllSetDungeonViewMenu", setting = "dungeonFolded", refresh = function() Redraw() end,
+                                  ids = function()
+                                      local out = {}
+                                      for _, b in ipairs(bands) do if b.list[1] then out[#out + 1] = b.id end end
+                                      return out
+                                  end })
+    f.view, f.viewMenu, f.PaintView = v.button, v.menu, v.Paint
+end
 
 local acc = 0
 f:SetScript("OnUpdate", function(_, elapsed)

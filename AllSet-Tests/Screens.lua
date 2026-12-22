@@ -101,6 +101,7 @@ Tests.SCREENS = {
       visual = { "tooltip-dungeon", "tooltip-dungeon-orange", "tooltip-dungeon-red", "tooltip-dungeon-solo" } },
     { name = "Dungeons tab click", mouse = "click", step = "Dungeons tab", visual = {} },
     { name = "Dungeons tab folded", step = "Dungeons tab folded", visual = { "dungeon-panel-folded" } },
+    { name = "Dungeons tab, View menu", step = "Dungeons tab View menu", visual = { "dungeon-panel-view-menu" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },
     { name = "Changelog window, scrolled", step = "Changelog scrolled", visual = { "changelog-scrolls" } },
     { name = "Changelog window, summary", step = "Changelog summary", visual = { "changelog-summary" } },

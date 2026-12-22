@@ -2815,6 +2815,69 @@ Step({ name = "Dungeons tab folded",
         end })
     end })
 
+-- The Dungeons tab's View menu (Holger, 22 Dec 2026: the party panel's on this tab too): Collapse all folds every band and
+-- closes the menu, Expand all opens them, the grey one leaves it open; a screenshot of the menu open; the bands as they were
+local function BandsFolded()
+    local n = 0
+    for _, b in ipairs(Windows.DungeonPanelBands()) do if Windows.DungeonBandFolded(b.id) then n = n + 1 end end
+    return n
+end
+Step({ name = "Dungeons tab View menu",
+    prepare = function()
+        Windows.ShowWindowTab("dungeons")
+        run.bandsWas = {}
+        for _, b in ipairs(Windows.DungeonPanelBands()) do run.bandsWas[b.id] = Windows.DungeonBandFolded(b.id) end
+    end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeons tab View menu: the Dungeons tab didn't open") end,
+    check = function()
+        local f = Windows.dungeonPanel
+        local m = f.viewMenu
+        local function Click(b) b:GetScript("OnClick")(b, "LeftButton") end
+        if BandsFolded() > 0 then Click(f.view); Click(m.expand) end
+        Click(f.view)
+        if not m:IsShown() then return Report(false, "Dungeons tab View menu: a click on View opens no menu") end
+        local shown = 0
+        for _, b in ipairs(Windows.DungeonPanelBands()) do if b.list[1] then shown = shown + 1 end end
+        Click(m.collapse)
+        local all, closedA = BandsFolded(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)
+        local none, closedB = BandsFolded(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)                -- grey: nothing changes, the menu stays open
+        local still, keptOpen = BandsFolded(), m:IsShown()
+        local good = all >= shown and none == 0 and still == 0 and closedA and closedB and keptOpen
+        Report(good, good
+               and "Dungeons tab View menu: Collapse all and Expand all fold and open the bands and close the menu"
+               or ("Dungeons tab View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
+        run.viewAt = GetTime()
+        if not m:IsShown() then Click(f.view) end
+        Queue({ name = "Dungeons tab View menu settled",
+            ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                local off = ViewMenuFaults(f)
+                Report(#off == 0, #off == 0 and "Dungeons tab View menu: below the View button, its words in one column inside it"
+                       or ("Dungeons tab View menu: %s"):format(List(off)))
+                CheckFrame("Dungeons tab View menu", m)
+                Screen("Dungeons tab, View menu", f)
+                Click(f.view)
+                Report(not m:IsShown(), not m:IsShown() and "Dungeons tab View menu: a click on View again closes it"
+                       or "Dungeons tab View menu: a click on View again leaves it open")
+            end })
+    end,
+    after = function()
+        local was = run and run.bandsWas
+        if was then                    -- each band folded or open as before
+            for _, b in ipairs(Windows.DungeonPanelBands()) do
+                if Windows.DungeonBandFolded(b.id) ~= (was[b.id] or false) then b.head:Click() end
+            end
+            run.bandsWas = nil
+        end
+        Windows.dungeonPanel.viewMenu:Hide()
+    end })
+
 -- The Party side tab: the party panel opens in the window's place (its top left kept); its Dungeons tab opens the
 -- Dungeons tab again. Each window lights only its own tab, after switching both ways too (Holger in game, 21 Dec 2026:
 -- both looked selected), and has its tabs at the same place on its right edge; then closed
