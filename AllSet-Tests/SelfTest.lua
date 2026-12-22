@@ -1727,12 +1727,13 @@ Step({ name = "Quest panel",
         Windows.HidePartyPanel()
     end })
 
--- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests,
--- 20 Dec 2026, refine/quest-filters/brief.md): the game's filter button after the word Quests; each line ticked and
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on AllSet's own menu, Menu.lua, since 22 Dec
+-- 2026, refine/own-filter-menu/brief.md): the funnel after the word Quests; each line ticked and
 -- unticked (the kinds, the dungeons somebody has a quest of, the places, red and grey), the Hidden line's count and
 -- list against the quests the columns leave out; the vertical alignment on the game's fonts (the quest keys on their
--- first lines, the lines in the middle of their band, the filter button on the word Quests); a screenshot with the
--- game's menu open (the game draws it: it isn't on AllSet's list of hovers and clicks); the ticks as they were
+-- first lines, the lines in the middle of their band, the funnel on the word Quests); the menu opened by a click on
+-- the funnel, a line clicked, each fly-out opened by the pointer, every line drawn inside its menu and on the screen; a
+-- screenshot with the menu and the Hidden (or Dungeon Quests) fly-out open; the ticks as they were
 local function FilterFault(f)
     local guids = {}
     for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
@@ -1788,8 +1789,38 @@ local function FilterAlignFaults(f)
     local quests
     for _, b in ipairs(f.bands) do if b.id == "quests" then quests = b end end
     local fault = Tests.AlignFault(Rect(f.filter), Rect(quests.label), s)
-    if fault then out[#out + 1] = "the filter button " .. fault .. " the word Quests" end
+    if fault then out[#out + 1] = "the funnel " .. fault .. " the word Quests" end
     return out
+end
+-- What is wrong with the open menu as drawn: a line without words or outside its menu, words in its arrow, a line over the
+-- one above, a menu off the screen
+local function FilterMenuFaults(menu)
+    local out, screen = {}, Rect(UIParent)
+    for _, m in ipairs({ menu, menu.fly }) do
+        local mr = m:IsVisible() and Rect(m)
+        if mr then
+            local slack, last = Pixel(), nil
+            if screen and (mr[1] < screen[1] - slack or mr[2] < screen[2] - slack or mr[3] > screen[3] + slack
+                           or mr[4] > screen[4] + slack) then out[#out + 1] = "a menu off the screen" end
+            if #m.lines == 0 then out[#out + 1] = "an empty menu" end
+            for _, b in ipairs(m.lines) do
+                local words, r, t = b.text:GetText(), Rect(b), Rect(b.text)
+                if not (r and t and b:IsVisible() and words and words ~= "") then out[#out + 1] = "a line without words"
+                else
+                    local edge = b.arrow:IsShown() and Rect(b.arrow)
+                    if t[3] > (edge and edge[1] or r[3]) + slack then out[#out + 1] = ("\"%s\" runs too far"):format(words) end
+                    if r[1] < mr[1] or r[3] > mr[3] + slack or r[2] < mr[2] - slack or (last and r[4] > last + slack) then
+                        out[#out + 1] = ("\"%s\" out of its place"):format(words)
+                    end
+                    last = r[2]
+                end
+            end
+        end
+    end
+    return out
+end
+local function FilterLine(menu, id)
+    for _, b in ipairs(menu.lines) do if b.line.id == id then return b end end
 end
 Step({ name = "Party panel quest filter",
     prepare = PartyPanelAlone,
@@ -1798,7 +1829,6 @@ Step({ name = "Party panel quest filter",
     check = function()
         local f = Windows.partyPanel
         local fb = f.filter
-        if not fb then return Report(false, "Party panel quest filter: no filter button (the game made no menu button)") end
         local guids = {}
         for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
         local lines = {}
@@ -1825,8 +1855,33 @@ Step({ name = "Party panel quest filter",
                     .. "the columns leave out")
                or ("Party panel quest filter: %s"):format(List(wrong)))
         Report(same, "Party panel quest filter: the ticks as they were")
-        fb:OpenMenu()
-        Report(fb:IsMenuOpen(), "Party panel quest filter: the game's menu opens")
+        local menu, bad = f.filterMenu, {}
+        fb:GetScript("OnClick")(fb, "LeftButton")
+        if not menu:IsVisible() then return Report(false, "Party panel quest filter: a click on the funnel opens no menu") end
+        -- a click on Other Quests unticks it, a second ticks it again, the menu stays open
+        local was = Checks.QuestFilterOn("other")
+        for i = 1, 2 do
+            local b = FilterLine(menu, "other")
+            b:GetScript("OnClick")(b, "LeftButton")
+            if Checks.QuestFilterOn("other") ~= (was ~= (i == 1)) or not menu:IsVisible() then
+                bad[#bad + 1] = "a click on Other Quests"
+            end
+        end
+        local shown = {}
+        for _, id in ipairs({ "select", "dungeons", "hidden" }) do
+            local b = FilterLine(menu, id)
+            if b and b.line.items then
+                menu.open = nil                -- each opened at once, as the first one the pointer comes to
+                b:GetScript("OnEnter")(b)
+                if menu.fly:IsVisible() and menu.open == id then shown[#shown + 1] = b.text:GetText()
+                else bad[#bad + 1] = b.text:GetText() .. " opens no fly-out" end
+                for _, fault_ in ipairs(FilterMenuFaults(menu)) do bad[#bad + 1] = fault_ end
+            end
+        end
+        Report(#bad == 0, #bad == 0
+               and ("Party panel quest filter: the funnel opens the menu, a click ticks a line, the fly-outs of %s, every "
+                    .. "line in its place"):format(List(shown))
+               or ("Party panel quest filter: %s"):format(List(bad)))
         run.filterAt = GetTime()
         Queue({ name = "Party panel quest filter settled",
             ready = function() return GetTime() - run.filterAt >= 0.6 and Windows.MotionIdle() end,
@@ -1834,15 +1889,15 @@ Step({ name = "Party panel quest filter",
                 local off = FilterAlignFaults(f)
                 Report(#off == 0, #off == 0
                        and ("Party panel quest filter: keys on their first quests, lines in the middle of their bands, "
-                            .. "the filter button on Quests")
+                            .. "the funnel on Quests")
                        or ("Party panel quest filter: %s"):format(List(off)))
                 Screen("Party panel, quest filter", f)
-                fb:CloseMenu()
+                fb:GetScript("OnClick")(fb, "LeftButton")
+                Report(not menu:IsVisible() and not menu.fly:IsVisible(), "Party panel quest filter: the funnel closes the menu")
             end })
     end,
     after = function()
-        local fb = Windows.partyPanel.filter
-        if fb and fb.CloseMenu then fb:CloseMenu() end
+        Windows.partyPanel.filterMenu:Hide()
         Windows.HidePartyPanel()
     end })
 
@@ -2679,13 +2734,23 @@ Step({ name = "Dungeons tab",
         Report(tabs and Visible(tabs.party) and Visible(tabs.dungeons) and tabs.dungeons:GetChecked() and true or false,
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
-        local shown, bars = 0, 0
-        for _, t in pairs(Windows.DungeonPanelTiles()) do
+        local shown, bars, red, off = 0, 0, 0, {}
+        for name, t in pairs(Windows.DungeonPanelTiles()) do
             if t:IsShown() then
                 shown = shown + 1
                 if t.ready.fill:IsShown() then bars = bars + 1 end
+                -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
+                local a = Windows.DungeonTileAgree(t)
+                if a then
+                    local isRed = a.grade == "bad" and not a.nobodyXp
+                    if isRed then red = red + 1 end
+                    if (t:GetAlpha() < 0.99) ~= (a.nobodyXp and true or false)
+                        or (isRed and t.ready.fill:GetWidth() < t.ready.w - 0.5) then off[#off + 1] = name end
+                end
             end
         end
+        Report(#off == 0, ("Dungeons tab: only the dungeons without experience dimmed, %d red ones lit with a whole bar"):format(red)
+               .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
         Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
         -- the gold rim of a selected tile, 2 around it, isn't cut by the scroll frame beside any tile (22 Dec 2026)
         local view, cut = Rect(f.scroll), {}
@@ -2708,7 +2773,7 @@ Step({ name = "Dungeons tab",
             Windows.SetDungeonLit(true)
             local dim = 0
             for _, t in pairs(Windows.DungeonPanelTiles()) do
-                if t:IsShown() and (t:GetAlpha() < 0.99 or t.red:GetAlpha() > 0.01) then dim = dim + 1 end
+                if t:IsShown() and t:GetAlpha() < 0.99 then dim = dim + 1 end
             end
             Report(dim == 0, ("Dungeons tab lit: %d tiles still dimmed"):format(dim))
             Screen("Dungeons tab lit", f)
