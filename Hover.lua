@@ -41,14 +41,18 @@ H.GAP_HEAD, H.GAP_SECTION, H.GAP_SCALE, H.GAP_FOOT = 6, 6, 6, 8
 H.LINE_GAP = 2                 -- the game's space between two lines of a tooltip
 H.SCALE_H, H.BAR_H = 22, 6
 -- The chart (Holger, 20 Dec 2026, the dungeon tile's hover, title-tabs/decisions.md in the project files): the bars 56
--- high at most and 36 wide, side by side right of the axis; the shortest a stub of 3. The scale (Holger, 22 Dec 2026,
--- refine/dungeons-tab-fixes/brief.md) ends in whole levels: the lowest bar's rounded down, the highest's rounded up, at
--- least one level apart, both written left of the bars (the axis: 16 wide, its line along the bars' feet from 12). Under
--- each bar, 3 down, its label, its name and its level, in lines of 9 in a font of 8 (four columns: "Highest boss" and
--- the longest word of a boss's name fit one). The dashed line one unit, dashes of 3 with gaps of 3, white at 55%
+-- high at most and 36 wide, side by side right of the axis; the shortest a stub of 3. A bar with a warn value is a
+-- column of zones as high as the chart (Holger, 22 Dec 2026, dungeon-chart-scale/decisions.md in the project files):
+-- red up to warn, orange up to its value, green above, so the dashed line crosses the colour that counts. The scale
+-- ends in whole levels, at least a quarter level (CHART_ROOM) from every value, so no bar is cut off at its foot
+-- (until 335-alpha a party at exactly 25.0 was); both written left of the bars (the axis: 16 wide, its line along the
+-- bars' feet from 12). Under each bar, 3 down, its label, its name and its level, in lines of 9 in a font of 8 (four
+-- columns: "Highest boss" and the longest word of a boss's name fit one). The dashed line one unit, dashes of 3 with
+-- gaps of 3, white at 55%
 H.CHART_H, H.CHART_BAR_W, H.CHART_MIN, H.CHART_GAP, H.CHART_TEXT, H.CHART_FONT = 56, 36, 3, 3, 9, 8
 H.CHART_AXIS, H.CHART_AXIS_LINE, H.CHART_AXIS_C = 16, 12, { 0.54, 0.54, 0.54 }
 H.CHART_DASH, H.CHART_LINE_ALPHA = 3, 0.55
+H.CHART_ROOM = 0.25
 H.CHART_ROW = 10               -- the blank lines that keep the chart's room: 10 high each (no more than one over)
 H.INDENT = "    "              -- a row's parts: about 10 in from the rows (the small font's spaces)
 -- The palette (every colour has one job): white; gold, headings only; the grades' green, orange and red
@@ -104,7 +108,8 @@ function Desc:Waiting(word) return Item(self, { text = word, color = H.MUTED, wa
 -- A gap of a section's size without a heading (what stands apart: a total below the list it sums)
 function Desc:Gap() return Item(self, { gap = true }) end
 -- The chart, always the content's first item: bars (a list of { value, color (the bar's), label, name, level (its value
--- as a text), nameColor (the name's and the level's) }, on one scale), line (where the dashed line goes across, on the
+-- as a text), nameColor (the name's and the level's), warn (nil: a plain bar; else the bar is zones: red up to warn,
+-- orange up to value, green above) }, on one scale), line (where the dashed line goes across, on the
 -- same scale; nil: none)
 function Desc:Chart(bars, line) self.chart, self.chartAt = bars, line; return self end
 -- The scale, always the content's last item: kind (PR.HOVER_SCALES), value (where this player is; nil: no mark), arg what
@@ -565,16 +570,15 @@ end
 function PR.HoverChartRows(bars)
     return math.max(1, math.ceil((PR.HoverChartHeight(bars) + H.LINE_GAP) / (H.CHART_ROW + H.LINE_GAP)))
 end
--- The scale's two ends, whole levels: the lowest value rounded down, the highest rounded up, at least one apart; a value
--- that reads as a whole level ("lvl 21.0") counts as that level
+-- The scale's two ends, whole levels, each at least H.CHART_ROOM from every value (the bars', their zones', the line's)
 function PR.HoverChartScale(bars, line)
     local lo, hi = line, line
     for _, b in ipairs(bars) do
-        lo = (not lo or b.value < lo) and b.value or lo
+        local low = b.warn or b.value
+        lo = (not lo or low < lo) and low or lo
         hi = (not hi or b.value > hi) and b.value or hi
     end
-    lo = math.floor((lo or 0) + 0.05)
-    return lo, math.max(lo + 1, math.ceil((hi or 1) - 0.05))
+    return math.floor((lo or 0) - H.CHART_ROOM), math.ceil((hi or 1) + H.CHART_ROOM)
 end
 -- A value's height on the chart (at least the stub, at most the chart's)
 function PR.HoverChartY(v, lo, hi)
@@ -612,6 +616,16 @@ local function ChartBar(c, i)
         r = c:CreateTexture(nil, "ARTWORK")
         r:SetWidth(H.CHART_BAR_W)
         r:SetColorTexture(1, 1, 1, 1)
+        -- its zones, over it: orange up to the bar's value, red up to its warn; the bar itself is then the green one
+        r.zones = {}
+        for k, grade in ipairs({ "warn", "bad" }) do
+            local z = c:CreateTexture(nil, "ARTWORK", nil, k)
+            local zc = PR.GRADE_BAR[grade]
+            z:SetWidth(H.CHART_BAR_W)
+            z:SetColorTexture(zc[1], zc[2], zc[3], 1)
+            z:SetPoint("BOTTOM", r, "BOTTOM", 0, 0)
+            r.zones[k] = z
+        end
         c.bars[i] = r
     end
     return r
@@ -645,10 +659,17 @@ local function DrawChart(T, st, f, w)
         r:ClearAllPoints()
         r:SetPoint("BOTTOM", c, "TOPLEFT", cx, -H.CHART_H)
         r:Show()
-        local y = PR.HoverChartY(b.value, lo, hi)
+        local y = b.warn and H.CHART_H or PR.HoverChartY(b.value, lo, hi)
         values[i] = y
+        for k, z in ipairs(r.zones) do                 -- red's edge at warn, orange's at the value
+            z:SetShown(b.warn ~= nil)
+            if b.warn then
+                local at = H.CHART_H * ((k == 1 and b.value or b.warn) - lo) / (hi - lo)
+                Motion.To(c, "bar" .. i, "zone" .. k, at, "bar", ApplyChartH, z)
+            end
+        end
         Motion.To(c, "bar" .. i, "height", y, "bar", ApplyChartH, r)
-        local bc = b.color or H.WHITE
+        local bc = b.warn and PR.GRADE_BAR.good or b.color or H.WHITE
         for k, part in ipairs(CHART_COLOR) do Motion.To(c, "bar" .. i, part[1], bc[k], "color", part[2], r) end
         -- under it its label, its name and its level, each under the one above
         local above
@@ -665,7 +686,10 @@ local function DrawChart(T, st, f, w)
             end
         end
     end
-    for i = #bars + 1, #c.bars do c.bars[i]:Hide() end
+    for i = #bars + 1, #c.bars do
+        c.bars[i]:Hide()
+        for _, z in ipairs(c.bars[i].zones) do z:Hide() end
+    end
     c.values, c.lineAt, c.list, c.lo, c.hi = values, nil, bars, lo, hi
     if at then
         local line = c.line

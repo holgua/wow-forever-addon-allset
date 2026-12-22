@@ -18,19 +18,18 @@
 -- Readiness.lua): how strong they are in a fight, so the whole party suffers from a weak tank or healer. Pace, what
 -- makes the party wait, changes nothing here, and there is no cap by the lowest player any more. A player whose Power
 -- isn't known (no AllSet, offline) counts as a typical one, 88. A dungeon's
--- grade and phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). A tile is dimmed when nobody in the
--- party gets experience there any more (every level known and above the dungeon's last) or when its grade is red.
+-- grade and phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). Nobody
+-- in the party gets experience above the dungeon's last level (every level known): nobodyXp, a tile then dimmed.
 -- Each dungeon's start comes from the same model, worked out once at load (Holger, 20 Dec 2026: one source for the
 -- math, no start numbers shipped): the lowest level where five players of that level (tank, healer, three damage) with
 -- typical Power score green on both pulls, at most the last level with experience (PR.DungeonStart; d.start).
 -- A party of fewer than five is rated as five (Holger, 20 Dec 2026, title-tabs/decisions.md in the project files): each
 -- empty seat gets a stand-in at the party's average level (rounded down) with typical Power, a missing tank first, then
--- a missing healer, then damage (PR.DungeonStandIns). Only the real players count for the no-experience dimming. The
+-- a missing healer, then damage (PR.DungeonStandIns). Only the real players count for nobodyXp. The
 -- tile hover's chart (PR.DungeonChart) puts the party and the two fights on one
 -- scale, in levels of a standard party (tank, healer, three damage, one level): the party's bar is the level of the
--- standard party that does as well as this party on the dungeon's worse fight, the typical party's the same for this
--- party with everyone at typical Power (Holger, 22 Dec 2026: what the levels and roles alone give), each fight's the level
--- that standard party needs to score green (ratio 100%) and orange (120%) on it.
+-- standard party that does as well as this party on the dungeon's worse fight, each fight's the levels that standard
+-- party needs to score green (ratio 100%) and orange (120%) on it.
 -- Reads only the cache and static data.
 local _, ns = ...
 local PR = ns.PR
@@ -172,7 +171,7 @@ end
 
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:
 --   { score, grade, phrase, ratio (the hardest pull's), bossRatio, worse ("pull" or "boss": the fight that counts),
--- noXp (a list of the players who get no experience there), nobodyXp (true when nobody does), dimmed }; nil when no
+-- noXp (a list of the players who get no experience there), nobodyXp (true when nobody does) }; nil when no
 -- level is known. The fights are rated with the stand-ins of a party under five; noXp and nobodyXp read only the real
 -- players.
 -- members: Members(guids), when the caller already has them.
@@ -191,18 +190,17 @@ function PR.DungeonRating(d, guids, list)
     local nobodyXp = known and #noXp == #list
     local grade = PR.ReadinessGradeFor(score)
     return { score = score, grade = grade, phrase = PR.ReadinessPhraseFor(score).text, ratio = ratio,
-             bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", noXp = noXp, nobodyXp = nobodyXp,
-             dimmed = nobodyXp or grade == "bad" }
+             bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", noXp = noXp, nobodyXp = nobodyXp }
 end
 
--- How many of the dungeons (a list of PR.DUNGEON_RANGES entries) the party is ready for: green and not dimmed; and how
--- many there are
+-- How many of the dungeons (a list of PR.DUNGEON_RANGES entries) the party is ready for: green or orange (Holger, 22 Dec
+-- 2026: orange reads "Acceptably ready"), and somebody gets experience there; and how many there are
 function PR.DungeonReadyCount(dungeons, guids, members)
     members = members or Members(guids)
     local n = 0
     for _, d in ipairs(dungeons) do
         local r = PR.DungeonRating(d, guids, members)
-        if r and r.grade == "good" and not r.dimmed then n = n + 1 end
+        if r and r.grade ~= "bad" and not r.nobodyXp then n = n + 1 end
     end
     return n, #dungeons
 end
@@ -240,17 +238,13 @@ local function PartyLevel(d, party)
     return LevelWhere(function(l) return RefRatio(parts, l) <= worse + 1e-9 end), PR.ReadinessGradeFor(Score(a, b))
 end
 -- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
---   { typical, typicalGrade (this party with everyone at typical Power), party, partyGrade (this party as it is), pull,
---     boss (each { green, warn: the levels it needs; grade: "good" when the party's level reaches green, "warn" orange,
+--   { party, partyGrade (its level and its grade on the worse fight), pull, boss (each { green, warn: the levels it needs; grade: "good" when the party's level reaches green, "warn" orange,
 --     else "bad" }), one (the harder of the two when both are the same enemy, else nil) }; nil when no level is known
 function PR.DungeonChart(d, guids, members)
     local party = Seated(members or Members(guids))
     local level, grade = PartyLevel(d, party)
     if not level then return nil end
-    local typical = {}
-    for i, m in ipairs(party) do typical[i] = { level = m.level, role = m.role } end
     local out = { party = level, partyGrade = grade, pull = Need(d.pullParts), boss = Need(d.bossParts) }
-    out.typical, out.typicalGrade = PartyLevel(d, typical)
     for _, fight in ipairs({ out.pull, out.boss }) do
         fight.grade = level >= fight.green - 1e-6 and "good" or level >= fight.warn - 1e-6 and "warn" or "bad"
     end
