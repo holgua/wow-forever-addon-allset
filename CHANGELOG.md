@@ -1,5 +1,9 @@
 # AllSet
 
+## 348-alpha
+
+- **A View menu on the Dungeons tab.** The three-bar View button now sits at the top right of the Dungeons tab too: Expand all opens every level band, Collapse all folds them into lamps.
+
 ## 347-alpha
 
 - **Dungeons tab: a level band opens and folds cleanly.** Its tiles are revealed from the top, or covered from the bottom, as the bands below glide with them, instead of showing over the next band while it moves.
