@@ -2162,14 +2162,11 @@ Step({ name = "Party panel View menu",
         Click(f.view)
         Click(m.expand)                -- grey: nothing changes, the menu stays open
         local still, keptOpen = FoldedNow(), m:IsShown()
-        Report(closedA and closedB and keptOpen, (closedA and closedB and keptOpen)
-               and "Party panel View menu: a click on Collapse all or Expand all closes the menu, a grey one leaves it open"
-               or ("Party panel View menu: closed after Collapse all %s, after Expand all %s, open after the grey one %s")
-                  :format(tostring(closedA), tostring(closedB), tostring(keptOpen)))
-        Report(all == 4 and none == 0 and still == 0,
-               (all == 4 and none == 0 and still == 0)
-               and "Party panel View menu: Collapse all folds the four categories, Expand all opens them, a grey Expand all does nothing"
-               or ("Party panel View menu: Collapse all left %d folded, Expand all %d, the grey Expand all %d"):format(all, none, still))
+        local good = all == 4 and none == 0 and still == 0 and closedA and closedB and keptOpen
+        Report(good, good
+               and "Party panel View menu: Collapse all and Expand all fold and open the four categories and close the menu, a grey one does nothing"
+               or ("Party panel View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
         run.viewAt = GetTime()
         if not m:IsShown() then Click(f.view) end
         Queue({ name = "Party panel View menu settled",
