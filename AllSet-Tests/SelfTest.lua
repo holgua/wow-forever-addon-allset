@@ -1727,12 +1727,13 @@ Step({ name = "Quest panel",
         Windows.HidePartyPanel()
     end })
 
--- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests,
--- 20 Dec 2026, refine/quest-filters/brief.md): the game's filter button after the word Quests; each line ticked and
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on AllSet's own menu, Menu.lua, since 22 Dec
+-- 2026, refine/own-filter-menu/brief.md): the funnel after the word Quests; each line ticked and
 -- unticked (the kinds, the dungeons somebody has a quest of, the places, red and grey), the Hidden line's count and
 -- list against the quests the columns leave out; the vertical alignment on the game's fonts (the quest keys on their
--- first lines, the lines in the middle of their band, the filter button on the word Quests); a screenshot with the
--- game's menu open (the game draws it: it isn't on AllSet's list of hovers and clicks); the ticks as they were
+-- first lines, the lines in the middle of their band, the funnel on the word Quests); the menu opened by a click on
+-- the funnel, a line clicked, each fly-out opened by the pointer, every line drawn inside its menu and on the screen; a
+-- screenshot with the menu and the Hidden (or Dungeon Quests) fly-out open; the ticks as they were
 local function FilterFault(f)
     local guids = {}
     for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
@@ -1788,8 +1789,38 @@ local function FilterAlignFaults(f)
     local quests
     for _, b in ipairs(f.bands) do if b.id == "quests" then quests = b end end
     local fault = Tests.AlignFault(Rect(f.filter), Rect(quests.label), s)
-    if fault then out[#out + 1] = "the filter button " .. fault .. " the word Quests" end
+    if fault then out[#out + 1] = "the funnel " .. fault .. " the word Quests" end
     return out
+end
+-- What is wrong with the open menu as drawn: a line without words or outside its menu, words in its arrow, a line over the
+-- one above, a menu off the screen
+local function FilterMenuFaults(menu)
+    local out, screen = {}, Rect(UIParent)
+    for _, m in ipairs({ menu, menu.fly }) do
+        local mr = m:IsVisible() and Rect(m)
+        if mr then
+            local slack, last = Pixel(), nil
+            if screen and (mr[1] < screen[1] - slack or mr[2] < screen[2] - slack or mr[3] > screen[3] + slack
+                           or mr[4] > screen[4] + slack) then out[#out + 1] = "a menu off the screen" end
+            if #m.lines == 0 then out[#out + 1] = "an empty menu" end
+            for _, b in ipairs(m.lines) do
+                local words, r, t = b.text:GetText(), Rect(b), Rect(b.text)
+                if not (r and t and b:IsVisible() and words and words ~= "") then out[#out + 1] = "a line without words"
+                else
+                    local edge = b.arrow:IsShown() and Rect(b.arrow)
+                    if t[3] > (edge and edge[1] or r[3]) + slack then out[#out + 1] = ("\"%s\" runs too far"):format(words) end
+                    if r[1] < mr[1] or r[3] > mr[3] + slack or r[2] < mr[2] - slack or (last and r[4] > last + slack) then
+                        out[#out + 1] = ("\"%s\" out of its place"):format(words)
+                    end
+                    last = r[2]
+                end
+            end
+        end
+    end
+    return out
+end
+local function FilterLine(menu, id)
+    for _, b in ipairs(menu.lines) do if b.line.id == id then return b end end
 end
 Step({ name = "Party panel quest filter",
     prepare = PartyPanelAlone,
@@ -1798,7 +1829,6 @@ Step({ name = "Party panel quest filter",
     check = function()
         local f = Windows.partyPanel
         local fb = f.filter
-        if not fb then return Report(false, "Party panel quest filter: no filter button (the game made no menu button)") end
         local guids = {}
         for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
         local lines = {}
@@ -1825,8 +1855,33 @@ Step({ name = "Party panel quest filter",
                     .. "the columns leave out")
                or ("Party panel quest filter: %s"):format(List(wrong)))
         Report(same, "Party panel quest filter: the ticks as they were")
-        fb:OpenMenu()
-        Report(fb:IsMenuOpen(), "Party panel quest filter: the game's menu opens")
+        local menu, bad = f.filterMenu, {}
+        fb:GetScript("OnClick")(fb, "LeftButton")
+        if not menu:IsVisible() then return Report(false, "Party panel quest filter: a click on the funnel opens no menu") end
+        -- a click on Other Quests unticks it, a second ticks it again, the menu stays open
+        local was = Checks.QuestFilterOn("other")
+        for i = 1, 2 do
+            local b = FilterLine(menu, "other")
+            b:GetScript("OnClick")(b, "LeftButton")
+            if Checks.QuestFilterOn("other") ~= (was ~= (i == 1)) or not menu:IsVisible() then
+                bad[#bad + 1] = "a click on Other Quests"
+            end
+        end
+        local shown = {}
+        for _, id in ipairs({ "select", "dungeons", "hidden" }) do
+            local b = FilterLine(menu, id)
+            if b and b.line.items then
+                menu.open = nil                -- each opened at once, as the first one the pointer comes to
+                b:GetScript("OnEnter")(b)
+                if menu.fly:IsVisible() and menu.open == id then shown[#shown + 1] = b.text:GetText()
+                else bad[#bad + 1] = b.text:GetText() .. " opens no fly-out" end
+                for _, fault_ in ipairs(FilterMenuFaults(menu)) do bad[#bad + 1] = fault_ end
+            end
+        end
+        Report(#bad == 0, #bad == 0
+               and ("Party panel quest filter: the funnel opens the menu, a click ticks a line, the fly-outs of %s, every "
+                    .. "line in its place"):format(List(shown))
+               or ("Party panel quest filter: %s"):format(List(bad)))
         run.filterAt = GetTime()
         Queue({ name = "Party panel quest filter settled",
             ready = function() return GetTime() - run.filterAt >= 0.6 and Windows.MotionIdle() end,
@@ -1834,15 +1889,15 @@ Step({ name = "Party panel quest filter",
                 local off = FilterAlignFaults(f)
                 Report(#off == 0, #off == 0
                        and ("Party panel quest filter: keys on their first quests, lines in the middle of their bands, "
-                            .. "the filter button on Quests")
+                            .. "the funnel on Quests")
                        or ("Party panel quest filter: %s"):format(List(off)))
                 Screen("Party panel, quest filter", f)
-                fb:CloseMenu()
+                fb:GetScript("OnClick")(fb, "LeftButton")
+                Report(not menu:IsVisible() and not menu.fly:IsVisible(), "Party panel quest filter: the funnel closes the menu")
             end })
     end,
     after = function()
-        local fb = Windows.partyPanel.filter
-        if fb and fb.CloseMenu then fb:CloseMenu() end
+        Windows.partyPanel.filterMenu:Hide()
         Windows.HidePartyPanel()
     end })
 
@@ -1994,6 +2049,21 @@ Step({ name = "Party panel focus",
         if Session.Setting("partyFocus") == (pick.guid == Session.myGUID and "me" or pick.guid) then HeaderClick(pick) end
         HeaderClick(pick)
         run.focusAt = GetTime()
+        -- while the columns glide (Holger, 22 Dec 2026, Fix C): each header is clipped to its column as drawn and its
+        -- centre is the column's centre, so no text jumps and none sticks out
+        Queue({ name = "Party panel focus gliding",
+            ready = function() return GetTime() - run.focusAt >= 0.25 end,
+            check = function()
+                local off, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
+                for _, col in ipairs(Columns(f)) do
+                    local c, h = col.hdClip and Rect(col.hdClip), Rect(col.hd.hover)
+                    if c and h and math.abs((c[1] + c[3]) / 2 - (h[1] + h[3]) / 2) > 1 * s then
+                        off[#off + 1] = col.name or "?"
+                    end
+                end
+                Report(#off == 0, ("Party panel focus: mid-move every header is centred on its column as drawn%s")
+                       :format(#off > 0 and (" (not: " .. table.concat(off, ", ") .. ")") or ""))
+            end })
         Queue({ name = "Party panel focus settled",
             ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
             check = function()
@@ -2112,8 +2182,8 @@ Step({ name = "Party panel special bags",
 
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens the menu
 -- below it; Collapse all folds every category and Expand all opens them again (the setting partyFolded, as each
--- category's own click), the one that would change nothing taking no click; the menu stays open through it all and a
--- click on View closes it. A screenshot of the menu open; what was
+-- category's own click), the one that would change nothing taking no click; a click on one that does closes the menu
+-- (22 Dec 2026), the menu opened again by View for its screenshot and closed by View. A screenshot of the menu open; what was
 -- folded before is put back after
 local function ViewMenuFaults(f)
     local m, faults = f.viewMenu, {}
@@ -2152,16 +2222,20 @@ Step({ name = "Party panel View menu",
         Click(f.view)
         if not m:IsShown() then return Report(false, "Party panel View menu: a click on View opens no menu") end
         Click(m.collapse)
-        local all = FoldedNow()
+        local all, closedA = FoldedNow(), not m:IsShown()
+        Click(f.view)
         Click(m.expand)
-        local none = FoldedNow()
-        Click(m.expand)
-        local still = FoldedNow()
-        Report(all == 4 and none == 0 and still == 0,
-               (all == 4 and none == 0 and still == 0)
-               and "Party panel View menu: Collapse all folds the four categories, Expand all opens them, a grey Expand all does nothing"
-               or ("Party panel View menu: Collapse all left %d folded, Expand all %d, the grey Expand all %d"):format(all, none, still))
+        local none, closedB = FoldedNow(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)                -- grey: nothing changes, the menu stays open
+        local still, keptOpen = FoldedNow(), m:IsShown()
+        local good = all == 4 and none == 0 and still == 0 and closedA and closedB and keptOpen
+        Report(good, good
+               and "Party panel View menu: Collapse all and Expand all fold and open the categories and close the menu"
+               or ("Party panel View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
         run.viewAt = GetTime()
+        if not m:IsShown() then Click(f.view) end
         Queue({ name = "Party panel View menu settled",
             ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
             check = function()

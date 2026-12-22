@@ -161,8 +161,7 @@ f.cellLayer:SetFrameLevel(f.body:GetFrameLevel() + 2)
 ---------------------------------------------------------------------------
 local QUEST_Y = GRID.pad                 -- a quest section's first line (and its key) below the band's top, and below
                                          -- its last line the band's foot
-local FILTER_W, FILTER_H = 14, 14        -- the quest filter on the Quests line: the funnel, square (Holger, 20 Dec 2026: the
-                                         -- funnel again, not the game's button; its menu is still the game's)
+local FILTER = 14                        -- the quest filter on the Quests line: the funnel, square
 local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticked; any
 -- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
 -- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
@@ -185,8 +184,7 @@ local function ApplyFunnel(b, t)
     for _, row in ipairs(b.rows) do row:SetColorTexture(r, g, bl, 1) end
     b.gold = t
 end
-local RESET_SIZE = 12                    -- the reset cross beside the filter button
-local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the button; the button (or its reset cross) to the view
+local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the funnel; the funnel to the view's name
 local BANDS = {
     { id = "head", head = true },                             -- header A (Header.lua)
     { id = "basics", cat = "Basics" },
@@ -333,45 +331,15 @@ for i, b in ipairs(BANDS) do
             state = function(self) return folded[self.band.id] == true end,
             name = function(self) return self.band.cat .. " category" end })
         if b.id == "quests" then
-            -- the quest filter: the game's filter button right after the word, its middle on the word's middle, and
-            -- the view's name after it ("Only The Deadmines"); no button where the game has no menu system
-            local ok, fb = pcall(CreateFrame, "DropdownButton", nil, b.row, "WowStyle1FilterDropdownTemplate")
-            if ok and fb and fb.SetupMenu then
-                b.filter = fb
-                fb:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
-                -- the game's button art goes (its menu and reset cross stay); the funnel is drawn on it
-                if fb.GetRegions then
-                    for _, r in ipairs({ fb:GetRegions() }) do r:SetAlpha(0) end   -- snap: the template's art, never shown
-                end
-                if fb.Text then fb.Text:SetAlpha(0); fb.Text:Hide() end              -- snap: same
-                DrawFunnel(fb)
-                ApplyFunnel(fb, 0)
-                -- the game's template sizes itself to its text and hangs its reset cross, 20 big, on the top right
-                -- corner (Holger, 20 Dec 2026: "entirely misaligned and too big"): keep the size, put the cross
-                -- small, to the right of the button, on its middle
-                local fixing
-                local function Fit()
-                    if fixing then return end
-                    fixing = true
-                    -- snap: the game's template's own size and place, put right once, not a value that moves
-                    if fb:GetWidth() ~= FILTER_W or fb:GetHeight() ~= FILTER_H then
-                        fb:SetSize(FILTER_W, FILTER_H)   -- snap: same
-                    end
-                    local rb = fb.ResetButton
-                    if rb and not b.resetFitted then
-                        b.resetFitted = true
-                        rb:SetSize(RESET_SIZE, RESET_SIZE)             -- snap: same
-                        rb:ClearAllPoints()                            -- snap: same
-                        rb:SetPoint("LEFT", fb, "RIGHT", 2, 0)         -- snap: same
-                    end
-                    fixing = false
-                end
-                b.fitFilter = Fit
-                Fit()
-                if fb.HookScript then fb:HookScript("OnSizeChanged", Fit) end
-            end
+            -- the quest filter: the funnel right after the word, its middle on the word's middle, and the view's name
+            -- after it ("Only The Deadmines")
+            b.filter = CreateFrame("Button", nil, b.row)
+            b.filter:SetSize(FILTER, FILTER)
+            b.filter:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
+            DrawFunnel(b.filter)
+            ApplyFunnel(b.filter, 0)
             b.view = Text(b.row, "GameFontHighlightSmall")
-            b.view:SetPoint("LEFT", b.filter or b.label, "RIGHT", VIEW_GAP, 0)
+            b.view:SetPoint("LEFT", b.filter, "RIGHT", VIEW_GAP, 0)
         end
     end
     b.index = i
@@ -865,9 +833,16 @@ local function NewColumn()
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     -- header A (Header.lua): its one hover (Holger's pick C, 11 Dec 2026) is a cell of the column, as every other
-    col.hd = PR.NewHeader(cf, "small", function(name, click)
-        if click then return Mark(InviteCell(" " .. name, cf, click)) end
-        return Mark(Cell(" " .. name, 10, 10, cf))
+    -- the header sits on a clip frame as wide as the column is drawn (Holger, 22 Dec 2026, Fix C: while a column glides
+    -- to its new size its header is laid out for the final width, centred on the box as drawn and clipped at its edge:
+    -- nothing sticks out, no text jumps; FOLD.ApplyHead)
+    col.hdClip = CreateFrame("Frame", nil, cf)
+    col.hdClip:SetClipsChildren(true)
+    col.hdClip:SetSize(1, 1)
+    local hc = col.hdClip
+    col.hd = PR.NewHeader(hc, "small", function(name, click)
+        if click then return Mark(InviteCell(" " .. name, hc, click)) end
+        return Mark(Cell(" " .. name, 10, 10, hc))
     end)
     col.head = { col.hd.hover, col.hd.invite }
     -- the header's focus click (Holger, 20 Dec 2026, focus A): lit under the pointer, pressed 1 down (FOLD.HeadLight)
@@ -1014,10 +989,26 @@ function FOLD.ApplyCell(c, band, x, box)
     local s = c.sides and c or c.skel
     if s then FOLD.ApplyDots(s, w, c:GetHeight()) end
 end
+-- A column's header as drawn: its clip frame as wide as the content box is now and as tall as the header, the header
+-- itself laid out for the final width (col.box) and shifted so its centre is the box's centre
+function FOLD.ApplyHead(col)
+    local box = col.drawBox or GRID.box
+    local final = col.box or box
+    -- the header's lines are one line each while the box glides, the final wrap once it has landed (Header.lua)
+    local moving = col.drawBox ~= nil and col.drawBox ~= final or nil
+    if col.headModel and col.hd.height and (col.headModel.oneLine or nil) ~= moving then
+        col.headModel.oneLine = moving
+        col.hd.Draw(col.headModel, f, Key(col, "head "), final)
+    end
+    col.hdClip:SetSize(math.max(1, box), math.max(1, col.hd.height or 1))
+    col.hd.frame:ClearAllPoints()
+    col.hd.frame:SetPoint("TOPLEFT", col.hdClip, "TOPLEFT", math.floor((box - final) / 2 + 0.5), 0)
+end
 local function ApplyColumnX(col, x)
     col.drawX = x
     local box = col.drawBox or GRID.box
-    ApplyAt(col.hd.frame, "head", x, 0, col.pressY or 0)
+    ApplyAt(col.hdClip, "head", x, 0, col.pressY or 0)
+    FOLD.ApplyHead(col)
     for _, c in ipairs(col.fixedCells) do FOLD.ApplyCell(c, c.band, x, box) end
     for _, c in ipairs(col.equip) do FOLD.ApplyCell(c, c.band, x, box) end
     ApplyAt(col.doll, "doll", x, 0, 2)
@@ -1551,6 +1542,7 @@ local function DrawColumn(col, now)
     local geo = col.geo
     FOLD.HeadModel(col)
     Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), geo.box))
+    if col.drawX then FOLD.ApplyHead(col) end            -- (the header's height may have changed)
 
     local content = not col.stateText
     col.content = content
@@ -1881,6 +1873,7 @@ function FOLD.HeadModel(col)
     local group = nCols > 1
     hm.me = group and col.guid == PR.myGUID or nil
     hm.mail = nil                       -- no envelope in the party panel (Holger, 20 Dec 2026: not needed)
+    hm.oneLine = col.drawBox ~= nil and col.drawBox ~= col.box or nil   -- gliding: one line each (Header.lua)
     local hv = col.hd.hover
     hv.click = FOLD.Focusable(col) and FOLD.FocusClick or nil
     hv.selected = group and FOLD.Focused or nil
@@ -1955,6 +1948,7 @@ local function AlignHeads()
             col.headModel.rowH = r
             col.need = col.need or {}
             col.need.head = col.hd.Draw(col.headModel, f, Key(col, "head "), col.geo and col.geo.box or CELL_W)
+            if col.drawX then FOLD.ApplyHead(col) end
         end
     end
 end
@@ -2468,11 +2462,11 @@ function VIEW.Tip(_, T)
 end
 
 ---------------------------------------------------------------------------
--- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; on the game's menu with dungeon quests, 20 Dec
--- 2026, refine/quest-filters/brief.md, the design page's round 9: https://claude.ai/artifact/DFZVvFeiVtdrLN2V2zHhTF): the
--- game's filter button after the word Quests (WowStyle1FilterDropdownTemplate, 14 high, its word one size down), with
--- the game's reset cross while the filter isn't Default, then the view's name ("Only The Deadmines", when one or two
--- kinds are ticked). A click opens the game's menu (MenuUtil, the WowStyle1 look), a tick shows:
+-- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; with dungeon quests, 20 Dec 2026,
+-- refine/quest-filters/brief.md; on AllSet's own menu, Menu.lua, since 22 Dec 2026, refine/own-filter-menu/brief.md: the
+-- game's came up empty or not at all): the funnel after the word Quests, then the view's name ("Only The Deadmines",
+-- when one or two kinds are ticked); no reset cross (Holger, 22 Dec 2026: "dont do the red x"), Select has Default. A
+-- click on the funnel opens the menu, a tick shows:
 --   Select: All | None | Default | Custom          flies out to All, None and Default
 --   ----
 --   Dungeon Quests                                 ticks every dungeon at once, a dash while only some are; flies out to
@@ -2570,22 +2564,17 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         if p.dother then ids[#ids + 1] = "dother" end
         return ids
     end
+    -- (nobody has a dungeon quest: the list's dungeons, so the line keeps the tick it was given)
     local function DungeonState()
         local on, ids = 0, DungeonLines()
+        if #ids == 0 then for _, d in ipairs(PR.DUNGEONS) do ids[#ids + 1] = "d:" .. d.key end end
         for _, id in ipairs(ids) do if Ticked(id) then on = on + 1 end end
         return on == #ids and "all" or on == 0 and "none" or "some"
     end
-    -- After a click: the panel drawn again, the menu kept open with its ticks and words read again; made again when
-    -- the hidden quests come or all go (the Hidden line's fly-out), or after Select (whose fly-out it closes)
-    local function Changed(again)
-        local before = #Party().hidden
-        f.Refresh()
-        if again or (before == 0) ~= (#Party().hidden == 0) then f.filter:GenerateMenu() end
-        return MenuResponse and MenuResponse.Refresh
-    end
+    -- A click's change: the panel drawn again (PaintFilter paints the open menu)
     local function Flip(id)
         PR.SetQuestFilter(id, not PR.QuestFilterOn(id))
-        return Changed()
+        f.Refresh()
     end
     -- Dungeon Quests' click: every dungeon ticked unticks them all (the list's every dungeon too, so one taken later stays
     -- hidden), else ticks them all
@@ -2595,133 +2584,82 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         for _, d in ipairs(PR.DUNGEONS) do changes["d:" .. d.key] = hide end
         for _, id in ipairs(DungeonLines()) do changes[id] = hide end
         PR.SetQuestFilters(changes)
-        return Changed()
+        f.Refresh()
     end
-    -- A line whose words follow the filter (Select's name, the hidden count): set again whenever the menu reads its ticks
-    local function SetWords(desc, words)
-        desc:AddInitializer(function(button)
-            local fs = button.fontString or button.Text
-            if fs and fs.SetText then fs:SetText(words()) end  -- snap: the game's menu line
-        end)
-    end
-    local function Check(parent, id)
-        parent:CreateCheckbox(LineName(id), function() return Ticked(id) end, function() return Flip(id) end, id)
-    end
-    -- The menu, as the game asks for it whenever it opens
-    local function SelectWords() return "Select: " .. PR.QuestFilterSelect(Party()) end
     local function HiddenWords() return CountText(#Party().hidden) end
-    -- A line the game's menu can't take must never blank the whole menu (Holger, 327-alpha: an empty box): each part is
-    -- built on its own and a failing one says so in the menu, in words, the error's text as the game reported it
-    local function Off(desc) if desc and desc.SetEnabled then desc:SetEnabled(false) end end
-    local function Part(root, build)
-        local ok, err = pcall(build, root)
-        if not ok then Off(root:CreateButton("Error: " .. tostring(err))) end
+    -- The hidden quests' words: the MAX_HIDDEN lowest, then how many more
+    local function HiddenLines()
+        local list, out = Hidden(), {}
+        for k = 1, math.min(#list, MAX_HIDDEN) do out[k] = LineText(list[k]) end
+        if #list > MAX_HIDDEN then out[#out + 1] = "And " .. (#list - MAX_HIDDEN) .. " more" end
+        return out
     end
-    local function BuildMenu(_, root)
-        local p = Party()
-        Part(root, function()
-            local sel = root:CreateButton(SelectWords())
-            SetWords(sel, SelectWords)
-            for _, which in ipairs(SELECT) do
-                sel:CreateRadio(which, function() return PR.QuestFilterSelect(Party()) == which end,
-                                function() PR.SelectQuestFilters(Party(), which); return Changed(true) end, which)
-            end
-        end)
-        root:CreateDivider()
-        Part(root, function()
-            local dq = root:CreateCheckbox("Dungeon Quests", function() return DungeonState() == "all" end, FlipDungeons)
-            for _, l in ipairs(p.dungeons) do Check(dq, l.id) end
-            if p.dother then Check(dq, "dother") end
-        end)
-        Part(root, function()
-            for _, id in ipairs({ "classrace", "profession", "other" }) do Check(root, id) end
-            root:CreateDivider()
-            for _, id in ipairs({ "continent", "zone" }) do Check(root, id) end
-            root:CreateDivider()
-            for _, id in ipairs({ "red", "grey" }) do Check(root, id) end
-            root:CreateDivider()
-        end)
-        Part(root, function()
-            local list = Hidden()
-            local n = #list
-            local h = root:CreateButton(HiddenWords())
-            SetWords(h, HiddenWords)
-            if n == 0 then Off(h) end
-            for k = 1, math.min(n, MAX_HIDDEN) do Off(h:CreateButton(LineText(list[k]))) end
-            if n > MAX_HIDDEN then Off(h:CreateButton("And " .. (n - MAX_HIDDEN) .. " more")) end
-        end)
+    -- The menu's lines as they read now (Menu.lua)
+    local function Tick(id)
+        return { id = id, words = LineName(id), tick = Ticked(id) and "all" or "none", click = function() Flip(id) end }
     end
-    if f.filter then
-        f.filter:SetupMenu(BuildMenu)
-        if f.filter.SetDefaultCallback then
-            f.filter:SetDefaultCallback(function() PR.SelectQuestFilters(Party(), "Default"); f.Refresh() end)
+    local function Lines()
+        local select, selects, dungeons, hidden = PR.QuestFilterSelect(Party()), {}, {}, {}
+        for i, which in ipairs(SELECT) do
+            selects[i] = { id = which, words = which, radio = true, tick = which == select and "all" or "none",
+                           click = function() PR.SelectQuestFilters(Party(), which); f.Refresh() end }
         end
-        if f.filter.SetIsDefaultCallback then
-            f.filter:SetIsDefaultCallback(function() return PR.QuestFilterSelect(Party()) == "Default" end)
-        end
-        -- on the list: the game's own button, its own light and click (the menu); the sweeps know it by name
-        PR.Mouse(f.filter, { does = "press", tip = NO_MENU_TIP, light = "own",
-                             state = function(self) return self:IsMenuOpen() end,
-                             agree = function()
-                                 return { kind = "filter", hidden = #Party().hidden, name = "the quest filter" }
-                             end,
-                             name = function() return "the quest filter" end })
+        for i, id in ipairs(DungeonLines()) do dungeons[i] = Tick(id) end
+        for i, words in ipairs(HiddenLines()) do hidden[i] = { id = "hidden " .. i, words = words, off = true } end
+        return {
+            { id = "select", words = "Select: " .. select, items = selects }, "-",
+            { id = "dungeons", words = "Dungeon Quests", tick = DungeonState(), click = FlipDungeons,
+              items = #dungeons > 0 and dungeons or nil },
+            Tick("classrace"), Tick("profession"), Tick("other"), "-",
+            Tick("continent"), Tick("zone"), "-", Tick("red"), Tick("grey"), "-",
+            { id = "hidden", words = HiddenWords(), items = #hidden > 0 and hidden or nil, off = #hidden == 0 },
+        }
     end
-    -- The reset cross and the view's name, after every redraw
+    f.filterMenu = PR.NewMenu("AllSetFilterMenu", f, f.filter, Lines)
+    f.filterMenu:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)
+    f.filterMenu.fly:SetFrameLevel(f.titleLayer:GetFrameLevel() + 20)
+    f.filterMenu:SetPoint("TOPLEFT", f.filter, "BOTTOMLEFT", -9, -6)     -- 1 below the header's rule
+    PR.Mouse(f.filter, { click = function() f.filterMenu.Toggle() end, does = "press", light = "glow",
+                         tip = NO_MENU_TIP, state = function() return f.filterMenu:IsShown() end,
+                         clickable = function() return folded.quests ~= true end,
+                         name = function() return "the quest filter" end })
+    -- The view's name, the funnel and the open menu, after every redraw
     function f.PaintFilter()
-        if f.filter and f.filter.ValidateResetState then f.filter:ValidateResetState() end
-        if BAND.quests.fitFilter then BAND.quests.fitFilter() end
-        if f.filter and f.filter.ResetButton then
-            local anchor = f.filter.ResetButton:IsShown() and f.filter.ResetButton or f.filter
-            if f.filterView.anchoredTo ~= anchor then
-                f.filterView.anchoredTo = anchor
-                f.filterView:ClearAllPoints()   -- snap: where the view's name starts follows the cross, which comes and goes
-                f.filterView:SetPoint("LEFT", anchor, "RIGHT", VIEW_GAP, 0)   -- snap: same
-            end
-        end
         Say(f.filterView, "filter view", ViewText(), "text", WHITE)
-        if f.filter then
-            -- no funnel while the Quests are folded (Holger, 20 Dec 2026): fades out and takes no mouse, closes its menu
-            local off = folded.quests == true
-            if f.filter.funnelOff ~= off then       -- only when the fold changes: an idle tick makes no widget call
-                f.filter.funnelOff = off
-                if off then
-                    if f.filter.CloseMenu then f.filter:CloseMenu() end
-                else
-                    f.filter:Show()      -- snap: back from a fade out, it fades in
-                end
-                FOLD.Alpha(f.filter, "filter icon", off and 0 or 1)
-            end
+        -- no funnel while the Quests are folded (Holger, 20 Dec 2026): fades out and takes no mouse, closes its menu
+        local off = folded.quests == true
+        if f.filter.funnelOff ~= off then       -- only when the fold changes: an idle tick makes no widget call
+            f.filter.funnelOff = off
+            if off then f.filterMenu:Hide()
+            else f.filter:Show() end            -- snap: back from a fade out, it fades in
+            FOLD.Alpha(f.filter, "filter icon", off and 0 or 1)
         end
-        if f.filter and f.filter.rows then
-            local any = false
-            for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then any = true; break end end
-            Motion.To(f, "funnel", "gold", any and 1 or 0, "color", ApplyFunnel, f.filter)
-        end
+        local any = false
+        for _, id in ipairs(PR.QUEST_FILTERS) do if PR.QuestFilterOn(id) then any = true; break end end
+        Motion.To(f, "funnel", "gold", any and 1 or 0, "color", ApplyFunnel, f.filter)
+        f.filterMenu.Paint()
     end
     -- The filter as it reads now, for the tests: Select's name, the view, the lines in the menu's order
     -- with their ticks (Dungeon Quests "some" while only some are), the hidden quests as the menu lists them
     function f.FilterState()
-        local out = { select = PR.QuestFilterSelect(Party()), view = ViewText(), lines = {}, hidden = {},
+        local out = { select = PR.QuestFilterSelect(Party()), view = ViewText(), lines = {}, hidden = HiddenLines(),
                       count = HiddenWords(), dungeons = DungeonState() }
         for _, id in ipairs(DungeonLines()) do out.lines[#out.lines + 1] = LineName(id) .. "=" .. tostring(Ticked(id)) end
         for _, id in ipairs(PR.QUEST_FILTERS) do
             if id ~= "dother" then out.lines[#out.lines + 1] = LineName(id) .. "=" .. tostring(Ticked(id)) end
         end
-        local list = Hidden()
-        for k = 1, math.min(#list, MAX_HIDDEN) do out.hidden[k] = LineText(list[k]) end
-        if #list > MAX_HIDDEN then out.hidden[#out.hidden + 1] = "And " .. (#list - MAX_HIDDEN) .. " more" end
         return out
     end
-    f:HookScript("OnHide", function() if f.filter and f.filter.CloseMenu then f.filter:CloseMenu() end end)
+    f:HookScript("OnHide", function() f.filterMenu:Hide() end)
 end)()
 
 ---------------------------------------------------------------------------
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D; the game's Filter menus): below the
 -- View button, in the quest filter menu's look: "Expand all" (every category open) and "Collapse all" (every
 -- category folded; the setting partyFolded, as a category's own click, Motion moving it the same way). The one that
--- would change nothing is grey and takes no click. It stays open after a click, as the quest filter's; a click on View
--- again, a press anywhere else or Esc (closing the panel) closes it.
+-- would change nothing is grey and takes no click. A click on a live command does it and closes the menu (Holger,
+-- 22 Dec 2026); a click on a grey one leaves it open; a click on View again, a press anywhere else or Esc (closing
+-- the panel) closes it.
 ---------------------------------------------------------------------------
 VIEW.menu = CreateFrame("Frame", "AllSetViewMenu", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 do
@@ -2775,7 +2713,7 @@ function VIEW.Command(id, label, fold)
         if fold then return open end
         return any
     end
-    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold) end end,
+    PR.Mouse(b, { click = function(self) if self.Live() then VIEW.FoldAll(fold); VIEW.menu:Hide() end end,
                   does = "press", tip = NO_MENU_TIP, light = "own",
                   clickable = function(self) return self.Live() end,
                   name = function() return label end })

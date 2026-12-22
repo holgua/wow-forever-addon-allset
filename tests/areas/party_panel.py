@@ -1779,16 +1779,47 @@ check(order_ == ["ready", "open", "noton", "turnedIn"],
       "quest sections: Ready to turn in, Open, Not on, Recently turned in last: %r" % order_)
 FP.PartyQuests(fguids)
 
-# The quest filter on the game's menu (Holger, 20 Dec 2026, refine/quest-filters/brief.md, round 9): the game's filter
-# button after Quests, 14 high; the reset cross while not Default; a click opens the menu, a tick shows
-FF = FPF.filter
+# The quest filter on AllSet's own menu (Menu.lua, Holger, 22 Dec 2026, refine/own-filter-menu/brief.md, variant A; the
+# game's came up empty in the game): a funnel after Quests, no reset cross; a click opens the menu, a tick shows. The menu
+# is read as drawn, and clicked, line by line
+FF, FMN = FPF.filter, FPF.filterMenu
 fca_ = fw.clients[AL]
 
 
-def fmenu():
-    play(fw, AL, 1.5)
-    return [(l_.words, l_.kind, l_.ticked, l_.enabled, l_.depth) if l_.kind != "divider" else "----"
-            for l_ in fg.MENU_LINES(FF).values()]
+def click(b_):
+    b_.sc.OnClick(b_, "LeftButton")
+
+
+def open_menu():
+    if not FMN.IsShown(FMN):
+        click(FF)
+
+
+def drawn(m_):
+    """The lines a menu shows: (its words, its mark: all, some, none or None without a box, whether it takes a click)"""
+    out_ = []
+    for b_ in m_.lines.values():
+        box_ = [k_ for k_ in (b_.check, b_.radio) if k_ and k_.IsShown(k_)]
+        out_.append((b_.text.GetText(b_.text), box_[0].tick if box_ else None, not b_.line.off))
+    return out_
+
+
+def line(m_, words_):
+    return next(b_ for b_ in m_.lines.values() if b_.text.GetText(b_.text) == words_)
+
+
+def point(m_, words_):
+    """The pointer comes onto a line and rests there"""
+    b_ = line(m_, words_)
+    b_.sc.OnEnter(b_)
+    play(fw, AL, 0.25)
+    return b_
+
+
+def fly(words_):
+    """What a line's fly-out shows, the pointer on the line"""
+    point(FMN, words_)
+    return drawn(FMN.fly) if FMN.fly.IsShown(FMN.fly) else None
 
 
 def fstate():
@@ -1798,50 +1829,90 @@ def fstate():
                 count=s_.count, dungeons=s_.dungeons)
 
 
-def pick(*words):
-    r_ = fg.MENU_PICK(FF, *words)
+def pick(*words_):
+    """A click on a line of the menu, or on a line of its fly-out"""
+    open_menu()
+    m_ = FMN
+    for w_ in words_[:-1]:
+        point(m_, w_)
+        m_ = FMN.fly
+    click(line(m_, words_[-1]))
     play(fw, AL, 1.5)
-    return r_
 
 
-def words(rows, depth=None):
-    return [r_[0] if r_ != "----" else r_ for r_ in rows if r_ == "----" or depth is None or r_[4] == depth]
-
-
-check(FF is not None and FF.template == "WowStyle1FilterDropdownTemplate" and FF.GetHeight(FF) == 14 and FF.GetWidth(FF) == 14
-      and FF.point == "LEFT" and FF.relPoint == "RIGHT" and FF.y == 0,
-      "filter: the filter's funnel (on the game's dropdown, whose menu it opens) right after the word Quests, 14 square, on the word's middle")
-check(not FF.ResetButton.shown and (FPF.filterView.GetText(FPF.filterView) or "") == "",
-      "filter: Default: no reset cross, no view name %r %r %r" % (FF.ResetButton.shown, FPF.filterView.GetText(FPF.filterView), FP.QuestFilterSelect(fparty())))
+check(FF.GetHeight(FF) == 14 and FF.GetWidth(FF) == 14 and FF.point == "LEFT" and FF.relPoint == "RIGHT" and FF.y == 0,
+      "filter: the filter's funnel right after the word Quests, 14 square, on the word's middle")
+check((FPF.filterView.GetText(FPF.filterView) or "") == "" and fg.rawget(FF, "ResetButton") is None,
+      "filter: Default: no view name, and never a reset cross (Holger, 22 Dec 2026)")
 check(FF.gold == 1 and len(FF.rows) == 12, "filter: the funnel is gold while a filter is ticked (Default hides some) %r" % FF.gold)
-FF.OpenMenu(FF)
-m_ = fmenu()
-check(words(m_) == ["Select: Default", "All", "None", "Default", "----", "Dungeon Quests", "The Deadmines",
-                    "Class/Race Quests", "Profession Quests", "Other Quests", "----", "Other Continents", "Other Zones",
-                    "----", "Red for Someone", "Grey for All", "----", "Hidden: 8 quests", "[11] Bounty on Murlocs",
-                    "[16] Aquatic Form", "[24] Dwarven Heritage", "[26D] Oh Brother. . .",
-                    "[26] Seasoned Wolf Kabobs", "[28] The Unsent Letter", "[55] A Plague Upon Thee",
-                    "[58] Winterfall Activity"],
-      "menu: Select, Dungeon Quests with its one dungeon, the kinds, the places, red and grey, the 8 hidden quests "
-      "(a dungeon quest [26D]): %r" % words(m_))
-ticks_ = {r_[0]: r_[2] for r_ in m_ if r_ != "----" and r_[1] in ("checkbox", "radio")}
-check(ticks_ == {"All": False, "None": False, "Default": True, "Dungeon Quests": True, "The Deadmines": True,
-                 "Class/Race Quests": False, "Profession Quests": False, "Other Quests": True,
-                 "Other Continents": True, "Other Zones": True, "Red for Someone": False, "Grey for All": False},
-      "menu: the first ticks, the same result as before (a tick shows): %r" % ticks_)
-check([r_[4] for r_ in m_ if r_ != "----" and r_[0] in ("All", "The Deadmines", "[11] Bounty on Murlocs")] == [1, 1, 1]
-      and all(not r_[3] for r_ in m_ if r_ != "----" and r_[0].startswith("[")),
-      "menu: All, None, Default, the dungeons and the hidden quests fly out; the hidden quests are greyed")
+check(not FMN.IsShown(FMN), "menu: closed until the funnel is clicked")
+open_menu()
+FMAIN = [("Select: Default", None, True), ("Dungeon Quests", "all", True), ("Class/Race Quests", "none", True),
+         ("Profession Quests", "none", True), ("Other Quests", "all", True), ("Other Continents", "all", True),
+         ("Other Zones", "all", True), ("Red for Someone", "none", True), ("Grey for All", "none", True),
+         ("Hidden: 8 quests", None, True)]
+check(FMN.IsShown(FMN) and drawn(FMN) == FMAIN and not FMN.fly.IsShown(FMN.fly),
+      "menu: a click on the funnel draws every line with its words and tick, no fly-out yet: %r" % drawn(FMN))
+check(sum(1 for t_ in FMN.rules.values() if t_.IsShown(t_)) == 4, "menu: four dividers between its groups")
+check(fly("Select: Default") == [("All", "none", True), ("None", "none", True), ("Default", "all", True)],
+      "menu: Select flies out to All, None and Default, Default marked: %r" % drawn(FMN.fly))
+check(fly("Dungeon Quests") == [("The Deadmines", "all", True)], "menu: Dungeon Quests flies out to its one dungeon")
+check(fly("Hidden: 8 quests") == [(w_, None, False) for w_ in (
+          "[11] Bounty on Murlocs", "[16] Aquatic Form", "[24] Dwarven Heritage", "[26D] Oh Brother. . .",
+          "[26] Seasoned Wolf Kabobs", "[28] The Unsent Letter", "[55] A Plague Upon Thee", "[58] Winterfall Activity")],
+      "menu: Hidden flies out to the 8 hidden quests, greyed (a dungeon quest [26D]): %r" % drawn(FMN.fly))
+check(fly("Other Quests") is None, "menu: the pointer on a line without a fly-out closes the one that was open")
+
+
+# The pointer crosses another line on its way: the fly-out changes only once it rests there; into the fly-out it stays
+point(FMN, "Dungeon Quests")
+b_ = line(FMN, "Class/Race Quests")
+b_.sc.OnEnter(b_)
+play(fw, AL, 0.05, step=0.05)
+b2_ = FMN.fly.lines[1]
+b2_.sc.OnEnter(b2_)
+play(fw, AL, 0.5)
+check(FMN.open == "dungeons" and FMN.fly.IsShown(FMN.fly), "menu: a line crossed on the way to the fly-out doesn't close it")
+b_ = line(FMN, "Hidden: 8 quests")
+b_.sc.OnEnter(b_)
+check(FMN.open == "dungeons", "menu: another line's fly-out waits a moment")
+play(fw, AL, 0.25)
+check(FMN.open == "hidden", "menu: and opens once the pointer rests there")
+
+# Every way to close it: the funnel again, a press elsewhere (not one on the menu, its fly-out or the funnel), folding
+# the Quests, closing the panel
+click(FF)
+check(not FMN.IsShown(FMN) and not FMN.fly.IsShown(FMN.fly), "menu: the funnel again closes it, its fly-out too")
+open_menu()
+fly("Dungeon Quests")
+for over_, stays_ in ((FMN, True), (FMN.fly, True), (FF, True), (None, False)):
+    fg.MOUSE_OVER = over_
+    fw.fire(AL, "GLOBAL_MOUSE_DOWN", "LeftButton")
+    check(bool(FMN.IsShown(FMN)) == stays_, "menu: a press %s" % ("on it, its fly-out or the funnel keeps it open" if stays_
+                                                                 else "anywhere else closes it"))
+open_menu()
+check(not FMN.fly.IsShown(FMN.fly), "menu: opened again, no fly-out is open")
+quests_ = next(b_ for b_ in FPF.bands.values() if b_.id == "quests")
+click(quests_.toggle)
+play(fw, AL, 2)
+check(not FMN.IsShown(FMN), "menu: folding the Quests closes it")
+click(quests_.toggle)
+play(fw, AL, 2)
+open_menu()
+FP.HidePartyPanel()
+FPF.sc.OnHide(FPF)
+FP.ShowPartyPanel()
+play(fw, AL, 3)
+check(not FMN.IsShown(FMN), "menu: closing the panel (Esc too) closes it, opening the panel again leaves it closed")
 
 # A tick: the quests it hid come back in their columns, the menu stays open, Select says Custom, the reset cross shows
-check(pick("Class/Race Quests") == fca_.eval("MenuResponse.Refresh") and FF.IsMenuOpen(FF),
-      "menu: a click keeps the menu open")
+pick("Class/Race Quests")
+check(FMN.IsShown(FMN) and drawn(FMN)[2] == ("Class/Race Quests", "all", True), "menu: a click ticks and keeps the menu open")
 fs = {c["guid"]: c for c in snap(fw, AL)}
 st_ = fstate()
 check(106 in fs[FM]["quests"]["open"] and st_["count"] == "Hidden: 7 quests" and "[16] Aquatic Form" not in st_["hidden"]
-      and st_["select"] == "Custom" and FF.ResetButton.shown and words(fmenu())[0] == "Select: Custom"
-      and words(fmenu())[17] == "Hidden: 7 quests",
-      "menu: Class/Race ticked, Aquatic Form back in Maelwyn's Open, 7 hidden, Select: Custom, the reset cross: %r" % st_)
+      and st_["select"] == "Custom" and drawn(FMN)[0][0] == "Select: Custom" and drawn(FMN)[-1][0] == "Hidden: 7 quests",
+      "menu: Class/Race ticked, Aquatic Form back in Maelwyn's Open, 7 hidden, Select: Custom: %r" % st_)
 # the place lines, seen from where you stand: Darkshore is on Kalimdor, Collecting Memories in Stormwind City
 pick("Other Continents")
 pick("Other Zones")
@@ -1870,18 +1941,18 @@ end"""
 check(fca_.eval(LINE104)() == "[26D] Oh Brother. . .", "party panel: a dungeon quest reads [26D] in its column: %r"
       % fca_.eval(LINE104)())
 pick("Red for Someone")
-# a press outside closes the game's menu itself (no AllSet popup); the ticks are the same after a /reload
-FF.CloseMenu(FF)
+# the ticks are the same after a /reload
+FMN.Hide(FMN)
 ticks_ = [FP.QuestFilterOn(i_) for i_ in ("classrace", "profession", "red", "grey", "continent", "zone")]
 fca_.execute("PR.LoadSettings()")
 check(ticks_ == [False, True, True, True, True, True]
       and [FP.QuestFilterOn(i_) for i_ in ("classrace", "profession", "red", "grey", "continent", "zone")] == ticks_,
       "filter: the ticks saved, the same after a reload: %r" % ticks_)
-# the reset cross: back to Default, nothing saved
-FF.ResetButton.sc.OnClick(FF.ResetButton, "LeftButton")
-play(fw, AL, 1.5)
-check(FP.SettingSource("questFilters") == "default" and not FF.ResetButton.shown and fstate()["count"] == "Hidden: 8 quests",
-      "filter: the reset cross goes back to Default: nothing saved, the cross gone, 8 hidden")
+# Select's Default: back to Default, nothing saved
+pick("Select: Custom", "Default")
+check(FP.SettingSource("questFilters") == "default" and fstate()["count"] == "Hidden: 8 quests"
+      and drawn(FMN.fly)[2] == ("Default", "all", True),
+      "select: Default goes back: nothing saved, 8 hidden, its dot on Default")
 
 # Dungeons: a dungeon is listed while somebody has a quest of it. Aldric takes a Shadowfang Keep quest (1013, on the
 # dungeon list, under no dungeon header)
@@ -1889,13 +1960,13 @@ fg.QUEST_TITLES[1013] = "The Book of Ur"
 fg.QUESTS = fca_.table_from(list(fg.QUESTS.values()) + [fca_.table_from({"id": 1013, "level": 22, "ready": False})])
 fw.fire(AL, "QUEST_ACCEPTED", 1013)
 play(fw, AL, 3)
-FF.OpenMenu(FF)
-m_ = fmenu()
-check(words(m_)[5:8] == ["Dungeon Quests", "The Deadmines", "Shadowfang Keep"]
+open_menu()
+m_ = fly("Dungeon Quests")
+check([l_[0] for l_ in m_] == ["The Deadmines", "Shadowfang Keep"]
       and fparty().quests[1013].dungeon == "d:shadowfang" and fparty().quests[1013].dungeonName == "Shadowfang Keep"
       and fparty().quests[104].dungeon == "d:deadmines" and fparty().quests[104].dungeonName == "The Deadmines",
       "dungeons: the list's quest names its dungeon, the header names the Deadmines; both listed in level order: %r"
-      % words(m_)[5:8])
+      % m_)
 # Select None: every line unticked, every quest hidden, no view name
 pick("Select: Default", "None")
 st_ = fstate()
@@ -1905,11 +1976,11 @@ check(st_["select"] == "None" and st_["view"] == "" and len(fparty().hidden) == 
 # tick The Deadmines: Only The Deadmines; its quest red for Maelwyn stays hidden until Red for Someone is ticked
 pick("Dungeon Quests", "The Deadmines")
 st_ = fstate()
-dq_ = [r_ for r_ in fmenu() if r_ != "----" and r_[0] == "Dungeon Quests"][0]
+dq_ = drawn(FMN)[1]
 check(st_["view"] == "Only The Deadmines" and FPF.filterView.GetText(FPF.filterView) == "Only The Deadmines"
-      and fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[2] is False,
+      and fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[1] == "some",
       "dungeons: The Deadmines ticked after None: Only The Deadmines, Oh Brother still hidden (red), Dungeon Quests "
-      "unticked while only some are: %r %r" % (st_["view"], dq_))
+      "a dash while only some are: %r %r" % (st_["view"], dq_))
 pick("Red for Someone")
 fs = {c["guid"]: c for c in snap(fw, AL)}
 check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:shadowfang",
@@ -1917,8 +1988,8 @@ check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:s
 # Dungeon Quests with only some ticked ticks them all
 pick("Dungeon Quests")
 st_ = fstate()
-dq_ = [r_ for r_ in fmenu() if r_ != "----" and r_[0] == "Dungeon Quests"][0]
-check(st_["view"] == "Only The Deadmines, Shadowfang Keep" and dq_[2] is True,
+dq_ = drawn(FMN)[1]
+check(st_["view"] == "Only The Deadmines, Shadowfang Keep" and dq_[1] == "all",
       "dungeons: Dungeon Quests ticks every dungeon: Only The Deadmines, Shadowfang Keep, ticked: %r" % st_["view"])
 pick("Dungeon Quests")
 check(fstate()["dungeons"] == "none" and FP.QuestFilterOn("d:stockade"),
@@ -1931,18 +2002,37 @@ check(not FP.QuestFilterOn("d:shadowfang") and FP.QuestFilterOn("d:deadmines"),
 # Select All: nothing hidden, the Hidden line says so, greyed
 pick("Select: Custom", "All")
 st_ = fstate()
-hl_ = [r_ for r_ in fmenu() if r_ != "----" and r_[0].startswith(("Hidden", "No quests"))][0]
-check(st_["select"] == "All" and len(fparty().hidden) == 0 and hl_[0] == "No quests hidden" and hl_[3] is False,
+hl_ = drawn(FMN)[-1]
+check(st_["select"] == "All" and len(fparty().hidden) == 0 and hl_ == ("No quests hidden", None, False) and fly("No quests hidden") is None,
       "select: All ticks every line: No quests hidden, greyed: %r" % (hl_,))
 pick("Select: All", "Default")
 check(FP.SettingSource("questFilters") == "default", "select: Default: nothing saved")
-FF.CloseMenu(FF)
+FMN.Hide(FMN)
 # the dungeon line goes when nobody has its quest any more
 fg.QUESTS = fca_.table_from([q_ for q_ in fg.QUESTS.values() if q_.id != 1013])
 fw.fire(AL, "QUEST_REMOVED", 1013)
 play(fw, AL, 3)
 check([l_.id for l_ in fparty().dungeons.values()] == ["d:deadmines"],
       "dungeons: Shadowfang Keep's line goes once nobody has its quest: %r" % [l_.id for l_ in fparty().dungeons.values()])
+
+# Nobody has a dungeon quest: Dungeon Quests has no fly-out and keeps the tick it was given (until 22 Dec 2026 it read
+# ticked then, even after None)
+quests_was_ = fg.QUESTS
+fg.QUESTS = fca_.table_from([q_ for q_ in fg.QUESTS.values() if q_.id != 104])
+fw.fire(AL, "QUEST_REMOVED", 104)
+play(fw, AL, 3)
+open_menu()
+check(len(fparty().dungeons) == 0 and fly("Dungeon Quests") is None and drawn(FMN)[1] == ("Dungeon Quests", "all", True),
+      "dungeons: no dungeon quest in the party: no fly-out: %r" % (drawn(FMN)[1],))
+pick("Select: Default", "None")
+check(drawn(FMN)[1][1] == "none", "dungeons: and after None the line is unticked")
+pick("Dungeon Quests")
+check(drawn(FMN)[1][1] == "all" and not FP.QuestFilterOn("d:deadmines"), "dungeons: a click on it ticks every dungeon to come")
+pick("Select: Custom", "Default")
+FMN.Hide(FMN)
+fg.QUESTS = quests_was_
+fw.fire(AL, "QUEST_ACCEPTED", 104)
+play(fw, AL, 3)
 
 # Unit: a dungeon the list doesn't know by map: by its name when the list's dungeon of that name is in the party, else
 # its map's own line; a dungeon map with no name here: Other Dungeon Quests
@@ -2033,13 +2123,13 @@ gbr_.QUESTS = fcb.table_from(list(gbr_.QUESTS.values()) + [fcb.table_from({"head
                              + [fcb.table_from({"id": 990000 + k, "level": 50 + k % 8, "ready": False}) for k in range(14)])
 fw.fire(BR, "QUEST_ACCEPTED", 990000)
 play(fw, AL, 6)
-FF.OpenMenu(FF)
+open_menu()
 st_ = fstate()
-hl_ = words(fmenu())
+hl_ = [l_[0] for l_ in fly("Hidden: 22 quests")]
 check(st_["count"] == "Hidden: 22 quests" and len(st_["hidden"]) == 11 and st_["hidden"][-1] == "And 12 more"
-      and st_["hidden"][0].startswith("[11] ") and hl_[-1] == "And 12 more" and hl_[-11].startswith("[11] "),
-      "menu: 22 hidden, the 10 lowest listed, then And 12 more: %r" % st_)
-FF.CloseMenu(FF)
+      and st_["hidden"][0].startswith("[11] ") and hl_ == st_["hidden"]
+      and len(hl_) == 11, "menu: 22 hidden, the 10 lowest listed, then And 12 more: %r" % st_)
+FMN.Hide(FMN)
 
 # An AllSet from before the filter (the quest list on key z, no done row) in the party: its quests are Unknown, nothing
 # errors
@@ -2117,12 +2207,29 @@ check(not ze_.geo.figure and ze_.otherSkel.shown and ze_.questSkel.shown
       and not zg.rawget(ze_, "figureShown"),
       "focus: an offline column shows its skeleton, no 3D figure")
 # a click on Borin's header: he is in focus, saved; his column glides to 284
-boxes_ = []
+boxes_, heads_ = [], []
 zclick(ZB)
 for _ in range(60):
     play(zw, LEAD, 1 / 60, step=1 / 60)
     boxes_.append(zcol(ZB).drawBox)
+    for g_ in (ZA, ZB):             # Borin widens, you narrow: each header as drawn this frame
+        c_ = zcol(g_)
+        heads_.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips,
+                       c_.hd.oneLine, c_.hd.height, c_.hd.zone.GetWidth(c_.hd.zone)))
 play(zw, LEAD, 2)
+# Fix C (Holger, 22 Dec 2026): the header is laid out for the final width and clipped to the box as drawn; its centre
+# is the box's centre every frame, so no text jumps and none sticks out; at rest the header is where it always was
+check(all(h[5] and h[3] == h[1] and h[4] == math.floor((h[1] - h[2]) / 2 + 0.5) for h in heads_)
+      and len({h[3] for h in heads_ if h[0] == ZB}) > 3,
+      "focus: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::24]])
+# one line each while it moves (no width of its own: no dots), the final wrap once landed; the header's height never changes
+check(any(h[6] for h in heads_) and not any(zcol(g_).hd.oneLine for g_ in (ZA, ZB))
+      and all(h[6] for h in heads_[:-2] if h[1] != h[2]) and len({h[7] for h in heads_ if h[0] == ZB}) == 1,
+      "focus: every header is one line a text while its column glides, the final wrap once it landed, one height")
+check(all(h[8] == 0 for h in heads_ if h[6]) and all(zcol(g_).hd.zone.GetWidth(zcol(g_).hd.zone) > 0 for g_ in (ZA, ZB)),
+      "focus: while a column glides its lines have no width of their own (no dots), once landed they have")
+check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZA, ZB)),
+      "focus: at rest the header fills its clip frame, not shifted")
 check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB
       and zwidths() == {ZA: 115, ZB: 284, ZC: 115, ZD: 115, ZE: 115},
       "focus: a click on Borin's header focuses him, saved %r" % zwidths())

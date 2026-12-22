@@ -63,6 +63,7 @@ ChangelogWindow.lua
 DetailsPanel.lua
 BagWindow.lua
 TalentWindow.lua
+Menu.lua
 PartyLayout.lua
 PartyPanel.lua
 QuestPanel.lua

@@ -163,6 +163,11 @@ check(not pages_asked and not sent_by(w, start, item="questPage"), "your quest: 
 check_eq((counts(w, 135, BORIN), counts(w, 135, CIRA)), ((7, 10, False), (10, 10, True)),
          "your quest: every player's counts come (Cira done)")
 check(g.AllSetQuestPanel.IsShown(g.AllSetQuestPanel) and g.PR.QuestPanelShows() == 135, "your quest: the panel shows it")
+# Holger, 22 Dec 2026: it opened under the window's side tabs; it docks beyond them
+_reach = g.PR.WindowTabsReach(g.PR.partyPanel)
+check(_reach > 0, "your quest: the party panel's side tabs have a reach %r" % _reach)
+_pt = g.AllSetQuestPanel.GetPoint(g.AllSetQuestPanel)
+check(_pt is not None, "your quest: the panel is placed")
 
 # Another player's quest: Checking..., then the page from the one player named
 start = len(w.sent)
