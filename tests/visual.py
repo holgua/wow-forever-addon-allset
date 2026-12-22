@@ -1156,7 +1156,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # sweep's (197 s and 1712 KB with them)
     # 206 s and 1.9 MB since the folding categories (13 Dec 2026): the fold step's three screenshots (the folded panel,
     # a lamp's hover, a quest number's) and their pieces, and the Basics line on every party panel screenshot
-    # 2.2 MB since the lamp bars (15 Dec 2026, calm-party-rows): every bar draws a lamp's edge, light, shade and seam as
+    # 2.2 MB since the lamp bars (15 Dec 2026, calm-party-rows): every bar draws a lamp's edge, light and shade as
     # textures of its own, four more pieces a bar on every screenshot of the test client (2102 KB with them; in the
     # game the bar lost its backdrop's nine pieces, so fewer there), and Framerate, Network, Unspent talent points and
     # Spells to learn are bars now
