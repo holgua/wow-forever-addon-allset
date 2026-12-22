@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "349-alpha", {
+        { "A tidier dungeon hover.", "The dungeon tile's hover no longer squeezes \"no experience\" into your readiness line (the dimmed tile already says it), the chart's top number no longer touches the dungeon's name, and the gap under the chart is as small as between the other sections." },
+    } },
     { "348-alpha", {
         { "A View menu on the Dungeons tab.", "The three-bar View button now sits at the top right of the Dungeons tab too: Expand all opens every level band, Collapse all folds them into lamps." },
     } },
