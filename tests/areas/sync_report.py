@@ -57,7 +57,7 @@ reads = {k: g32.PR.cacheReads[k].n for k in g32.PR.cacheReads}
 w32.sync(LEAD)
 check({k: g32.PR.cacheReads[k].n for k in g32.PR.cacheReads} == reads and g32.PR.countReads,
       "sync report: working it out reads nothing that counts")
-check(w32.look(LEAD, "Cira Moonwhisper") == "notready", "the rules still apply: Cira is not ready")
+check(w32.look(LEAD, "Cira Moonwhisper") == "broken", "the rules still apply: Cira breaks the talent rule")
 check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.near") is None and g32.PR.Get(cira, "game.guid") is None,
       "cache: no distance and no GUID copy any more")
 
@@ -404,8 +404,9 @@ load_character(w61b, V61, text61, LEAD)
 w61b.open(V61, LEAD)
 d61, e61 = w61.details(V61), w61b.details(V61)
 check_eq({k: e61[k] for k in d61}, d61, "character fingerprint: another player rebuilt draws the same details panel")
-check(w61b.g(V61).PR.Look(w61.guid(LEAD)) == g61.PR.Look(w61.guid(LEAD)) == "notready",
-      "character fingerprint: and has the same badge (not ready)")
+g61b, a61 = w61b.g(V61), w61.guid(LEAD)
+check(g61b.PR.Look(a61) == g61.PR.Look(a61) == "installed" and g61b.PR.ReadinessExact(a61) == g61.PR.ReadinessExact(a61),
+      "character fingerprint: and has the same badge and the same readiness, to the last digit: %r" % (g61.PR.ReadinessExact(a61),))
 # Yourself: Borin's own fingerprint, loaded into Arin's client in a new group, draws what Borin's own panel drew
 w61.open(V61, V61)
 own61 = w61.details(V61)

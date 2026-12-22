@@ -23,7 +23,7 @@ c1.members[4] = dict(name="Fen Ashgrove", cls="MAGE", addon=True, online=True, g
                      addons={"BugSack": "loaded"})       # Fen takes the offline Eli's place
 add_client(c1, "Fen Ashgrove"); roster_update(c1)
 c1.require("Fen Ashgrove", "BugSack"); c1.check("Fen Ashgrove")
-fen_truth = {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing", "Fen Ashgrove": "installed"}
+fen_truth = {LEAD: "installed", BORIN: "installed", CIRA: "broken", DAX: "missing", "Fen Ashgrove": "installed"}
 check(looks(c1, "Fen Ashgrove") == fen_truth and mismatches(c1, "Fen Ashgrove") == [],
       "leader change: a leader who joined last sees everyone %r" % looks(c1, "Fen Ashgrove"))
 
@@ -58,7 +58,7 @@ q_before = len([1 for _, m, _ in news(c3.sent) if is_query(m)])
 gone = c3.members.pop(2); roster_update(c3); c3.run(2)
 check(c3.g(LEAD).PR.players[c3.guid(CIRA)] is None, "leave: the cache forgets her")
 c3.members.insert(2, gone); roster_update(c3); c3.fire(CIRA, "GROUP_JOINED"); c3.run(20)
-check(looks(c3, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready", DAX: "missing"}
+check(looks(c3, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "broken", DAX: "missing"}
       and mismatches(c3, LEAD) == [], "rejoin: she is judged again, every row back %r" % looks(c3, LEAD))
 check(len([1 for _, m, _ in news(c3.sent) if is_query(m)]) == q_before + 1, "rejoin: one automatic check")
 check(len(c3.prints(LEAD)) == p_before, "rejoin: no chat line about her %r" % c3.prints(LEAD)[p_before:])
@@ -72,9 +72,9 @@ c4 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True, addons={"B
                  addons={"BugSack": "disabled"})])
 c4.require(LEAD, "BugSack"); c4.check(LEAD)
 AD, SM = "Borin Stonehand-ArgentDawn", "Borin Stonehand-Silvermoon"
-check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "notready"} and mismatches(c4, LEAD) == [],
+check(looks(c4, LEAD) == {LEAD: "installed", AD: "installed", SM: "broken"} and mismatches(c4, LEAD) == [],
       "realms: same name, each judged on their own row %r" % looks(c4, LEAD))
-check(c4.last(LEAD)["notready"] == [SM], "realms: chat names the player with the realm %r" % c4.last(LEAD)["notready"])
+check(c4.last(LEAD)["broken"] == [SM], "realms: chat names the player with the realm %r" % c4.last(LEAD)["broken"])
 check({ch for _, m, ch in c4.sent if m[0] == "I"} == {"PARTY"}
       and not any(m.endswith("0000BEEF,0000BEEF") for _, m, _ in c4.sent)
       and c4.g(AD).PR.Get(c4.guid(LEAD), "game.name") == "Arin Lightbringer", "realms: rows go to the group, the shared id asked for once")
@@ -91,7 +91,7 @@ c5.loading.add(BORIN)
 c5.check(LEAD)
 check(c5.look(LEAD, BORIN) == "missing", "loading screen: no answer within 3 s")
 c5.loading.discard(BORIN); c5.fire(BORIN, "PLAYER_ENTERING_WORLD"); c5.run(15)
-check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c5, LEAD) == [],
+check(looks(c5, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "broken"} and mismatches(c5, LEAD) == [],
       "loading screen: after it, Borin answers and every row arrives %r" % looks(c5, LEAD))
 # An ask sent while the owner is loading
 c5b = World(addon_party()[:3])
@@ -99,7 +99,7 @@ c5b.require(LEAD, "BugSack"); c5b.slash(LEAD, ""); c5b.run(0.2)
 c5b.loading.add(CIRA); c5b.run(2)
 check(c5b.g(LEAD).PR.RowStatus(c5b.guid(CIRA), "addons") == "pending", "loading screen: the ask went unheard")
 c5b.loading.discard(CIRA); c5b.fire(CIRA, "PLAYER_ENTERING_WORLD"); c5b.run(5)
-check(mismatches(c5b, LEAD) == [] and c5b.look(LEAD, CIRA) == "notready" and stuck(c5b, LEAD) == (0, 0, 0),
+check(mismatches(c5b, LEAD) == [] and c5b.look(LEAD, CIRA) == "broken" and stuck(c5b, LEAD) == (0, 0, 0),
       "loading screen: her hello brings the ask back, every row arrives %r" % mismatches(c5b, LEAD))
 
 # C6. Combat and encounters. The game hides names and GUIDs: a roster update forgets nobody and names stay. A row asked
@@ -109,7 +109,7 @@ c6.require(LEAD, "BugSack"); c6.check(LEAD)
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = True
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.run(1)
-check(len(list(c6.g(LEAD).PR.players.keys())) == 3 and looks(c6, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"},
+check(len(list(c6.g(LEAD).PR.players.keys())) == 3 and looks(c6, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "broken"},
       "encounter: secret GUIDs forget nobody %r" % looks(c6, LEAD))
 for n in c6.clients:
     c6.g(n).SECRET_UNITS = "names"
@@ -127,7 +127,7 @@ for _slot in (1, 3, 5, 7, 8, 16):   # head, shoulders, chest, legs, feet and mai
 c6.fire(BORIN, "UPDATE_INVENTORY_DURABILITY"); c6.run(90)
 check(c6.look(LEAD, BORIN) == "installed", "boss fight: Borin's F message is blocked")
 c6.g(BORIN).LOCKDOWN = False; c6.run(5)
-check(c6.look(LEAD, BORIN) == "notready", "boss fight: after 90 s blocked, the F message still goes out")
+check(c6.look(LEAD, BORIN) == "broken", "boss fight: after 90 s blocked, the F message still goes out")
 
 # C6b. Everything secret at once. The fake client's secrets are as strict as the game's (5 Dec 2026): type() gives the
 # real type, and arithmetic, ordering, indexing or calling one is an error. Every panel, tab and badge still draws.
@@ -179,14 +179,14 @@ gb = c7b.g(BORIN)
 check([s for s, m, _ in c7b.sent[n0:] if is_query(m, True)] == [BORIN] and gb.PR.check,
       "login, group reported late: Borin's own check within 7 s")
 c7b.run(10)
-check(all(c7b.look(BORIN, key_of(m)) in ("installed", "missing", "notready") for m in c7b.members),
+check(all(c7b.look(BORIN, key_of(m)) in ("installed", "missing", "broken") for m in c7b.members),
       "login, group reported late: Borin sees everyone: %r" % {key_of(m): c7b.look(BORIN, key_of(m)) for m in c7b.members})
 
 # C8. Two checks at the same time, and one starting while the other's rows are still arriving
 c8 = World(addon_party())
 c8.require(LEAD, "BugSack"); c8.require(BORIN, "Details")
 c8.slash(LEAD, ""); c8.slash(BORIN, ""); c8.run(1); c8.slash(CIRA, ""); c8.run(15)
-check(looks(c8, LEAD) == TRUTH and looks(c8, BORIN)[CIRA] == "notready" and looks(c8, CIRA)[BORIN] == "installed",
+check(looks(c8, LEAD) == TRUTH and looks(c8, BORIN)[CIRA] == "broken" and looks(c8, CIRA)[BORIN] == "installed",
       "overlapping checks: each leader judges with their own list %r %r" % (looks(c8, LEAD), looks(c8, BORIN)))
 check(all(mismatches(c8, n) == [] for n in (LEAD, BORIN, CIRA)), "overlapping checks: everyone holds every row")
 check(refused(c8) == 0, "overlapping checks: nothing refused by the throttle")
@@ -284,20 +284,20 @@ c11.check(LEAD)
 o = c11.open(LEAD, BORIN)
 check(V(o, "System/AddOns") == "Unknown, newer AllSet" and c11.row(LEAD, BORIN, "addons")[1] == "newer",
       "protocols: a newer protocol is Unknown, newer AllSet %r" % o["rows"])
-# red means not ready (7 Dec 2026): AddOns "Unknown, newer AllSet" are red, so not ready, list or not
-check(c11.look(LEAD, BORIN) == "notready", "protocols: a newer AllSet's AddOns are red, so not ready")
+# AddOns "Unknown, newer AllSet" break the add-ons rule, list or not
+check(c11.look(LEAD, BORIN) == "broken", "protocols: a newer AllSet's AddOns break the rule")
 c11.require(LEAD, "BugSack")
-check(c11.look(LEAD, BORIN) == "notready" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
+check(c11.look(LEAD, BORIN) == "broken" and c11.last(LEAD) is not None, "protocols: required add-ons can't be judged")
 c11.check(LEAD)
 check(not any(is_kind(m, "K") and wire(m)[1]["item"] == "?z" for _, m, _ in c11.sent) and [x for x in mismatches(c11, LEAD) if x[0] == CIRA] == []
-      and c11.look(LEAD, CIRA) == "notready", "protocols: an item this AllSet doesn't know is ignored, the rest works")
+      and c11.look(LEAD, CIRA) == "broken", "protocols: an item this AllSet doesn't know is ignored, the rest works")
 
 # C12. Clock jumps: the leader's computer sleeps for 2 minutes right after /allset. Every timer runs at once when it wakes,
 # before the answers that waited for it: they arrive late and correct the result. Nobody is taken for silent.
 c12 = World(addon_party()[:3])
 c12.require(LEAD, "BugSack"); c12.suspend(LEAD); c12.g(LEAD).SlashCmdList.ALLSET(""); c12.run(120)
 c12.resume(LEAD); c12.run(15)
-check(looks(c12, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "notready"} and mismatches(c12, LEAD) == [],
+check(looks(c12, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "broken"} and mismatches(c12, LEAD) == [],
       "clock jump: the late answers correct the result %r" % looks(c12, LEAD))
 check(c12.last(LEAD)["installed"] == 3, "clock jump: the summary too")
 q12 = len([1 for _, m, _ in c12.sent if is_query(m)])

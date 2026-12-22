@@ -1,12 +1,13 @@
 -- Layer: game
 -- AllSet: consumables, read on this client and decoded on every other: the reagents row (the class reagent),
--- food and foodList (food, drinks and potions from the tooltips), petFood (a hunter's pet) and maxima (maximum
--- health and mana, for the potions). Schema: Items.lua.
+-- food and foodList (food, drinks and potions from the tooltips), petFood (a hunter's pet), maxima (maximum health and
+-- mana, for the potions) and fight (the talent tree, weapon poison, the Warlock's stones). Schema: Items.lua.
 local _, ns = ...
 local PR = ns.PR
 
 -- Class reagents: how many of the class's one reagent (PR.REAGENTS, GameData.lua) this player carries. Every class
 -- without one sends no row.
+-- A Rogue's, poison, is no count: it is in the fight row (below), and they send no reagents row either.
 -- The list version starts every value: a later AllSet that changes a class's reagent raises it, and an AllSet that
 -- doesn't know the number shows "Unknown, newer AllSet" instead of reading the count as the wrong thing.
 PR.REAGENT_LIST = 1
@@ -15,7 +16,7 @@ PR.REAGENT_LIST = 1
 local function ReadReagents()
     local _, class = PR.GameAPI.UnitClass("player")
     local def = PR.REAGENTS[class or ""]
-    if not def then return nil end
+    if not def or def.poison then return nil end
     local prefix = PR.REAGENT_LIST .. "_"
     if def.ammo then
         -- WoW Forever 1.60.1: the ammo slot is still to be checked in game; without it the count is unknown
@@ -411,7 +412,67 @@ local function DecodeMaxima(value)
     return { known = true, health = health, mana = mana > 0 and mana or nil }
 end
 
+-- The fight row (Holger, 22 Dec 2026): what readiness needs that no other row says, one character each: "2", "111",
+-- "2--10". The talent tree with the most points (1 to 3 in the game's order, 0 without a point, ? unknown), for what gear
+-- is worth to a Druid, Shaman or Paladin; a Rogue's main hand and off hand, 1 with poison on, 0 without, - with no weapon
+-- in it, ? unknown; a Warlock's Healthstone and Soulstone in the bags, 1 made, 0 not, ? unknown. Trailing - left off.
+-- A class readiness needs none of it for (PR.FIGHT_CLASSES) sends no row.
+-- A weapon's temporary enchants come from C_Item.GetWeaponEnchantInfo (WoW Forever 1.60.1: a list per weapon slot, type 2
+-- Temporary, 3 Imbue; to check in game), else from the older GetWeaponEnchantInfo. Any of them counts as poison: a
+-- sharpening stone or an oil takes its place.
+local ENCHANT_TEMPORARY, ENCHANT_IMBUE = 2, 3
+local function PoisonOn(hand)           -- hand: 0 main hand, 1 off hand (Enum.WeaponSlot)
+    if not (GetInventoryItemID and C_Item and C_Item.GetItemInfoInstant) then return "?" end
+    local id = GetInventoryItemID("player", 16 + hand)
+    if PR.Secret(id) then return "?" end
+    if not id or select(6, C_Item.GetItemInfoInstant(id)) ~= 2 then return "-" end       -- 2: Weapon
+    if C_Item.GetWeaponEnchantInfo then
+        local list = C_Item.GetWeaponEnchantInfo(hand)
+        if PR.Secret(list) or type(list) ~= "table" then return "?" end
+        for _, e in ipairs(list) do
+            if PR.Secret(e.hasEnchant) or PR.Secret(e.enchantType) then return "?" end
+            if e.hasEnchant and (e.enchantType == ENCHANT_TEMPORARY or e.enchantType == ENCHANT_IMBUE) then return "1" end
+        end
+        return "0"
+    end
+    if not GetWeaponEnchantInfo then return "?" end
+    local on = select(1 + 4 * hand, GetWeaponEnchantInfo())
+    if PR.Secret(on) then return "?" end
+    return on and "1" or "0"
+end
+-- Whether one of these items is in the bags
+local function Made(ids)
+    if not (C_Item and C_Item.GetItemCount) then return "?" end
+    for id in pairs(ids) do
+        local n = C_Item.GetItemCount(id, false)
+        if PR.Secret(n) or type(n) ~= "number" then return "?" end
+        if n > 0 then return "1" end
+    end
+    return "0"
+end
+local function ReadFight()
+    local _, class = PR.GameAPI.UnitClass("player")
+    if not PR.FIGHT_CLASSES[class or ""] then return nil end
+    local value = tostring(PR.TopTree() or "?")
+    if class == "ROGUE" then value = value .. PoisonOn(0) .. PoisonOn(1)
+    elseif class == "WARLOCK" then value = value .. "--" .. Made(PR.HEALTHSTONES) .. Made(PR.SOULSTONES) end
+    return (value:gsub("%-+$", ""))
+end
+
+-- { known = false } or { known = true, tree (1 to 3; nil unknown or without a point), main, off (true poison on, false
+-- none, "none" no weapon in that hand, nil unknown), healthstone, soulstone (true, false, nil unknown or no Warlock) }
+local HAND = { ["1"] = true, ["0"] = false, [""] = "none", ["-"] = "none" }
+local STONE = { ["1"] = true, ["0"] = false }
+local function DecodeFight(value)
+    local tree, main, off, healthstone, soulstone = (value or ""):match("^([%d?])([-01?]?)([-01?]?)([-01?]?)([-01?]?)")
+    if not tree then return { known = false } end
+    tree = tonumber(tree)
+    return { known = true, tree = tree and tree > 0 and tree or nil, main = HAND[main], off = HAND[off],
+             healthstone = STONE[healthstone], soulstone = STONE[soulstone] }
+end
+
 -- The rows this file reads and decodes (PR.ITEMS, Items.lua)
+PR.ReadFight, PR.DecodeFight = ReadFight, DecodeFight
 PR.ReadReagents, PR.DecodeReagents = ReadReagents, DecodeReagents
 PR.ReadFood, PR.DecodeFood = ReadFood, DecodeFood
 PR.ReadFoodList, PR.DecodeFoodList = ReadFoodList, DecodeFoodList

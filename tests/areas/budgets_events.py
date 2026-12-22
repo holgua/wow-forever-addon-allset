@@ -26,7 +26,7 @@ wp4.slash(RL, "") ; wp4.run(10)     # 1 query and 6 asks, one a second once the 
 check(wp4.g(RL).REFUSED.throttle and wp4.g(RL).REFUSED.throttle > 0, "throttle: the game refused some of the leader's messages")
 g4 = wp4.g(RL)
 here = len([1 for m in wp4.members if g4.PR.RowStatus(m["guid"], "addons") == "here"])
-check(here == 40 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["notready"] == [],
+check(here == 40 and wp4.last(RL)["installed"] == 40 and wp4.last(RL)["broken"] == [],
       "throttle: the refused messages went out later, every row arrived (%d)" % here)
 
 # P5. A player whose messages are blocked (restricted content) is not shown as "No AllSet" for good
@@ -38,12 +38,12 @@ check(wp5.look(LEAD, "Cira Moonwhisper") == "missing", "lockdown: no answer with
 wp5.run(10)
 wp5.g("Cira Moonwhisper").LOCKDOWN = False
 wp5.run(10)
-check(wp5.look(LEAD, "Cira Moonwhisper") == "notready", "lockdown: the late answer and add-on states correct the state")
+check(wp5.look(LEAD, "Cira Moonwhisper") == "broken", "lockdown: the late answer and add-on states correct the state")
 o = wp5.open(LEAD, "Cira Moonwhisper")
 _r5 = wp5.row(LEAD, "Cira Moonwhisper", "addons")[0]
 check(o and _r5 and _r5.loaded == 2 and _r5.byName["bugsack"] == "O",
       "lockdown: the late row reaches the panel: 2 add-ons loaded, BugSack disabled")
-check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["notready"] == ["Cira Moonwhisper"],
+check(wp5.last(LEAD)["missing"] == [] and wp5.last(LEAD)["broken"] == ["Cira Moonwhisper"],
       "lockdown: [Post to group] uses the late answer")
 wp5b = World(addon_party()[:3])
 wp5b.g("Borin Stonehand").LOCKDOWN = True
@@ -151,7 +151,7 @@ wbr.g(RAIDER).UNSPENT = 1
 wbr.fire(RAIDER, "TRAIT_TREE_CURRENCY_INFO_UPDATED"); wbr.run(3)
 gbr.NOW = wbr.now; gbr.TICK()
 c = counts(wbr, RL)
-check(c.get("PaintMark", 0) <= 2 and wbr.look(RL, RAIDER) == "notready",
+check(c.get("PaintMark", 0) <= 2 and wbr.look(RL, RAIDER) == "broken",
       "budget: one player's new row in a raid of 40: at most 2 badges painted again, theirs and your own (%r)" % c)
 reset_counts(wbr, RL)
 wbr.slash(RL, ""); wbr.run(4)

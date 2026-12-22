@@ -363,8 +363,8 @@ def slow_party():
 w40 = World(slow_party(), net=dict(latency=(0.2, 1.0), seed=1))
 w40.slash(LEAD, "")
 w40.settle()
-check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.last(LEAD)["notready"] == ["Borin Stonehand"],
-      "slow rows: not ready once the row is here")
+check(w40.look(LEAD, "Borin Stonehand") == "broken" and w40.last(LEAD)["broken"] == ["Borin Stonehand"],
+      "slow rows: the rule broken once the row is here")
 g40 = w40.g(LEAD)
 check(g40.PR.RuleRowPending(w40.guid("Borin Stonehand")) is False, "PR.RuleRowPending: false once the row is held")
 

@@ -1,0 +1,252 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Readiness double pyramid</title>
+<meta name="claude:search" content="One diagram of AllSet's readiness: the phrases and colors for each readiness range on top, Readiness in the middle, Power and Pace below, and all 17 signals with their weights at the bottom. Click signals to set them to their worst.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--plane:light-dark(#e4e4df,#2f2f2c);--mute:light-dark(#5c5c58,#aeaea8);--hi:#ffe600;--bar:light-dark(#8d8d86,#8d8d86);--pow:light-dark(#d7e0ee,#2a3648);--pac:light-dark(#eadff0,#3d2f47)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 "Hanken Grotesk",system-ui,sans-serif;padding:20px max(2vw,14px) 40px}
+main{max-width:1240px;margin:auto}h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 4px}p{margin:0 0 14px;color:var(--mute)}
+button{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.ph{display:grid;grid-template-columns:repeat(11,1fr);gap:3px}.ph div{padding:8px 4px;min-height:108px;text-align:center;font-size:14px;line-height:1.2;border:4px solid transparent}.ph b{display:block;font-size:17px;margin-bottom:5px;white-space:nowrap}
+.bad{background:#b8231b;color:#fff}.warn{background:#f39a35;color:#111}.good{background:#1a7f35;color:#fff}.ph .on{border-color:var(--hi);box-shadow:0 0 0 2px var(--ink)}
+.f{height:64px;display:grid;place-items:center;text-align:center;font-size:14px;color:var(--mute);background:var(--plane)}
+.f1{clip-path:polygon(0 0,100% 0,63% 100%,37% 100%)}.f2{clip-path:polygon(37% 0,63% 0,80% 100%,20% 100%)}
+.r{width:26%;margin:auto;padding:10px;text-align:center;font-size:18px}.r b{display:block;font-size:60px;line-height:1}
+.m{width:60%;margin:auto;display:grid;grid-template-columns:calc(var(--k)*1% - 7px) 14px 1fr;touch-action:pan-y}.m .h{cursor:ew-resize;padding:0;background:var(--ink);position:relative;touch-action:none}.m .h::after{content:'';position:absolute;inset:50% 4px auto;height:28px;margin-top:-14px;border:solid var(--bg);border-width:0 2px}.m .p,.m .z{padding:10px;text-align:center}.m b{font-size:36px;line-height:1;display:block}.m small,.s small{font-size:13px;color:var(--mute);display:block}.m .p,.s .p{background:var(--pow)}.m .z,.s .z{background:var(--pac)}
+.f3{height:56px;position:relative}.f3 i{position:absolute;inset:0}.f3 .p{background:var(--pow);clip-path:polygon(20% 0,calc(20% + var(--k)*.6%) 0,78.3% 100%,0 100%)}.f3 .z{background:var(--pac);clip-path:polygon(calc(20% + var(--k)*.6%) 0,80% 0,100% 100%,59.8% 100%);opacity:.6}
+.s{display:grid;grid-template-columns:repeat(11,1fr) 1.7fr 1.7fr repeat(4,1fr);gap:0 3px}.s .both{background:linear-gradient(90deg,var(--pow) 50%,var(--pac) 50%)}.s .two{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:0 4px;justify-items:center}.two span{padding:0 3px}.s .db{height:calc(var(--c2)*100%)}
+.s button{border:0;padding:8px 1px 10px;text-align:center;font-size:12.5px;line-height:1.2;display:flex;flex-direction:column;align-items:center}
+.s .n{min-height:48px}.s b{font-size:18px}.s small{min-height:50px;font-size:12px;line-height:1.2}.s i{display:block;width:62%;background:var(--bar);height:calc(var(--w)*1.1px);position:relative}.s i u{position:absolute;inset:0 0 auto 0;height:calc(var(--c)*100%);background:#c4261d}.s em{font-style:normal;font-size:12px;border:1px solid currentColor;padding:0 5px;margin-bottom:6px}.s .curve em{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.d{padding:14px 18px;background:var(--plane);display:grid;grid-template-columns:1.1fr 1fr 250px;gap:8px 28px;align-items:start}.d h2{font-size:20px;margin:0 0 4px}.d ol{margin:0;padding-left:20px;font-size:15px}.d label{display:block;font-size:14px;margin-bottom:4px}.d output{float:right;font-weight:700}.d input{width:100%;height:28px;accent-color:var(--ink);margin:0}.d label.wt{margin-top:8px}.d .wt input{width:18px;height:18px;margin:0 6px 0 0;vertical-align:-3px}.d svg{width:100%;height:auto;overflow:visible}.d text{font-size:11px;fill:var(--mute)}.d strong{display:block;font-size:15px;margin-top:4px}
+@media(max-width:759px){.ph{grid-template-columns:1fr}.ph div{min-height:0;display:grid;grid-template-columns:70px 1fr;text-align:left;padding:4px 10px;align-items:center}.ph b{margin:0}.r{width:60%}.m{width:100%}.f{height:46px}.f1{clip-path:polygon(0 0,100% 0,80% 100%,20% 100%)}.f2{clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}.f3{display:none}
+.s{display:block;margin-top:4px}.s button{display:grid;grid-template-columns:1fr 56px 34%;gap:0 8px;width:100%;padding:8px 10px;margin-bottom:2px;text-align:left;align-items:center;justify-items:start;font-size:15px}.s .n{min-height:0;grid-column:1;grid-row:1}.s small{min-height:0;grid-column:1;grid-row:2;font-size:13px}.s small:empty{display:none}.s b{grid-column:2;grid-row:1}.s i{height:12px;width:calc(var(--w)*1%);grid-column:3;grid-row:1}.s em{display:none}.s i u{height:auto;inset:0 auto 0 0;width:calc(var(--c)*100%)}.s .db{height:auto;width:calc(var(--c2)*100%)}.s .both{grid-template-columns:1fr 34%}.s .both .n{grid-column:1}.s b.two{grid-column:1/-1;grid-row:2;justify-items:start}.s small.two{grid-column:1/-1;grid-row:3;justify-items:start}.s .bars{grid-column:1/-1;grid-row:4;justify-items:start}.s .bars i{grid-row:1;grid-column:auto}.two span{padding:0}.d{grid-template-columns:1fr}}
+.tip{position:fixed;z-index:9;max-width:330px;background:#111;color:#fff;border:1px solid #888;padding:10px 12px;font-size:14px;line-height:1.35;pointer-events:none;white-space:pre-line}.tip[hidden]{display:none}.tip b{display:block;font-size:15px}[data-t]{cursor:help}
+.cl{display:grid;grid-template-columns:repeat(11,1fr) 1.7fr 1.7fr repeat(4,1fr);gap:0 3px}.cl>div{display:grid;grid-template-rows:22px repeat(3,58px);gap:0 2px;background:linear-gradient(var(--now),var(--now)) 50% 0/4px 22px no-repeat}
+.cl .nm{font-size:0}.cl button{border:0;padding:4px 3px;font-size:12.5px;line-height:1.2;text-align:center;border-top:2px solid var(--bg)}.cl .no{display:grid;place-items:center;font-size:12px;color:var(--mute);background:var(--plane);border-top:2px solid var(--bg);text-align:center}.cl .all{grid-row:2/5}
+.cl [aria-pressed=true]{outline:3px solid var(--hi);outline-offset:-3px;box-shadow:0 0 0 1px var(--ink);z-index:1}
+@media(max-width:759px){.cl{display:block;margin-top:4px}.cl>div{grid-template:auto auto/1fr 1fr 1fr;background:none;margin-bottom:10px}.cl .nm{grid-column:1/-1;font-size:15px;padding:2px 0}.cl button,.cl .no{min-height:44px;font-size:14px}.cl .all{grid-row:auto;grid-column:1/-1}}/* the selected signal: one ink frame runs around its column and opens into the box that explains it */
+.sc{position:relative}.sf{position:absolute;top:-3px;bottom:0;border:solid var(--ink);border-width:3px 3px 0;pointer-events:none;z-index:2}.fu{display:block;width:calc(100% + 6px);margin:0 -3px;height:40px;overflow:visible;fill:var(--plane)}.fu path+path{fill:none;stroke:var(--ink);stroke-width:3px;vector-effect:non-scaling-stroke}.bx{border:solid var(--ink);border-width:0 3px 3px;margin:0 -3px}
+.gh{background:var(--pow);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:center;padding:6px}.gh div{display:flex;flex-wrap:wrap}.gh button{background:none;border:1.5px solid var(--ink);padding:5px 12px;min-height:36px}.gh button+button{border-left:0}.gh [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.gs{display:grid;grid-template-columns:repeat(5,1fr);gap:0 3px}.gs>div{background:var(--pow);padding:10px 12px;font-size:14px}.gs .t{display:block;min-height:38px;line-height:1.3}.gs b{font-size:22px}.gs i{display:block;height:12px;background:var(--bar);width:calc(var(--w)*1%);margin:6px 0 10px}.gs i u{display:block;height:100%;width:calc(var(--c)*100%);background:#c4261d}.gs output{float:right;font-weight:700}.gs input{width:100%;height:28px;margin:0;accent-color:var(--ink)}.gs small{font-size:13px;display:block}
+@media(max-width:759px){.sf,.fu{display:none}.bx{border-top-width:3px;margin:10px 0 0}.s [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}.gs{grid-template-columns:1fr;gap:3px}.gs .t{min-height:0}}.sp{width:60%;margin:auto;position:relative;height:40px}.sp button{position:absolute;transform:translateX(-50%);top:0;border:0;background:none;padding:10px 3px 4px;font-size:13px;white-space:nowrap;color:var(--mute)}.sp button::before{content:'';position:absolute;left:50%;top:0;height:9px;border-left:2px solid var(--mute)}.sp [aria-pressed=true]{color:var(--ink);font-weight:700}.sp [aria-pressed=true]::before{border-color:var(--ink);border-width:4px;margin-left:-2px}@media(max-width:759px){.sp{width:100%}.sp button span{display:none}}
+/* clickable or draggable: the same ink frame and darker face everywhere, pressed in while the button is down; everything else keeps the question mark pointer */
+button,button [data-t],button[data-t],#s [data-t]{cursor:pointer}input[type=range]{cursor:grab}input[type=range]:active{cursor:grabbing}
+@media(hover:hover){button:hover,.m .h:hover,input[type=range]:hover{outline:3px solid var(--ink)!important;outline-offset:0!important;z-index:3}button:hover{filter:brightness(.9)}.s button:hover,.cl button:hover,.gh button:hover{position:relative}.sp button:hover{color:var(--ink);background:var(--plane)}.s button:hover .n,.gh button:hover{text-decoration:underline;text-underline-offset:3px}}
+button:active{filter:brightness(.8);scale:.97}
+</style></head><body><main>
+<h1>From signals to a phrase</h1><p>Point at any number, bar or chart to see what it means. Click a signal to see in the framed box how it is worked out, or a color to set the signal to it.</p>
+<div class="ph" id="ph"></div>
+<div class="f f1" data-t="f1">Readiness picks<br>the phrase</div>
+<div class="r" id="r" data-t="r"></div>
+<div class="f f2" data-t="f2"><span>Power × Pace<br><span id="kx"></span></span></div>
+<div class="m"><div class="p" data-t="P"><span data-t="pw">Power, weight <span id="kp"></span>%</span><b id="P" data-t="P"></b><small id="Pf"></small></div><div class="h" id="h" role="slider" tabindex="0" aria-label="Weight of Power against Pace" aria-valuemin="40" aria-valuemax="75" data-t="hd"></div><div class="z" data-t="Z"><span data-t="zw">Pace, weight <span id="kz"></span>%</span><b id="Z" data-t="Z"></b><small id="Zf"></small></div></div>
+<div class="sp" id="sp"></div><div class="f3"><i class="p"></i><i class="z"></i></div>
+<div class="sc" id="sc"><div class="s" id="s"></div>
+<div class="cl" id="cl"></div><div class="sf" id="sf"></div></div>
+<svg class="fu" id="fu" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="bx"><div class="d" id="d"></div>
+<div id="fs"><div class="gh"><span>Fit by slot, for a</span><div id="ro"></div></div>
+<div class="gs" id="gs"></div></div></div>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+</main>
+<script type="application/json" id="spec">{
+"split": {"power": 60, "pace": 40},
+"runMinutes": 45,
+"scales": {
+ "Network": {"orangeFrom": 180, "redFrom": 260},
+ "Framerate": {"orangeBelow": 30, "redBelow": 15},
+ "Fit": {"orangeBelow": 50, "redBelow": 30},
+ "Ammo": {"orangeBelow": 750, "redBelow": 650},
+ "Unspent talent points": {"redFrom": 1},
+ "Weapon poison": {"orangeBelow": 2, "redBelow": 1},
+ "Healing potions": {"orangeBelow": 3, "redBelow": 1},
+ "Mana potions": {"orangeBelow": 3, "redBelow": 1},
+ "Rebirth seeds": {"orangeBelow": 2, "redBelow": 1},
+ "Pet food": {"orangeBelow": 10, "redBelow": 5},
+ "Buff food": {"orangeBelow": 5, "redBelow": 1},
+ "Soul Shards": {"orangeBelow": 2, "redBelow": 1},
+ "Durability": {"orangeBelow": 50, "redBelow": 30},
+ "Drinks": {"orangeBelow": 10, "redBelow": 5},
+ "Bags": {"orangeBelow": 0.65, "redBelow": 0.0001},
+ "AddOns": {"orangeFrom": 1},
+ "Ankh": {"redBelow": 1}
+},
+"readinessColors": {"green": 80, "orange": 50},
+"phrases": [[0, "Technically present"], [10, "Ready to disappoint"], [20, "Ready if you squint"], [30, "Not ready, but trying"], [40, "Ready-adjacent"], [50, "Kind of ready"], [60, "Ready enough, I suppose"], [70, "Acceptably ready"], [80, "As ready as it gets"], [90, "Properly ready"], [100, "Born ready"]],
+"network": {"spikes": 2, "curve": [[100, 0], [150, 2], [250, 8], [400, 35], [600, 55], [1000, 90]]},
+"framerate": {"curve": [[5, 75], [10, 50], [15, 28], [20, 10], [30, 3], [45, 0]]},
+"gear": {"weaponUser": 60, "tank": 60, "caster": 30, "weaponShare": {"weaponUser": 0.5, "tank": 0.25}, "mainToOff": 2, "emptyFromLevel": 10, "itemCurve": [[0, 0], [30, 0], [50, 8], [70, 22], [85, 48], [100, 100]], "slotWeights": {"head": 1, "chest": 1, "legs": 1, "shoulders": 0.75, "hands": 0.75, "waist": 0.75, "feet": 0.75, "trinket": 0.7, "neck": 0.55, "back": 0.55, "wrists": 0.55, "ring": 0.55, "ranged": 0.55, "mainHand": 1, "offHand": 0.55, "hunterMainHand": 0.55}},
+"itemAge": {"limitAt10": 20, "limitAt60": 8, "wear": [[0, 0], [0.25, 50], [0.5, 70], [1, 85]]},
+"talentPoints": {"each": 2, "most": 45, "fromLevel": 10},
+"ammo": {"worth": 60, "enough": 800},
+"weaponPoison": {"mainHand": 6, "offHand": 4, "fromLevel": 20},
+"healingPotions": {"worth": 5, "fromLevel": 10},
+"manaPotions": {"worth": 5, "fromLevel": 10},
+"buffFood": {"worth": 4, "enough": 5, "fromLevel": 10},
+"petFood": {"worth": 5},
+"rebirthSeeds": {"worth": 5, "enough": 2, "fromLevel": 20},
+"soulShards": {"healthstone": 5, "demon": 3, "soulstoneMinutes": 2, "fromLevel": 18},
+"durability": {"tripMinutes": 15, "breaks": [[0, 100], [10, 78], [20, 44], [30, 20], [40, 7], [50, 0]]},
+"drinks": {"enough": 10, "minutesEachPerHour": 1.5, "mageMinutes": 1, "mageFromLevel": 4},
+"bags": {"enough": 8, "percentOfLevel": 20, "minutesIfFull": 8},
+"addOns": {"minutes": 2},
+"ankh": {"minutes": 2, "fromLevel": 30}
+}</script>
+<script>{
+const M=JSON.parse(document.getElementById('spec').textContent);
+const $=i=>document.getElementById(i);
+// MATH: everything down to END MATH uses the numbers in the spec block above and touches no page element
+const PH=M.phrases;
+const gr=n=>n>=M.readinessColors.green?'good':n>=M.readinessColors.orange?'warn':'bad',f1=x=>String(Math.round(x*10)/10);
+const line=(t,x)=>{if(x<=t[0][0])return t[0][1];for(let i=1;i<t.length;i++){const a=t[i-1],b=t[i];if(x<=b[0])return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return t[t.length-1][1]};
+const NC=M.network.curve,FC=M.framerate.curve,IC=M.gear.itemCurve,BC=M.durability.breaks,RUN=M.runMinutes,top=c=>Math.max(...c.map(x=>x[1]));
+const limit=l=>line([[10,M.itemAge.limitAt10],[60,M.itemAge.limitAt60]],l),wear=(a,L)=>line(M.itemAge.wear,a/L);
+const lat=v=>(v[0]+M.network.spikes*v[1])/(1+M.network.spikes);
+const short=(n,e)=>Math.max(0,1-n/e),R=(name,min,max,best,worst,unit,step)=>({name,min,max,best,worst,unit:unit||'',step:step||1});
+// a Warlock's shards: Power lost, minutes, has a Healthstone, can replace a demon
+const shard=([n,h,z])=>{n=Math.floor(n+1e-9);if(!h&&n){n--;h=1}if(!z&&n){n--;z=1}const q=M.soulShards;return[(h?0:q.healthstone)+(n?0:q.demon),z?0:q.soulstoneMinutes,h,n>0]};
+// every slot: name, slot group, its key in slotWeights, whether it can break
+const W=M.gear.slotWeights,SL=[['main hand',0,'mainHand',1],['off hand',0,'offHand',1],['head',1,'head',1],['chest',1,'chest',1],['legs',1,'legs',1],['shoulders',2,'shoulders',1],['hands',2,'hands',1],['waist',2,'waist',1],['feet',2,'feet',1],['trinket 1',3,'trinket',0],['trinket 2',3,'trinket',0],['neck',4,'neck',0],['back',4,'back',0],['wrists',4,'wrists',1],['ring 1',4,'ring',0],['ring 2',4,'ring',0],['ranged',4,'ranged',1]];
+// the slot groups' names, and the roles; a tank's shield and a Hunter's melee weapons count with the small slots
+const GR=[['Weapon','main hand and off hand'],['Head, chest, legs','3 slots'],['Shoulders, hands, waist, feet','4 slots'],['Trinkets','2 slots, from level 40'],['Neck, back, wrists, rings, ranged','6 slots']],ROLE=['Weapon user','Tank','Caster or healer','Hunter'];
+const grp=(r,i)=>r==1&&i==1||r==3&&i<2?4:r==3&&i==16?0:SL[i][1],gear=r=>[M.gear.weaponUser,M.gear.tank,M.gear.caster,M.gear.weaponUser][r];
+// one number per slot (null: the slot doesn't count) to the whole character's: the weapon has a fixed share for weapon users and tanks, two weapons split it, the rest go by their slot weights
+const avg=(r,x)=>{let a=0,aw=0,b=0,bw=0;SL.forEach((s,i)=>{if(x[i]==null)return;const k=r==2?0:r==3?(i==16?M.gear.mainToOff:0):i==0?M.gear.mainToOff:i==1&&r==0?1:0;if(k){a+=k*x[i];aw+=k}else{const w=r==3&&i==0?W.hunterMainHand:W[s[2]];b+=w*x[i];bw+=w}});
+if(!aw)return bw?b/bw:null;if(!bw)return a/aw;const w=r==1?M.gear.weaponShare.tank:M.gear.weaponShare.weaponUser;return w*a/aw+(1-w)*b/bw};
+const share=(r,k)=>avg(r,SL.map((s,i)=>+(grp(r,i)==k))),gw=(v,k)=>v[k+2]>20?100:wear(v[k+2],limit(v[0]));
+// OWN: one player's own slots, { wear, broken } with 17 entries each (the add-on's test sets it); else the groups' sliders
+let OWN=null;const slotWear=v=>OWN?OWN.wear:SL.map((s,i)=>gw(v,grp(v[1],i)));
+const broken=d=>OWN?OWN.broken:SL.map((s,i)=>i<2?d[i+1]>0:i<5?i-2<d[3]:i<9?i-5<d[4]:i==13?d[5]>0:i==16&&d[6]>0);
+const lost=(v,d)=>{const x=avg(v[1],slotWear(v).map((w,i)=>w==null?null:d&&broken(d)[i]?100:line(IC,w)));return gear(v[1])*(x||0)/100};
+const most=d=>d.slice(1).some(x=>x>0)||OWN&&OWN.broken.some(x=>x)?0:d[0];
+// name, weight, note, minutes (Pace), kind, readings, cost (percent or minutes) from the readings, steps
+const per=q=>q.enough*q.minutesEachPerHour*RUN/60,DM=per(M.drinks),BM=M.bags.minutesIfFull,bagsEnough=l=>M.bags.enough+M.bags.percentOfLevel/100*l;
+const S=[
+['Network',top(NC),'',0,'curve',[R('Average',20,1000,40,150,' ms',10),R('Max',20,1000,60,400,' ms',10)],v=>line(NC,lat(v)),v=>['Average and Max of the last 15 minutes. Max is the 95th percentile, so it stands for spikes.',`Spikes count more: (${v[0]} + ${M.network.spikes} × ${v[1]}) ÷ ${1+M.network.spikes} = ${Math.round(lat(v))} ms.`,'A curve turns that into a cost, from how many quick reactions come too late.']],
+['Framerate',top(FC),'',0,'curve',[R('Average',4,60,60,20,' fps')],v=>line(FC,v[0]),v=>['Average of the last 15 minutes.',`A curve: ${[45,30,20,15].map(f=>`${f1(line(FC,f))}% at ${f} fps`).join(', ')}.`]],
+['Fit',M.gear.weaponUser,`casters, healers ${M.gear.caster}%`,0,'curve',[R('Player level',10,60,30,30,''),R('Role',0,3,0,0,''),...GR.map((g,k)=>R(g[0],0,21,0,[6,6,6,6,8][k],''))],v=>lost(v),v=>[`Each item ages. The limit at level ${v[0]} is ${f1(limit(v[0]))} levels, longer for rare items. If Pawn finds a better item in the bags, the lower of the two Fits counts.`,'A curve turns each item’s Fit into lost worth: nothing down to Fit 70%, all of it for an empty slot.','The slot groups at the bottom of this box say how much each one counts. Move their sliders there.',`All gear together is worth ${gear(v[1])}% of a ${ROLE[v[1]].toLowerCase()}’s Power. Druids, Shamans and Paladins get their share by their talent tree.`,`Empty slots count from level ${M.gear.emptyFromLevel}, and only slots the player can fill.`]],
+['Ammo',M.ammo.worth,'Hunter',0,'count',[R('Shots carried',0,1200,1000,400,'',50)],v=>M.ammo.worth*short(v[0],M.ammo.enough),v=>[`${M.ammo.enough} shots last a ${RUN} minute run.`,`${v[0].toLocaleString('en')} cover ${Math.min(100,Math.round(100*v[0]/M.ammo.enough))}% of it. Only the rest of the run is lost.`]],
+['Unspent talent points',M.talentPoints.most,'',0,'count',[R('Points',0,30,0,5)],v=>Math.min(M.talentPoints.most,M.talentPoints.each*v[0]),v=>[`Counts from level ${M.talentPoints.fromLevel}.`,`${M.talentPoints.each}% for each point, ${M.talentPoints.most}% at most.`]],
+['Weapon poison',M.weaponPoison.mainHand+M.weaponPoison.offHand,'Rogue',0,'count',[R('Main hand',0,1,1,0),R('Off hand',0,1,1,0)],v=>M.weaponPoison.mainHand*(1-v[0])+M.weaponPoison.offHand*(1-v[1]),v=>[`Counts from level ${M.weaponPoison.fromLevel}.`,`Main hand ${M.weaponPoison.mainHand}%, off hand ${M.weaponPoison.offHand}%.`]],
+['Healing potions',M.healingPotions.worth,'',0,'yes/no',[R('Potions that count',0,5,3,0)],v=>v[0]?0:M.healingPotions.worth,v=>[`Counts from level ${M.healingPotions.fromLevel}. A potion counts only if your level can use it and it restores at least 10% of your health. Healthstones are not potions.`,'One left costs nothing. The color warns earlier.']],
+['Mana potions',M.manaPotions.worth,'mana users',0,'yes/no',[R('Potions that count',0,5,3,0)],v=>v[0]?0:M.manaPotions.worth,v=>[`Counts from level ${M.manaPotions.fromLevel}. A potion counts only if your level can use it and it restores at least 10% of your mana.`,'One left costs nothing. The color warns earlier.']],
+['Rebirth seeds',M.rebirthSeeds.worth,'Druid',0,'count',[R('Seeds',0,5,2,0)],v=>M.rebirthSeeds.worth*short(v[0],M.rebirthSeeds.enough),v=>[`Counts from level ${M.rebirthSeeds.fromLevel}, the seeds for each rank you know.`,`${M.rebirthSeeds.enough} are enough.`]],
+['Pet food',M.petFood.worth,'Hunter',0,'yes/no',[R('Food the pet likes',0,20,10,0)],v=>v[0]?0:M.petFood.worth,v=>['Counts while a pet is out. Only food this pet eats and at most 20 levels below the pet.','One left costs nothing. The color warns earlier.']],
+['Buff food',M.buffFood.worth,'',0,'count',[R('Food that counts',0,20,10,0)],v=>M.buffFood.worth*short(v[0],M.buffFood.enough),v=>[`Counts from level ${M.buffFood.fromLevel}. Only food your level can already eat.`,`One lasts 15 minutes and is lost on death, so ${M.buffFood.enough} are enough for a ${RUN} minute run with 1.5 deaths expected.`]],
+['Soul Shards',0,'Warlock',M.soulShards.soulstoneMinutes,'count',[R('Shards',0,5,3,0),R('Healthstone made',0,1,0,0),R('Soulstone made',0,1,0,0)],v=>shard(v)[1],v=>[`Counts from level ${M.soulShards.fromLevel}. A run wants a Healthstone, a Soulstone and a shard for a new demon.`,'A stone already made counts. The shards then fill what is missing, in that order.',`Power: ${shard(v)[2]?'has a Healthstone':'no Healthstone, '+M.soulShards.healthstone+'%'}, ${shard(v)[3]?'a demon can be replaced':'a dead demon can’t be replaced, '+M.soulShards.demon+'%'}.`,`Pace: ${shard(v)[1]?'no Soulstone, '+M.soulShards.soulstoneMinutes+' min for the run back after a wipe':'a Soulstone saves the run back after a wipe'}.`]],
+['Durability',0,'',M.durability.tripMinutes,'curve',[R('Most worn item',0,100,100,20,'%',5),R('Broken main hand',0,1,0,0),R('Broken off hand',0,1,0,0),R('Broken: head, chest, legs',0,3,0,0),R('Broken: shoulders, hands, waist, feet',0,4,0,0),R('Broken wrists',0,1,0,0),R('Broken ranged',0,1,0,0)],v=>M.durability.tripMinutes*line(BC,most(v))/100,v=>['Pace: the most worn item counts, not the average.',`The chance that it breaks in the run, with 1.5 deaths expected: ${Math.round(line(BC,most(v)))}%.`,`That chance × a ${M.durability.tripMinutes} minute trip to repair = ${f1(M.durability.tripMinutes*line(BC,most(v))/100)} min.`,`Power: a broken item gives nothing in a fight, like an empty slot, so a broken weapon hurts most. Rings, trinkets, neck and cloak can’t break. What is broken now costs ${f1(brk())}% of Power.`]],
+['Drinks',0,`${Math.round(DM)} min, mana users`,DM,'count',[R('Drinks that count',0,20,10,0),R('Mage who can conjure water',0,1,0,0)],v=>Math.min(v[1]?M.drinks.mageMinutes:99,DM*short(v[0],M.drinks.enough)),v=>[`A Mage makes their own water from level ${M.drinks.mageFromLevel}, so it costs them ${M.drinks.mageMinutes} minute at most and is never red.`,'Only drinks your level can use and at most 15 levels below you.',`${M.drinks.enough} are enough. Each one missing costs about ${f1(DM/M.drinks.enough)} minutes, more in a longer run.`]],
+['Bags',0,`${Math.round(BM)} min`,BM,'count',[R('Free slots',0,40,20,5),R('Player level',10,60,30,30)],v=>BM*short(v[0],bagsEnough(v[1])),v=>['Free slots, not percent full: loot takes the same space in small and large bags. Special bags don’t count.',`Enough is ${M.bags.enough} slots + ${M.bags.percentOfLevel}% of the level, because later dungeons take longer: ${M.bags.enough} + ${f1(M.bags.percentOfLevel/100*v[1])} = ${f1(bagsEnough(v[1]))} at level ${v[1]}.`,`Bags that are full at the start stop the party for ${BM} minutes. With ${v[0]} free they last ${Math.min(100,Math.round(100*v[0]/bagsEnough(v[1])))}% of the run.`]],
+['AddOns',0,`${M.addOns.minutes} min`,M.addOns.minutes,'yes/no',[R('Required add-ons missing',0,3,0,1)],v=>v[0]?M.addOns.minutes:0,v=>[`Any missing one costs ${M.addOns.minutes} minutes.`]],
+['Ankh',0,`${M.ankh.minutes} min, Shaman`,M.ankh.minutes,'yes/no',[R('Ankhs',0,5,1,0)],v=>v[0]?0:M.ankh.minutes,v=>[`Counts once Reincarnation is learned, at level ${M.ankh.fromLevel}.`,'One is enough: it saves the run back after a wipe.']]];
+const DU=S.findIndex(q=>q[0]=='Durability'),BA=S.findIndex(q=>q[0]=='Bags'),FI=2;
+// the gear lost with the broken items on top of Fit's own loss, so that Fit and Durability together are the model's one gear loss
+const brk=()=>{const a=100-lost(V[FI]),z=100-lost(V[FI],V[DU]);return a>0?100*(1-z/a):0};
+const SH=DU-1,TWO={[SH]:{max:M.soulShards.healthstone+M.soulShards.demon,n:'stone, demon',m:`${M.soulShards.soulstoneMinutes} min, Warlock`,f:()=>shard(V[SH])[0]},[DU]:{max:Math.round(M.gear.weaponUser*avg(0,SL.map(s=>s[3]))),n:'if all broken',m:`${M.durability.tripMinutes} min`,f:brk}},// WAITS: the signals not known yet, or not counting at this level yet: they cost nothing and have no color, and Readiness stays at 99
+WAITS=new Set(),both=i=>TWO[i]&&!WAITS.has(i)?TWO[i].f():0;
+const best=()=>S.map(q=>q[5].map(x=>x.best));let V=best(),sel=FI;
+let K=M.split.pace;const kk=()=>K/(100-K),pz=m=>(RUN/(RUN+m))**kk(),off=m=>100*(1-pz(m)),wt=i=>S[i][3]?off(S[i][3]):S[i][1];
+const cost=(i,v)=>!v&&WAITS.has(i)?0:S[i][6](v||V[i]),part=i=>Math.min(1,S[i][3]?off(cost(i))/wt(i):cost(i)/(i==FI?gear(V[FI][1]):S[i][1]));
+// what one signal costs Readiness on its own, both sides together
+const all=i=>{const q=S[i],m=q[3]?cost(i):0;return 100*(1-(1-(q[3]?both(i):cost(i))/100)*pz(m))};
+const mix=()=>{let P=1,m=0;S.forEach((q,i)=>{q[3]?m+=cost(i):P*=1-cost(i)/100;P*=1-both(i)/100});const Z=RUN/(RUN+m);const x=100*P*Z**kk();return{power:100*P,pace:100*Z,minutes:m,readiness:x,shown:say(x)}};
+// the number shown: whole, 100 only with nothing lost and nothing waiting, 0 only with nothing left
+const say=x=>{const n=Math.round(x);return n==100&&(x<100-1e-9||WAITS.size)?99:n==0&&x>0?1:n};
+// the color of a signal: its own scale (M.scales), apart from what it costs. What each scale reads:
+const READ={Network:lat,Fit:v=>100-avg(v[1],slotWear(v)),Durability:most,'Weapon poison':v=>v[0]+v[1],'Soul Shards':v=>v[0]+v[1]+v[2],Bags:v=>v[0]/bagsEnough(v[1])};
+const band=(n,x)=>{const c=M.scales[n],e=1e-9;return c.redFrom!=null&&x+e>=c.redFrom||c.redBelow!=null&&x+e<c.redBelow?2:c.orangeFrom!=null&&x+e>=c.orangeFrom||c.orangeBelow!=null&&x+e<c.orangeBelow?1:0};
+const colorOf=i=>{if(WAITS.has(i))return null;const n=S[i][0],c=band(n,(READ[n]||(v=>v[0]))(V[i]));return n=='Drinks'&&V[i][1]?Math.min(c,1):c};
+// END MATH
+$('ph').innerHTML=PH.map(([a,t])=>`<div class="${gr(a)}" data-t="ph:${a}"><b>${a==100?'100':a+'-'+(a+9)}</b>${t}</div>`).join('');
+const build=()=>{$('s').innerHTML=S.map((q,i)=>`<button class="${TWO[i]?'both':q[3]?'z':'p'} ${q[4]=='curve'?'curve':''}" data-i="${i}" style="--w:${wt(i)}"><span class="n" data-t="n:${i}">${q[0]}</span>${TWO[i]?`<b class="two"><span data-t="wp:${i}">${TWO[i].max}%</span><span data-t="w:${i}">${Math.round(wt(i))}%</span></b><small class="two"><span data-t="wp:${i}">${TWO[i].n}</span><span data-t="w:${i}">${TWO[i].m}</span></small><em data-t="k:${i}">${q[4]}</em><div class="two bars"><i data-t="bp:${i}" style="--w:${TWO[i].max}"><u class="db"></u></i><i data-t="b:${i}"><u></u></i></div>`:`<b data-t="w:${i}">${Math.round(wt(i))}%</b><small data-t="w:${i}">${q[2]}</small><em data-t="k:${i}">${q[4]}</em><i data-t="b:${i}"><u></u></i>`}</button>`).join('');$('kp').textContent=100-K;$('kz').textContent=K;$('kx').textContent=K==50?'':`Pace counts ${Math.round(100*kk())}%`;document.querySelector('main').style.setProperty('--k',100-K);$('h').setAttribute('aria-valuenow',100-K);$('h').setAttribute('aria-valuetext',`Power ${100-K}, Pace ${K}`);[...$('sp').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==K))};
+// the split: drag the edge between the two boxes, it snaps to these shares of Power
+const SNAP=[40,50,60,67,75],setK=p=>{if(100-p!=K){K=100-p;build();fill();draw()}},near=x=>SNAP.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a),MB=document.querySelector('.m'),main=document.querySelector('main');
+$('sp').innerHTML=SNAP.map(k=>`<button data-k="${100-k}" data-t="pw" style="left:${k}%">${k}<span>:${100-k}</span></button>`).join('');build();
+$('sp').onclick=e=>{const b=e.target.closest('button');if(b)setK(100-b.dataset.k)};
+$('h').onpointerdown=e=>{e.preventDefault();$('h').focus({preventScroll:true});$('h').setPointerCapture(e.pointerId);$('h').onpointermove=m=>{const b=MB.getBoundingClientRect(),x=Math.max(40,Math.min(75,(m.clientX-b.left)/b.width*100)),n=near(x);setK(n);main.style.setProperty('--k',Math.abs(n-x)<2?n:x)}};
+$('h').onpointerup=$('h').onpointercancel=()=>{$('h').onpointermove=null;main.style.setProperty('--k',100-K)};
+$('h').onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(d){e.preventDefault();setK(SNAP[Math.max(0,Math.min(4,SNAP.indexOf(100-K)+d))])}};
+const plot=()=>{const q=S[sel],fi=q[0]=='Fit',x=0,r=fi?R('Levels behind, every item',0,20,0,0,''):q[5][x],top=q[3]||q[1],X=v=>10+230*(v-r.min)/(r.max-r.min),Y=c=>10+100*c/top;let d='';for(let k=0;k<=60;k++){const v=r.min+(r.max-r.min)*k/60,a=[...V[sel]];fi?every(a,v):a[x]=v;if(q[0]=='Network')a[1]=Math.max(a[1],v);if(sel==DU)a.fill(0,1);if(q[0]=='Healing potions'||q[4]=='yes/no')a[x]=Math.floor(v+1e-9)?1:0;d+=(k?'L':'M')+X(v).toFixed(1)+' '+Y(cost(sel,a)).toFixed(1)}
+let at0=V[sel][x];if(fi){at0=0;const a=[...V[sel]],c=cost(sel);while(at0<20&&(every(a,at0),cost(sel,a)<c-.05))at0+=.1}
+return `<svg data-t="plot" viewBox="0 0 250 145" role="img" aria-label="Cost against ${r.name}"><path d="M10 10V110H240" fill="none" stroke="var(--mute)"/><path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${X(at0)}" cy="${Y(cost(sel))}" r="6" fill="#c4261d"/><text x="14" y="4">costs nothing</text><text x="60" y="106">costs ${top}${q[3]?' min':'%'}</text><text x="10" y="126">${r.min}</text><text x="240" y="126" text-anchor="end">${r.max}${r.unit}</text><text x="125" y="140" text-anchor="middle">${r.name}</text></svg>`};
+const rows=q=>q[0]=='Fit'?q[5].slice(0,1):q[5],every=(a,v)=>{for(let k=2;k<7;k++)a[k]=v};
+const fill=()=>{const q=S[sel],c=cost(sel);$('st').innerHTML=q[7](V[sel]).map(t=>`<li>${t}</li>`).join('');$('co').textContent=WAITS.has(sel)?'Costs nothing, Readiness stays at 99 at most':q[3]?`Costs ${f1(c)} min, ${f1(off(c))}% of Readiness`+(both(sel)>.05?`, and ${f1(both(sel))}% of Power`:''):`Costs ${f1(c)}% of Power`;$('pl').innerHTML=plot();rows(q).forEach((r,k)=>{$('v'+k).value=V[sel][k];$('o'+k).textContent=V[sel][k].toLocaleString('en')+r.unit})};
+const panel=()=>{const q=S[sel];$('d').innerHTML=`<div><h2>${q[0]}: how the cost is worked out</h2><ol id="st"></ol><strong id="co" data-t="co"></strong></div><div>${rows(q).map((r,k)=>`<label for="v${k}" data-t="rd:${k}">${r.name} <output id="o${k}"></output><input type="range" id="v${k}" min="${r.min}" max="${r.max}" step="${r.step}"></label>`).join('')}<label class="wt" for="wt" data-t="wt"><input type="checkbox" id="wt"${WAITS.has(sel)?' checked':''}> Not known yet, or not counting at this level</label></div><div id="pl"></div>`;fill()};
+const link=()=>{const w=$('sc').getBoundingClientRect(),b=$('s').children[sel].getBoundingClientRect(),W=w.width+6,l=100*(b.left-w.left)/W,x=100*(b.right-w.left+6)/W;$('sf').style.left=`calc(${100*(b.left-w.left)/w.width}% - 3px)`;$('sf').style.width=`calc(${100*b.width/w.width}% + 6px)`;$('fu').innerHTML=`<path d="M${l} 0H${x}L100 100H0Z"/><path d="M${l} 0L0 100M${x} 0L100 100"/>`;$('fs').hidden=sel!=FI};
+let ex=[100,100];const draw=()=>{link();const a=mix(),P=a.power/100,Z=a.pace/100,m=a.minutes,n=a.shown;ex=[100*P,100*Z];
+$('P').textContent=Math.round(100*P);$('Z').textContent=Math.round(100*Z);const pf=S.map((q,i)=>[TWO[i]?both(i):q[3]?0:cost(i),i]).filter(c=>c[0]>.05);
+$('Pf').innerHTML=pf.length?'100 × '+pf.map(([c,i])=>`<span data-t="pf:${i}">${(1-c/100).toFixed(2)}</span>`).join(' × '):'100 × what each signal leaves';$('Zf').innerHTML=m>.05?`<span data-t="run">${RUN}</span> ÷ (<span data-t="run">${RUN}</span> + <span data-t="stop">${f1(m)} min stopped</span>)`:`${RUN} ÷ (${RUN} + minutes stopped)`;
+$('r').className='r '+gr(n);$('r').innerHTML='Readiness<b>'+n+'</b>';[...$('ph').children].forEach((e,k)=>e.classList.toggle('on',k==Math.floor(n/10)));
+colors();slots();document.querySelectorAll('#s button').forEach((b,i)=>{b.setAttribute('aria-pressed',i==sel);b.style.setProperty('--c',part(i)*(i==FI?gear(V[FI][1])/M.gear.weaponUser:1))});for(const i in TWO)document.querySelector(`[data-i="${i}"]`).style.setProperty('--c2',Math.min(1,both(i)/TWO[i].max))};
+$('s').onclick=e=>{const b=e.target.closest('button');if(!b)return;sel=+b.dataset.i;panel();draw();if(innerWidth<760)$('d').scrollIntoView({block:'center'})};
+$('d').oninput=e=>{if(e.target.id=='wt'){e.target.checked?WAITS.add(sel):WAITS.delete(sel);fill();draw();return}WAITS.delete(sel);$('wt').checked=false;const k=+e.target.id[1];V[sel][k]=+e.target.value;if(S[sel][0]=='Network')V[sel][1-k]=k?Math.min(V[sel][0],V[sel][1]):Math.max(V[sel][0],V[sel][1]);if(sel==BA&&k)V[FI][0]=V[BA][1];if(sel==FI&&!k)V[BA][1]=V[FI][0];if(sel==DU){const any=V[DU].slice(1).some(x=>x);if(k)V[DU][0]=any?0:V[DU][0]||5;else if(V[DU][0])V[DU].fill(0,1);else if(!any)V[DU][1]=1}fill();draw()};
+
+const fitNow=()=>Math.round(READ.Fit(V[FI]));
+const num=e=>+$(e).textContent,now=i=>i==FI?`Fit ${fitNow()}% over all slots`:S[i][5].map((r,k)=>`${r.name}: ${V[i][k].toLocaleString('en')}${r.unit}`).join('\n');
+const KIND={'yes/no':'Either it is there or it is missing. Missing costs the whole weight.','count':'The cost grows with each one missing.','curve':'The cost follows a curve: little at first, then steep. Click the signal to see it.'};
+const plotAt=x=>{const q=S[sel],b=$('pl').firstChild.getBoundingClientRect(),k=0,fi=q[0]=='Fit',r=fi?R('Levels behind, every item',0,20,0,0,''):q[5][k],t=Math.max(0,Math.min(1,((x-b.left)/b.width*250-10)/230)),v=Math.round((r.min+(r.max-r.min)*t)/r.step)*r.step,a=[...V[sel]];fi?every(a,v):a[k]=v;if(q[0]=='Network')a[1]=Math.max(a[1],v);if(sel==DU)v&&a.fill(0,1);const c=cost(sel,a);
+return[`At ${r.name} ${v.toLocaleString('en')}${r.unit}`,q[3]?`Stops the party ${f1(c)} min, ${f1(off(c))}% of Readiness.`:`Costs ${f1(c)}% of Power.`,'The line shows the cost for every value. The red dot is the cost now.']};
+// the two example players: at 12 fps, and without drinks
+const EX=[Math.round(100-line(FC,12)),Math.round(100*RUN/(RUN+DM))];
+const TIP={
+ph:a=>[`${PH.find(q=>q[0]==a)[1]}`,`Shown when Readiness is ${a==100?'exactly 100. Every signal must be known and at its best':`${a} to ${+a+9}`}.`,{good:`Green from ${M.readinessColors.green}.`,warn:`Orange from ${M.readinessColors.orange} to ${M.readinessColors.green-1}.`,bad:`Red below ${M.readinessColors.orange}.`}[gr(+a)]],
+f1:()=>['From Readiness to the phrase',`Every ten points have their own phrase. The color changes at ${M.readinessColors.orange} and at ${M.readinessColors.green}.`],
+f2:()=>['Power × Pace: why two numbers',`They are different problems. A healer without drinks heals at full strength, but the party waits: Power 100, Pace ${EX[1]}, Readiness ${Math.round(100*(EX[1]/100)**kk())}. A player at 12 fps never stops the party, but reacts too late: Power ${EX[0]}, Pace 100, Readiness ${EX[0]}.`,'\nMultiplied, because being good at one doesn’t make up for the other.',`\nNow: ${K==50?`${f1(ex[0])} × ${f1(ex[1])} ÷ 100 = ${f1(ex[0]*ex[1]/100)}`:`Pace counts less, so ${f1(ex[1])} counts as ${f1(100*(ex[1]/100)**kk())}. ${f1(ex[0])} × ${f1(100*(ex[1]/100)**kk())} ÷ 100 = ${f1(ex[0]*(ex[1]/100)**kk())}`}`],
+r:()=>['Readiness: will the run go well with this player as they are right now?','It is there for one decision before the start: go now, or fix something first.','\nIt compares players with themselves at their best, not with each other. 100 means nothing is left to improve, at level 20 as at level 60. It says nothing about skill.','\nIt stays at 99 while a signal isn’t known yet or doesn’t count at this level.'],
+hd:()=>['Drag to change the split','It snaps to the marks below the boxes. Or use the arrow keys.'],
+pw:()=>[`Power ${100-K}, Pace ${K}: why this split`,'Power counts more by default, because a slow run still gets finished and a lost fight may end it.',`\n10% less Power is 10% less Readiness. 10% less Pace is ${f1(100*(1-.9**kk()))}% less Readiness.`],zw:()=>TIP.pw(),
+P:()=>['Power: how much of their own strength does the player bring into a fight?','It matters because lost strength loses fights: monsters live longer, heals come late, the party dies.','\nIt tells you whether the party can win the pulls. That is why a dungeon’s rating reads only Power.',`\nNow ${num('P')}% of the full strength.`],
+Z:()=>['Pace: how much of the run is spent playing, not waiting?','It matters because when one player has to drink, repair or empty bags, all five stop.','\nIt tells you whether the run will flow.',`\nNow ${num('Z')}% of the time is spent playing.`],
+pf:i=>[`${S[i][0]} leaves ${(1-(TWO[i]?both(i):cost(i))/100).toFixed(2)}`,`It costs ${f1(TWO[i]?both(i):cost(i))}% of Power. Each signal takes its share of what the others leave.`],
+run:()=>[`${RUN} minutes`,'The length of the run Pace is worked out for. 9,546 recorded runs have a typical dungeon at 35 minutes; new players need longer.'],
+stop:()=>['Minutes the party stops',S.map((q,i)=>q[3]&&cost(i)>.05?`${q[0]}: ${f1(cost(i))} min`:'').filter(Boolean).join('\n')],
+n:i=>[S[i][0],now(i),`Costs ${f1(all(i))}% of Readiness now.`],
+w:i=>{const q=S[i],m=q[3];return m?[`Weight ${Math.round(off(m))}%${TWO[i]?' through Pace':''}`,`At its worst ${q[0]} stops the party for ${f1(m)} minutes. That leaves ${Math.round(100-off(m))} of 100 Readiness.`]:[`Weight ${q[1]}%`,`The most ${q[0]} can take off. At its worst it alone turns 100 into ${100-q[1]}.`,q[0]=='Fit'?'60% for weapon users and tanks, 30% for casters and healers: their spells work without gear.':'']},
+wp:i=>[`Weight ${TWO[i].max}% through Power`,i==DU?'All 11 items that can break are broken. A broken item gives nothing in a fight.':`No Healthstone costs ${M.soulShards.healthstone}%, no shard for a new demon ${M.soulShards.demon}%.`],
+k:i=>[S[i][4],KIND[S[i][4]]],
+b:i=>{const q=S[i],c=q[3]?off(cost(i)):cost(i),w=wt(i);return[`${q[0]} costs ${f1(c)}% now, ${f1(w)}% at most`,'Gray: the weight, the most it can cost. Red: what it costs now.','All bars share one scale: a longer gray bar is a heavier signal.']},
+bp:i=>[`${S[i][0]} costs ${f1(both(i))}% of Power now, ${TWO[i].max}% at most`,'The Power side. Gray: the weight, the most it can cost. Red: what it costs now.'],
+rd:k=>{const r=S[sel][5][k];return[r.name,`Now ${V[sel][k].toLocaleString('en')}${r.unit}. Move the slider from ${r.min.toLocaleString('en')} to ${r.max.toLocaleString('en')}${r.unit}.`]},
+wt:()=>['Not known yet, or not counting yet','An older AllSet that doesn’t send it, a value still on its way, or a level below the one it counts from. It costs nothing and has no color, and Readiness stays at 99 at most.'],
+co:()=>['What this signal costs now',S[sel][3]?'The minutes the party stops, and the share of Readiness they take.':'The share of Power this signal takes with the readings set here.'],
+g:k=>[gname(k),V[FI][1]==1&&k==4?'7 slots. A tank’s shield counts here, with the armor.':V[FI][1]==1&&!k?'main hand':V[FI][1]==3&&!k?'the bow, crossbow or gun':V[FI][1]==3&&k==4?'7 slots. A Hunter’s melee weapons count here.':GR[k][1]],
+gw:k=>[`${gname(k)}: ${f1(gmax(k))}% at most`,`With every slot of this group empty. ${f1(100*share(V[FI][1],k))}% of what gear is worth to a ${ROLE[V[FI][1]].toLowerCase()}.`,k==0&&V[FI][1]!=2?V[FI][1]==1?'A tank’s weapon makes the threat, the armor does the rest.':'Most of the damage that gear adds comes from the weapon. Two melee weapons share this, two thirds on the main hand.':'By how many stats the game puts on these slots.'],
+gb:k=>[`${gname(k)} costs ${f1(gnow(k))}% of Power now`,`Gray: the most it can cost, ${f1(gmax(k))}%. Red: what it costs now. The five groups add up to what Fit costs.`],
+gl:k=>['Levels behind','How far the player’s level is past the level these items need. All the way right is an empty slot.'],
+cl:x=>{const[i,k]=x.split('.').map(Number),v=pick(i,k),n=S[i][0],w=['green','orange','red'][k];return[`${n} is ${w}: ${text(i)[k]}`,n=='Network'?`One number from both readings: (Average + ${M.network.spikes} × Max) ÷ ${1+M.network.spikes}.`:n=='Soul Shards'?'With no Healthstone or Soulstone made. Each stone made counts as its shard.':n=='Fit'?`With every item at the same Fit, for a ${ROLE[V[FI][1]].toLowerCase()}.`:n=='Bags'?`At level ${V[i][1]}. The numbers grow with the level.`:n=='AddOns'?'Any required add-on missing. AddOns never turn red.':'',v?`It costs ${f1(costAt(i,v))}% of Readiness here. The color has its own scale and doesn’t follow the cost.`:'',v?'Click to set it and see the change travel up.':'']},
+no:x=>[`Never ${x.split('.')[1]==1?'orange':'red'}`,'This signal’s scale has no such color.'],
+plot:()=>['','']};
+const tip=$('tip'),hide=()=>tip.hidden=true,show=(el,x,y)=>{const[t,a]=el.dataset.t.split(':'),q=t=='plot'?plotAt(x):TIP[t](a);tip.replaceChildren();const h=document.createElement('b');h.textContent=q[0];tip.append(h,q.slice(1).filter(Boolean).join('\n'));tip.hidden=false;const b=tip.getBoundingClientRect(),X=Math.max(6,Math.min(x+16,innerWidth-b.width-6)),Y=y+20+b.height>innerHeight?Math.max(6,y-b.height-14):y+20;tip.style.left=X+'px';tip.style.top=Y+'px'};
+document.addEventListener('pointermove',e=>{const el=e.target.closest?.('[data-t]');el&&!e.buttons?show(el,e.clientX,e.clientY):hide()});document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-t]');e.pointerType=='touch'&&el&&!el.closest('#s')?show(el,e.clientX,e.clientY):hide()});
+document.addEventListener('scroll',hide,true);document.addEventListener('keydown',e=>e.key=='Escape'&&hide());
+document.addEventListener('focusin',e=>{if(!e.target.matches(':focus-visible'))return;const el=e.target.matches('#s button')?e.target.querySelector('[data-t]'):null;if(el){const b=e.target.getBoundingClientRect();show(el,b.left,b.bottom-20)}else hide()});
+// the color layer: green, orange, red per signal, from its own scale (M.scales)
+
+const costAt=(i,v)=>{const o=V[i],w=WAITS.delete(i);V[i]=v;const c=all(i);V[i]=o;w&&WAITS.add(i);return c};
+const grade=(i,v)=>{const o=V[i],w=WAITS.delete(i);V[i]=v;const c=colorOf(i);V[i]=o;w&&WAITS.add(i);return c};
+// the first setting, from the best, that has color k
+const pick=(i,k)=>{const n=S[i][0],q=S[i][5],x=n=='Fit'?2:0,r=q[x],up=r.worst>r.best||n=='Network',L=[];if(n=='Weapon poison')L.push([1,1],[1,0],[0,0]);else for(let v=up?(n=='Network'?r.min:r.best):r.best;up?v<=r.max:v>=r.min;v+=(up?1:-1)*(n=='Ammo'||n=='Network'||n=='Durability'?1:r.step)){const a=q.map(y=>y.best);a[x]=v;if(n=='Network')a[1]=v;if(n=='Fit'){a[0]=V[i][0];a[1]=V[i][1];every(a,v)}if(n=='Durability')a[1]=v?0:1;if(n=='Bags')a[1]=V[i][1];L.push(a)}return k?L.find(v=>grade(i,v)==k):q.map((y,j)=>n=='Fit'&&j<2||n=='Bags'&&j?V[i][j]:y.best)};
+const UN={Network:' ms',Framerate:' fps',Fit:'%',Durability:'%',Bags:' free'};
+const edges=i=>{const n=S[i][0],q=S[i][5],r=q[0],up=n=='Network'||n=='Unspent talent points',top=n=='Fit'?100:r.max,lo=n=='Network'?r.min:0,u=UN[n]||'',g=[[],[],[]];
+for(let v=lo;v<=top;v++){let k;if(n=='Fit'){k=band(n,v)}else{const a=q.map(y=>y.best);a[0]=v;if(n=='Network')a[1]=v;if(n=='Durability')a[1]=v?0:1;if(n=='Bags')a[1]=V[i][1];k=grade(i,a)}g[k].push(v)}
+return g.map(l=>{if(!l.length)return'';const a=l[0],b=l[l.length-1];if(a==lo&&b==top)return'always';if(!b)return n=='Durability'?'0%, broken':'none';if(up)return a==lo?(b?`up to ${b}${u}`:'0'):b==top?`${a}${u} or more`:`${a} to ${b}${u}`;return b==top?`${a}${u} or more`:a==lo?`${b}${u} or ${u&&n!='Bags'?'less':'fewer'}`:a==b?`${a}${u}`:`${b} to ${a}${u}`})};
+const FIX={'Weapon poison':['both hands','one hand','none'],AddOns:['all there','any missing','']};
+const text=i=>{const n=S[i][0];return FIX[n]||edges(i)};
+const colors=()=>{const C=['good','warn','bad'],H=['#1a7f35','#f39a35','#c4261d'];$('cl').innerHTML=S.map((q,i)=>{const t=text(i),g=colorOf(i);return`<div style="--now:${H[g]||'var(--bar)'}"><span class="nm">${q[0]}</span>${t?t.map((x,k)=>x?`<button class="${C[k]}" aria-pressed="${g==k}" data-c="${i}.${k}" data-t="cl:${i}.${k}">${x}</button>`:`<span class="no" data-t="no:${i}.${k}">never</span>`).join(''):'<span class="no all" data-t="nc">not checked</span>'}</div>`}).join('');
+};
+$('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const[i,k]=b.dataset.c.split('.').map(Number),v=pick(i,k);if(v)V[i]=v;WAITS.delete(i);sel=i;panel();draw();document.querySelector(`[data-c="${i}.${k}"]`).focus({preventScroll:true})};
+// the slot groups under Fit
+$('ro').innerHTML=ROLE.map((t,k)=>`<button data-r="${k}">${t}</button>`).join('');
+$('gs').innerHTML=GR.map((g,k)=>`<div><span class="t" data-t="g:${k}">${g[0]}</span><b id="gw${k}" data-t="gw:${k}"></b><i data-t="gb:${k}"><u></u></i><label data-t="gl:${k}" for="gi${k}">Levels behind <output id="go${k}"></output></label><input type="range" id="gi${k}" min="0" max="21"><small id="gc${k}" data-t="gb:${k}"></small></div>`).join('');
+const gname=k=>V[FI][1]==3&&!k?'Ranged weapon':V[FI][1]==3&&k==4?'Neck, back, wrists, rings, melee weapons':GR[k][0]+(k==4&&V[FI][1]==1?', shield':'');
+const gmax=k=>share(V[FI][1],k)*gear(V[FI][1]),gnow=k=>gmax(k)*line(IC,gw(V[FI],k))/100;
+const slots=()=>{const v=V[FI];document.querySelectorAll('#ro button').forEach((b,k)=>b.setAttribute('aria-pressed',k==v[1]));GR.forEach((g,k)=>{const e=$('gs').children[k];e.style.setProperty('--w',100*gmax(k)/30);e.style.setProperty('--c',gnow(k)/gmax(k));e.querySelector('.t').textContent=gname(k);$('gw'+k).textContent=f1(gmax(k))+'%';$('go'+k).textContent=v[k+2]>20?'empty':v[k+2];$('gi'+k).value=v[k+2];$('gc'+k).textContent=`Fit ${Math.round(100-gw(v,k))}%, costs ${f1(gnow(k))}%`})};
+$('ro').onclick=e=>{const b=e.target.closest('button');if(b){V[FI][1]=+b.dataset.r;sel=FI;panel();draw()}};
+$('gs').oninput=e=>{WAITS.delete(FI);V[FI][+e.target.id[2]+2]=+e.target.value;if(sel!=FI){sel=FI;panel()}else fill();draw()};
+
+// between a phone and a full window the whole pyramid shrinks to fit instead of falling apart into a list
+const fit=()=>{const w=document.documentElement.clientWidth;main.style.zoom=w>=760&&w<1180?w/1180:'';link()};addEventListener('resize',fit);fit();
+panel();draw();window.T={setK:k=>{K=k;build();fill();draw()},pick,grade,text,V:()=>V,S,line,cost,all,off,TWO};
+}</script></body></html>

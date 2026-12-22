@@ -271,5 +271,11 @@
   },
   "dungeon-panel-folded": {
     "skip": "another state of a screen a card will show"
+  },
+  "details-weapon-poison": {
+    "skip": "a Rogue's row in the panel the Why card shows; this picture checks it alone"
+  },
+  "tooltip-weapon-poison": {
+    "skip": "a tooltip of a row only a Rogue has; too small for a card of its own"
   }
 }

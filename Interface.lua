@@ -68,8 +68,9 @@ local groups = {
                      "HoverChartDrawn" }),
     -- This client's framerate and latency
     Performance = Group({ "PerfReport" }),
-    -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, the game's slot frames
-    Data = Group({ "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "GAME_SLOT", "GEAR_SLOT_ATLAS" }),
+    -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, who sends a fight row, the game's
+    -- slot frames
+    Data = Group({ "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "FIGHT_CLASSES", "GAME_SLOT", "GEAR_SLOT_ATLAS" }),
 }
 
 local groupNames = { "Version" }

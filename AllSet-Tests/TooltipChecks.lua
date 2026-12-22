@@ -209,25 +209,18 @@ local agree = {}
 -- (Checks.ReadinessGradeFor, Holger's pick C, 11 Dec 2026); under
 -- it, after an empty line and a heading, every row the panel draws yellow or red, by its key (or the hover's label for
 -- it, Checks.READINESS_TIP.labels and .alone), with its value as the panel shows it (Required AddOns how many are
--- missing, Spells to learn how many are new, Fit the slots to Replace, Fill or Equip) and in its colour, and nothing
--- else. Two blocks (Holger's pick B, 7 Dec 2026): every red row under the reasons heading (Checks.READINESS_TIP.reasons),
--- weight or not, and the orange ones under the heading; an orange row whose check counts for nothing (weight 0 in
--- Checks.CHECKS) is not listed. By category (Holger, 9 Dec 2026): a category's name on a line of its own, its rows
--- indented under it. Fit's line holds the paper doll's items and Pawn's upgrades: as red or orange as the worst of
--- them, never greener than the Fit row.
-local function Weightless(key)
-    for _, c in ipairs(Checks.CHECKS or {}) do if c.key == key and c.weight == 0 then return true end end
-    return false
-end
-local GRADE_RANK = { good = 0, warn = 1, bad = 2 }
--- A hover value against its row's: AddOns "2 missing" for "1/3", Spells to learn "2 new" in "3, 2 new", Fit's slots
--- (no value of the row's to compare)
+-- missing, Network its Max too when that makes the colour, Fit the slots to Replace, Fill or Equip) and in its colour,
+-- and nothing else. Two blocks (Holger's pick B, 7 Dec 2026): every red row under the reasons heading
+-- (Checks.READINESS_TIP.reasons), the orange ones under the heading. By category (Holger, 9 Dec 2026): a category's name
+-- on a line of its own, its rows indented under it.
+-- A hover value against its row's: AddOns "2 missing" for "1/3", Network "85 ms, max. 290 ms" for "85 ms", Fit's
+-- slots (no value of the row's to compare)
 local function SameValue(key, value, text)
     if key == "AddOns" then
         local have, n = (text or ""):match("^(%d+)/(%d+)$")
         if have then return value == (tonumber(n) - tonumber(have)) .. " missing" end
     end
-    if key == "Spells to learn" then return (text or ""):find(value, 1, true) ~= nil end
+    if key == "Network" then return value == text or value:match("^(.-), max%. %d+ ms$") == text end
     if key == "Fit" then return true end
     return value == text
 end
@@ -304,13 +297,11 @@ function agree.readiness(ctx, Fault)
     for _, row in ipairs(ctx.rows or {}) do
         local g = GradeOf(row.color)
         local l = listed[row.key]
-        -- every red row is a reason, weight or not; an orange one only when it counts in the score
-        if (g == "bad" or (g == "warn" and not Weightless(row.key))) and not l then
+        if (g == "bad" or g == "warn") and not l then
             Fault(("%s is %s on the panel (%s) but not in it"):format(row.key, Word(g), row.text))
         elseif l then
             l.row = true
-            local fit = row.key == "Fit"
-            if (fit and (GRADE_RANK[l.grade] or 0) < (GRADE_RANK[g] or 0)) or (not fit and l.grade ~= g) then
+            if l.grade ~= g then
                 Fault(("%s is %s on the panel (%s), %s in it"):format(row.key, Word(g), row.text, Word(l.grade)))
             elseif not SameValue(row.key, l.value, row.text) then
                 Fault(("%s is \"%s\" on the panel, \"%s\" in it"):format(row.key, row.text, l.value))
@@ -376,7 +367,8 @@ function agree.addons(ctx, Fault)
     end
 end
 
--- Framerate and Network: Min, Avg, Max in that order of size; the row shows Avg, in its colour
+-- Framerate and Network: Min, Avg, Max in that order of size; the row shows Avg, in the colour of the title's badge.
+-- Framerate's Avg has that colour too; Network's comes from Avg and Max together, so its values have none
 function agree.perf(ctx, Fault)
     local v, c = {}, {}
     for _, ln in ipairs(ctx.lines) do
@@ -388,8 +380,12 @@ function agree.perf(ctx, Fault)
     end
     local shown = ctx.row and Num(ctx.row.text)
     if shown and shown ~= v.Avg then Fault(("Avg %d, the row says %s"):format(v.Avg, ctx.row.text)) end
-    if ctx.row and GradeOf(c.Avg) ~= GradeOf(ctx.row.color) then
-        Fault(("Avg is %s, the row %s"):format(Word(GradeOf(c.Avg)), Word(GradeOf(ctx.row.color))))
+    local badge = GradeOf(ctx.lines[1].rc)
+    if ctx.row and badge ~= GradeOf(ctx.row.color) then
+        Fault(("the badge is %s, the row %s"):format(Word(badge), Word(GradeOf(ctx.row.color))))
+    end
+    if GradeOf(c.Avg) and GradeOf(c.Avg) ~= badge then
+        Fault(("Avg is %s, the badge %s"):format(Word(GradeOf(c.Avg)), Word(badge)))
     end
 end
 

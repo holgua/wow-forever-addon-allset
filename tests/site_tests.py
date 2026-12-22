@@ -78,19 +78,17 @@ else:
           and site.unshown(_gal, shown=site.SHOTS + ["11-new"]) == [],
           "site: a new card passes once it is on the site or named as left out, with why")
 
-    # --- Readiness.lua's phrases --------------------------------------------------------------------------------------
+    # --- The readiness phrases -----------------------------------------------------------------------------------------
     _ph = site.readiness()
     check([n for n, _, _ in _ph] == [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0] and _ph[0][1] == "Born ready"
           and _ph[-1][1] == "Technically present",
-          "site: the eleven phrases and their lowest scores are read from Readiness.lua's PR.READINESS_PHRASES", _ph)
+          "site: the eleven phrases and their lowest scores are read from the double pyramid (docs/readiness/pyramid.html)", _ph)
     check([g for _, _, g in _ph] == ["good"] * 3 + ["warn"] * 3 + ["bad"] * 5,
-          "site: each phrase's colour is its grade from PR.READINESS_GRADES (green from 80, orange from 50, red below)")
-    _lua = os.path.join(_tmp, "Readiness.lua")
-    with open(_lua, "w", encoding="utf-8") as _f:
-        _f.write('PR.READINESS_PHRASES = {\n    { min = 100, text = "All there" },\n    { min = 0, text = "Not there" },\n}\n'
-                 'PR.READINESS_GRADES = {\n    { min = 50, grade = "good" },\n    { min = 0, grade = "bad" },\n}\n')
-    check(site.readiness(_lua) == [(100, "All there", "good"), (0, "Not there", "bad")],
-          "site: a changed phrase in Readiness.lua changes the page's phrase: it is read, not copied")
+          "site: each phrase's colour is its grade by the spec's edges (green from 80, orange from 50, red below)")
+    _spec_page = ('<script type="application/json" id="spec">{"readinessColors": {"green": 50, "orange": 20}, '
+                  '"phrases": [[0, "Not there"], [100, "All there"]]}</script>')
+    check(site.readiness(_spec_page) == [(100, "All there", "good"), (0, "Not there", "bad")],
+          "site: a changed phrase in the pyramid changes the page's phrase: it is read, not copied")
 
     # --- The build ----------------------------------------------------------------------------------------------------
     _found = site.build(OUT)

@@ -210,7 +210,7 @@ check(len(rows) == 2 and all(len(m) <= 255 for m in rows)
       and any(m.endswith(";1:50001:24,5:50005:27,8:50008:20,10:50010:20,16:50016:30") for m in rows),
       "equipment: one row in one part per player, slot:item ID:item level, no durability: %r" % rows)
 check(not any(wire(m)[1].get("item", "").startswith("?") for _, m, _ in w36.sent), "no durability or itemLevels rows")
-check(w36.look(LEAD, "Borin Stonehand") == "notready", "Durability 20% (chest at 18%, a 5% step): Borin is not ready")
+check(w36.look(LEAD, "Borin Stonehand") == "broken", "Durability 20% (chest at 18%, a 5% step): Borin breaks the durability rule")
 check(w36.look(LEAD, "Arin Lightbringer") == "installed", "every item above 30%: green")
 o = w36.open(LEAD, "Borin Stonehand")
 check(gear(w36, LEAD, "Borin Stonehand") == "Head = Gear 1 · iLvl 24 · about 85%; Neck = Not equipped; "
@@ -235,10 +235,10 @@ check(gear(w36, LEAD, "Dax Ironfoot").startswith("Head = none;"), "no AllSet: no
 # shows it: Borin's chest at 18% (the 20% step), Cira's broken feet and hands, both red; their Fit (the empty slots
 # they could fill) is orange, no reason
 v36 = [w36.g(LEAD).PR.Violation(w36.guid(n), "durability") for n in ("Borin Stonehand", "Cira Moonwhisper")]
-check(w36.last(LEAD)["notready"] == ["Borin Stonehand", "Cira Moonwhisper"]
+check(w36.last(LEAD)["broken"] == ["Borin Stonehand", "Cira Moonwhisper"]
       and [(v.durability, v.min) for v in v36] == [(20, 30), (0, 30)]
       and [w36.g(LEAD).PR.Violation(w36.guid(n), "fit") for n in ("Borin Stonehand", "Cira Moonwhisper")] == [None, None],
-      "not ready: Borin at Durability 20%, Cira's broken items at 0% (min. 30%); Fit no reason")
+      "rules: Borin at Durability 20%, Cira's broken items at 0% (min. 30%); Fit no reason")
 items = w36.g(LEAD).PR.Get(borin, "game.items")
 names = {k: v.name for k, v in items.items()}
 check(names == {50001: "Gear 1", 50005: "Gear 5", 50010: "Gear 10", 50016: "Gear 16"},
@@ -254,12 +254,12 @@ w36.rule(LEAD, "durability", True, 15)
 check(w36.look(LEAD, "Borin Stonehand") in ("installed", None) and saved(w36.g(LEAD), "durabilityMin") == 15,
       "minimum 15%: Durability 20% passes, saved")
 w36.rule(LEAD, "durability", False)
-check(w36.look(LEAD, "Cira Moonwhisper") != "notready"
+check(w36.look(LEAD, "Cira Moonwhisper") != "broken"
       and held_slot(w36, LEAD, "Cira Moonwhisper", 8) == "Gear 8 · iLvl 20 · 0%",
       "rule off: broken items are shown, not judged")
 w36.rule(LEAD, "durability", True, 30)
 check(saved(w36.g(LEAD), "durabilityMin") is None and w36.g(LEAD).PR.RuleEnabled("durability")
-      and w36.look(LEAD, "Borin Stonehand") == "notready", "durability 30: on, the default, nothing saved")
+      and w36.look(LEAD, "Borin Stonehand") == "broken", "durability 30: on, the default, nothing saved")
 
 # A death: durability drops. One F message with the new steps, nothing to ask for, at once (a quick item); no chat line
 gb36, gl36 = w36.g("Borin Stonehand"), w36.g(LEAD)
@@ -306,7 +306,7 @@ check(mid36["groups"][1:] == before36["groups"][1:] and mid36["doll"] == before3
 row36 = gl36.PR.Row(B36, "equipment")
 check(row36 is not None and row36.slots[1].itemLevel == 24,
       "stale while revalidate: PR.Row hands out the row held while a newer one is pending")
-check(w36.look(LEAD, "Borin Stonehand") == "notready",
+check(w36.look(LEAD, "Borin Stonehand") == "broken",
       "stale while revalidate: the rules keep their verdict from the row held")
 gl36.PR.ShowDetailsPanel(B36)
 w36.run(2)
@@ -371,7 +371,7 @@ gl36.PR.HideDetailsPanel()
 # Repaired: green again
 gb36.DURABILITY[1][1] = 60
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
-check(w36.look(LEAD, "Borin Stonehand") != "notready", "repaired (30 s later at most): Borin is ready again")
+check(w36.look(LEAD, "Borin Stonehand") != "broken", "repaired (30 s later at most): Borin is ready again")
 
 # No durability API, no equipment API, nothing equipped, an AllSet without the item
 p37 = party()[:4]
@@ -529,7 +529,7 @@ SHARD_SPELLS = [6201, 697]          # Create Healthstone, Summon Voidwalker
 
 def full_gear(level):
     """Every slot but shirt and tabard filled with an item of the player's level, armour and weapons in good repair:
-    Condition 100%, so a fixture about something else isn't not ready for its gear (Condition decides, 5 Dec 2026)"""
+    Condition 100%, so a fixture about something else isn't red for its gear (Condition decides, 5 Dec 2026)"""
     dur = {s: [50, 50] for s in (1, 3, 5, 6, 7, 8, 9, 10, 16, 17, 18)}
     return dict(durability=dur, equipped={s: level for s in list(dur) + [2, 11, 12, 13, 14, 15]})
 
@@ -565,14 +565,12 @@ check((reagent_label(w40, LEAD, "Cira Moonwhisper"), reagent_count(w40, LEAD, "C
       "held: only the seeds of the Rebirth ranks learned count (2 Maple, 3 Stranglethorn, not 5 Ashwood): " + reagent_count(w40, LEAD, "Cira Moonwhisper"))
 o = w40.open(LEAD, "Borin Stonehand")
 check((reagent_label(w40, LEAD, "Borin Stonehand"), reagent_count(w40, LEAD, "Borin Stonehand")) == ("Ankh", "0"), "held: Ankh 0")
-check(w40.look(LEAD, "Borin Stonehand") == "notready" and w40.look(LEAD, "Dax Ironfoot") == "notready",
-      "rules: no Ankh, no ammo: not ready")
+check(w40.look(LEAD, "Borin Stonehand") == "broken" and w40.look(LEAD, "Dax Ironfoot") == "broken",
+      "rules: no Ankh, no ammo: both break the reagents rule")
 # The details panel says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
 # everything seems to be alright"): the reagents rule made the badge thumbs-down while the panel had no reagent row
 # (only the debug panel, removed that morning, showed the count). Its own row in Consumables, keyed by the reagent.
-RED_B, GREEN_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22)
-check([w40.g(LEAD).PR.Grade("reagent", n) for n in (0, 1, 20)] == ["bad", "good", "good"],
-      "grades: the class reagent: bad at none, good with any")
+RED_B, GREEN_B, YELLOW_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22), (0.68, 0.54, 0.15)
 reagent_rows = {}
 for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnshade", LEAD):
     w40.open(LEAD, who_)
@@ -580,12 +578,12 @@ for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnsha
     reagent_rows[who_] = {k.split("/", 1)[1]: (v, dp40["bars"].get(k)) for k, v in dp40["rows"].items()
                           if k.split("/", 1)[1] in ("Ankh", "Ammo", "Rebirth seeds", "Soul Shard")}
     if who_ == "Borin Stonehand":
-        # Not ready, yet the phrase in its score's colour (Holger's pick C, 11 Dec 2026): his reason is the red Ankh row
+        # the phrase in its score's colour (Holger's pick C, 11 Dec 2026), the reason beside it the red Ankh row
         p40 = w40.g(LEAD).PR
         bg_ = w40.guid(who_)
         hex_ = w40.clients[LEAD].eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % p40.ReadinessGradeFor(p40.Readiness(bg_)))[:10]
-        check(dp40["groups"][3].endswith("; Ankh = 0 left") and p40.NotReady(bg_) and dp40["sub3"].startswith(hex_),
-              "details: a Shaman without an Ankh: Not ready, the phrase in its score's colour, the reason Ankh 0 left: %r %r"
+        check(dp40["groups"][3].endswith("; Ankh = 0 left") and dp40["sub3"].startswith(hex_),
+              "details: a Shaman without an Ankh: the phrase in its score's colour, the reason Ankh 0 left: %r %r"
               % (dp40["groups"][3], dp40["sub3"]))
 # a bar like Pet food's (Holger's pick B, 11 Dec 2026, design review finding 4): full and green while any is left,
 # empty and red at none; "None" in red text and "5 left" in green text until then
@@ -602,8 +600,8 @@ check(reagent_label(w40, LEAD, LEAD) is None and w40.row(LEAD, LEAD, "reagents")
       "held: a Warrior has no reagent and no row: %r" % (w40.row(LEAD, LEAD, "reagents"),))
 check(",reagents=" not in w40.g(LEAD).PR.OwnFingerprints(), "a Warrior sends no reagent row")
 v40 = [w40.g(LEAD).PR.Violation(w40.guid(n), "reagents") for n in ("Borin Stonehand", "Dax Ironfoot")]
-check(w40.last(LEAD)["notready"] == ["Borin Stonehand", "Dax Ironfoot"] and [v and v.label for v in v40] == ["Ankh", "Ammo"],
-      "not ready: Borin carries no Ankh, Dax no Ammo")
+check(w40.last(LEAD)["broken"] == ["Borin Stonehand", "Dax Ironfoot"] and [v and v.label for v in v40] == ["Ankh", "Ammo"],
+      "rules: Borin carries no Ankh, Dax no Ammo, each named")
 g40 = w40.g(LEAD)
 check("Players in sync = 5 of 5;" in w40.sync(LEAD), "sync report: a Warrior sends no reagent row and is in sync: "
       + w40.sync(LEAD))
@@ -643,7 +641,7 @@ check(reagent_count(w40b, LEAD, "Borin Stonehand") == "3", "Reincarnation learne
 # The rule switched off, a list this AllSet doesn't know, a game that doesn't say
 w40.rule(LEAD, "reagents", False)
 check(w40.g(LEAD).PR.Look(w40.guid("Dax Ironfoot")) == "installed" and reagent_count(w40, LEAD, "Dax Ironfoot") == "0",
-      "rule off: no ammo makes nobody not ready, the count stays")
+      "rule off: no ammo breaks nothing, the count stays")
 w40.rule(LEAD, "reagents", True)
 gl40 = w40.g(LEAD)
 dax = w40.guid("Dax Ironfoot")
@@ -668,8 +666,8 @@ check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reag
 
 # 40b. Readiness follows Durability and Fit (Holger, 9 Dec 2026: Condition split in two): the rules read the same values
 # the details panel shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, Fit
-# red at 15%, the most age takes (Holger's pick A, 8 Dec 2026), not ready by Fit, Durability green. Cira, level 20 in
-# gear of her level, her chest broken: Durability Broken, red, not ready by Durability; her Fit green.
+# red at 15%, the most age takes (Holger's pick A, 8 Dec 2026), red for Fit, Durability green. Cira, level 20 in
+# gear of her level, her chest broken: Durability Broken, red; her Fit green.
 p40e = party()[:3]
 p40e[1].update(full_gear(20)); p40e[1]["level"] = 40
 p40e[2].update(full_gear(20)); p40e[2]["durability"][5] = [0, 50]
@@ -679,30 +677,30 @@ w40e.check(LEAD)
 gl40e = w40e.g(LEAD)
 b40e, c40e = w40e.guid("Borin Stonehand"), w40e.guid("Cira Moonwhisper")
 v40e = gl40e.PR.Violation(b40e, "fit")
-check(w40e.look(LEAD, "Borin Stonehand") == "notready" and v40e is not None and v40e.fit == 15
+check(w40e.look(LEAD, "Borin Stonehand") == "broken" and v40e is not None and v40e.fit == 15
       and gl40e.PR.Violation(b40e, "durability") is None and gl40e.PR.CheckGrade(b40e, "durability") == "good"
       and gl40e.PR.Get(b40e, "game.items") is not None,
-      "fit rule: old gear, fully repaired, is red and not ready by Fit (15%), Durability green, its item levels looked "
+      "fit rule: old gear, fully repaired, is red (15%), Durability green, its item levels looked "
       "up without a panel open")
 vc40e = gl40e.PR.Violation(c40e, "durability")
-check(w40e.look(LEAD, "Cira Moonwhisper") == "notready" and vc40e is not None and vc40e.durability == 0
+check(w40e.look(LEAD, "Cira Moonwhisper") == "broken" and vc40e is not None and vc40e.durability == 0
       and gl40e.PR.Violation(c40e, "fit") is None and gl40e.PR.CheckGrade(c40e, "fit") == "good",
-      "durability rule: one broken item in otherwise good gear: Durability 0, not ready; Fit green")
-check(w40e.last(LEAD)["notready"] == ["Borin Stonehand", "Cira Moonwhisper"], "rules: both not ready, each for one reason")
+      "durability rule: one broken item in otherwise good gear: Durability 0, red; Fit green")
+check(w40e.last(LEAD)["broken"] == ["Borin Stonehand", "Cira Moonwhisper"], "rules: both named, each for one reason")
 # A rule's setting changed after the check: the badges judge again on the rows held, nothing sent (PR.RulesChanged,
 # review PR 7, 5 Dec 2026: the setters only save and signal)
 sent40e = len(w40e.sent)
 gl40e.PR.SetRuleEnabled("fit", False)
-check("Borin Stonehand" not in w40e.last(LEAD)["notready"] and len(w40e.sent) == sent40e
-      and gl40e.PR.CheckGrade(b40e, "fit") == "warn",
-      "fit rule switched off: the last result no longer names Borin, his Fit orange, nothing sent")
+check("Borin Stonehand" not in w40e.last(LEAD)["broken"] and len(w40e.sent) == sent40e
+      and gl40e.PR.CheckGrade(b40e, "fit") == "bad",
+      "fit rule switched off: the last result no longer names Borin, his Fit stays red, nothing sent")
 gl40e.PR.SetRuleEnabled("fit", True)
 # Fit ignores the durability minimum (its edges are fixed, Holger's pick B, 9 Dec 2026): a minimum of 1% moves
 # Durability only, Borin's Fit stays 15% and red, the same work (no new Fit worked out)
 w40e.clients[LEAD].execute("_G.W40E = PR.WearTotals(%r)" % b40e)
 gl40e.PR.SetDurabilityMin(1)
-check("Borin Stonehand" in w40e.last(LEAD)["notready"] and w40e.clients[LEAD].eval("PR.WearTotals(%r) == _G.W40E" % b40e)
-      and gl40e.PR.Violation(b40e, "fit").fit == 15 and "Cira Moonwhisper" in w40e.last(LEAD)["notready"]
+check("Borin Stonehand" in w40e.last(LEAD)["broken"] and w40e.clients[LEAD].eval("PR.WearTotals(%r) == _G.W40E" % b40e)
+      and gl40e.PR.Violation(b40e, "fit").fit == 15 and "Cira Moonwhisper" in w40e.last(LEAD)["broken"]
       and len(w40e.sent) == sent40e,
       "durability minimum 1%: Fit untouched (15%, red, not worked out again), Cira's broken chest still below it")
 gl40e.PR.SetDurabilityMin(30)
@@ -718,7 +716,7 @@ gl40e.PR.HideDetailsPanel()
 # Anything equipped counts more than nothing (Holger's pick A, 8 Dec 2026: an Old helm and an empty Head slot were both
 # 0%): Borin and Cira, both level 40 in gear of their level, Borin's helm from level 20 (Old), Cira's Head slot empty.
 # Age alone leaves the helm 15%, the empty slot counts 0%, so Borin's Fit is the higher; both helm and empty slot
-# stay red on the doll and in the items check.
+# are named as slots to fix. One slot alone leaves Fit green (its value to the player, 22 Dec 2026), and costs a little.
 p40f = party()[:3]
 for m in p40f[1:]:
     m.update(full_gear(40)); m["level"] = 40
@@ -727,15 +725,15 @@ del p40f[2]["equipped"][1]; del p40f[2]["durability"][1]
 w40f = World(p40f)
 w40f.check(LEAD)
 gl40f = w40f.g(LEAD)
-gl40f.PR.SetRuleEnabled("items", True)
 b40f, c40f = w40f.guid("Borin Stonehand"), w40f.guid("Cira Moonwhisper")
 helm = gl40f.PR.SlotWear(b40f).slots[1]
 bt, ct = gl40f.PR.WearTotals(b40f), gl40f.PR.WearTotals(c40f)
-check(helm.wear == 85 and bt.reds == 1 and bt.empty == 0 and ct.empty == 1 and ct.reds == 0
-      and bt.wear < ct.wear and gl40f.PR.CheckGrade(b40f, "items") == gl40f.PR.CheckGrade(c40f, "items") == "bad"
-      and w40f.look(LEAD, "Borin Stonehand") == w40f.look(LEAD, "Cira Moonwhisper") == "notready",
-      "fit: an Old helm keeps 15%%, more than an empty Head slot's 0%%, both red in the items check, both not ready: %r"
-      % ((helm.wear, bt.reds, bt.empty, ct.empty, bt.wear, ct.wear, w40f.look(LEAD, "Borin Stonehand"), w40f.look(LEAD, "Cira Moonwhisper")),))
+todo = lambda guid: [(e.slot, e.verb, e.grade) for e in gl40f.PR.ProblemSlots(guid).values()]
+check(helm.wear == 85 and bt.empty == 0 and ct.empty == 1 and 0 < bt.loss and 0 < ct.loss and bt.wear < ct.wear
+      and todo(b40f) == [(1, "Replace", "bad")] and todo(c40f) == [(1, "Fill", "bad")]
+      and gl40f.PR.CheckGrade(b40f, "fit") == gl40f.PR.CheckGrade(c40f, "fit") == "good",
+      "fit: an Old helm keeps 15%%, more than an empty Head slot's 0%%, both slots to fix, Fit green for both: %r"
+      % ((helm.wear, bt.empty, ct.empty, bt.wear, ct.wear, bt.loss, ct.loss, todo(b40f), todo(c40f)),))
 # Relics (Holger, 8 Dec 2026: an Idol of Shifting Tides at 0%% Old made his Druid Not ready): an idol, libram or totem
 # ages three times slower, and age alone takes it no further than Worn while no Pawn upgrade for the Ranged slot is in
 # the bags; with one there it ages in full. Cira, a level 40 Druid in gear of her level, wears an idol of item level 16
@@ -760,17 +758,14 @@ p40r[2]["contents"] = {0: {1: [60010, 1]}}         # a better idol, not yet a Pa
 w40r = World(p40r)
 w40r.check(LEAD)
 gl40r = w40r.g(LEAD)
-gl40r.PR.SetRuleEnabled("items", True)
 c40r = w40r.guid("Cira Moonwhisper")
 idol = gl40r.PR.SlotWear(c40r).slots[18]
-red40r = gl40r.PR.WEAR_RED
+red40r = 100 - gl40r.PR.SPEC.scales.Fit.redBelow
 plain = gl40r.PR.AgeLimit(40, idol.quality)
 check(idol.relic and idol.held and idol.limit == plain * gl40r.PR.RELIC_LIFE and idol.age == 24
-      and gl40r.PR.AgeWear(24, red40r, idol.limit) > red40r and idol.wear == idol.a == red40r
-      and gl40r.PR.Grade("wear", idol.wear) == "warn" and gl40r.PR.WearTotals(c40r).reds == 0
-      and gl40r.PR.CheckGrade(c40r, "items") != "bad" and w40r.look(LEAD, "Cira Moonwhisper") != "notready",
-      "relic: an idol 24 levels behind at level 40 ages three times slower and stops at Worn, Fit 30%%; "
-      "not red, Cira not Not ready: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
+      and gl40r.PR.AgeWear(24, idol.limit) > red40r and idol.wear == idol.a == red40r
+      and gl40r.PR.Grade("wear", idol.wear) == "warn" and [e for e in gl40r.PR.ProblemSlots(c40r).values()] == [],
+      "relic: an idol 24 levels behind at level 40 ages three times slower and stops at Worn, Fit 30%%; not red: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
 gl40r.PR.ShowDetailsPanel(c40r); w40r.run(0.6)
 tip40r = w40r.hover(LEAD, "Equipment/", -18)
 check(gl40r.PR.RELIC_TEXT in tip40r[0] and "Fit  30%" in tip40r[0] and "    Age  Worn" in tip40r[0]
@@ -782,22 +777,20 @@ cira = w40r.clients["Cira Moonwhisper"]
 cira.execute('PAWN_UP[60010] = "|Hitem:50018|h"; PR.RefreshOwnRows("pawn")')   # Pawn changed its mind
 w40r.check(LEAD)                    # the next check's answer carries the inline pawn row
 idol = gl40r.PR.SlotWear(c40r).slots[18]
-check(not idol.held and idol.wear > red40r and gl40r.PR.CheckGrade(c40r, "items") == "bad"
-      and w40r.look(LEAD, "Cira Moonwhisper") == "notready",
-      "relic: with a better one in the bags it ages in full, red, Cira not ready: %r"
-      % ((idol.held, idol.wear, w40r.look(LEAD, "Cira Moonwhisper")),))
+check(not idol.held and idol.wear > red40r and [e.slot for e in gl40r.PR.ProblemSlots(c40r).values()] == [18],
+      "relic: with a better one in the bags it ages in full, red: %r" % ((idol.held, idol.wear),))
 # PR.WearTotals, the rules', is PR.SlotWear's totals without the slots
 tw40e = gl40e.PR.WearTotals(c40e)
 sw40e = gl40e.PR.SlotWear(c40e)
 check(tw40e.slots is None and sw40e.slots is not None
-      and (tw40e.wear, tw40e.n, tw40e.empty, tw40e.reds, tw40e.lowDur, tw40e.lowDurSlot)
-      == (sw40e.wear, sw40e.n, sw40e.empty, sw40e.reds, sw40e.lowDur, sw40e.lowDurSlot),
-      "WearTotals: the same totals as SlotWear, no slot tables (14 KB a player): %r" % ((tw40e.wear, tw40e.n, tw40e.empty, tw40e.reds, tw40e.lowDur, tw40e.lowDurSlot, sw40e.wear, sw40e.n, sw40e.empty, sw40e.reds, sw40e.lowDur, sw40e.lowDurSlot),))
+      and [tw40e[k] for k in ("wear", "loss", "broken", "kind", "empty", "lowDur", "lowDurSlot")]
+      == [sw40e[k] for k in ("wear", "loss", "broken", "kind", "empty", "lowDur", "lowDurSlot")],
+      "WearTotals: the same totals as SlotWear, no slot tables (14 KB a player): %r" % ((tw40e.wear, tw40e.loss, tw40e.broken, sw40e.wear, sw40e.loss, sw40e.broken),))
 w40e.rule(LEAD, "durability", True, 1)
-check(w40e.look(LEAD, "Cira Moonwhisper") == "notready", "durability rule: a minimum of 1%: Cira's 0% is still below it")
+check(w40e.look(LEAD, "Cira Moonwhisper") == "broken", "durability rule: a minimum of 1%: Cira's 0% is still below it")
 w40e.rule(LEAD, "durability", False)
-check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and w40e.look(LEAD, "Borin Stonehand") == "notready",
-      "durability rule off: Cira's broken chest is shown, not judged; Borin is still not ready by Fit")
+check(w40e.look(LEAD, "Cira Moonwhisper") == "installed" and w40e.look(LEAD, "Borin Stonehand") == "broken",
+      "durability rule off: Cira's broken chest is shown, not judged; Borin's Fit still is")
 w40e.rule(LEAD, "durability", True, 30)
 
 # 41. Low-level players (Holger, 7 Dec 2026: "any other instances where we have troubles with low level players?").
@@ -828,11 +821,10 @@ g41 = w41.g(LEAD)
 pip41, rook41, wren41, hana41 = (w41.guid(n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle",
                                                        "Hana Swiftwind"))
 looks41 = {n: w41.look(LEAD, n) for n in ("Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind")}
-check(set(looks41.values()) == {"installed"}, "low level: nobody is Not ready: %r" % looks41)
-w_total, _, _, _, w_n, w_empty = g41.PR.FitWear(pip41)
-check(w_empty == 0 and w_n == 3 and w_total < 70,
-      "low level: a level 6 player's empty slots don't count, only the 3 items: %r" % ((w_total, w_n, w_empty),))
-r_total, _, _, _, _, r_empty = g41.PR.FitWear(rook41)
+check(set(looks41.values()) == {"installed"}, "low level: nobody breaks a rule: %r" % looks41)
+pt41, r_empty = g41.PR.WearTotals(pip41), g41.PR.WearTotals(rook41).empty
+check(pt41.empty == 0 and pt41.wear < 70,
+      "low level: a level 6 player's empty slots don't count, only the 3 items: %r" % ((pt41.wear, pt41.empty),))
 check(r_empty == 0 and g41.PR.FillableSlot(rook41, 17) is False
       and list(g41.PR.UnusableSlot(rook41, 17).values()) == ["Dual Wield"],
       "low level: a Rogue without Dual Wield: his empty off hand doesn't count, Dual Wield is what he lacks: %r"
@@ -876,8 +868,8 @@ for lvl41, spells41, counts41 in ((8, [1180], False), (12, [1180], False), (12, 
           and go.PR.WearTotals(ro).empty == (1 if counts41 else 0),
           "off hand upgrade: level %d, skills %r: the empty off hand and Pawn's arrow count: %s, got %r"
           % (lvl41, spells41, counts41, (go.PR.FillableSlot(ro, 17), go.PR.UpgradeSlots(ro)[17])))
-    check((go.PR.CheckGrade(ro, "pawn") != "good") is counts41,
-          "off hand upgrade: level %d, skills %r: the Pawn upgrades check is red only when the off hand counts: %s"
+    check(([e.slot for e in go.PR.ProblemSlots(ro).values()] == [17]) is counts41,
+          "off hand upgrade: level %d, skills %r: the off hand is a slot to fix only when it counts: %s"
           % (lvl41, spells41, counts41))
 
 
@@ -915,9 +907,9 @@ for m in w41.members:
 w41.sync_roster(frames=False)
 w41.run(2)
 d41, c41 = consumables41("Wren Duskmantle")
-check(w41.look(LEAD, "Wren Duskmantle") == "notready" and c41.get("Soul Shard") == "0 left",
-      "low level: a Warlock at 18 without Soul Shards is Not ready, his row 0 left: %r" % c41.get("Soul Shard"))
-check(g41.PR.FitWear(pip41)[5] > 0, "low level: at 10 the empty slots count")
+check(w41.look(LEAD, "Wren Duskmantle") == "broken" and c41.get("Soul Shard") == "0 left",
+      "low level: a Warlock at 18 without Soul Shards breaks the reagents rule, his row 0 left: %r" % c41.get("Soul Shard"))
+check(g41.PR.WearTotals(pip41).empty > 0, "low level: at 10 the empty slots count")
 d41, c41 = consumables41("Pip Ashwick")
 check(d41["bars"]["Consumables/Healing potions"][2] != NEUTRAL41
       and d41["rows"].get("Talents/Unspent talent points") == "None", "details: at 10 potions and talents as before")

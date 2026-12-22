@@ -176,6 +176,7 @@ end"""
 
 def reagent_party():
     p = party()
+    p[0].update(cls="ROGUE", level=20)
     p[1].update(cls="WARLOCK", level=24)
     p[2].update(cls="SHAMAN", level=30)
     p[3].update(addon=True, cls="HUNTER", level=20)

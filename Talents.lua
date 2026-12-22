@@ -7,7 +7,7 @@ local PR = ns.PR
 -- Unspent talent points, from the game's talent system: "0", "2", or "unknown" when the game doesn't say.
 -- WoW Forever has C_ClassTalents and C_Traits (checked in game on 2 Dec 2026: quantity is the unspent
 -- points, maxQuantity is level - 9); it has no GetTalentTabInfo and no UnitCharacterPoints.
-PR.TALENT_LEVEL = 10        -- the first talent point comes at level 10 (maxQuantity is level - 9)
+PR.TALENT_LEVEL = PR.SPEC.talentPoints.fromLevel        -- the first talent point comes at level 10 (maxQuantity is level - 9)
 -- The active talent config: its ID, its info and C_Traits; info nil when the game doesn't say
 local function ActiveConfig()
     local ct, tr = C_ClassTalents, C_Traits
@@ -64,7 +64,9 @@ local function TalentSlots(values)
     end
     return slotOf, starts[1] or 0, step or 1
 end
+local topTree, treesRead           -- the tree with the most points at the last read: 1 to 3, 0 without a point, nil unknown
 local function ReadTalents()
+    topTree, treesRead = nil, true
     local config, info, tr = ActiveConfig()
     if not (info and info.treeIDs and tr.GetGroupDisplayInfoByTreeID and tr.GetTreeNodes and tr.GetNodeInfo) then
         return "unknown-api"
@@ -104,7 +106,11 @@ local function ReadTalents()
     end
     if #tabs == 0 then return "unknown" end
     table.sort(tabs, function(a, b) return a.order < b.order end)
-    for i, tab in ipairs(tabs) do tab.index = i end
+    topTree = 0
+    for i, tab in ipairs(tabs) do
+        tab.index = i
+        if tab.points > (tabs[topTree] and tabs[topTree].points or 0) then topTree = i end
+    end
     local slotX, _, stepX = TalentSlots(xs)
     local slotY, minY, stepY = TalentSlots(ys)
     local originX = math.huge            -- the first column of every tab, each tab the spacing further right
@@ -135,6 +141,10 @@ local function ReadTalents()
             .. tab.name .. "=" .. table.concat(list, ",")
     end
     return table.concat(parts, "/")
+end
+function PR.TopTree()
+    if not treesRead then ReadTalents() end         -- a query heard before the talents row was first read
+    return topTree
 end
 -- { known, trees = { { name (the owner's), treeID, groupID, points, icon (a file ID or nil), talents = { { tier, col,
 -- rank, max, spellID (nil for none), arrows = { { tier, col } } } } } } }

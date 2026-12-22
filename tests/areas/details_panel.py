@@ -36,7 +36,7 @@ check(o is not None and dp is not None, "details: the minimap button opens your 
 check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
       "details: the name alone in gold: %r" % dp["title"])
 check(dp["level"] == "21" and dp["sub1"] == "|c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
-      and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dReady to disappoint|r",
+      and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dReady-adjacent|r",
       "details: \"Level 21 Paladin\" (the level in gold, the class in its colour), the location, the readiness phrase "
       "in its colour (a rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
 check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
@@ -75,35 +75,29 @@ QUEST_TAIL = (0.4, 0.45, 0.5)   # the Quest log's quests not yet ready: blue-tin
 GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
 check(dp["groups"][4] == "Quests: Quest log = 0/35",
       "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
-check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, YELLOW), "Bags/Reagent Bag": (2, 6, NEUTRAL),
-                     "Consumables/Buff food": (20, 20, GREEN),
+check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, GREEN), "Bags/Reagent Bag": (2, 6, NEUTRAL),
+                     "Consumables/Buff food": (10, 10, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
                      "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN),
                      "Talents/Unspent talent points": (0, 12, GREEN), "Talents/Spells to learn": (0, 1, NEUTRAL),
                      "System/Framerate": (0, 1, NEUTRAL), "System/Network": (0, 1, NEUTRAL)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
-      "still the free ones; buff food and drinks by what is left up to 20, potions up to 5; Unspent talent points of the "
+      "still the free ones; buff food by what is left up to 10, drinks up to 20, potions up to 5; Unspent talent points of the "
       "points the level gives; no trainer visit and Measuring... an empty grey bar: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
 GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
-pc = lambda n: g47.PR.Grade("potions", n)
-check([pc(n) for n in (0, 1, 2, 3, 5, 9)] == ["bad", "warn", "warn", "good", "good", "good"],
-      "grades: potions: bad at none, warn at 1 or 2, good from 3")
 # No bar of the Consumables has a striped tail (Plain food's, the buff food it counted, went with it on 7 Dec 2026)
 check(dp["tails"] == {}, "details: no Consumables bar has a striped tail: %r" % dp["tails"])
-sc = lambda n: g47.PR.Grade("supply", n)
-check([sc(n) for n in (0, 4, 5, 9, 10, 51)] == ["bad", "bad", "warn", "warn", "good", "good"],
-      "grades: buff food and drinks: bad below 5, warn below 10, good from 10")
-fc = lambda u, t: g47.PR.Grade("bags", u, t)
-check([fc(u, 100) for u in (0, 60, 61, 79, 80, 100)] == ["good", "good", "warn", "warn", "bad", "bad"]
-      and fc(0, 0) == "good" and fc(3, 5) == "good" and fc(4, 5) == "bad",
-      "grades: bags good up to 60% full, warn below 80%, bad from 80%")
+# Every colour edge, from the pyramid (docs/readiness/pyramid.html): rule_edges.py
 # The bars of 15 Dec 2026 (calm-party-rows), unit by unit: where each is full (Framerate 60 fps, Network 600 ms, Spells
-# to learn 10 left; supply and potions as before), the points a level gives (level - 9, at least the unspent ones), how
+# to learn and Buff food 10 left; drinks, pet food and potions as before), the points a level gives (level - 9, at least the unspent ones), how
 # lit a track is (yellow and red 62%, green 24%, no grade 68% of its grey) and the track's colour over the ground
-check([g47.PR.GradeFull(k) for k in ("framerate", "network", "spells", "supply", "potions")] == [60, 600, 10, 20, 5],
-      "bars: Framerate full at 60 fps, Network at 600 ms, Spells to learn at 10 left, food at 20, potions at 5")
+check([g47.PR.GradeFull(k) for k in ("framerate", "network", "spells", "buffFood", "drinks", "petFood", "healthPotions", "manaPotions")]
+      == [60, 600, 10, 10, 20, 20, 5, 5],
+      "bars: Framerate full at 60 fps, Network at 600 ms, Spells to learn and Buff food at 10 left, Drinks and Pet food "
+      "at 20, potions at 5: %r" % [g47.PR.GradeFull(k) for k in ("framerate", "network", "spells", "buffFood", "drinks",
+                                                                 "petFood", "healthPotions", "manaPotions")])
 _tg = w47.guid("Borin Stonehand")
 check(g47.PR.TalentPointsGiven(_tg, 0) == 11 and g47.PR.TalentPointsGiven(_tg, 2) == 11
       and g47.PR.TalentPointsGiven("no such player", 3) == 3 and g47.PR.TalentPointsGiven("no such player", 0) == 1,
@@ -140,33 +134,36 @@ _c47.eval('DEBUG_HOVER("Equipment/", -5, "AllSetDetailsPanel", true)')
 check(tip_scale(g47) is None, "grades: without Grades.lua an item's hover has no scale either (one scale, from the grades)")
 _c47.execute("HIDE_TIPS(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
 _tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
-check(_tg is not None and tip_scale(g47) is not None and tip_scale(g47)[0] == "supply",
+check(_tg is not None and tip_scale(g47) is not None and tip_scale(g47)[0] == "drinks",
       "grades: with Grades.lua the same tooltip has its colour scale")
 _c47.execute("HIDE_TIPS()")
 check(w47.details(LEAD)["bars"] == dp["bars"], "grades: with Grades.lua back, the same colours as before")
-check(g47.PR.Grade("required", 3, 3) == "good" and g47.PR.Grade("required", 2, 3) == "bad"
-      and g47.PR.Grade("unspent", 0) == "good" and g47.PR.Grade("unspent", 2) == "bad"
-      and g47.PR.Grade("trainer", True) == "bad" and g47.PR.Grade("trainer", False) == "good"
+check(g47.PR.Grade("required", 0) == "good" and g47.PR.Grade("required", 1) == g47.PR.Grade("required", 9) == "warn"
       and g47.PR.Grade("spells", 0) == "good" and g47.PR.Grade("spells", 3) is None
-      and g47.PR.Grade("problems", 0) == "good" and g47.PR.Grade("problems", 1) == "bad"
       and g47.PR.Grade("later") == "warn" and g47.PR.Grade("no such kind", 1) is None,
-      "grades: required add-ons, unspent points, the trainer visit, spells to learn, problem counts, later, unknown kind")
+      "grades: missing add-ons orange, never red (Holger, 22 Dec 2026), spells to learn, later, unknown kind")
 # The tooltip scales are drawn from the grades' own edges, so a bar and its scale can't disagree
-_gs = lambda k: (g47.PR.GradeScale(k).max, list(g47.PR.GradeScale(k).at.values()), list(g47.PR.GradeScale(k).grades.values()))
-check(_gs("bags") == (100, [0, 60, 80, 100], ["good", "warn", "bad"])
-      and _gs("supply") == (20, [0, 5, 10, 20], ["bad", "warn", "good"])
-      and _gs("potions") == (5, [0, 1, 3, 5], ["bad", "warn", "good"])
-      and _gs("wear") == (100, [0, 50, 70, 100], ["good", "warn", "bad"]),
-      "grades: each scale's edges are the grade's edges: %r" % [_gs(k) for k in ("bags", "supply", "potions", "wear")])
-for _k, _vals in (("bags", [(u, 100) for u in range(0, 101, 5)]), ("supply", [(n,) for n in range(0, 25)]),
-                  ("potions", [(n,) for n in range(0, 8)])):
-    _sc = g47.PR.GradeScale(_k)
-    _at, _gr = list(_sc.at.values()), list(_sc.grades.values())
-    _band = lambda v: _gr[0] if v <= _at[1] - (0 if _k == "bags" else 1) else (_gr[1] if v < _at[2] else _gr[2])
-    _bad = [v for v in _vals if g47.PR.Grade(_k, *v) != _band(v[0])]
-    check(not _bad, "grades: %s: the grade of every value falls in its scale band: %r" % (_k, _bad))
+_c47.execute("""function SCALE_OF(kind, arg)
+    local s = PR.GradeScale(kind, arg)
+    local at, grades = {}, {}
+    for i, v in ipairs(s.at) do at[i] = v end
+    for i, v in ipairs(s.grades) do grades[i] = v end
+    return s.max, table.concat(at, " "), table.concat(grades, " ")
+end""")
+_gs = lambda k, arg=None: (lambda m, at, gr: (m, [float(x) for x in at.split()], gr.split()))(*g47.SCALE_OF(k, arg))
+for _k, _arg, _grade in (("buffFood", None, "buffFood"), ("drinks", None, "drinks"), ("drinks", True, "conjuredDrinks"),
+                         ("petFood", None, "petFood"), ("healthPotions", None, "healthPotions"),
+                         ("manaPotions", None, "manaPotions"), ("bags", 20, "bags"), ("bags", 60, "bags")):
+    _max, _at, _gr = _gs(_k, _arg)
+    _bad = [v for v in range(0, int(_max) + 1)
+            if g47.PR.Grade(_grade, v, _arg) != (_gr[0] if v < _at[1] else _gr[1] if v < _at[2] else _gr[2])]
+    check(not _bad and _at[0] == 0 and _at[3] == _max and _gr[2] == "good",
+          "grades: %s %r: the grade of every value falls in its scale's band: %r %r" % (_k, _arg, _bad, (_at, _gr)))
+check(_gs("drinks", True)[2] == ["warn", "warn", "good"] and _gs("drinks")[2] == ["bad", "warn", "good"],
+      "grades: the drinks scale of a player who conjures water has no red band")
+check(g47.PR.GradeScale("bags") is None, "grades: the bags' scale needs the player's level: none without it")
 eq = dp["rows"]
-check(dp["groups"][5] == "Equipment: Durability = 20%; Fit = 12%;  = doll" and "Equipment/Condition" not in eq,
+check(dp["groups"][5] == "Equipment: Durability = 20%; Fit = 10%;  = doll" and "Equipment/Condition" not in eq,
       "details: Equipment: Durability (the most worn item, the chest at 20%%) and Fit (three items, 8 empty slots he could "
       "fill), then the paper doll (Holger, 9 Dec 2026: Condition split in two), no text row per slot: %r" % dp["groups"][5])
 
@@ -334,11 +331,10 @@ check(doll[7]["dark"] and doll[7]["barAt"][3] == filled["barAt"][3] == 7
       and doll[7]["dark"][3:] == ["BOTTOMLEFT", 1, 1] and not filled["dark"],
       "details: an empty bar is as wide as a filled one: dark shade 5 px inside the 1 px border of the 7 px track: %r %r"
       % (doll[7]["dark"], filled["fillW"]))
-aw = lambda a, red=None: g47.PR.AgeWear(a, red)
-check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 71.5, 79, 85, 85]
-      and [aw(a, 60) for a in (5, 10, 15, 20, 30)] == [50, 60, 70, 80, 80],
-      "details: age as wear & tear: 10%% a level up to 5, then to the red limit at 10, then to 85%% at 20 and never "
-      "more (Holger's pick A, 8 Dec 2026: an Old item keeps half of what the red limit leaves, Fit 15%%): %r"
+aw = lambda a: g47.PR.AgeWear(a, 20)
+check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 71.5, 79, 85, 85],
+      "details: age as wear & tear at a limit of 20 levels: 10%% a level up to 5, then to the red edge at 10, then to 85%% "
+      "at 20 and never more (Holger's pick A, 8 Dec 2026: an Old item keeps Fit 15%%): %r"
       % [aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)])
 wc = lambda w: g47.PR.Grade("wear", w)
 check([wc(w) for w in (0, 50, 50.5, 70, 70.5, 100)] == ["good", "good", "warn", "warn", "bad", "bad"],
@@ -360,15 +356,13 @@ check([al(lv) for lv in (None, 1, 10, 21, 35, 60, 70)] == [20, 20, 20, 17.36, 14
 check([al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)] == [10.5, 12.6, 14, 17.5, 21, 24.5, 24.5, 14],
       "details: rarity: Poor 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75, unknown 1: %r"
       % [al(35, q) for q in (0, 1, 2, 3, 4, 5, 6, None)])
-awl = lambda a, lim: round(g47.PR.AgeWear(a, None, lim), 2)
+awl = lambda a, lim: round(g47.PR.AgeWear(a, lim), 2)
 check([awl(a, 8) for a in (0, 2, 4, 6, 8, 20)] == [0, 50, 70, 77.5, 85, 85]
       and [awl(a, 30) for a in (7.5, 15, 30)] == [50, 70, 85],
-      "details: the curve scales with the limit: half at a quarter, the red limit at half, 85%% at the limit")
-check(g47.PR.AgeWearMax() == 85 and g47.PR.AgeWearMax(50) == 75,
-      "details: age alone leaves half of what the red limit leaves: Fit 15%% at the red limit 70, 25%% at 50")
+      "details: the curve scales with the limit: half at a quarter, the red edge at half, 85%% at the limit, all age alone takes")
 # Age in words (Holger's pick A, 4 Dec 2026): New up to a quarter of the age limit, Worn up to half, Old beyond, the
 # same bands as the scale's colours
-aw = lambda a, lim: g47.PR.AgeWord(g47.PR.AgeWear(a, None, lim))
+aw = lambda a, lim: g47.PR.AgeWord(g47.PR.AgeWear(a, lim))
 check([aw(a, 20) for a in (0, 5, 5.1, 10, 10.1, 20, 30)] == ["New", "New", "Worn", "Worn", "Old", "Old", "Old"]
       and [aw(a, 17.4) for a in (4.3, 4.4, 8.7, 8.8)] == ["New", "Worn", "Worn", "Old"],
       "details: age words: New to a quarter of the limit, Worn to half, Old beyond: %r"
@@ -477,11 +471,12 @@ check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on row
 # above the paper doll. shoulders 0.75, chest 1, ring 0.55 and 8 empty slots he could fill at level 21, each an item at
 # 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1; hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off
 # hand: a paladin without Shield, 7 Dec 2026; not shirt, tabard, ranged: a paladin's relic; not head, neck and
-# trinkets: open from 25 and 40): (11.5 * 0.75 + 71 + 82.7 * 0.55 + 100 * 5.9) / 8.2 = 87.4%, 12% left, red.
+# trinkets: open from 25 and 40): (11.5 * 0.75 + 71 + 82.7 * 0.55 + 100 * 4.9) / 7.2 = 85.4% without the main hand, which
+# is a quarter of a tank's gear (22 Dec 2026): 25 + 0.75 * 85.4 = 89.1%, 10% left, red.
 # Durability: the most worn item's, the chest's 20%, red
 eqb = dp["bars"].get("Equipment/Fit")
 eqd = dp["bars"].get("Equipment/Durability")
-check(eqb is not None and eqb[0] == 12 and eqb[1] == 100 and eqb[2] == RED and dp["rows"]["Equipment/Fit"] == "12%"
+check(eqb is not None and eqb[0] == 10 and eqb[1] == 100 and eqb[2] == RED and dp["rows"]["Equipment/Fit"] == "10%"
       and eqd == (20, 100, RED) and dp["rows"]["Equipment/Durability"] == "20%",
       "details: Durability and Fit for the whole character, bars of what is left with that number, above the paper "
       "doll: %r %r" % (eqd, eqb))
@@ -509,20 +504,20 @@ check(tip_badge(g47) == ("20%", RED_TEXT) and [w_[0] for w_ in words] == ["Repai
       "details: Durability's badge 20%% in red; its scale Repair, Worn, Fine at the durability minimum and 50%%, marked "
       "at 20%%: %r %r" % (tip_badge(g47), words))
 g47.HIDE_TIPS()
-# Fit's tooltip: "Fit" with 12% on its badge, then Fill, Replace and Equip with their slots or "All good" in green
+# Fit's tooltip: "Fit" with 10% on its badge, then Fill, Replace and Equip with their slots or "All good" in green
 # (Holger, 10 Dec 2026; "None" in grey before), the slots' lists without a full stop (13 Dec 2026), what it is
 tip = w47.hover(LEAD, "Equipment/Fit", 0)
 FIT_TEXT = ("Fit is how well the gear suits the player now: each item's age (levels behind its wearer) or how much better "
             "a Pawn upgrade in the bags is, and empty slots at 0%.")
-SUMMARY = ["Fit  12%", GAP, "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
+SUMMARY = ["Fit  10%", GAP, "Fill  Waist, Legs, Feet,", "   Wrist, Hands, Finger 2,", "   Back, Main Hand",
            "Replace  Chest, Finger 1", "Equip  All good"] + SCALE_ROOM + FOOT + [FIT_TEXT]
 check(tip[0] == SUMMARY
       and tip[1][:1] == [RED_TEXT] and tip[1][2:7] == [RED_TEXT] * 4 + [GREEN_TEXT] and g47.PR.FIT_TEXT == FIT_TEXT,
       "details: Fit's tooltip: its value, the slots to Fill and Replace, Equip All good, what it is: %r" % (tip,))
 stay("Equipment/Fit", 0)
 bands, marks, words, W = scale_parts()
-check([w_[0] for w_ in words] == ["Old", "Worn", "New"] and marks == [round(x(12), 2)],
-      "details: Fit's scale: Old, Worn, New, marked at 12%%: %r" % (words,))
+check([w_[0] for w_ in words] == ["Old", "Worn", "New"] and marks == [round(x(10), 2)],
+      "details: Fit's scale: Old, Worn, New, marked at 10%%: %r" % (words,))
 # What a hover changed on a tooltip goes back when it hides or clears (Hover.lua): the line fonts, the minimum width,
 # the overlay; nothing of the game's own tooltip stays changed for the next tooltip, AllSet's or the game's
 ov = w47.clients[LEAD].eval("""(function()
@@ -844,14 +839,13 @@ tw = cp.eval("""function(mainLoc)
     end
     items[50016].equipLoc = mainLoc
     PR.Put(g, "game.items", items, "local")
-    local total, _, _, _, n, empty = PR.FitWear(g, row)
-    return total, n, empty end""")
-t2, n2, e2 = tw("INVTYPE_2HWEAPON")
-t1, n1, e1 = tw("INVTYPE_WEAPON")
-SW = [1, .55, .75, 0, 1, .75, 1, .75, .55, .75, .55, .55, .7, .7, .55, 1, .55, .55, 0]   # PR.SLOT_WEIGHT
-W = sum(SW) - SW[16]                                                                  # every slot but the off hand
-check((round(t2, 3), e2) == (0, 0) and (round(t1, 3), e1) == (round(100 * .55 / (W + .55), 3), 1)
-      and n1 == n2,
+    PR.PutRow(g, "equipment", "fill " .. mainLoc, row, nil, "network")
+    local t = PR.WearTotals(g)
+    return t.wear, t.empty end""")
+t2, e2 = tw("INVTYPE_2HWEAPON")
+t1, e1 = tw("INVTYPE_WEAPON")
+# a weapon user's two hands are half of all gear, 2 to 1 (the pyramid, 22 Dec 2026)
+check((t2, e2) == (0, 0) and (round(t1, 3), e1) == (round(100 * .5 / 3, 3), 1),
       "fill: Fit counts an empty off hand at 0%% only next to a one-hander, durability never: %r %r" % ((t2, e2), (t1, e1)))
 # One wear & tear model (Wear.lua, review PR 2, 5 Dec 2026): PR.SlotWear(guid) works every slot out once from the
 # cache, and the doll, Fit and its tooltip read it. Unit checks on hand-built cache values.
@@ -891,16 +885,16 @@ chest, ring, shirt = r.slots[5], r.slots[11], r.slots[4]
 lim30 = cp.eval("PR.AgeLimit(30, 2)")
 check(chest.age == 0 and chest.a == 0 and chest.wear == 0 and round(chest.dur, 3) == 40 and chest.weight == 1,
       "wear: an Heirloom is always new, Fit 100%; its durability is kept apart (40%)", lua_plain(chest))
-check(ring.age == 5 and ring.dur is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, nil, %r)" % lim30), 3)
+check(ring.age == 5 and ring.dur is None and round(ring.wear, 3) == round(cp.eval("PR.AgeWear(5, %r)" % lim30), 3)
       and ring.limit == lim30 and ring.weight == 0.55,
       "wear: a ring has no durability: its wear & tear is its age's share", lua_plain(ring))
 check(shirt.age is False and shirt.wear is None and shirt.weight == 0,
       "wear: a shirt that requires no level has no age and counts for nothing", lua_plain(shirt))
-fills = sum(r.slots[s].weight for s in range(1, 20) if r.slots[s].fill)
-check(r.n == 2 and r.empty == 13 and round(r.wear, 3) == round((ring.wear * 0.55 + 100 * fills) / (1.55 + fills), 3)
-      and r.worstSlot == 11 and round(r.worst, 3) == round(ring.wear, 3) and r.reds == 0
+fills = sum(r.slots[s].weight for s in range(1, 16) if r.slots[s].fill) + r.slots[18].weight
+rest = (ring.wear * 0.55 + 100 * fills) / (1.55 + fills)
+check(r.empty == 13 and r.kind == "weapon" and round(r.wear, 3) == round((100 + rest) / 2, 3)
       and round(r.lowDur, 3) == 40 and r.lowDurSlot == 5,
-      "wear: the total is the weighted average of the counted items, the worst one named", lua_plain(r))
+      "wear: a weapon user's total is half the two hands (empty here), half the weighted average of the rest", lua_plain(r))
 # Pawn's pick in the bags (Holger, 9 Dec 2026): a better item for the legs, 13% better by every scale, takes their Fit
 # down by Pawn's share, and the hover says Equip; equipping it (newer, Pawn's best now) never lowers Fit
 def legs(req, pct):
@@ -930,13 +924,28 @@ sw_set("WARRIOR", 30, cp.eval("{ [16] = { itemID = 16, durability = { 100, 100 }
 one = sw()
 check(not two.slots[17].fill and one.slots[17].fill and one.empty == two.empty + 1,
       "wear: an empty off hand next to a two-hander isn't one to fill, next to a one-hander it is")
-# Hunter weights: the ranged slot 1, the main hand 0.55
+# A Hunter's weapon is the ranged slot: half of all gear; the main hand counts 0.55 among the rest
 sw_set("HUNTER", 30, cp.eval("""{ [16] = { itemID = 16, durability = { 50, 100 } },
                                   [18] = { itemID = 18, durability = { 100, 100 } } }"""),
-       cp.eval("{ [16] = 2, [18] = 2 }"), cp.eval("{ [16] = 30, [18] = 30 }"))
+       cp.eval("{ [16] = 2, [18] = 2 }"), cp.eval("{ [16] = 30, [18] = 24 }"))
 h = sw()
-check(h.slots[18].weight == 1 and h.slots[16].weight == 0.55 and cp.eval("PR.SlotWeight(18, 'WARRIOR')") == 0.55,
-      "wear: for hunters the ranged slot counts 1 and the main hand 0.55")
+hf = sum(h.slots[s].weight for s in range(1, 18) if h.slots[s].fill)
+check(h.kind == "hunter" and h.slots[16].weight == 0.55 and h.slots[18].wear > 0
+      and round(h.wear, 3) == round((h.slots[18].wear + 100 * hf / (hf + 0.55)) / 2, 3),
+      "wear: for hunters the ranged weapon is half of all gear, the main hand 0.55 of the rest", lua_plain(h))
+# What the player is decides what a weapon is worth (GearKind): the role, then the talent tree, then the class
+def kind_of(cls, role=None, tree=None):
+    sw_set(cls, 30, None)
+    cp.execute("PR.Put('%s', 'game.role', %s, 'local'); PR.PutRow('%s', 'fight', 'k%s', %s, nil, 'network')"
+               % (SWG, '"%s"' % role if role else "nil", SWG, tree, "{ known = true, tree = %d }" % tree if tree else "{ known = true }"))
+    return sw().kind
+kinds = {(c, r_, t_): kind_of(c, r_, t_) for c, r_, t_ in (
+    ("WARRIOR", "TANK", None), ("MAGE", "TANK", None), ("PALADIN", "HEALER", None), ("HUNTER", "DAMAGER", 2),
+    ("WARRIOR", None, None), ("MAGE", "DAMAGER", 2), ("DRUID", "DAMAGER", None), ("DRUID", "DAMAGER", 2),
+    ("SHAMAN", None, 1), ("SHAMAN", None, 2), ("PALADIN", None, 1), ("PALADIN", "DAMAGER", 3), ("SHAMAN", None, None))}
+check(list(kinds.values()) == ["tank", "tank", "caster", "hunter", "weapon", "caster", "caster", "weapon", "caster", "weapon",
+                               "caster", "weapon", "weapon"], "wear: what gear is worth goes by role, talent tree, class: %r" % kinds)
+cp.execute("PR.Put('%s', 'game.role', nil, 'local'); PR.PutRow('%s', 'fight', 'k', { known = true }, nil, 'network')" % (SWG, SWG))
 # Relic classes: an empty ranged slot isn't one to fill for a Paladin, Druid or Shaman; one without any ranged skill
 # can't use it
 _ranged = {}
@@ -972,6 +981,8 @@ follows("the equipment row", "local e = PR.Entry(G, 'equipment'); e.value = { kn
         lambda b, a: a.slots[5].item.itemLevel == 30 and round(a.slots[5].dur, 3) == 10)
 follows("the level", "PR.Put(G, 'game.level', 40, 'local')", lambda b, a: a.slots[16].age == 20 and b.slots[16].age == 10)
 follows("the class", "PR.Put(G, 'game.classFile', 'HUNTER', 'local')", lambda b, a: a.slots[16].weight == 0.55)
+follows("the role", "PR.Put(G, 'game.role', 'TANK', 'local')", lambda b, a: b.kind == "hunter" and a.kind == "tank")
+follows("the talent tree", "PR.PutRow(G, 'fight', 'k2', { known = true, tree = 2 }, nil, 'network')", lambda b, a: a.kind == "tank")
 follows("an item's quality", "PR.Put(G, 'game.items', { [5] = { quality = 2, requiredLevel = 20 }, [16] = { quality = 4, "
         "requiredLevel = 20, equipLoc = 'INVTYPE_WEAPON' } }, 'local')",
         lambda b, a: a.slots[16].limit > b.slots[16].limit)
@@ -985,7 +996,7 @@ follows("the Pawn row", "local e = PR.Entry(G, 'pawn'); e.value = { known = true
         lambda b, a: a.slots[17].fill)
 follows("the weapon skills", "local e = PR.Entry(G, 'weaponSkills'); e.value = { known = true, skills = { bow = true } }; "
         "e.fp = 's2'", lambda b, a: a.slots[18].unusable is None)
-check(not _not_followed, "wear: worked out again when any of its 9 inputs changes (durability, equipment, level, class, "
+check(not _not_followed, "wear: worked out again when any of its 11 inputs changes (durability, equipment, level, class, role, talent tree, "
       "quality, required level, equip location, Pawn, weapon skills), and the value follows; not: %r"
       % _not_followed)
 _kept, _n = sw(), cp.eval("PR.slotWearComputes")
@@ -1017,10 +1028,9 @@ check(not wp.row("Borin Stonehand", "Borin Stonehand", "pawn")[0].pawn, "pawn: w
 # Fit follows Pawn (Holger, 8 Dec 2026: a tester's Spectral Necklace, which Pawn scores 13% higher, carried an
 # arrow for the Thallium Choker, whose only claim was a higher item level, and the Choker would have rated New).
 # Pawn's share of wear & tear: the same bends as age's, on how much better the upgrade is (5% Worn, 10% red, 20% Old)
-pw = lambda pct, red=70: round(g47.PR.PawnWear(pct, red), 2)
-check([pw(p) for p in (0, 2, 5, 8, 10, 13, 15, 20, 40)] == [0, 20, 50, 62, 70, 74.5, 77.5, 85, 85]
-      and pw(10, 60) == 60 and pw(20, 60) == 80,
-      "pawn wear: 0%% none, 5%% the yellow edge, 10%% the red limit, from 20%% what an Old item keeps: %r"
+pw = lambda pct: round(g47.PR.PawnWear(pct), 2)
+check([pw(p) for p in (0, 2, 5, 8, 10, 13, 15, 20, 40)] == [0, 20, 50, 62, 70, 74.5, 77.5, 85, 85],
+      "pawn wear: 0%% none, 5%% the yellow edge, 10%% the red edge, from 20%% what an Old item keeps: %r"
       % [pw(p) for p in (0, 2, 5, 8, 10, 13, 15, 20, 40)])
 d2 = dec("2_b10pc204")
 check(d2.scales == 2 and sorted(d2.slots.keys()) == [11, 12] and list(d2.percent.keys()) == [12] and d2.percent[12] == 4
@@ -1076,7 +1086,7 @@ w47.check(LEAD)
 borin47 = w47.guid("Borin Stonehand")
 g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
 db = w47.details(LEAD)
-check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 20, RED)
+check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 10, RED)
       and "Consumables/Plain food" not in db["rows"]
       and db["rows"]["Consumables/Healing potions"] == "0 left" and db["bars"]["Consumables/Healing potions"] == (0, 5, RED)
       and "Consumables/Drinks" not in db["rows"] and "Consumables/Mana potions" not in db["rows"],
@@ -1228,7 +1238,7 @@ check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside th
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
 wu.clients[SOLO].execute("PR.GameAPI.SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
-check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff4d4dReady if you squint|r",     # red: no food, so not ready
+check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff9933Ready enough, I suppose|r",
       "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["sub2"], wu.details(SOLO)["sub3"]))
 pu = wu.g(SOLO).AllSetDetailsPanel.portrait
 check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"
@@ -1437,8 +1447,8 @@ check(t == ["Buff food  3 left", " ", "Counts", "|cffffffffItem 3220|r ×3  leve
             "Each must be level 20 or lower."],
       "tooltips: once here, the tooltip fills again by itself: what counts with its count and level, the rule in the "
       "footer: %r" % t)
-check(tip_scale(g47b) == ("supply", 3, ["0", "5", "10", "20 or more"]),
-      "tooltips: the Buff food scale marks the buff food, from 0 to 20 or more: %r" % (tip_scale(g47b),))
+check(tip_scale(g47b) == ("buffFood", 3, ["0", "1", "5", "10 or more"]),
+      "tooltips: the Buff food scale marks the buff food, from 0 to 10 or more: %r" % (tip_scale(g47b),))
 spacing(t, False, "Buff food")
 g47b.HIDE_TIPS()
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
@@ -1590,8 +1600,9 @@ t = tip_now(w47b, LEAD)
 check(t == ["Bags  12/36 free", " ", "Backpack  2/16 free", "Bag 1  10/20 free", " ", " ", " ", "Click: what is in them."],
       "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag; the click in the "
       "footer: %r" % t)
-check(abs(tip_scale(g47b)[1] - 24 * 100 / 36) < 0.01 and tip_scale(g47b)[2][0] == "0% used",
-      "tooltips: the bag scale marks the share used")
+check(tip_scale(g47b) == ("bags", 12, ["0", "1", "8", "12 or more"]),
+      "tooltips: the bag scale runs over the free slots a run needs at level 20, marked at the 12 free (Holger, 22 Dec 2026: "
+      "not a percentage): %r" % (tip_scale(g47b),))
 check(kinds_sent(w47b, start) == [], "tooltips: the bag list, here since the panel opened, isn't asked for on a hover",
       kinds_sent(w47b, start))
 g47b.HIDE_TIPS()

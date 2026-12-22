@@ -14,7 +14,7 @@ check(any(fps_of(m).get("unspentTalentPoints") == "2" for m in answers) and any(
       "unspent talent points travel in the answer: %r" % answers[:1])
 check(not any(is_kind(m, "K", "unspentTalentPoints") for _, m, _ in w30.sent),
       "nobody asks for unspent talent points: the answer carries them")
-check(w30.look(LEAD, "Cira Moonwhisper") == "notready", "2 unspent talent points: Cira is not ready")
+check(w30.look(LEAD, "Cira Moonwhisper") == "broken", "2 unspent talent points: Cira breaks the talent rule")
 check(w30.look(LEAD, "Borin Stonehand") == "installed", "0 unspent talent points: Borin is green")
 o = w30.open(LEAD, "Cira Moonwhisper")
 check(V(o, "Talents/Unspent talent points") == "2 unspent",
@@ -24,8 +24,8 @@ check(V(o, "Talents/Unspent talent points") == "None", "panel: none unspent: %r"
 o = w30.open(LEAD, "Dax Ironfoot")
 check(V(o, "Talents/Unspent talent points") == "Unknown", "no AllSet: Unknown: %r" % V(o, "Talents/Unspent talent points"))
 v30 = w30.g(LEAD).PR.Violation(w30.guid("Cira Moonwhisper"), "unspent-talent-points")
-check(w30.last(LEAD)["notready"] == ["Cira Moonwhisper"] and v30 is not None and v30.points == 2,
-      "Cira not ready for her 2 unspent talent points")
+check(w30.last(LEAD)["broken"] == ["Cira Moonwhisper"] and v30 is not None and v30.points == 2,
+      "Cira named for her 2 unspent talent points")
 
 # Spending points one after the other sends one message
 gc = w30.g("Cira Moonwhisper")
@@ -44,7 +44,7 @@ start = len(w30.sent)
 gb.UNSPENT = 1; w30.fire("Borin Stonehand", "PLAYER_LEVEL_UP", 21); w30.run(3)
 sent = [m for _, m, _ in news(w30.sent[start:])]
 check(len(sent) == 1 and is_kind(sent[0], "F"), "a level-up sends one message and nobody asks for a row: %r" % sent)
-check(w30.look(LEAD, "Borin Stonehand") == "notready", "after a level-up: Borin is not ready")
+check(w30.look(LEAD, "Borin Stonehand") == "broken", "after a level-up: Borin breaks the talent rule")
 check(w30.allset_lines(LEAD) == [], "no chat line: %r" % w30.allset_lines(LEAD))
 
 # The leader switches the rule off: the number stays, the judgement goes
@@ -55,7 +55,7 @@ check(V(o, "Talents/Unspent talent points") == "1 unspent", "rule off: the panel
 check(dict(saved(w30.g(LEAD), "rulesOff").items()) == {"unspent-talent-points": True, **{n: True for n in NEW_RULES}},
       "the switch is saved")
 w30.rule(LEAD, "unspent-talent-points", True)
-check(w30.look(LEAD, "Borin Stonehand") == "notready"
+check(w30.look(LEAD, "Borin Stonehand") == "broken"
       and dict(saved(w30.g(LEAD), "rulesOff").items()) == {n: True for n in NEW_RULES}, "rule on again")
 
 # An AllSet that doesn't know the item, and a client without the talent API
@@ -74,7 +74,8 @@ check(V(o, "Talents/Unspent talent points") == "Unknown, the game didn't say"
 check(any(fps_of(m).get("unspentTalentPoints") == "unknown-api" and ",t=?a" in m for _, m, _ in w31.sent),
       "it says unknown on the wire, and why")
 cache = w31.sync(LEAD)
-check("; Unknown values/Cira Moonwhisper = unspentTalentPoints · the game has no API for it; Reads and writes/"
+check("; Unknown values/Cira Moonwhisper = unspentTalentPoints · the game has no API for it; "
+      "Unknown values/Cira Moonwhisper = fight · the game didn't say; Reads and writes/"
       in cache and "Missing: Borin Stonehand (older AllSet)" in cache,
       "sync report: an unknown value with why; a player whose AllSet lacks an item isn't in sync: " + cache)
 # A secret value: the reason travels with it
@@ -101,7 +102,7 @@ check("Missing: Borin Stonehand (older AllSet), Cira Moonwhisper (waiting for eq
 # ---------------------------------------------------------------------------
 wl = World(addon_party(shipped=True))
 gl = wl.g(LEAD)
-# every check that can be red has its rule: readiness.py ("red means not ready")
+# every check has its rule: readiness.py
 _rule = {r.name: r for r in gl.PR.DEFAULT_RULES.values()}
 check(_rule["unspent-talent-points"].settings.enabled, "default rules: unspent talent points are on")
 check(_rule["durability"].settings.enabled and _rule["durability"].settings.min == 30,
@@ -111,17 +112,17 @@ check(gl.PR.DEFAULT_RULES[1].always, "default rules: 'has AllSet' is always on")
 wl.check(LEAD)
 cira, dax = wl.guid("Cira Moonwhisper"), wl.guid("Dax Ironfoot")
 v = gl.PR.Violation(cira, "required-addons")
-check(wl.look(LEAD, "Cira Moonwhisper") == "notready"
+check(wl.look(LEAD, "Cira Moonwhisper") == "broken"
       and v and [(x.name, x.letter) for x in v.problems.values()] == [("Pawn", "M"), ("Questie", "M")],
       "fresh install: without Pawn and Questie a player isn't ready")
 wl.set_required(LEAD, []); wl.run(3.5)
 check(wl.look(LEAD, "Cira Moonwhisper") == "installed" and len(list(gl.PR.Violations(cira).values())) == 0,
       "an empty list: a disabled add-on nobody requires breaks no rule")
 dv = [v.rule for v in gl.PR.Violations(dax).values()]
-check(dv == ["has-allset"], "an empty list: only 'has AllSet' can make a player not ready (%r)" % dv)
+check(dv == ["has-allset"], "an empty list: only 'has AllSet' can break (%r)" % dv)
 wl.require(LEAD, "BugSack"); wl.run(3.5)
-check(gl.PR.State(cira, "party2") == "installed" and gl.PR.Look(cira, "party2") == "notready",
-      "state has no judgement: Cira has AllSet; the rule adds 'not ready' on top")
+check(gl.PR.State(cira) == gl.PR.Look(cira) == "installed" and wl.look(LEAD, "Cira Moonwhisper") == "broken",
+      "state has no judgement: Cira has AllSet; the rule that breaks is on top")
 v = gl.PR.Violation(cira, "required-addons")
 check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
 # One required add-ons check (PR.RequiredStatus) for the rule and the details panel: AllSet first, then the list without

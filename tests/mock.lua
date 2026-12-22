@@ -1447,9 +1447,9 @@ if not BAGS_MISSING then
 end
 -- Spells, reagents and ammo. Python sets SPELLS ({ [spellID] = true }), ITEMS ({ [itemID] = count in the bags}), AMMO
 -- ({ id, count } in the ammo slot, or false: the slot is empty), SPELLBOOK_MISSING (no C_SpellBook) and
--- AMMO_SLOT_MISSING (no INVSLOT_AMMO). By default nothing is known and a Hunter has 200 arrows.
+-- AMMO_SLOT_MISSING (no INVSLOT_AMMO). By default nothing is known and a Hunter has 1000 arrows.
 SPELLS, ITEMS = SPELLS or {}, ITEMS or {}
-if AMMO == nil then AMMO = { id = 2512, count = 200 } end
+if AMMO == nil then AMMO = { id = 2512, count = 1000 } end
 if not SPELLBOOK_MISSING then C_SpellBook = { IsSpellKnown = function(id) return SPELLS[id] == true end } end
 -- The quest log (Quests.lua). Python sets QUESTS ({ { id, level, ready } } in the log's order; a header { header =
 -- "Westfall" } and a hidden quest { id, level, hidden = true } take no place), QUEST_MAX (the most the log holds, 35),
@@ -1779,6 +1779,8 @@ UnitPowerMax = function(u, power)
 end
 -- Gear in the bags: GEAR_DB[itemID] = { equip location, required level } (Python or a test sets it)
 GEAR_DB = GEAR_DB or {}
+local WEAPON_LOC = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true,
+                     INVTYPE_WEAPONOFFHAND = true, INVTYPE_SLOT17 = true }
 C_Item = {
     GetItemInfo = function(id)
         if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
@@ -1792,7 +1794,10 @@ C_Item = {
     GetItemInfoInstant = function(id)
         if type(id) == "string" then id = tonumber(id:match("item:(%d+)")) end
         local gear = GEAR_DB[id]
-        if gear then return id, "Armor", "", gear[1], 0, 4, 0 end
+        if gear then
+            if WEAPON_LOC[gear[1]] then return id, "Weapon", "", gear[1], 0, 2, 0 end
+            return id, "Armor", "", gear[1], 0, 4, 0
+        end
         local it = ITEM_DB[id]
         if it then return id, "", "", "", 0, it[1], it[2] end
         local b = BAGS[math.floor(id / 1000) - 30]
@@ -1809,7 +1814,7 @@ C_Item = {
 -- Equipped items with durability: Python sets DURABILITY: { [slot] = { current, max } }, or DURABILITY_MISSING (no
 -- durability API). A slot in DURABILITY is equipped.
 -- By default a player in most of their armour (5 Dec 2026: Condition decides readiness, and every empty slot they
--- could fill counts as an item at 0%, so a player with three items was always not ready): head, chest and main hand
+-- could fill counts as an item at 0%, so a player with three items was always red): head, chest and main hand
 -- as before, shoulders, waist, legs, feet, wrists and hands in good repair; rings, back, off hand and ranged empty
 -- (Condition about 70%)
 DURABILITY = DURABILITY or { [1] = { 60, 60 }, [3] = { 50, 50 }, [5] = { 90, 100 }, [6] = { 30, 30 }, [7] = { 65, 65 },
@@ -1865,9 +1870,26 @@ C_Item.GetItemInfoInstant = function(id)
     local slot = id - 50000
     if slot >= 1 and slot <= 19 then
         local loc = EQUIP_LOC and EQUIP_LOC[id] or (slot == 16 and "INVTYPE_WEAPON" or "INVTYPE_SLOT" .. slot)
+        if WEAPON_LOC[loc] then return id, "Weapon", "Misc", loc, 130000 + slot, 2, 0 end
         return id, "Armor", "Misc", loc, 130000 + slot, 4, 0
     end
     return getItemInfoInstant(id)
+end
+-- Weapon poison: POISON[0] the main hand, POISON[1] the off hand (Python: a member's "poison"); each weapon has a permanent
+-- enchant too, as a list per slot (Forever 1.60.1), or only the older GetWeaponEnchantInfo with OLD_ENCHANT_API, or a
+-- secret one with POISON_SECRET
+POISON = POISON or {}
+if not OLD_ENCHANT_API then
+    C_Item.GetWeaponEnchantInfo = function(hand)
+        if POISON_SECRET then return { { hasEnchant = SECRET, enchantType = 2 } } end
+        local list = { { hasEnchant = true, enchantType = 1 } }
+        if POISON[hand] then list[2] = { hasEnchant = true, enchantType = 2, timeLeft = 1500000, charges = 60 } end
+        return list
+    end
+else
+    GetWeaponEnchantInfo = function()
+        return POISON[0] or false, 1500000, 60, 1, POISON[1] or false, 1500000, 60, 1
+    end
 end
 -- the game's item tooltip lines AllSet looks for (DetailsPanel.lua's slot tooltip)
 DURABILITY_TEMPLATE, ITEM_LEVEL = "Durability %d / %d", "Item Level %d"

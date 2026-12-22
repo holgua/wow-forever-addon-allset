@@ -8,21 +8,25 @@
 -- wolves are 18 to 21, not 25); rares and optional bosses don't count (DungeonData.lua). For a pull and the members:
 --   curve      fC(x) = 1.12^x below 0, 1.04^x up to 3, then 1.04^3 * 1.35^(x - 3)
 --   load       a member's load at level p = the sum of each part's weight * fC(part level - p)
---   strength   = the member's role weight / (load / the pull's whole weight): tank 2, damage 1, healer 0.75 (no
---                role: damage)
---   capacity   = 5.3 * the sum of the strengths / 5.75, times 0.7 for a missing tank and 0.7 for a missing healer
+--   strength   = the member's role weight * their Power / 100 / (load / the pull's whole weight): tank 2, damage 1,
+--                healer 0.75 (no role: damage)
+--   capacity   = 5.3 * the sum of the strengths / 5.75, times 0.7 for a missing tank and 0.7 for a missing healer; a
+--                weak one is in between: 0.7 + 0.3 * the best tank's (healer's) Power / 100
 --   ratio      = the pull's whole weight / capacity
 --   pullScore  = 100 up to 60%, 80 at 100%, 50 at 120%, 0 at 150%, in straight lines between
--- score = the worse pullScore * the party's lowest own readiness (PR.Readiness, Readiness.lua) / 100, rounded; its
+-- score = the worse pullScore, rounded. A dungeon reads each player's Power alone (Holger, 21 Dec 2026; PR.Power,
+-- Readiness.lua): how strong they are in a fight, so the whole party suffers from a weak tank or healer. Pace, what
+-- makes the party wait, changes nothing here, and there is no cap by the lowest player any more. A player whose Power
+-- isn't known (no AllSet, offline) counts as a typical one, 88. A dungeon's
 -- grade and phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). A tile is dimmed when nobody in the
 -- party gets experience there any more (every level known and above the dungeon's last) or when its grade is red.
 -- Each dungeon's start comes from the same model, worked out once at load (Holger, 20 Dec 2026: one source for the
--- math, no start numbers shipped): the lowest level where five players of that level (tank, healer, three damage) at
--- 90% own readiness score green on both pulls, at most the last level with experience (PR.DungeonStart; d.start).
+-- math, no start numbers shipped): the lowest level where five players of that level (tank, healer, three damage) with
+-- typical Power score green on both pulls, at most the last level with experience (PR.DungeonStart; d.start).
 -- A party of fewer than five is rated as five (Holger, 20 Dec 2026, title-tabs/decisions.md in the project files): each
--- empty seat gets a stand-in at the party's average level (rounded down) with 90% own readiness, a missing tank first,
--- then a missing healer, then damage (PR.DungeonStandIns). Only the real players' own readiness counts for the score's
--- cap and the no-experience dimming. The tile hover's chart (PR.DungeonChart) puts the party and the two fights on one
+-- empty seat gets a stand-in at the party's average level (rounded down) with typical Power, a missing tank first, then
+-- a missing healer, then damage (PR.DungeonStandIns). Only the real players count for the no-experience dimming. The
+-- tile hover's chart (PR.DungeonChart) puts the party and the two fights on one
 -- scale, in levels of a standard party (tank, healer, three damage, one level): the party's bar is the level of the
 -- standard party that does as well as this party on the dungeon's worse fight, each fight's the level that standard
 -- party needs to score green (ratio 100%) and orange (120%) on it.
@@ -34,10 +38,11 @@ local M = {
     ROLE_WEIGHT = { TANK = 2, DAMAGER = 1, HEALER = 0.75 },
     CAPACITY = 5.3,             -- what a party of five at the pull's own level, tank and healer, can take
     FULL = 5.75,                -- that party's strength: 2 + 0.75 + 3 * 1
-    MISSING = 0.7,              -- a missing tank, a missing healer: each
+    MISSING = 0.7,              -- a missing tank, a missing healer: each; fades in with a weak one's Power
+    TYPICAL = 88,               -- the Power of a player who came as most do: stand-ins, players AllSet can't read, the
+                                -- party the starts are worked out for
     -- pullScore's corners: (ratio, score), in order
     SCORE = { { 0.6, 100 }, { 1.0, 80 }, { 1.2, 50 }, { 1.5, 0 } },
-    START_OWN = 90,             -- the own readiness of the five players the starts are worked out for
     OVER = 2,                   -- a ratio above this reads "over 200%"
 }
 PR.DUNGEON_MODEL = M
@@ -60,25 +65,28 @@ function PR.DungeonPullScore(ratio)
     return s[#s][2]
 end
 
--- The ratio of a pull (parts: a list of { level, weight }) to what members can take; members: a list of { level, role }
--- (role as the game says it: "TANK", "HEALER", "DAMAGER", "NONE" or nil). nil without a member of known level.
+-- The ratio of a pull (parts: a list of { level, weight }) to what members can take; members: a list of { level, role,
+-- power } (role as the game says it: "TANK", "HEALER", "DAMAGER", "NONE" or nil; power nil: typical). nil without a
+-- member of known level; endless when they have no Power at all.
 function PR.DungeonRatio(parts, members)
     local weight = 0
     for _, part in ipairs(parts) do weight = weight + part[2] end
-    local strength, tank, healer, any = 0, false, false, false
+    local strength, tank, healer, any = 0, 0, 0, false
     for _, m in ipairs(members) do
+        local power = (m.power or M.TYPICAL) / 100
         if m.level then
             any = true
             local load = 0
             for _, part in ipairs(parts) do load = load + part[2] * PR.DungeonCurve(part[1] - m.level) end
-            strength = strength + (M.ROLE_WEIGHT[m.role] or M.ROLE_WEIGHT.DAMAGER) / (load / weight)
+            strength = strength + (M.ROLE_WEIGHT[m.role] or M.ROLE_WEIGHT.DAMAGER) * power / (load / weight)
         end
-        tank = tank or m.role == "TANK"
-        healer = healer or m.role == "HEALER"
+        if m.role == "TANK" then tank = math.max(tank, power)
+        elseif m.role == "HEALER" then healer = math.max(healer, power) end
     end
     if not any then return nil end
-    local capacity = M.CAPACITY * strength / M.FULL * (tank and 1 or M.MISSING) * (healer and 1 or M.MISSING)
-    return weight / capacity
+    local fade = 1 - M.MISSING
+    local capacity = M.CAPACITY * strength / M.FULL * (M.MISSING + fade * tank) * (M.MISSING + fade * healer)
+    return capacity > 0 and weight / capacity or math.huge
 end
 
 -- The roles missing from a party: tank, healer (two booleans)
@@ -91,7 +99,7 @@ function PR.DungeonMissing(members)
     return not tank, not healer
 end
 
--- The lowest level where five players of that level (tank, healer, three damage) at START_OWN own readiness score
+-- The lowest level where five players of that level (tank, healer, three damage) with typical Power score
 -- green on both pulls, at most the dungeon's last level with experience
 local REFERENCE = { { role = "TANK" }, { role = "HEALER" }, { role = "DAMAGER" }, { role = "DAMAGER" }, { role = "DAMAGER" } }
 function PR.DungeonStart(d)
@@ -100,21 +108,21 @@ function PR.DungeonStart(d)
         for _, m in ipairs(REFERENCE) do m.level = level end
         local worst = math.min(PR.DungeonPullScore(PR.DungeonRatio(d.pullParts, REFERENCE)),
                                PR.DungeonPullScore(PR.DungeonRatio(d.bossParts, REFERENCE)))
-        if worst * M.START_OWN / 100 >= green then return level end
+        if worst >= green then return level end
     end
     return d.last
 end
 
 for _, d in ipairs(PR.DUNGEON_RANGES) do d.start = PR.DungeonStart(d) end
 
--- The party's members as the rating reads them: { guid, level, role, own } in the order given, own the player's own
--- readiness (nil: No AllSet, offline or not known yet)
+-- The party's members as the rating reads them: { guid, level, role, power } in the order given, power the player's
+-- Power (nil: No AllSet, offline or not known yet)
 local kept = {}
 local function Members(guids)
     for i = #kept, 1, -1 do kept[i] = nil end
     for i, guid in ipairs(guids) do
         local m = { guid = guid, level = PR.Get(guid, "game.level"), role = PR.Get(guid, "game.role"),
-                    own = PR.Readiness(guid) }
+                    power = PR.Power(guid) }
         if type(m.level) ~= "number" or PR.Secret(m.level) then m.level = nil end
         if type(m.role) ~= "string" or PR.Secret(m.role) then m.role = nil end
         kept[i] = m
@@ -142,7 +150,7 @@ function PR.DungeonStandIns(members)
         local role = "DAMAGER"
         if noTank then role, noTank = "TANK", false
         elseif noHealer then role, noHealer = "HEALER", false end
-        out[#out + 1] = { level = level, role = role, own = M.START_OWN, stand = true }
+        out[#out + 1] = { level = level, role = role, stand = true }
     end
     return out
 end
@@ -158,9 +166,9 @@ end
 
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:
 --   { score, grade, phrase, ratio (the hardest pull's), bossRatio, worse ("pull" or "boss": the fight that counts),
---   noXp (a list of the players who get no experience there), nobodyXp (true when nobody does), dimmed, own (the lowest
---   own readiness) }; nil when no level is known. The fights are rated with the stand-ins of a party under five; noXp,
---   nobodyXp and own read only the real players.
+-- noXp (a list of the players who get no experience there), nobodyXp (true when nobody does), dimmed }; nil when no
+-- level is known. The fights are rated with the stand-ins of a party under five; noXp and nobodyXp read only the real
+-- players.
 -- members: Members(guids), when the caller already has them.
 function PR.DungeonRating(d, guids, list)
     list = list or Members(guids)
@@ -168,12 +176,7 @@ function PR.DungeonRating(d, guids, list)
     local ratio = PR.DungeonRatio(d.pullParts, party)
     if not ratio then return nil end
     local bossRatio = PR.DungeonRatio(d.bossParts, party)
-    local own
-    for _, m in ipairs(list) do
-        if m.own and (not own or m.own < own) then own = m.own end
-    end
-    local pull = math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio))
-    local score = math.floor(pull * (own or 100) / 100 + 0.5)
+    local score = math.floor(math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio)) + 0.5)
     local noXp, known = {}, true
     for _, m in ipairs(list) do
         if not m.level then known = false
@@ -183,7 +186,7 @@ function PR.DungeonRating(d, guids, list)
     local grade = PR.ReadinessGradeFor(score)
     return { score = score, grade = grade, phrase = PR.ReadinessPhraseFor(score).text, ratio = ratio,
              bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", noXp = noXp, nobodyXp = nobodyXp,
-             dimmed = nobodyXp or grade == "bad", own = own }
+             dimmed = nobodyXp or grade == "bad" }
 end
 
 -- How many of the dungeons (a list of PR.DUNGEON_RANGES entries) the party is ready for: green and not dimmed; and how

@@ -125,11 +125,11 @@ def extra_items(w, names, n, inline):
 w3d = World(pet_party(), version="0.104-alpha")
 w3d.clients[DAXW].execute("""
     for _, it in ipairs(PR.ITEMS) do if it.inline then it.read = function() return "unknown-secret" end end end""")
-extra_items(w3d, list(w3d.clients), 5, False)     # 6 until 10 Dec 2026: questsDone took one
+extra_items(w3d, list(w3d.clients), 4, False)     # 6 until 10 Dec 2026: questsDone took one, fight one on 22 Dec 2026
 w3d.check(LEAD)
 mine = [m for s_, m, _ in w3d.sent if s_ == DAXW and (is_answer(m) or is_kind(m, "F"))]
 check(len(mine) == 1 and is_answer(mine[0]) and len(mine[0]) <= 255,
-      "protocol 3: room for 5 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
+      "protocol 3: room for 4 more items: the longest answer is still one message (%r)" % [len(m) for m in mine])
 w3e = World(pet_party(), version="0.104-alpha")
 extra_items(w3e, list(w3e.clients), 30, False)
 try:
@@ -143,9 +143,9 @@ heard = [n for n in ("extra" + c for c in EXTRA_KEYS[:30])
          if w3e.g(LEAD).PR.CacheEntry(dax3, n) and w3e.g(LEAD).PR.CacheEntry(dax3, n).heard]
 check(ok3e is True and all(len(m) <= 255 for _, m, _ in w3e.sent),
       "protocol 3: with 30 more items no message is over 255 bytes (%r)" % ok3e)
-# Dax has AllSet: "notready" once his rows are in (pet_party's Dax is not ready), "checking" while a row a rule reads is
+# Dax has AllSet: "broken" once his rows are in (pet_party's Dax breaks a rule), "checking" while a row a rule reads is
 # on its way (PR.RuleRowPending, 6 Dec 2026; "installed" before, a pass on rows not seen)
-check(len(heard) == 30 and w3e.look(LEAD, DAXW) in ("checking", "notready"),
+check(len(heard) == 30 and w3e.look(LEAD, DAXW) in ("checking", "broken"),
       "protocol 3: fingerprints that don't fit in one message follow in the next; the leader hears all 30 (%d)" % len(heard))
 
 # W6. An AllSet before protocol 3 (0.104-alpha, protocol 2) in the group, its messages exactly as it sent them: its

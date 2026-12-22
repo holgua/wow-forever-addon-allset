@@ -36,7 +36,7 @@ check("food" in fps_of(answer), "food: its fingerprint travels in the answer: " 
 check(food_counts(w41, LEAD, "Borin Stonehand") == "3,-,0,-" and food_counts(w41, LEAD, "Cira Moonwhisper") == "0,14,0,0",
       "food: one row per player, buff food, plain food, drinks; '-' for no mana: %r"
       % [food_row(w41, "Borin Stonehand"), food_row(w41, "Cira Moonwhisper")])
-check(w41.look(LEAD, "Borin Stonehand") != "notready", "food and drink make nobody not ready")
+check(w41.look(LEAD, "Borin Stonehand") != "broken", "food and drink break no rule")
 o = w41.open(LEAD, "Borin Stonehand")
 check(food_row(w41, "Borin Stonehand").endswith(";0_b:15:3,f:1:20,f:15:10,h:1:5:80")
       and G(o, "Consumables") == "Consumables: Buff food = 3 left; Healing potions = 0 left; Others = No class reagent",
@@ -332,15 +332,15 @@ gd44.PET.level = 46
 w44.fire("Dax Ironfoot", "UNIT_LEVEL", "pet"); w44.run(2)
 check(gd44.PR.OwnRow("petFood").value == "46_25:10" and _own_pet() == 0,
       "pet level 46: item level 25 is too far below (%s)" % gd44.PR.OwnRow("petFood").value)
-# Red means not ready (test coverage audit, 9 Dec 2026: no test reached the pet-food rule's own result): none his pet
-# still likes, with the rule on, breaks it with the count and the edge, and he is Not ready; off, he isn't
+# The pet-food rule's own result (test coverage audit, 9 Dec 2026): none his pet still likes, with the rule on, breaks it
+# with the count and the edge; off, nothing
 w44.run(3)
 _dax = w44.guid("Dax Ironfoot")
 w44.rule(LEAD, "pet-food", True)
 _v = w44.g(LEAD).PR.Violation(_dax, "pet-food")
 check(_v is not None and _v.count == 0 and _v.min == 5 and _v.label == "Pet food"
-      and w44.look(LEAD, "Dax Ironfoot") == "notready",
-      "pet food: none the pet still likes breaks the pet-food rule (Pet food 0, min. 5): Not ready %r"
+      and w44.look(LEAD, "Dax Ironfoot") == "broken",
+      "pet food: none the pet still likes breaks the pet-food rule (Pet food 0, min. 5): %r"
       % ((_v and (_v.count, _v.min), w44.look(LEAD, "Dax Ironfoot")),))
 w44.rule(LEAD, "pet-food", False)
 check(w44.g(LEAD).PR.Violation(_dax, "pet-food") is None, "pet food: the rule off, no violation")
@@ -384,7 +384,7 @@ _pf = food_bars(0, 20)
 check(_pf[0] is None and _pf[1][0] == 0,
       "only buff food: 20 plain food and no buff food: no Plain food row, the Buff food bar empty: %r" % (_pf,))
 _pf = food_bars(18, 2)
-check(_pf[0] is None and _pf[1][0] == 18, "only buff food: 18 buff food fill the Buff food bar: %r" % (_pf,))
+check(_pf[0] is None and _pf[1][:2] == (10, 10), "only buff food: 18 buff food fill the Buff food bar (full at 10): %r" % (_pf,))
 check(gpf.PR.Check("food") is None and not any(r.name == "plain-food" for r in gpf.PR.DEFAULT_RULES.values()),
       "only buff food: no plain food check and no plain food rule")
 
@@ -450,3 +450,69 @@ gbm.PR.RefreshOwnRows("maxima")
 check(gbm.PR.OwnRow("maxima").value == "q4_0", "maxima: a secret maximum keeps the last one read: %r"
       % gbm.PR.OwnRow("maxima").value)
 gbm.HEALTH_SECRET = None
+
+# The fight row (Holger, 22 Dec 2026): a Rogue's weapon poison, hand by hand, and the stones a Warlock has already made,
+# as the leader's client holds and shows them; nobody asks for it, it travels in every answer
+_fp = party()
+_fp[0].update(cls="PRIEST", new_rules=True)
+_fp[1].update(cls="ROGUE", level=30, poison=(True, False))
+_fp[2].update(addon=True, cls="WARLOCK", level=30)
+wf = logged_in(World(_fp), LEAD, "Borin Stonehand", "Cira Moonwhisper")
+gbf, gcf = wf.g("Borin Stonehand"), wf.g("Cira Moonwhisper")
+for s_ in (16, 17):
+    gbf.EQUIPPED[s_] = 25
+gcf.ITEMS[5512], gcf.ITEMS[6265] = 1, 3                # a Healthstone and 3 Soul Shards
+wf.check(LEAD)
+POISON_KEY = "Consumables/Weapon poison"
+
+
+def fight_row(world, name):
+    return world.row(LEAD, name, "fight")[0]
+
+
+def poison(main, off):
+    """Borin's weapons with that poison on; what the leader's open panel then shows of it: the words and the colour"""
+    gbf.POISON[0], gbf.POISON[1] = main, off
+    wf.fire("Borin Stonehand", "UNIT_INVENTORY_CHANGED", "player"); wf.run(5)
+    d = wf.open(LEAD, "Borin Stonehand")
+    return d["rows"].get(POISON_KEY), wf.g(LEAD).PR.CheckGrade(wf.guid("Borin Stonehand"), "reagents")
+
+
+r_ = fight_row(wf, "Borin Stonehand")
+check(r_.known and r_.main is True and r_.off is False, "fight row: poison on the main hand alone, as the leader holds it: %r"
+      % dict(r_.items()))
+r_ = fight_row(wf, "Cira Moonwhisper")
+check(r_.known and r_.healthstone is True and r_.soulstone is False,
+      "fight row: the Warlock's Healthstone made, no Soulstone: %r" % dict(r_.items()))
+check(not wf.g(LEAD).PR.HasRow(wf.guid(LEAD), "fight") and "B" not in fps_of(next(
+          m for s_, m, _ in wf.sent if s_ == LEAD)),
+      "fight row: a class readiness needs none of it for sends none")
+check([poison(True, True), poison(True, False), poison(False, True), poison(False, False)]
+      == [("Both weapons", "good"), ("Main hand only", "warn"), ("Off hand only", "warn"), ("None", "bad")],
+      "weapon poison: the leader's open panel follows it, green on both weapons, orange on one, red on none")
+check(any(v.rule == "weapon-poison" for v in wf.g(LEAD).PR.Violations(wf.guid("Borin Stonehand")).values()),
+      "weapon poison: none on any weapon breaks its rule")
+gbf.EQUIPPED[17] = None
+check(poison(True, False) == ("Main hand", "good"), "weapon poison: one weapon with poison and an empty off hand is all there is")
+gbf.EQUIPPED[17] = 25
+gbf.POISON_SECRET = True
+wf.fire("Borin Stonehand", "UNIT_INVENTORY_CHANGED", "player"); wf.run(5)
+r_ = fight_row(wf, "Borin Stonehand")
+check(r_.main is None and wf.g(LEAD).PR.CheckGrade(wf.guid("Borin Stonehand"), "reagents") is None,
+      "weapon poison: an enchant the game hides is unknown, never none")
+# The game's older function, and an AllSet that knows no fight row
+_fo = party()
+_fo[1].update(cls="ROGUE", level=30, poison=(False, True), old_enchant_api=True)
+wo = World(_fo)
+for s_ in (16, 17):
+    wo.g("Borin Stonehand").EQUIPPED[s_] = 25
+wo.check(LEAD)
+r_ = fight_row(wo, "Borin Stonehand")
+check(r_.main is False and r_.off is True, "weapon poison: read through the older GetWeaponEnchantInfo too: %r" % dict(r_.items()))
+w_old = World([dict(_fo[0]), dict(_fo[1])])
+w_old.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'fight' then "
+                                         "table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
+w_old.check(LEAD)
+_d = w_old.open(LEAD, "Borin Stonehand")
+check(_d["rows"].get(POISON_KEY) == "Unknown, older AllSet" and w_old.g(LEAD).PR.Readiness(w_old.guid("Borin Stonehand")),
+      "weapon poison: an older AllSet that sends no fight row: unknown, and still a readiness: %r" % _d["rows"].get(POISON_KEY))
