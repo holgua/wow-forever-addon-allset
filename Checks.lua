@@ -335,6 +335,8 @@ function PR.QuestFilterSelect(p)
     end
     for _, id in ipairs(PR.QUEST_FILTERS) do if id ~= "dother" or (p and p.dother) then Line(id) end end
     for _, l in ipairs(p and p.dungeons or {}) do Line(l.id) end
+    -- nobody has a dungeon quest: Dungeon Quests stands for the list's dungeons (22 Dec 2026)
+    if not (p and (p.dother or p.dungeons[1])) then for _, d in ipairs(PR.DUNGEONS) do Line("d:" .. d.key) end end
     return ticked and "All" or unticked and "None" or default and "Default" or "Custom"
 end
 -- The kinds' lines ticked, when the filter isn't Default, some kind's line is unticked and one or two are ticked (the

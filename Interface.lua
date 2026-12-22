@@ -56,7 +56,7 @@ local groups = {
                       "PartyPanelPlayers", "ShowDungeonPanel", "HideDungeonPanel", "ToggleDungeonPanel",
                       "RefreshDungeonPanel", "dungeonPanel", "DungeonPanelPlayers", "DungeonPanelTiles",
                       "DungeonPanelBands", "DungeonBandFolded", "DungeonPanelSelected", "DungeonHover",
-                      "SetDungeonLit", "DungeonLit", "ShowWindowTab", "HideWindow", "ToggleWindowTab", "ToggleWindow",
+                      "DungeonTileAgree", "SetDungeonLit", "DungeonLit", "ShowWindowTab", "HideWindow", "ToggleWindowTab", "ToggleWindow",
                       "WindowTab", "WindowTabButtons", "WINDOW_TABS",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "MinimapButton", "ShowTooltip", "BadgeFor", "DollFrameSource",
