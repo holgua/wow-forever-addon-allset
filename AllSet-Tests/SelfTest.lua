@@ -2049,6 +2049,21 @@ Step({ name = "Party panel focus",
         if Session.Setting("partyFocus") == (pick.guid == Session.myGUID and "me" or pick.guid) then HeaderClick(pick) end
         HeaderClick(pick)
         run.focusAt = GetTime()
+        -- while the columns glide (Holger, 22 Dec 2026, Fix C): each header is clipped to its column as drawn and its
+        -- centre is the column's centre, so no text jumps and none sticks out
+        Queue({ name = "Party panel focus gliding",
+            ready = function() return GetTime() - run.focusAt >= 0.25 end,
+            check = function()
+                local off, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
+                for _, col in ipairs(Columns(f)) do
+                    local c, h = col.hdClip and Rect(col.hdClip), Rect(col.hd.hover)
+                    if c and h and math.abs((c[1] + c[3]) / 2 - (h[1] + h[3]) / 2) > 1 * s then
+                        off[#off + 1] = col.name or "?"
+                    end
+                end
+                Report(#off == 0, ("Party panel focus: mid-move every header is centred on its column as drawn%s")
+                       :format(#off > 0 and (" (not: " .. table.concat(off, ", ") .. ")") or ""))
+            end })
         Queue({ name = "Party panel focus settled",
             ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
             check = function()

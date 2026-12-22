@@ -507,6 +507,7 @@ local function PlaceLine(fs, fr, x, y, w, centred, hov)
         at[1], at[2], at[3], at[4] = x, y, w, centred
         fs:ClearAllPoints()
         fs:SetJustifyH(centred and "CENTER" or "LEFT")
+        fs:SetWordWrap(true)                                     -- snap: wraps again after a one-line move (OneLine)
         fs:SetWidth(w)                                           -- snap: the header's width, the window's
         fs:SetPoint("TOPLEFT", fr, "TOPLEFT", x, -y)             -- snap: below the line before as it wraps
         if hov then
@@ -560,6 +561,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     if large and m.titleW then lineX, lineW, centred = m.titleX, m.titleW, true
     elseif P == 0 then lineX, lineW, centred = 0, width, true end
     local R, LH = m.rowH, h.lineH
+    local nameY, zoneY, phraseY
     local function Tall(line, height)                     -- a line's height: its own, or the party's tallest of it
         LH[line] = height
         return math.max(height, R and R[line] or 0)
@@ -583,6 +585,8 @@ function PR.DrawHeader(h, m, owner, key, width)
         local text, inside, font = FitName(h, m.name or "", nameW, S.name)
         if font ~= S.name then PR.SetFontKeepColor(h.name, font) end
         h.name:SetNonSpaceWrap(inside)                           -- snap: whether a word may break, with the text
+        if h.oneLine then h.name:SetWordWrap(true) end           -- snap: wraps again after a one-line move (OneLine)
+        nameY = y
         Say(owner, key .. "name", h.name, text, "text", GOLD)
         if P == 0 then
             -- the envelope right after the name's words (its widest line)
@@ -615,6 +619,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         y = y + S.lineGap
         Say(owner, key .. "zone", h.zone, m.zone, "text")
         PlaceLine(h.zone, fr, lineX, y, lineW, centred, h.zoneHover)
+        zoneY = y
         h.zone:Show()
         if h.zoneHover then h.zoneHover:Show() end
         y = y + Tall("zone", H(h.zone))
@@ -635,6 +640,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     if phrase then
         y = y + S.lineGap
         PlaceLine(h.phrase, fr, lineX, y, lineW, centred, ph)
+        phraseY = y
         y = y + Tall("phrase", H(h.phrase))
     else
         local keep = Tall("phrase", 0)
@@ -737,6 +743,33 @@ function PR.DrawHeader(h, m, owner, key, width)
             hv:SetSize(width, y)                                         -- snap: the header's size, the hover not drawn
         end
         hv:Show()
+    end
+    -- while a column glides to its new size (m.oneLine: the party panel): the name, the zone and the phrase one line
+    -- each, centred on the header, as wide as their words (no width, so the game adds no dots); heights, places of
+    -- the lines below and the experience bar are as the final wrap has them (Holger, 22 Dec 2026, Fix C)
+    h.oneLine = m.oneLine == true and P == 0 or nil
+    if h.oneLine then
+        local cx = width / 2
+        local function One(fs, at)
+            fs:SetWordWrap(false)                                -- snap: one line while the column moves
+            fs:SetWidth(0)                                       -- snap: as wide as its words, never cut by a width
+            fs:ClearAllPoints()
+            fs:SetPoint("TOP", fr, "TOPLEFT", cx, -at)           -- snap: on the header's centre
+            fs.allsetAt = nil                                    -- placed again by the next draw
+        end
+        if nameY then
+            One(h.name, nameY)
+            local nw = W(h.name)
+            h.mail:ClearAllPoints()
+            h.mail:SetPoint("TOPLEFT", fr, "TOPLEFT", cx + math.floor(nw / 2) + 3, -(nameY + 2))    -- snap: after the name
+            if h.pip then
+                h.pip:ClearAllPoints()
+                local px = cx - math.floor(nw / 2) - S.pip - S.pipGap
+                h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", px, -(nameY + S.pipDown))   -- snap: before the name
+            end
+        end
+        if zoneY then One(h.zone, zoneY) end
+        if phraseY then One(h.phrase, phraseY) end
     end
     return y
 end
