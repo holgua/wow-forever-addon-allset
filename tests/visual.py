@@ -775,15 +775,15 @@ def run(ns):
     ok(ql >= 0 and ql + qw <= g.UIParent.GetWidth(g.UIParent), "quest panel: no room beside the party panel, on screen")
     quest_click(135)
     land(w, LEAD)
-    # dragged to the screen's left edge, as a leader would: right of it, top edges level, 2 apart
+    # dragged to the screen's left edge, as a leader would: right of it and of its side tabs, top edges level, 2 apart from the tabs
     pp.ClearAllPoints(pp)
     pp.SetPoint(pp, "TOPLEFT", g.UIParent, "TOPLEFT", 20, -20)
     ok(quest_click(135), "quest panel: a click on Defias Brotherhood (yours) opens it")
     land(w, LEAD)
     pl, pb, pw, ph = pp.GetRect(pp)
     ql, qb, qw, qh = qp.GetRect(qp)
-    ok(abs(ql - (pl + pw) - 2) < 0.01 and abs((qb + qh) - (pb + ph)) < 0.01,
-       "quest panel: right of the party panel, 2 apart, top edges level (%r, %r)" % ((pl, pb, pw, ph), (ql, qb, qw, qh)))
+    ok(abs(ql - (pl + pw) - 2 - g.PR.WindowTabsReach(pp)) < 0.01 and abs((qb + qh) - (pb + ph)) < 0.01,
+       "quest panel: right of the party panel and its side tabs, 2 apart, top edges level (%r, %r)" % ((pl, pb, pw, ph), (ql, qb, qw, qh)))
     ok(g.PR.QuestPanelShows() == 135 and qp.IsShown(qp), "quest panel: it shows the quest clicked")
     add("quest-panel-own", "Quest panel: your own quest (Defias Brotherhood) beside the party panel, your page at once, "
         "every player's progress per objective (Cira done, dimmed), the rewards, Abandon, Share and Untrack",
