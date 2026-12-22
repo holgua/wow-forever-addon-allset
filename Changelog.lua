@@ -7,6 +7,21 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "347-alpha", {
+        { "Dungeons tab: a level band opens and folds cleanly.", "Its tiles are revealed from the top, or covered from the bottom, as the bands below glide with them, instead of showing over the next band while it moves." },
+    } },
+    { "346-alpha", {
+        { "Dungeons tab: the classic dungeons' pictures are bright.", "They were nearly black; now they are the loading screens' paintings, sharper too, and the shade behind every dungeon's name is lighter." },
+    } },
+    { "345-alpha", {
+        { "AllSet's tabs look like the game's.", "The hovers of the character sheet tab and of the AllSet window's Party and Dungeons tabs show the name in gold in a box only as wide as the word, as on the game's own side tabs." },
+    } },
+    { "344-alpha", {
+        { "The minimap button's clicks.", "Left-click opens the AllSet window on its Party tab, right-click on its Dungeons tab; the same in the add-on menu. Your own details panel opens from the character window's AllSet tab." },
+    } },
+    { "343-alpha", {
+        { "", "No change for players." },
+    } },
     { "342-alpha", {
         { "", "No change for players." },
     } },

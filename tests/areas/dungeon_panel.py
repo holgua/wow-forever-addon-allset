@@ -155,19 +155,26 @@ check(PR.DungeonArt("Shaper's Terrace")[1][1] == 0.1, "dungeon data: Shaper's Te
 # The paintings scaled up to cover the tile, their shape kept, what goes over cut evenly (Holger in game, 20 Dec 2026)
 def coords(name):
     return [round(v, 4) for v in PR.DungeonArtCoords(PR.DungeonArt(name)[1], 142, 64)]
-lfg = list(PR.DUNGEON_ART_SHAPE.lfg.values())
-check_eq(PR.DungeonArt("The Deadmines")[1], PR.DUNGEON_ART_SHAPE.lfg, "dungeon art: the game's backgrounds take their shape")
+check_eq(PR.DungeonArt("The Deadmines")[1], PR.DUNGEON_ART_SHAPE.classic,
+         "dungeon art: a classic loading screen is cut out of its frame")
 check_eq(PR.DungeonArt("Hall of Thanes")[1], PR.DUNGEON_ART_SHAPE.screen, "dungeon art: Forever's loading screens theirs")
-c = coords("The Deadmines")                 # 330 x 256 (1.29) into 142 x 64 (2.22): the full width, the middle rows
-check(c[0] == 0 and abs(c[1] - 330 / 512) < 1e-4 and abs((c[3] - c[2]) - (330 / 256) / (142 / 64)) < 1e-3
-      and abs(c[2] - (1 - c[3])) < 1e-4, "dungeon art: a taller painting keeps its width, its top and bottom cut evenly", c)
+c = coords("The Deadmines")                 # 2.46 into 142 x 64 (2.22): the full height, its sides cut
+check(c[2] == 0.24 and c[3] == 0.76 and 0.02 < c[0] and abs(c[0] - (1 - c[1])) < 1e-4,
+      "dungeon art: a classic painting on a narrower place keeps its height, between the frame's edges", c)
+c = [round(v, 4) for v in PR.DungeonArtCoords(PR.DungeonArt("The Deadmines")[1], 165, 54)]     # the tile: 3.06
+check(c[0] == 0.02 and c[1] == 0.98 and c[2] > 0.24 and abs((c[1] - c[0]) * 4 / 3 / (c[3] - c[2]) - 165 / 54) < 1e-2,
+      "dungeon art: on the tile it keeps its width and its shape, clear of the logo and the wood", c)
 c = coords("Hall of Thanes")                # 16:9 into 2.22: the same
 check(c[0] == 0 and c[1] == 1 and abs((c[3] - c[2]) - (16 / 9) / (142 / 64)) < 1e-3,
       "dungeon art: a loading screen keeps its width, cut top and bottom", c)
 c = [round(v, 4) for v in PR.DungeonArtCoords(w.clients[LEAD].eval("{ 0, 1, 0, 1, 4 }"), 142, 64)]
 check(c[2] == 0 and c[3] == 1 and abs((c[1] - c[0]) - (142 / 64) / 4) < 1e-3 and abs(c[0] - (1 - c[1])) < 1e-4,
       "dungeon art: a wider painting keeps its height, its sides cut evenly", c)
-check(lfg[5] < PR.DUNGEON_ART_SHAPE.screen[6], "dungeon art: the game's darker backgrounds get a weaker multiplied copy")
+lifts = {d.name: PR.DungeonArt(d.name)[2] if len(PR.DungeonArt(d.name)) > 2 else None for d in PR.DUNGEON_RANGES.values()}
+check(lifts["The Stockade"] == 1 and lifts["Uldaman (front)"] == lifts["Uldaman (back)"] == 0.6 and lifts["The Deadmines"] == 0
+      and lifts["Hall of Thanes"] is None and all(v is None or 0 <= v <= 1 for v in lifts.values()),
+      "dungeon art: a dark classic painting is lifted, both parts alike, a bright one not, Forever's never", lifts)
+check_eq([n for n in PR.DUNGEON_ART_LIFT if n not in list(PR.DUNGEON_ART)], [], "dungeon art: every lift names a painting")
 
 # The faction filter and the order
 ally = [d.name for d in PR.DungeonsFor("Alliance").values()]
@@ -337,6 +344,12 @@ check(reds and all(fill_share(tile(g, n)) == 1 and tile(g, n).GetAlpha(tile(g, n
 dm = tile(g, "The Deadmines")
 check_eq((dm.GetWidth(dm), dm.GetHeight(dm)), (167, 56), "dungeon tile: 167 x 56")
 check_eq(dm.ready.fill.GetHeight(dm.ready.fill), 6, "dungeon tile: its readiness bar 6 high")
+def copy_of(name):
+    c_ = tile(g, name).copy
+    return c_.GetBlendMode(c_), bool(c_.IsShown(c_)), round(c_.GetAlpha(c_), 2)
+check_eq([copy_of(n) for n in ("Hall of Thanes", "The Stockade", "Uldaman (front)", "The Deadmines")],
+         [("MOD", True, 1), ("ADD", True, 1), ("ADD", True, 0.6), ("ADD", False, 0)],
+         "dungeon tile: Forever's painting multiplied with itself, a dark classic one lifted, a bright one alone")
 check(getattr(dm, "zone", None) is None, "dungeon tile: no zone on the tile (the hover has it)")
 check_eq(dm.range.GetText(dm.range), "%d-%d" % (vc.start, vc.last), "dungeon tile: its levels at the top right")
 sm = tile(g, "Scarlet Monastery (Cathedral)")
@@ -381,8 +394,8 @@ check_eq([b.label.GetText(b.label) for b in bands_],
 check_eq(sum(len(b.list) for b in bands_), len(shown), "bands: every tile in one band")
 b20 = bands_[1]
 pts = [list(tile(g, d.name).GetPoint(tile(g, d.name)))[3:5] for d in b20.list.values()]
-check_eq(pts[:7], [[0, 0], [171, 0], [342, 0], [513, 0], [684, 0], [855, 0], [0, -60]],
-         "bands: 6 tiles to a row, 171 apart, the next row 60 down")
+check_eq(pts[:7], [[2, -2], [173, -2], [344, -2], [515, -2], [686, -2], [857, -2], [2, -62]],
+         "bands: 6 tiles to a row, 171 apart, the next row 60 down (inside the box, 2 in: its clip keeps the rim)")
 
 # The body's height (Holger, 22 Dec 2026): every open band up to the screen's height, scrolled only past it
 def body_wants():
@@ -410,7 +423,7 @@ for b in bands_:
     for d_ in b.list.values():
         t_ = tile(g, d_.name)
         tx, ty = list(t_.GetPoint(t_))[3:5]
-        left, top = hx + tx, -hy + 28 - ty
+        left, top = hx - RIM + tx, -hy + 26 - ty
         if not (left - RIM >= 0 and left + 167 + RIM <= f.scroll.GetWidth(f.scroll) and top - RIM >= 0
                 and top + 56 + RIM <= f.content.GetHeight(f.content)):
             cut.append((d_.name, left, top))
@@ -550,6 +563,57 @@ play(w, LEAD, 2)
 check(not g.PR.DungeonBandFolded("10-19") and b10.box.shown and band_y(b30) == y30, "bands: a second click opens it again")
 
 # ---------------------------------------------------------------------------------------------------------------------
+# A band opening or folding never draws its tiles over what is below (Holger, 22 Dec 2026: the tiles showed at full size
+# while the headers below were still gliding): the box's height moves with the headers and clips its tiles
+# ---------------------------------------------------------------------------------------------------------------------
+def box_bottom(b):
+    return -list(b.head.GetPoint(b.head))[4] + 24 + 2 + b.box.GetHeight(b.box)
+
+
+def overlaps():
+    """Every frame's worst case: how far a visible box reaches below the next visible header's top, and whether
+    some box is partly open (so the check isn't empty)."""
+    shown_ = [b for b in bands_ if b.list]
+    worst, partial = 0, False
+    for b, nxt in zip(shown_, shown_[1:]):
+        if b.box.shown:
+            worst = max(worst, box_bottom(b) - (-list(nxt.head.GetPoint(nxt.head))[4]))
+            partial = partial or 0 < b.revealH < b.full
+    return worst, partial
+
+
+def watch(w, seconds):
+    worst, partial, steps = 0, False, int(seconds / 0.05)
+    for _ in range(steps):
+        w.run(0.05)
+        if d.sc.OnUpdate:
+            d.sc.OnUpdate(d, 0.05)
+        o, p_ = overlaps()
+        worst, partial = max(worst, o), partial or p_
+    return worst, partial
+
+
+check(all(b.box.clips for b in bands_), "band motion: every band's box clips its tiles")
+for label, want in (("folding one band", [b10]), ("opening it again", [b10])):
+    b10.head.sc.OnClick(b10.head, "LeftButton")
+    worst, partial = watch(w, 0.8)
+    check(worst <= 0.001 and partial, "band motion: %s, no tile reaches below the next header at any moment" % label, (worst, partial))
+for label, fold in (("folding every band", True), ("opening every band", False)):
+    for b in bands_:                                     # what the menu's Collapse all and Expand all do: every band at once
+        if b.list and g.PR.DungeonBandFolded(b.id) != fold:
+            b.head.sc.OnClick(b.head, "LeftButton")
+    worst, partial = watch(w, 0.8)
+    check(worst <= 0.001 and partial, "band motion: %s at once, no tile reaches below the next header at any moment" % label, (worst, partial))
+play(w, LEAD, 2)
+for b in bands_:                                         # open again, as the tests below expect
+    if b.list and g.PR.DungeonBandFolded(b.id):
+        b.head.sc.OnClick(b.head, "LeftButton")
+play(w, LEAD, 2)
+check_eq([(b.box.shown, b.box.GetHeight(b.box)) for b in bands_ if b.list],
+         [(True, math.ceil(len(b.list) / 6) * 60 - 4 + 4) for b in bands_ if b.list],
+         "band motion: lands open, each box its rows and the rim's room")
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The View menu (Holger, 22 Dec 2026: the party panel's, on this tab too): Expand all and Collapse all for the bands
 # ---------------------------------------------------------------------------------------------------------------------
 VM = f.viewMenu
@@ -572,6 +636,9 @@ check(grey_(VM.expand) and not grey_(VM.collapse), "view: all bands open, Expand
 VM.expand.sc.OnClick(VM.expand, "LeftButton")
 check(VM.IsShown(VM) and not folded_ids(), "view: a click on the grey Expand all changes nothing and leaves the menu open")
 VM.collapse.sc.OnClick(VM.collapse, "LeftButton")
+worst_, partial_ = watch(w, 0.8)                         # the menu's own command, frame by frame
+check(worst_ <= 0.001 and partial_, "view: Collapse all moves through the band motion, no tile reaches below the next header",
+      (worst_, partial_))
 play(w, LEAD, 2)
 check(folded_ids() == shown_ids and not VM.IsShown(VM), "view: Collapse all folds every band and closes the menu", folded_ids())
 check(set(PR.Setting("dungeonFolded")) == set(shown_ids), "view: Collapse all is saved")
@@ -582,6 +649,9 @@ b10.head.sc.OnClick(b10.head, "LeftButton")
 play(w, LEAD, 2)
 check(not grey_(VM.collapse) and not grey_(VM.expand), "view: one band opened, both commands white")
 VM.expand.sc.OnClick(VM.expand, "LeftButton")
+worst_, partial_ = watch(w, 0.8)
+check(worst_ <= 0.001 and partial_, "view: Expand all moves through the band motion, no tile reaches below the next header",
+      (worst_, partial_))
 play(w, LEAD, 2)
 check(not folded_ids() and not VM.IsShown(VM) and band_y(b30) == y30, "view: Expand all opens every band and closes the menu")
 f.view.sc.OnClick(f.view, "LeftButton")
@@ -601,6 +671,10 @@ check(tabs_.party.icon.tex.endswith("Media\\AllSet") and tabs_.dungeons.icon.tex
       "side tabs: AllSet's thumbs-up for Party, the gate for Dungeons")
 check_eq((tabs_.party.GetWidth(tabs_.party), tabs_.party.GetHeight(tabs_.party)), (32, 32),
          "side tabs: without the game's window template, the classic 32 px tab")
+tabs_.party.sc.OnEnter(tabs_.party)
+_ln = g.PR.TooltipLines(g.SHOWN_TIP())[1]
+check(_ln and _ln.left == "Party" and abs(_ln.lc[2] - 0.82) < 0.01, "side tabs: the hover is the tab's name in gold, like the game's side tabs'")
+tabs_.party.sc.OnLeave(tabs_.party)
 f.left, f.top = 300, 700
 tabs_.party.sc.OnClick(tabs_.party, "LeftButton")
 pp = g.AllSetPartyPanel
@@ -627,11 +701,18 @@ check(f.IsShown(f) and lit_tabs(tabs_) == ["dungeons"], "side tabs: a click on t
 check_eq([list(t_.GetPoint(t_))[3:5] for t_ in (ptabs.party, ptabs.dungeons)],
          [list(t_.GetPoint(t_))[3:5] for t_ in (tabs_.party, tabs_.dungeons)], "side tabs: at the same place on both windows")
 play(w, LEAD, 1)
-# the minimap button's right-click closes the window whichever tab shows; closed, it opens on Party
-g.PR.ToggleWindow()
+# the minimap button (22 Dec 2026): left-click the Party tab, right-click the Dungeons tab, each closes its own tab
+g.PR.MinimapClick(None, "RightButton")
 check(not f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click closes it on the Dungeons tab")
-g.PR.ToggleWindow()
-check(pp.IsShown(pp), "window: closed, the minimap's right-click opens it on Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: closed, the minimap's left-click opens it on Party")
+g.PR.MinimapClick(None, "RightButton")
+check(f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click on the Party tab switches to Dungeons")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: the minimap's left-click on the Dungeons tab switches to Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(not pp.IsShown(pp), "window: the minimap's left-click on the Party tab closes it")
+g.PR.ShowWindowTab("party")
 g.PR.Slash("dungeons")
 check(f.IsShown(f) and not pp.IsShown(pp), "window: /allset dungeons from the Party tab switches to Dungeons")
 g.PR.Slash("dungeons")

@@ -215,7 +215,7 @@ def run(ns):
         g.NOW = w.now
         if how == "minimap":
             mb = g.PR.MinimapButton()
-            mb.sc.OnClick(mb, "LeftButton")
+            g.PR.ShowOwnDetailsPanel(mb, True)   # the panel as the character sheet's button opens it, by the minimap
         else:
             g.PR.ShowDetailsPanel(w.guid(member))
         w.run(3)                        # what the panel asks for arrives, and it redraws
@@ -613,13 +613,13 @@ def run(ns):
         tooltip(w, LEAD))
     g.AllSet_OnAddonCompartmentLeave()
 
-    # The party panel (Holger, 9 Dec 2026, refine/group-panel): right-click on the minimap button; one column per player
+    # The party panel (Holger, 9 Dec 2026, refine/group-panel): left-click on the minimap button (right-click until 22 Dec 2026); one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
     g.PR.SetSetting("partyFocus", "none") # you in focus by default (20 Dec 2026); these pictures show every column at its
                                           # party size, the focus has its own screens below
     g.NOW = w.now
-    mb.sc.OnClick(mb, "RightButton")
+    mb.sc.OnClick(mb, "LeftButton")
     w.run(4)
     g.NOW = w.now
     g.PR.RefreshPartyPanel()

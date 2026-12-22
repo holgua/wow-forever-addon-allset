@@ -139,7 +139,9 @@ function Tests.HoverShapeFaults()
     for i, ln in ipairs(lines) do kinds[i] = Kind(ln) end
     local n = #kinds
     if n == 0 then return faults end
-    if kinds[1] ~= "text" or not (lines[1].left and lines[1].left:find("%S")) then
+    -- a side tab's name alone is gold like the game's own (Desc:Tab)
+    local tabName = n == 1 and kinds[1] == "head"
+    if (kinds[1] ~= "text" and not tabName) or not (lines[1].left and lines[1].left:find("%S")) then
         faults[#faults + 1] = "its header isn't first (a title, white or in a meaning colour)"
     end
     local firstGap, seenGap
