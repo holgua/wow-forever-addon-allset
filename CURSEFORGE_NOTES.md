@@ -1,7 +1,9 @@
-# AllSet 332-alpha
+# AllSet 333-alpha
 
 ## Every change since 315
 
+- **Readiness, worked out anew.** How strong a player is in a fight, times how rarely the group has to stop for them. Every value counts for what it costs a run, now with a Rogue's poison on each weapon and a Warlock's stones. Red only means "fix this": a player can be ready with a red row. A dungeon reads how strong the whole party is, and one unready player no longer caps it.
+- **Colors by the same rules.** Network counts its worst moments too, Bags and Ammo what a run needs at the player's level, missing AddOns are orange at most, and Spells to learn no longer count. Readiness stays at 99% while a value is not known yet, such as from an older AllSet.
 - **One AllSet window, two tabs.** Forever's side tabs on the AllSet window: Party (the party panel) and Dungeons. The minimap button's right-click opens it on Party, `/allset dungeons` on Dungeons.
 - **The Dungeons tab.** It says how many dungeons you or your party are ready for, folds its level bands into lamps, rates a party under five with stand-ins at its level, and each dungeon's hover charts your party against its hardest pull and highest boss.
 - **The quest filter menu opens again.** The game refuses add-ons drawing on its menu lines, so the Dungeon Quests line no longer shows a dash while only some dungeons are ticked; it is ticked when all are, and the view's name beside the word Quests names what is ticked.
