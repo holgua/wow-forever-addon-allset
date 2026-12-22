@@ -2161,7 +2161,7 @@ Step({ name = "Party panel View menu",
         local still, keptOpen = FoldedNow(), m:IsShown()
         local good = all == 4 and none == 0 and still == 0 and closedA and closedB and keptOpen
         Report(good, good
-               and "Party panel View menu: Collapse all and Expand all fold and open the four categories and close the menu, a grey one does nothing"
+               and "Party panel View menu: Collapse all and Expand all fold and open the categories and close the menu"
                or ("Party panel View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
                   :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
         run.viewAt = GetTime()
