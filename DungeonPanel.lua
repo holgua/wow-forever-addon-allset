@@ -7,9 +7,10 @@
 --   and not dimmed counts), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
 --   at level 25" (DungeonRating.lua rates a party under five with stand-ins).
 --   The body shows every open band up to the screen's height and scrolls past it (Holger, 22 Dec 2026): the faction's
---   dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 6 tiles to a row. A band folds like the party panel's categories (a click on its name, an arrow before it;
---   saved, dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when nobody gets
---   experience there), and the bands below glide up.
+--   dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 6 tiles to a row. A band
+--   folds like the party panel's categories (a click on its name, an arrow before it; saved, dungeonFolded): folded,
+--   a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience there), and the
+--   bands below glide up.
 --   A dungeon's tile (167 x 52): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
 --   the top behind the texts); the name white in Morpheus 13, a split part on its second line smaller; its levels in
 --   gold at the top right; the party's readiness for it as a bar along the bottom edge (6 high), as long as the score,

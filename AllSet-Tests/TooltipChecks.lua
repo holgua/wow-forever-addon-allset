@@ -601,9 +601,10 @@ function agree.filter(ctx, Fault)
 end
 
 -- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
--- tile's levels, its chart drawn: Typical party, Your party in the tile's own colour, and a bar per fight (one when the
--- hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in whole
--- levels, each fight's row under The fights in its bar's colour; and a red tile (red, not only dimmed for experience) shows why: a fight or a player that isn't green
+-- tile's levels, its chart drawn: Typical party, Your party in the tile's own colour, and a bar per fight (one when
+-- the hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in
+-- whole levels, each fight's row under The fights in its bar's colour; and a red tile (red, not only dimmed for
+-- experience) shows why: a fight or a player that isn't green
 function agree.dungeon(ctx, Fault)
     local lines = ctx.lines
     if not (lines[1] and lines[1].left == ctx.name) then
