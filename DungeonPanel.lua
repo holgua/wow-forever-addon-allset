@@ -4,22 +4,23 @@
 -- window "AllSet" has two side tabs (WindowTabs.lua): Party (the party panel) and Dungeons, this. `/allset dungeons`
 -- opens it on this tab, alone or in a party, for either faction.
 --   The header: "You're ready for N of 36 dungeons" alone, "Your party is ready for N of 36 dungeons" in a party (green
---   and not dimmed counts), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
+--   and orange count), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
 --   at level 25" (DungeonRating.lua rates a party under five with stand-ins).
 --   The body shows every open band up to the screen's height and scrolls past it (Holger, 22 Dec 2026): the faction's
 --   dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 6 tiles to a row. A band
 --   folds like the party panel's categories (a click on its name, an arrow before it; saved, dungeonFolded): folded,
 --   a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience there), and the
 --   bands below glide up.
---   A dungeon's tile (167 x 52): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
---   the top behind the texts); the name white in Morpheus 13, a split part on its second line smaller; its levels in
+--   A dungeon's tile (167 x 56): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
+--   the top behind the texts); the name white in Morpheus 14, a split part on its second line smaller; its levels in
 --   gold at the top right; the party's readiness for it as a bar along the bottom edge (6 high), as long as the score,
---   in its grade's colour (DungeonRating.lua judges, this only draws). Dimmed (.42, texts grey) when nobody in the party
---   gets experience there any more or its grade is red (then slightly red too). A click selects it (a gold rim).
---   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Typical party (yours with everyone at typical
---   strength), Your party, Hardest pull and Highest boss (one bar and one row when both are the same enemy) in levels of a
---   standard party, "lvl 12.2" under each, a dashed line at your party's; the parties in the colour the dungeon is for
---   them, each fight green under the line, orange a little over it, red beyond; The party (each player's own readiness
+--   in its grade's colour (DungeonRating.lua judges, this only draws); a red one always whole, as most red dungeons
+--   score 0. Dimmed (.42, texts and bar grey) when nobody in the party gets experience there any more, and only then
+--   (Holger, 22 Dec 2026, dungeon-chart-scale/decisions.md in the project files). A click selects it (a gold rim).
+--   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Your party in the colour the dungeon is for it, then
+--   Hardest pull and Highest boss ("Pull and boss", one bar and one row, when both are the same enemy) in levels of a
+--   standard party, "lvl 12.2" under each; a fight's column shows the levels where it is red, orange and green, and the
+--   dashed line, your party's level, crosses the colour it is for you; The party (each player's own readiness
 --   phrase, "no experience" small and grey after the name of one over the dungeon's last level; alone "Your own
 --   readiness"); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
@@ -29,8 +30,8 @@ local _, ns = ...
 local PR = ns.PR
 local Motion = PR.Motion
 
-local TILE_W, TILE_H = 167, 52            -- a dungeon's tile
-local COLS, GAP, ROW = 6, 4, 56           -- tiles to a row, the space between two, a row's height with its space
+local TILE_W, TILE_H = 167, 56            -- a dungeon's tile
+local COLS, GAP, ROW = 6, 4, 60           -- tiles to a row, the space between two, a row's height with its space
 local PAD = 12                            -- the window's left edge to the tiles
 local TOP = 30                            -- the window's top to the header
 local HEAD_H = 36                         -- the header: the count and the stand-in line, centred
@@ -50,7 +51,6 @@ local LAMP_X, LAMP_W, LAMP_H, LAMP_STEP = 118, 30, 12, 34    -- a folded band's 
 local EDGE = 1                            -- a tile's frame
 local RD_H, TRACK_H = 6, 4                -- a tile's readiness bar, its track
 local DIM = 0.42                          -- a dimmed tile
-local RED_A = 0.3                         -- the red over a red tile's painting
 local GRID_W = COLS * TILE_W + (COLS - 1) * GAP
 local W = PAD + GRID_W + LANE + RIGHT
 
@@ -59,19 +59,19 @@ local STAND_GREY = { 0.66, 0.66, 0.66 }   -- the header's stand-in line
 local MUTED = PR.HOVER.MUTED
 local FRAME_C = { 0.29, 0.23, 0.16 }      -- a tile's bronze edge
 local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
-local RED_C = { 0.75, 0.05, 0.02 }        -- the red over a red tile
 local SEP_C = { 0.23, 0.16, 0.09 }        -- the header's line
 local RULE_C = { 0.62, 0.52, 0.30, 0.95 } -- a band's rule (the party panel's categories')
 local LAMP_NONE = { 0.25, 0.24, 0.22 }    -- a lamp of a dungeon nobody gets experience in
+local BAR_NONE = { 0.54, 0.52, 0.49 }     -- the bar of a dungeon nobody gets experience in (dimmed with its tile)
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
--- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 13 and its part 10; the
--- levels beside it in the game's UI font at 11 (Holger in game, 21 Dec 2026: 11, 8 and 9 were too small); the header's
+-- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 14 and its part 11
+-- (Holger, 22 Dec 2026: 13 and 10 were still too small); the levels beside it in the game's UI font at 11; the header's
 -- count at 14, its stand-in line at 10
 local nameFont = CreateFont("AllSetDungeonName")
-nameFont:SetFont("Fonts\\MORPHEUS.TTF", 13, "")
+nameFont:SetFont("Fonts\\MORPHEUS.TTF", 14, "")
 local partFont = CreateFont("AllSetDungeonPart")
-partFont:SetFont("Fonts\\MORPHEUS.TTF", 10, "")
+partFont:SetFont("Fonts\\MORPHEUS.TTF", 11, "")
 local lineFont = CreateFont("AllSetDungeonLine")
 lineFont:SetFont("Fonts\\FRIZQT__.TTF", 11, "")
 local countFont = CreateFont("AllSetDungeonCount")
@@ -345,13 +345,6 @@ local function MakeTile(d, parent)
         t.shadeTop:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.35), CreateColor(0, 0, 0, 0.72))
         t.shadeLow:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.05), CreateColor(0, 0, 0, 0.35))
     end
-    -- red over the painting while the party would wipe there (Holger in game, 20 Dec 2026: "if a dungeon is red, make
-    -- the dimming slightly red"); a dungeon without experience dims without it
-    t.red = t:CreateTexture(nil, "BORDER", nil, 2)
-    t.red:SetPoint("TOPLEFT", EDGE, -EDGE)
-    t.red:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
-    t.red:SetColorTexture(RED_C[1], RED_C[2], RED_C[3], 1)
-    t.red:SetAlpha(0)
     -- the levels at the top right, the name beside them on two lines at most, a split part on the second
     t.range = t:CreateFontString(nil, "OVERLAY", "AllSetDungeonLine")
     t.range:SetPoint("TOPRIGHT", t, "TOPRIGHT", -6, -6)
@@ -515,17 +508,16 @@ function PR.DungeonHover(d, players)
     local ch = PR.DungeonChart(d, players, members)
     local h = PR.HoverNew(d.name)
     local fights = {}                        -- { label, its enemy, its levels and grade }: one when both are one enemy
-    if d.pull == d.boss then fights[1] = { "Hardest pull and highest boss", Cap(d.pull), ch and ch.one }
+    if d.pull == d.boss then fights[1] = { "Pull and boss", Cap(d.pull), ch and ch.one }
     else fights[1], fights[2] = { "Hardest pull", Cap(d.pull), ch and ch.pull }, { "Highest boss", d.boss, ch and ch.boss } end
     if ch then
         local bars = {}
-        local function Add(label, name, level, grade)
-            bars[#bars + 1] = { value = level, color = PR.GRADE_BAR[grade], label = label, name = name,
+        local function Add(label, name, level, grade, warn)
+            bars[#bars + 1] = { value = level, warn = warn, color = PR.GRADE_BAR[grade], label = label, name = name,
                                 level = ("lvl %.1f"):format(level), nameColor = PR.GRADE_TEXT[grade] }
         end
-        Add("Typical party", nil, ch.typical, ch.typicalGrade)
         Add("Your party", nil, ch.party, ch.partyGrade)
-        for _, x in ipairs(fights) do Add(x[1], x[2], x[3].green, x[3].grade) end
+        for _, x in ipairs(fights) do Add(x[1], x[2], x[3].green, x[3].grade, x[3].warn) end
         h:Chart(bars, ch.party)
     end
     if #players == 1 then
@@ -550,7 +542,7 @@ end
 DungeonTip = PR.DungeonHover
 
 -- What a tile's hover is compared with (the mouse list's agree, Mouse.lua): the tile as drawn, its name, levels, grade,
--- how many fights its chart has, and whether it is dimmed for experience only
+-- how many fights its chart has, and whether nobody gets experience there
 function PR.DungeonTileAgree(self)
     local r = self.d and PR.DungeonRating(self.d, guids)
     if not r then return nil end
@@ -604,13 +596,15 @@ end
 local lit                            -- no dimming for now (a tester's look at the tiles fully lit)
 local function DrawTile(t, r)
     local key = "d:" .. t.d.name
-    local dim = r and r.dimmed and not lit
+    local none = r and r.nobodyXp
+    local dim = none and not lit
     Motion.To(f, key, "alpha", dim and DIM or 1, "fade", ApplyAlpha, t)
-    Motion.To(f, key .. ":red", "alpha", dim and not r.nobodyXp and RED_A or 0, "fade", ApplyAlpha, t.red)
     Say(t.name, key .. ":name", t.name:GetText() or "", dim and GREY or WHITE)
     if t.part then Say(t.part, key .. ":part", t.part:GetText() or "", dim and GREY or WHITE) end
     Say(t.range, key .. ":range", t.range:GetText() or "", dim and GREY or GOLD)
-    Fill(t.ready, key .. ":ready", r and r.score / 100 or 0, PR.GRADE_BAR[r and r.grade or "bad"])
+    -- a red one whole: most red dungeons score 0 and would show no bar
+    local share = r and (r.grade == "bad" and not none and 1 or r.score / 100) or 0
+    Fill(t.ready, key .. ":ready", share, none and BAR_NONE or PR.GRADE_BAR[r and r.grade or "bad"])
 end
 local function DrawLamp(l, r, key)
     local c = (r and not r.nobodyXp) and PR.GRADE_BAR[r.grade] or LAMP_NONE
