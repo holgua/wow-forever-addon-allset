@@ -296,6 +296,15 @@ T7.SimulationHold(False)
 w7.run(12)
 check(not T7.Simulating(), "the 10 s rule: released, it leaves 10 s later")
 
+# The self test's moving step takes the next change the panel shows (22 Dec 2026): Maelwyn's durability at 45 s moves
+# nothing (the most worn item stays the same), so it is put in with the moments before and Brakka's AFK at 60 s is the step
+w8, g8, T8 = alone()
+w8.run(30)                                     # the replay is past 20 s, 45 s is next
+T8.SimulationHold(True)
+who = list(T8.SimulationStep().values())
+check(who == ["Brakka Ironhide"], "the moving step: skips a durability change nothing shows, takes the next one",
+      repr(who))
+
 # 7. The saved party file is what the tests build now (run python scripts/simulated_party.py after changing it)
 with open(sp.OUT, encoding="utf-8") as fh:
     check(fh.read() == sp.generate(), "AllSet-Tests/SimulatedParty.lua is what scripts/simulated_party.py builds now")

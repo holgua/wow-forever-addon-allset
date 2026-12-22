@@ -654,9 +654,9 @@ Step({ name = "Add-on menu hover", check = function()
     Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
-        and lines[3].left == "Left-click" and lines[3].right == "Your details"
-        and lines[4].left == "Right-click" and lines[4].right == "Party panel"
-    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Your details, Right-click: Party panel"
+        and lines[3].left == "Left-click" and lines[3].right == "Party panel"
+        and lines[4].left == "Right-click" and lines[4].right == "Dungeons"
+    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Party panel, Right-click: Dungeons"
         or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
     Screen("Add-on menu hover", Minimap, { Places.ShownTip() }, { tip = true, place = Minimap })
 end, after = function() Places.HideTips() end })
@@ -2728,7 +2728,7 @@ Step({ name = "Panels overlapping",
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 -- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Party tab, its side tabs): the
 -- header's count, the faction's dungeons in level bands, each with a readiness bar; a dungeon's hover (its chart agreed
--- with its tile, TooltipChecks.lua) and the click that selects it; the Lit button; then a band folded (its lamps), and
+-- with its tile, TooltipChecks.lua) and the click that selects it; then a band folded (its lamps), and
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
 Step({ name = "Dungeons tab",
     prepare = function()
@@ -2782,20 +2782,6 @@ Step({ name = "Dungeons tab",
                ("Dungeons tab: %d of its %d shown, the window %d high on a screen of %d, the scroll bar %s"):format(body, all,
                 f:GetHeight(), UIParent:GetHeight(), bar and bar:IsShown() and "shown" or "hidden"))
         Screen("Dungeons tab", f)
-        -- the Lit button (AllSet-Tests' own): every tile fully lit while it is on, as before once off again
-        local lit = Tests.dungeonLitButton
-        if lit then
-            Windows.SetDungeonLit(true)
-            local dim = 0
-            for _, t in pairs(Windows.DungeonPanelTiles()) do
-                if t:IsShown() and t:GetAlpha() < 0.99 then dim = dim + 1 end
-            end
-            Report(dim == 0, ("Dungeons tab lit: %d tiles still dimmed"):format(dim))
-            Screen("Dungeons tab lit", f)
-            Windows.SetDungeonLit(false)
-        else
-            Report(false, "Dungeons tab lit: no Lit button on the window")
-        end
         CheckMouse("Dungeons tab", f)
         MouseShots("Dungeons tab", { f }, f, "party")
     end })

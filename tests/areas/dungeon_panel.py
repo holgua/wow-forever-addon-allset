@@ -589,11 +589,18 @@ check(f.IsShown(f) and lit_tabs(tabs_) == ["dungeons"], "side tabs: a click on t
 check_eq([list(t_.GetPoint(t_))[3:5] for t_ in (ptabs.party, ptabs.dungeons)],
          [list(t_.GetPoint(t_))[3:5] for t_ in (tabs_.party, tabs_.dungeons)], "side tabs: at the same place on both windows")
 play(w, LEAD, 1)
-# the minimap button's right-click closes the window whichever tab shows; closed, it opens on Party
-g.PR.ToggleWindow()
+# the minimap button (22 Dec 2026): left-click the Party tab, right-click the Dungeons tab, each closes its own tab
+g.PR.MinimapClick(None, "RightButton")
 check(not f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click closes it on the Dungeons tab")
-g.PR.ToggleWindow()
-check(pp.IsShown(pp), "window: closed, the minimap's right-click opens it on Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: closed, the minimap's left-click opens it on Party")
+g.PR.MinimapClick(None, "RightButton")
+check(f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click on the Party tab switches to Dungeons")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: the minimap's left-click on the Dungeons tab switches to Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(not pp.IsShown(pp), "window: the minimap's left-click on the Party tab closes it")
+g.PR.ShowWindowTab("party")
 g.PR.Slash("dungeons")
 check(f.IsShown(f) and not pp.IsShown(pp), "window: /allset dungeons from the Party tab switches to Dungeons")
 g.PR.Slash("dungeons")
@@ -637,18 +644,10 @@ check(z0 != z2 and all(min(a, c) + 0.01 < b < max(a, c) - 0.01 for a, b, c in zi
 dm.sc.OnLeave(dm)
 landed = [n for n in shown if off_tile(tile(g, n), PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()))]
 check_eq(landed, [], "dungeons tab motion: the bars and fades land on the party's new ratings")
-# Only the dungeons too low for everyone are dimmed, their bar grey; lit from outside AllSet only (AllSet-Tests' button)
+# Only the dungeons too low for everyone are dimmed, their bar grey
 low_ = [n for n in shown if PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).nobodyXp]
 grey_ = {tuple(round(x, 2) for x in (t_.ready.fill.cr, t_.ready.fill.cg, t_.ready.fill.cb)) for t_ in (tile(g, n) for n in low_)}
 check("The Deadmines" in low_ and grey_ == {(0.54, 0.52, 0.49)}, "dungeon tile: nobody gets experience: dimmed, its bar grey", (low_, grey_))
-g.PR.SetDungeonLit(True)
-play(w, LEAD, 1)
-lit_bad = [n for n in shown if tile(g, n).GetAlpha(tile(g, n)) < 0.99]
-check(g.PR.DungeonLit() and lit_bad == [], "dungeons tab lit: every tile fully lit", lit_bad)
-g.PR.SetDungeonLit(False)
-play(w, LEAD, 1)
-check(not g.PR.DungeonLit() and tile(g, "The Deadmines").GetAlpha(tile(g, "The Deadmines")) < 1,
-      "dungeons tab lit: off again, the dimming back")
 n40 = PR.DungeonReadyCount(PR.DungeonsFor(faction), g.PR.DungeonPanelPlayers())[0]
 check_eq(f.count.GetText(f.count), "Your party is ready for %d of %d dungeons" % (n40, n_all), "header: the count follows the party")
 for m, lv in zip(w.members, (21, 20, 19, 18, 20)):
