@@ -2167,8 +2167,8 @@ Step({ name = "Party panel special bags",
 
 -- The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens the menu
 -- below it; Collapse all folds every category and Expand all opens them again (the setting partyFolded, as each
--- category's own click), the one that would change nothing taking no click; the menu stays open through it all and a
--- click on View closes it. A screenshot of the menu open; what was
+-- category's own click), the one that would change nothing taking no click; a click on one that does closes the menu
+-- (22 Dec 2026), the menu opened again by View for its screenshot and closed by View. A screenshot of the menu open; what was
 -- folded before is put back after
 local function ViewMenuFaults(f)
     local m, faults = f.viewMenu, {}
@@ -2207,16 +2207,20 @@ Step({ name = "Party panel View menu",
         Click(f.view)
         if not m:IsShown() then return Report(false, "Party panel View menu: a click on View opens no menu") end
         Click(m.collapse)
-        local all = FoldedNow()
+        local all, closedA = FoldedNow(), not m:IsShown()
+        Click(f.view)
         Click(m.expand)
-        local none = FoldedNow()
-        Click(m.expand)
-        local still = FoldedNow()
-        Report(all == 4 and none == 0 and still == 0,
-               (all == 4 and none == 0 and still == 0)
-               and "Party panel View menu: Collapse all folds the four categories, Expand all opens them, a grey Expand all does nothing"
-               or ("Party panel View menu: Collapse all left %d folded, Expand all %d, the grey Expand all %d"):format(all, none, still))
+        local none, closedB = FoldedNow(), not m:IsShown()
+        Click(f.view)
+        Click(m.expand)                -- grey: nothing changes, the menu stays open
+        local still, keptOpen = FoldedNow(), m:IsShown()
+        local good = all == 4 and none == 0 and still == 0 and closedA and closedB and keptOpen
+        Report(good, good
+               and "Party panel View menu: Collapse all and Expand all fold and open the categories and close the menu"
+               or ("Party panel View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
         run.viewAt = GetTime()
+        if not m:IsShown() then Click(f.view) end
         Queue({ name = "Party panel View menu settled",
             ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
             check = function()
