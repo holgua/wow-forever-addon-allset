@@ -1,7 +1,8 @@
-# AllSet 343-alpha
+# AllSet 344-alpha
 
 ## Every change since 315
 
+- **The minimap button's clicks.** Left-click opens the AllSet window on its Party tab, right-click on its Dungeons tab; the same in the add-on menu. Your own details panel opens from the character window's AllSet tab.
 - **Cleaner bars.** The thin dark line where a bar's fill ends is gone, so a short bar such as "45 ms" no longer shows a stray line inside its green.
 - **Smoother focus on the party panel.** When you focus a player or clear the focus, each header's texts now move with their column as single lines, cut at its edge, and wrap once it has landed, instead of jumping first.
 - **The quest window opens beside the Party and Dungeons tabs**, no longer underneath them.
