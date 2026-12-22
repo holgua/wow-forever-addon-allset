@@ -1978,8 +1978,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     litb_.sc.OnClick(litb_, "LeftButton")
     land(w, LEAD)
     ok(gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeons tab: the Lit button turns the dimming off")
-    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red",
-        dump(w, LEAD, dp_))
+    first_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]          # the first of its row: its rim whole on the left
+    first_.sc.OnClick(first_, "LeftButton")
+    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): every tile fully lit, no dimming and no red; "
+        "The Deadmines, the first in its row, selected, its gold rim whole on every side", dump(w, LEAD, dp_))
+    first_.sc.OnClick(first_, "LeftButton")
     litb_.sc.OnClick(litb_, "LeftButton")
     land(w, LEAD)
     ok(not gd_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeons tab: the Lit button again, dimmed again")
@@ -1988,8 +1991,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     name_, tip_, t_ = dungeon_tip(w, LEAD, gd_, "bad")
     ok(name_ is not None, "dungeons tab: a red tile for the party of five")
     if name_:
-        add("tooltip-dungeon-red", "Tooltip: a red tile (%s): the chart (Party, Hardest pull, Highest boss, the dashed "
-            "party line), The party, The fights, The dungeon" % name_, tip_)
+        add("tooltip-dungeon-red", "Tooltip: a red tile (%s): the chart (Typical party, Your party, the fights, the dashed "
+            "line at Your party), The party, The fights, The dungeon" % name_, tip_)
         t_.sc.OnLeave(t_)
     g.HIDE_TIPS()
     # A band folded: its lamps on its header row, the bands below up

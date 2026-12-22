@@ -2683,6 +2683,20 @@ Step({ name = "Dungeons tab",
             end
         end
         Report(shown >= 20, ("Dungeons tab: %d dungeons in their bands, %d with a readiness bar"):format(shown, bars))
+        -- the gold rim of a selected tile, 2 around it, isn't cut by the scroll frame beside any tile (22 Dec 2026)
+        local view, cut = Rect(f.scroll), {}
+        local rim = 2 * f:GetEffectiveScale()
+        for name, t in pairs(Windows.DungeonPanelTiles()) do
+            local r = view and t:IsVisible() and Rect(t)
+            if r and (r[1] - rim < view[1] - 0.5 or r[3] + rim > view[3] + 0.5) then cut[#cut + 1] = name end
+        end
+        Report(#cut == 0, "Dungeons tab: room for the selection's rim beside every tile"
+               .. (cut[1] and (", but not " .. table.concat(cut, ", ")) or ""))
+        -- as high as its open bands, or as the screen allows and then with a scroll bar (22 Dec 2026)
+        local body, all, bar = f.scroll:GetHeight(), f.content:GetHeight(), f.scroll.ScrollBar
+        Report((body >= all - 1 or f:GetHeight() >= UIParent:GetHeight() - 45) and (not bar or bar:IsShown() == (body < all - 1)),
+               ("Dungeons tab: %d of its %d shown, the window %d high on a screen of %d, the scroll bar %s"):format(body, all,
+                f:GetHeight(), UIParent:GetHeight(), bar and bar:IsShown() and "shown" or "hidden"))
         Screen("Dungeons tab", f)
         -- the Lit button (AllSet-Tests' own): every tile fully lit while it is on, as before once off again
         local lit = Tests.dungeonLitButton
@@ -2725,7 +2739,9 @@ Step({ name = "Dungeons tab folded",
         end })
     end })
 
--- The Party side tab: the party panel opens in the window's place (its top left kept), Party lit; then closed
+-- The Party side tab: the party panel opens in the window's place (its top left kept); its Dungeons tab opens the
+-- Dungeons tab again. Each window lights only its own tab, after switching both ways too (Holger in game, 21 Dec 2026:
+-- both looked selected), and has its tabs at the same place on its right edge; then closed
 Step({ name = "Window tabs",
     prepare = function() Windows.ShowWindowTab("dungeons") end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
@@ -2738,7 +2754,19 @@ Step({ name = "Window tabs",
         local pl, pt = p:GetLeft(), p:GetTop()
         Report(ok and (not left or (pl and math.abs(pl - left) < 1 and math.abs(pt - top) < 1)) and true or false,
                "Window tabs: the Party tab opens the party panel in the window's place")
-        Report(Windows.WindowTabButtons(p).party:GetChecked() and true or false, "Window tabs: on the party panel, Party lit")
+        if ok then Windows.WindowTabButtons(p).dungeons:Click() end
+        Report(Visible(d) and not p:IsShown() and true or false, "Window tabs: the Dungeons tab opens again from the Party tab")
+        for _, w in ipairs({ { d, "dungeons", "Dungeons" }, { p, "party", "Party" } }) do
+            local lit = {}
+            for id, b in pairs(Windows.WindowTabButtons(w[1])) do
+                if b:GetChecked() or (b.modern and b.selected:IsShown()) then lit[#lit + 1] = id end
+            end
+            Report(#lit == 1 and lit[1] == w[2],
+                   ("Window tabs: after switching both ways, the %s window lights %s"):format(w[3], table.concat(lit, " and ")))
+        end
+        local _, _, _, dx, dy = Windows.WindowTabButtons(d).party:GetPoint()
+        local _, _, _, px, py = Windows.WindowTabButtons(p).party:GetPoint()
+        Report(dx == px and dy == py, "Window tabs: at the same place on both windows")
         Queue({ name = "Window tabs", check = function() Windows.HideWindow() end })
     end })
 

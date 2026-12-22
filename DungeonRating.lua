@@ -28,8 +28,9 @@
 -- a missing healer, then damage (PR.DungeonStandIns). Only the real players count for the no-experience dimming. The
 -- tile hover's chart (PR.DungeonChart) puts the party and the two fights on one
 -- scale, in levels of a standard party (tank, healer, three damage, one level): the party's bar is the level of the
--- standard party that does as well as this party on the dungeon's worse fight, each fight's the level that standard
--- party needs to score green (ratio 100%) and orange (120%) on it.
+-- standard party that does as well as this party on the dungeon's worse fight, the typical party's the same for this
+-- party with everyone at typical Power (Holger, 22 Dec 2026: what the levels and roles alone give), each fight's the level
+-- that standard party needs to score green (ratio 100%) and orange (120%) on it.
 -- Reads only the cache and static data.
 local _, ns = ...
 local PR = ns.PR
@@ -164,6 +165,11 @@ local function Seated(members)
     return seated
 end
 
+-- The score of a dungeon from its two ratios: the worse fight's, rounded
+local function Score(ratio, bossRatio)
+    return math.floor(math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio)) + 0.5)
+end
+
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:
 --   { score, grade, phrase, ratio (the hardest pull's), bossRatio, worse ("pull" or "boss": the fight that counts),
 -- noXp (a list of the players who get no experience there), nobodyXp (true when nobody does), dimmed }; nil when no
@@ -176,7 +182,7 @@ function PR.DungeonRating(d, guids, list)
     local ratio = PR.DungeonRatio(d.pullParts, party)
     if not ratio then return nil end
     local bossRatio = PR.DungeonRatio(d.bossParts, party)
-    local score = math.floor(math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio)) + 0.5)
+    local score = Score(ratio, bossRatio)
     local noXp, known = {}, true
     for _, m in ipairs(list) do
         if not m.level then known = false
@@ -224,22 +230,31 @@ local function Need(parts)
     return { green = LevelWhere(function(l) return RefRatio(parts, l) <= M.REF_RATIO.green end),
              warn = LevelWhere(function(l) return RefRatio(parts, l) <= M.REF_RATIO.warn end) }
 end
--- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
---   { party (the standard party's level that does as well as this party on the worse fight), pull, boss (each
---   { green, warn: the levels it needs; grade: "good" when the party's level reaches green, "warn" orange, else
---   "bad" }) }; nil when no level is known
-function PR.DungeonChart(d, guids, members)
-    members = members or Members(guids)
-    local party = Seated(members)
+-- The level of the standard party that does as well as party (members and stand-ins) on the dungeon's worse fight, and
+-- party's grade there (the tile's); nil when no level is known
+local function PartyLevel(d, party)
     local a, b = PR.DungeonRatio(d.pullParts, party), PR.DungeonRatio(d.bossParts, party)
     if not (a and b) then return nil end
     local parts, worse = d.pullParts, a
     if b > a then parts, worse = d.bossParts, b end
-    local level = LevelWhere(function(l) return RefRatio(parts, l) <= worse + 1e-9 end)
-    local out = { party = level, pull = Need(d.pullParts), boss = Need(d.bossParts) }
+    return LevelWhere(function(l) return RefRatio(parts, l) <= worse + 1e-9 end), PR.ReadinessGradeFor(Score(a, b))
+end
+-- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
+--   { typical, typicalGrade (this party with everyone at typical Power), party, partyGrade (this party as it is), pull,
+--     boss (each { green, warn: the levels it needs; grade: "good" when the party's level reaches green, "warn" orange,
+--     else "bad" }), one (the harder of the two when both are the same enemy, else nil) }; nil when no level is known
+function PR.DungeonChart(d, guids, members)
+    local party = Seated(members or Members(guids))
+    local level, grade = PartyLevel(d, party)
+    if not level then return nil end
+    local typical = {}
+    for i, m in ipairs(party) do typical[i] = { level = m.level, role = m.role } end
+    local out = { party = level, partyGrade = grade, pull = Need(d.pullParts), boss = Need(d.bossParts) }
+    out.typical, out.typicalGrade = PartyLevel(d, typical)
     for _, fight in ipairs({ out.pull, out.boss }) do
         fight.grade = level >= fight.green - 1e-6 and "good" or level >= fight.warn - 1e-6 and "warn" or "bad"
     end
+    if d.pull == d.boss then out.one = out.pull.green >= out.boss.green and out.pull or out.boss end
     return out
 end
 
