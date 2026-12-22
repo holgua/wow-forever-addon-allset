@@ -31,8 +31,8 @@ check(P.DecodeNetwork("-").none and P.DecodeNetwork("-").known and not P.DecodeN
       and not P.DecodeNetwork("1_2").known, "perf: none yet, unknown and a broken value")
 check(len(P.EncodePerf(1295, 1295, 1295, 15)) <= 12 and P.WireValue("z_z_z_f") == "z_z_z_f",
       "perf: short enough to travel inline")
-check([P.Grade("framerate", n) for n in (14, 15, 29, 30)] == ["bad", "warn", "warn", "good"],
-      "perf: framerate under 15 red, under 30 orange, from 30 green")
+check([P.Grade("framerate", n) for n in (14, 15, 35, 36)] == ["bad", "warn", "warn", "good"],
+      "perf: framerate under 15 red, under 36 orange, from 36 green (an alpha tester, Holger, 22 Dec 2026)")
 check([P.Grade("network", n, n) for n in (179, 180, 259, 260)] == ["good", "warn", "warn", "bad"],
       "perf: network under 180 ms green, orange from there, red from 260")
 check([P.Grade("network", a, m) for a, m in ((60, 239), (60, 240), (60, 360))] == ["good", "warn", "bad"],
