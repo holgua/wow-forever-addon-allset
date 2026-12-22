@@ -1,7 +1,8 @@
-# AllSet 340-alpha
+# AllSet 341-alpha
 
 ## Every change since 315
 
+- **Cleaner bars.** The thin dark line where a bar's fill ends is gone, so a short bar such as "45 ms" no longer shows a stray line inside its green.
 - **Smoother focus on the party panel.** When you focus a player or clear the focus, each header's texts now move with their column as single lines, cut at its edge, and wrap once it has landed, instead of jumping first.
 - **The quest window opens beside the Party and Dungeons tabs**, no longer underneath them.
 - **The View menu closes after a click.** Expand all and Collapse all now close the menu once they have done their work.
