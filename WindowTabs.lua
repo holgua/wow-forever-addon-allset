@@ -74,6 +74,13 @@ end
 local made = {}
 function PR.WindowTabButtons(win) return made[win] end
 
+-- How far the tabs reach right of a window's edge (0 with none), so a window docked on that side clears them
+function PR.WindowTabsReach(win)
+    local reach = 0
+    for _, b in pairs(made[win] or {}) do reach = math.max(reach, X + (b:GetWidth() or 0)) end
+    return reach
+end
+
 local function Light(b, on)
     b:SetChecked(on)
     if b.modern then b.selected:SetShown(on) end

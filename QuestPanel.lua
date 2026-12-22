@@ -547,12 +547,13 @@ local function Place()
     local panel = PR.partyPanel
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
-    local right = left and width and screen and screen - (left + width + GAP) or W
+    local reach = PR.WindowTabsReach(panel)    -- the side tabs stand right of the panel: dock beyond them
+    local right = left and width and screen and screen - (left + width + GAP + reach) or W
     f:ClearAllPoints()
     if right < W and left and left - GAP >= W then
         f:SetPoint("TOPRIGHT", panel, "TOPLEFT", -GAP, 0)
     else
-        f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP, 0)
+        f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP + reach, 0)
     end
 end
 
