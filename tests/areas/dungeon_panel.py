@@ -675,18 +675,10 @@ check(z0 != z2 and all(min(a, c) + 0.01 < b < max(a, c) - 0.01 for a, b, c in zi
 dm.sc.OnLeave(dm)
 landed = [n for n in shown if off_tile(tile(g, n), PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()))]
 check_eq(landed, [], "dungeons tab motion: the bars and fades land on the party's new ratings")
-# Only the dungeons too low for everyone are dimmed, their bar grey; lit from outside AllSet only (AllSet-Tests' button)
+# Only the dungeons too low for everyone are dimmed, their bar grey
 low_ = [n for n in shown if PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).nobodyXp]
 grey_ = {tuple(round(x, 2) for x in (t_.ready.fill.cr, t_.ready.fill.cg, t_.ready.fill.cb)) for t_ in (tile(g, n) for n in low_)}
 check("The Deadmines" in low_ and grey_ == {(0.54, 0.52, 0.49)}, "dungeon tile: nobody gets experience: dimmed, its bar grey", (low_, grey_))
-g.PR.SetDungeonLit(True)
-play(w, LEAD, 1)
-lit_bad = [n for n in shown if tile(g, n).GetAlpha(tile(g, n)) < 0.99]
-check(g.PR.DungeonLit() and lit_bad == [], "dungeons tab lit: every tile fully lit", lit_bad)
-g.PR.SetDungeonLit(False)
-play(w, LEAD, 1)
-check(not g.PR.DungeonLit() and tile(g, "The Deadmines").GetAlpha(tile(g, "The Deadmines")) < 1,
-      "dungeons tab lit: off again, the dimming back")
 n40 = PR.DungeonReadyCount(PR.DungeonsFor(faction), g.PR.DungeonPanelPlayers())[0]
 check_eq(f.count.GetText(f.count), "Your party is ready for %d of %d dungeons" % (n40, n_all), "header: the count follows the party")
 for m, lv in zip(w.members, (21, 20, 19, 18, 20)):

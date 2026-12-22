@@ -593,11 +593,10 @@ local function Layout(faction)
     end
 end
 
-local lit                            -- no dimming for now (a tester's look at the tiles fully lit)
 local function DrawTile(t, r)
     local key = "d:" .. t.d.name
     local none = r and r.nobodyXp
-    local dim = none and not lit
+    local dim = none
     Motion.To(f, key, "alpha", dim and DIM or 1, "fade", ApplyAlpha, t)
     Say(t.name, key .. ":name", t.name:GetText() or "", dim and GREY or WHITE)
     if t.part then Say(t.part, key .. ":part", t.part:GetText() or "", dim and GREY or WHITE) end
@@ -740,14 +739,3 @@ f:HookScript("OnHide", function()
     Motion.Settle(f)
     f.ReportShowing()
 end)
-
--- The tiles without dimming, for a look at them fully lit (Holger in game, 20 Dec 2026), and whether they are; set from
--- outside AllSet only
-function PR.SetDungeonLit(on)
-    lit = on and true or nil
-    if not f:IsShown() then return end
-    Motion.Hold(f, true)                 -- drawn in place, as on opening: a look, not a change of the party
-    Redraw()
-    Motion.Hold(f, false)
-end
-function PR.DungeonLit() return lit == true end

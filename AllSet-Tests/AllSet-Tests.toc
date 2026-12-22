@@ -14,7 +14,6 @@ TooltipChecks.lua
 SyncReport.lua
 CharacterFingerprint.lua
 PlayerNames.lua
-DungeonLit.lua
 SimulatedParty.lua
 SimulateGroup.lua
 Screens.lua

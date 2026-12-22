@@ -2728,7 +2728,7 @@ Step({ name = "Panels overlapping",
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 -- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Party tab, its side tabs): the
 -- header's count, the faction's dungeons in level bands, each with a readiness bar; a dungeon's hover (its chart agreed
--- with its tile, TooltipChecks.lua) and the click that selects it; the Lit button; then a band folded (its lamps), and
+-- with its tile, TooltipChecks.lua) and the click that selects it; then a band folded (its lamps), and
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
 Step({ name = "Dungeons tab",
     prepare = function()
@@ -2782,20 +2782,6 @@ Step({ name = "Dungeons tab",
                ("Dungeons tab: %d of its %d shown, the window %d high on a screen of %d, the scroll bar %s"):format(body, all,
                 f:GetHeight(), UIParent:GetHeight(), bar and bar:IsShown() and "shown" or "hidden"))
         Screen("Dungeons tab", f)
-        -- the Lit button (AllSet-Tests' own): every tile fully lit while it is on, as before once off again
-        local lit = Tests.dungeonLitButton
-        if lit then
-            Windows.SetDungeonLit(true)
-            local dim = 0
-            for _, t in pairs(Windows.DungeonPanelTiles()) do
-                if t:IsShown() and t:GetAlpha() < 0.99 then dim = dim + 1 end
-            end
-            Report(dim == 0, ("Dungeons tab lit: %d tiles still dimmed"):format(dim))
-            Screen("Dungeons tab lit", f)
-            Windows.SetDungeonLit(false)
-        else
-            Report(false, "Dungeons tab lit: no Lit button on the window")
-        end
         CheckMouse("Dungeons tab", f)
         MouseShots("Dungeons tab", { f }, f, "party")
     end })

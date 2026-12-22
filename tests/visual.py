@@ -2014,19 +2014,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "side tabs; rated as five with a healer and a damage dealer standing in", dump(w3_, LEAD, d3_))
     ok((d3_.stand.GetText(d3_.stand) or "").startswith("Rated as a party of five: your 3 and 2 stand-ins at level "),
        "dungeons tab: three players, 2 stand-ins said under the count")
-    # Lit (AllSet-Tests' button, Holger in game, 20 Dec 2026): every tile without dimming
-    litb_ = g3_.LOAD_TESTS().dungeonLitButton
-    litb_.sc.OnClick(litb_, "LeftButton")
-    land(w3_, LEAD)
-    ok(g3_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: on", "dungeons tab: the Lit button turns the dimming off")
-    first_ = g3_.PR.DungeonPanelTiles()["The Deadmines"]          # the first of its row: its rim whole on the left
-    first_.sc.OnClick(first_, "LeftButton")
-    add("dungeon-panel-lit", "Dungeons tab lit (AllSet-Tests' Lit button): the same party, every tile fully lit; "
-        "The Deadmines, the first in its row, selected, its gold rim whole on every side", dump(w3_, LEAD, d3_))
-    first_.sc.OnClick(first_, "LeftButton")
-    litb_.sc.OnClick(litb_, "LeftButton")
-    land(w3_, LEAD)
-    ok(not g3_.PR.DungeonLit() and litb_.GetText(litb_) == "Lit: off", "dungeons tab: the Lit button again, dimmed again")
     g3_.PR.HideDungeonPanel()
     # The hover on a green and an orange tile: Borin alone, rated with 4 stand-ins at 20, his own readiness set to 92 for
     # the picture (no player of these worlds is ready enough for a green tile: the lowest own readiness caps the score)
