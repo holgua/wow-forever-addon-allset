@@ -1,5 +1,9 @@
 # AllSet
 
+## 338-alpha
+
+- **The View menu closes after a click.** Expand all and Collapse all now close the menu once they have done their work.
+
 ## 337-alpha
 
 - The quest filter's menu in the party panel opens again: AllSet now draws it itself, with the same lines and fly-outs, because the game's menu came up empty. Dungeon Quests shows a dash while only some dungeons are ticked.
