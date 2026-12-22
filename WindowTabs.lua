@@ -22,7 +22,6 @@ local X = 2                        -- the tabs' left edge this far right of the 
                                    -- tab on each side, then starts under the middle of the window's border (at -2 it
                                    -- showed inside the window, about 2 past the border; Holger in game, 21 and 22 Dec
                                    -- 2026, measured on his screenshots)
-local GAP = 2                      -- between two of Forever's tabs
 local GAP_CLASSIC = 14             -- between two classic tabs (their art reaches 11 above each)
 
 local frames = { party = PR.partyPanel, dungeons = PR.dungeonPanel }
@@ -86,6 +85,27 @@ local function Light(b, on)
     if b.modern then b.selected:SetShown(on) end
 end
 
+-- Placed like the game's side tabs: Forever's size and the gap between its tabs (`PR.ForeverTabMetrics`: what the
+-- character window measured, else what was measured on 22 Dec 2026), again each time the window shows
+local function PlaceTabs(win)
+    local m = PR.ForeverTabMetrics()
+    for _, b in pairs(made[win] or {}) do
+        local h
+        if b.modern then
+            b:SetSize(m.w, m.h)
+            h = m.h + m.gap
+        else
+            h = b:GetHeight() + GAP_CLASSIC
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", win, "TOPRIGHT", X, -(TOP + (b.index - 1) * h))
+    end
+end
+
+function PR.PlaceWindowTabs()
+    for win in pairs(made) do PlaceTabs(win) end
+end
+
 local function MakeTabs(win, own)
     local tabs = {}
     made[win] = tabs
@@ -95,8 +115,7 @@ local function MakeTabs(win, own)
         b:RegisterForClicks("LeftButtonUp")
         b.tabId = spec.id
         if win.window then PR.DressSideTab(b, spec.icon) else PR.DressSideTabClassic(b, spec.icon) end
-        local h = b:GetHeight()
-        b:SetPoint("TOPLEFT", win, "TOPRIGHT", X, -(TOP + (i - 1) * (h + (b.modern and GAP or GAP_CLASSIC))))
+        b.index = i
         Light(b, spec.id == own)
         PR.Mouse(b, {
             click = function(self)
@@ -117,6 +136,8 @@ local function MakeTabs(win, own)
             does = "opens", name = function() return "AllSet window side tab" end })
         tabs[spec.id] = b
     end
+    PlaceTabs(win)
+    win:HookScript("OnShow", PlaceTabs)
 end
 MakeTabs(frames.party, "party")
 MakeTabs(frames.dungeons, "dungeons")

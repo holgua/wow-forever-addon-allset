@@ -16,7 +16,11 @@ local SIZE = 32
 local SLACK = 8                    -- how far off the window's right edge a side tab may start
 local MIN_SIZE, MAX_SIZE = 20, 80  -- a side tab is about this big
 local MAX_ASPECT = 1.5             -- and about square (Forever's are a little taller than wide)
-local GAP, MAX_GAP = 2, 8          -- below the last tab: as far as the tabs are apart (Forever's: 2), never over it
+local MAX_GAP = 8                -- below the last tab: as far as the tabs are apart, never over it
+-- Forever's side tabs as the game's window shows them (Holger, 22 Dec 2026, measured on his screenshots: 56.8 apart,
+-- 50 of it the tab; AllSet's window tabs sat 52 apart with the old 2): used until the character window has shown them
+local FALLBACK = { w = 44, h = 50, gap = 7 }
+local seen                         -- { w, h, gap } read from Forever's last tabs, once the window has shown them
 local LOW = 36                     -- with no side tabs: this far above the window's bottom right
 local BG_TOP = 11                  -- the classic tab's art reaches this far above the tab: kept clear of the last one
 -- Forever's side tabs (Blizzard_SharedXML's LargeSideTabButtonTemplate and SidePanelTabButtonMixin, read 4 Dec 2026):
@@ -101,12 +105,22 @@ local function Place(window, tabs)
         tab:SetPoint("BOTTOMLEFT", window, "BOTTOMRIGHT", 0, LOW)
         return
     end
-    local gap = GAP
+    local gap = seen and seen.gap or FALLBACK.gap
     if prev and prev:GetBottom() and last:GetTop() then
         gap = math.min(MAX_GAP, math.max(0, (prev:GetBottom() - last:GetTop()) * Scale(last, window)))
+        local w, h = last:GetSize()
+        if w and h and w > 0 and h > 0 and not (seen and seen.w == w and seen.h == h and seen.gap == gap) then
+            seen = { w = w, h = h, gap = gap }
+            PR.Call("PlaceWindowTabs")      -- the AllSet window's tabs follow, shown or not (Core.lua)
+        end
     end
     tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap + (tab.modern and 0 or BG_TOP)))
 end
+
+-- Forever's side tab size and the gap between its tabs: as measured once the character window has shown them (kept for
+-- the session), else what they measured on 22 Dec 2026. One table, never changed by the caller; the AllSet window's
+-- side tabs (WindowTabs.lua) use it to be spaced like the game's
+function PR.ForeverTabMetrics() return seen or FALLBACK end
 
 -- The art of the game's side tab, read from one of them: an atlas name per piece, nil when it has none (no template)
 local function GameArt(model)
