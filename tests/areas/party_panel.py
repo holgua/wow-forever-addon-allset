@@ -2115,13 +2115,20 @@ for _ in range(60):
     boxes_.append(zcol(ZB).drawBox)
     for g_ in (ZA, ZB):             # Borin widens, you narrow: each header as drawn this frame
         c_ = zcol(g_)
-        heads_.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips))
+        heads_.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips,
+                       c_.hd.oneLine, c_.hd.height, c_.hd.zone.GetWidth(c_.hd.zone)))
 play(zw, LEAD, 2)
 # Fix C (Holger, 22 Dec 2026): the header is laid out for the final width and clipped to the box as drawn; its centre
 # is the box's centre every frame, so no text jumps and none sticks out; at rest the header is where it always was
 check(all(h[5] and h[3] == h[1] and h[4] == math.floor((h[1] - h[2]) / 2 + 0.5) for h in heads_)
       and len({h[3] for h in heads_ if h[0] == ZB}) > 3,
       "focus: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::24]])
+# one line each while it moves (no width of its own: no dots), the final wrap once landed; the header's height never changes
+check(any(h[6] for h in heads_) and not any(zcol(g_).hd.oneLine for g_ in (ZA, ZB))
+      and all(h[6] for h in heads_[:-2] if h[1] != h[2]) and len({h[7] for h in heads_ if h[0] == ZB}) == 1,
+      "focus: every header is one line a text while its column glides, the final wrap once it landed, one height")
+check(all(h[8] == 0 for h in heads_ if h[6]) and all(zcol(g_).hd.zone.GetWidth(zcol(g_).hd.zone) > 0 for g_ in (ZA, ZB)),
+      "focus: while a column glides its lines have no width of their own (no dots), once landed they have")
 check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZA, ZB)),
       "focus: at rest the header fills its clip frame, not shifted")
 check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB

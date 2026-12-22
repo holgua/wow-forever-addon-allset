@@ -1026,6 +1026,12 @@ end
 function FOLD.ApplyHead(col)
     local box = col.drawBox or GRID.box
     local final = col.box or box
+    -- the header's lines are one line each while the box glides, the final wrap once it has landed (Header.lua)
+    local moving = col.drawBox ~= nil and col.drawBox ~= final or nil
+    if col.headModel and col.hd.height and (col.headModel.oneLine or nil) ~= moving then
+        col.headModel.oneLine = moving
+        col.hd.Draw(col.headModel, f, Key(col, "head "), final)
+    end
     col.hdClip:SetSize(math.max(1, box), math.max(1, col.hd.height or 1))
     col.hd.frame:ClearAllPoints()
     col.hd.frame:SetPoint("TOPLEFT", col.hdClip, "TOPLEFT", math.floor((box - final) / 2 + 0.5), 0)
@@ -1899,6 +1905,7 @@ function FOLD.HeadModel(col)
     local group = nCols > 1
     hm.me = group and col.guid == PR.myGUID or nil
     hm.mail = nil                       -- no envelope in the party panel (Holger, 20 Dec 2026: not needed)
+    hm.oneLine = col.drawBox ~= nil and col.drawBox ~= col.box or nil   -- gliding: one line each (Header.lua)
     local hv = col.hd.hover
     hv.click = FOLD.Focusable(col) and FOLD.FocusClick or nil
     hv.selected = group and FOLD.Focused or nil
