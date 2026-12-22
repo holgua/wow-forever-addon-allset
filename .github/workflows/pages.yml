@@ -1,7 +1,8 @@
 name: Website
 
 # AllSet's website (Holger, 14 Dec 2026; this workflow approved on his decision card the same day): one page, built by
-# scripts/site.py from docs/site/, the CurseForge gallery cards, Readiness.lua and Core.lua, and published to
+# scripts/site.py from docs/site/, the CurseForge gallery cards, docs/readiness/pyramid.html (the readiness phrases;
+# a change to that page alone publishes too, Holger, 22 Dec 2026) and Core.lua, and published to
 # Cloudflare Pages, https://allset-forever.pages.dev/ (Holger, 16 Dec 2026: "build", after the plan in the project
 # thread "Plan moving the website to Cloudflare"). Wrangler, Cloudflare's own command line tool at a fixed version,
 # uploads _site/ with the repository secrets CLOUDFLARE_API_TOKEN (allowed only Cloudflare Pages: Edit on the AllSet
@@ -20,6 +21,7 @@ on:
     branches: [main]
     paths:
       - "docs/site/**"
+      - "docs/readiness/pyramid.html"
       - "curseforge/**"
       - "scripts/site.py"
       - "scripts/curseforge_page.py"
@@ -29,6 +31,7 @@ on:
   pull_request:
     paths:
       - "docs/site/**"
+      - "docs/readiness/pyramid.html"
       - "curseforge/**"
       - "scripts/site.py"
       - "scripts/curseforge_page.py"

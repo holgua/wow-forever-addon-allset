@@ -169,6 +169,11 @@ else:
           and "refs/heads/main" in _wf and "docs/site/**" in _wf,
           "site: the Website workflow builds, checks and looks at the page, publishes it to Cloudflare, checks the live "
           "site, and only then turns the old address into the forwarder; it publishes only from main")
+    _paths = [set(re.findall(r'- "([^"]+)"', b)) for b in re.findall(r"    paths:\n((?:      - .*\n)+)", _wf)]
+    check(len(_paths) == 2 and all({"docs/site/**", "docs/readiness/pyramid.html", "Core.lua", "scripts/site.py"} <= p
+                                   for p in _paths),
+          "site: a change to the pyramid page alone, where the phrases come from, builds the site on a pull request and "
+          "publishes it on main (Holger, 22 Dec 2026)", _paths)
     _steps = "\n".join(l.split("#")[0] for l in _wf.splitlines())     # what runs, without the comments
     check(not re.search(r"github\.io|repository:|git push|contents: write", _steps)
           and sorted(set(re.findall(r"secrets\.(\w+)", _steps))) == ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
