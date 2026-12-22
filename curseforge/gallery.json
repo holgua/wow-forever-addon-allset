@@ -16,7 +16,7 @@
     "card": {
       "kicker": "Who and why",
       "headline": "The whole party at once",
-      "lead": "Right-click the minimap button: every player of your party side by side, the same rows for each.",
+      "lead": "Left-click the minimap button: every player of your party side by side, the same rows for each.",
       "shot": "Party panel"
     }
   },

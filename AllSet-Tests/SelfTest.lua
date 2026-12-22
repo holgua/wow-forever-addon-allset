@@ -654,9 +654,9 @@ Step({ name = "Add-on menu hover", check = function()
     Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
-        and lines[3].left == "Left-click" and lines[3].right == "Your details"
-        and lines[4].left == "Right-click" and lines[4].right == "Party panel"
-    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Your details, Right-click: Party panel"
+        and lines[3].left == "Left-click" and lines[3].right == "Party panel"
+        and lines[4].left == "Right-click" and lines[4].right == "Dungeons"
+    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Party panel, Right-click: Dungeons"
         or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
     Screen("Add-on menu hover", Minimap, { Places.ShownTip() }, { tip = true, place = Minimap })
 end, after = function() Places.HideTips() end })

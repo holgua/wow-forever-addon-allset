@@ -939,7 +939,7 @@ def click_minimap(w, who):
     g = w.g(who)
     g.NOW = w.now
     mb = g.PR.MinimapButton()
-    mb.sc.OnClick(mb, "LeftButton")
+    g.PR.ShowOwnDetailsPanel(mb, True)   # the minimap button no longer opens it (22 Dec 2026); the panel's place is the same
     return w.details(who)
 
 

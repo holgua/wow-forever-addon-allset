@@ -585,11 +585,18 @@ check(f.IsShown(f) and lit_tabs(tabs_) == ["dungeons"], "side tabs: a click on t
 check_eq([list(t_.GetPoint(t_))[3:5] for t_ in (ptabs.party, ptabs.dungeons)],
          [list(t_.GetPoint(t_))[3:5] for t_ in (tabs_.party, tabs_.dungeons)], "side tabs: at the same place on both windows")
 play(w, LEAD, 1)
-# the minimap button's right-click closes the window whichever tab shows; closed, it opens on Party
-g.PR.ToggleWindow()
+# the minimap button (22 Dec 2026): left-click the Party tab, right-click the Dungeons tab, each closes its own tab
+g.PR.MinimapClick(None, "RightButton")
 check(not f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click closes it on the Dungeons tab")
-g.PR.ToggleWindow()
-check(pp.IsShown(pp), "window: closed, the minimap's right-click opens it on Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: closed, the minimap's left-click opens it on Party")
+g.PR.MinimapClick(None, "RightButton")
+check(f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click on the Party tab switches to Dungeons")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: the minimap's left-click on the Dungeons tab switches to Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(not pp.IsShown(pp), "window: the minimap's left-click on the Party tab closes it")
+g.PR.ShowWindowTab("party")
 g.PR.Slash("dungeons")
 check(f.IsShown(f) and not pp.IsShown(pp), "window: /allset dungeons from the Party tab switches to Dungeons")
 g.PR.Slash("dungeons")
