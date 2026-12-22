@@ -2652,13 +2652,13 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         end)
     end
     if f.filter then
-        -- The menu hangs on a button of its own (Holger's probe in game, 22 Dec 2026: the menu of the funnel button built
-        -- in the panel came up an empty box whatever AllSet's lines, a fresh button with the same lines drew all 20 of
-        -- them): a plain game button over the funnel, unseen and taking no mouse, anchored to it so the menu opens
-        -- under the funnel; the funnel's click opens and closes it, and its menu calls go to it
+        -- The menu hangs on a button of its own (Holger's probes in game, 22 Dec 2026: the game's menu comes up an empty
+        -- box, or not at all, from a button 14 wide, the funnel; from a button 60 or 89 wide it draws all 20 lines): a
+        -- plain game button at its template's size, 89 by 18, unseen and taking no mouse, standing on the funnel's
+        -- bottom left so the menu opens under the funnel. The funnel's press opens and closes it, and its menu calls go to it
         local menuButton = CreateFrame("DropdownButton", nil, UIParent, "WowStyle1FilterDropdownTemplate")
-        menuButton:SetPoint("TOPLEFT", f.filter, "TOPLEFT", 0, 0)
-        menuButton:SetPoint("BOTTOMRIGHT", f.filter, "BOTTOMRIGHT", 0, 0)
+        menuButton:SetSize(89, 18)  -- snap: the template's own size, the menu's width
+        menuButton:SetPoint("BOTTOMLEFT", f.filter, "BOTTOMLEFT", 0, 0)
         menuButton:SetAlpha(0)       -- snap: never seen, only its menu
         menuButton:EnableMouse(false)
         menuButton:SetupMenu(BuildMenu)
@@ -2666,8 +2666,19 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         for _, call in ipairs({ "OpenMenu", "CloseMenu", "IsMenuOpen", "GenerateMenu" }) do
             f.filter[call] = function(_, ...) return menuButton[call](menuButton, ...) end
         end
+        -- a press on the funnel is a press on the menu's owner: the game leaves its menu open for it
+        f.filter.HandlesGlobalMouseEvent = function(_, button, event)
+            return button == "LeftButton" and event == "GLOBAL_MOUSE_DOWN"
+        end
         f.filter:SetScript("OnMouseDown", function()
-            if menuButton:IsMenuOpen() then menuButton:CloseMenu() else menuButton:OpenMenu() end
+            if menuButton:IsMenuOpen() then menuButton:CloseMenu() return end
+            menuButton:OpenMenu()
+            -- the game's pop-up menu on the same button draws the same lines when the dropdown's own did not open
+            PR.Later("filterMenuFallback", 0.15, function()
+                if not menuButton:IsMenuOpen() and MenuUtil and MenuUtil.CreateContextMenu then
+                    MenuUtil.CreateContextMenu(menuButton, BuildMenu)
+                end
+            end)
         end)
         if f.filter.SetDefaultCallback then
             f.filter:SetDefaultCallback(function() PR.SelectQuestFilters(Party(), "Default"); f.Refresh() end)
