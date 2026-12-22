@@ -698,19 +698,22 @@ check(s[0]["words"] == {"turnedIn": "None", "ready": "None", "open": "None", "no
       "solo: no quest at all (Holger's bug, 9 Dec 2026): None beside each of the three quest keys, no Not on row "
       "(Holger, 10 Dec 2026), No class reagent under Others: %r %r" % (s[0]["words"], s[0]["otherNone"]))
 
-# The minimap button: left-click your details panel, right-click the party panel; its tooltip says so
+# The minimap button (22 Dec 2026): left-click the party panel, right-click the dungeons; its tooltip says so
 mb = sw.g(SOLO).PR.MinimapButton()
-mb.sc.OnClick(mb, "RightButton")
-check(not sw.g(SOLO).AllSetPartyPanel.shown, "minimap: right-click closes the open party panel")
-mb.sc.OnClick(mb, "RightButton")
-check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.shown,
-      "minimap: right-click opens the party panel")
 mb.sc.OnClick(mb, "LeftButton")
-check(sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: left-click still opens your details panel")
+check(not sw.g(SOLO).AllSetPartyPanel.shown, "minimap: left-click closes the open party panel")
+mb.sc.OnClick(mb, "LeftButton")
+check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.shown,
+      "minimap: left-click opens the party panel")
+mb.sc.OnClick(mb, "RightButton")
+check(not sw.g(SOLO).AllSetPartyPanel.shown and sw.g(SOLO).PR.WindowTab() == "dungeons"
+      and not sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: right-click opens the dungeons tab, not your details panel")
+mb.sc.OnClick(mb, "RightButton")
+sw.g(SOLO).PR.ShowOwnDetailsPanel(mb, True)
 sw.g(SOLO).HIDE_TIPS()
 mb.sc.OnEnter(mb)
 lines = tip(sw, SOLO)
-check(lines[-1].startswith("Right-click") and "Party panel" in lines[-1],
+check(lines[-1].startswith("Right-click") and "Dungeons" in lines[-1],
       "minimap: the tooltip's last line names the right-click: %r" % lines)
 
 # ---------------------------------------------------------------------------------------------------------------------

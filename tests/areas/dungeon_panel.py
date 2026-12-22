@@ -155,19 +155,26 @@ check(PR.DungeonArt("Shaper's Terrace")[1][1] == 0.1, "dungeon data: Shaper's Te
 # The paintings scaled up to cover the tile, their shape kept, what goes over cut evenly (Holger in game, 20 Dec 2026)
 def coords(name):
     return [round(v, 4) for v in PR.DungeonArtCoords(PR.DungeonArt(name)[1], 142, 64)]
-lfg = list(PR.DUNGEON_ART_SHAPE.lfg.values())
-check_eq(PR.DungeonArt("The Deadmines")[1], PR.DUNGEON_ART_SHAPE.lfg, "dungeon art: the game's backgrounds take their shape")
+check_eq(PR.DungeonArt("The Deadmines")[1], PR.DUNGEON_ART_SHAPE.classic,
+         "dungeon art: a classic loading screen is cut out of its frame")
 check_eq(PR.DungeonArt("Hall of Thanes")[1], PR.DUNGEON_ART_SHAPE.screen, "dungeon art: Forever's loading screens theirs")
-c = coords("The Deadmines")                 # 330 x 256 (1.29) into 142 x 64 (2.22): the full width, the middle rows
-check(c[0] == 0 and abs(c[1] - 330 / 512) < 1e-4 and abs((c[3] - c[2]) - (330 / 256) / (142 / 64)) < 1e-3
-      and abs(c[2] - (1 - c[3])) < 1e-4, "dungeon art: a taller painting keeps its width, its top and bottom cut evenly", c)
+c = coords("The Deadmines")                 # 2.46 into 142 x 64 (2.22): the full height, its sides cut
+check(c[2] == 0.24 and c[3] == 0.76 and 0.02 < c[0] and abs(c[0] - (1 - c[1])) < 1e-4,
+      "dungeon art: a classic painting on a narrower place keeps its height, between the frame's edges", c)
+c = [round(v, 4) for v in PR.DungeonArtCoords(PR.DungeonArt("The Deadmines")[1], 165, 54)]     # the tile: 3.06
+check(c[0] == 0.02 and c[1] == 0.98 and c[2] > 0.24 and abs((c[1] - c[0]) * 4 / 3 / (c[3] - c[2]) - 165 / 54) < 1e-2,
+      "dungeon art: on the tile it keeps its width and its shape, clear of the logo and the wood", c)
 c = coords("Hall of Thanes")                # 16:9 into 2.22: the same
 check(c[0] == 0 and c[1] == 1 and abs((c[3] - c[2]) - (16 / 9) / (142 / 64)) < 1e-3,
       "dungeon art: a loading screen keeps its width, cut top and bottom", c)
 c = [round(v, 4) for v in PR.DungeonArtCoords(w.clients[LEAD].eval("{ 0, 1, 0, 1, 4 }"), 142, 64)]
 check(c[2] == 0 and c[3] == 1 and abs((c[1] - c[0]) - (142 / 64) / 4) < 1e-3 and abs(c[0] - (1 - c[1])) < 1e-4,
       "dungeon art: a wider painting keeps its height, its sides cut evenly", c)
-check(lfg[5] < PR.DUNGEON_ART_SHAPE.screen[6], "dungeon art: the game's darker backgrounds get a weaker multiplied copy")
+lifts = {d.name: PR.DungeonArt(d.name)[2] if len(PR.DungeonArt(d.name)) > 2 else None for d in PR.DUNGEON_RANGES.values()}
+check(lifts["The Stockade"] == 1 and lifts["Uldaman (front)"] == lifts["Uldaman (back)"] == 0.6 and lifts["The Deadmines"] == 0
+      and lifts["Hall of Thanes"] is None and all(v is None or 0 <= v <= 1 for v in lifts.values()),
+      "dungeon art: a dark classic painting is lifted, both parts alike, a bright one not, Forever's never", lifts)
+check_eq([n for n in PR.DUNGEON_ART_LIFT if n not in list(PR.DUNGEON_ART)], [], "dungeon art: every lift names a painting")
 
 # The faction filter and the order
 ally = [d.name for d in PR.DungeonsFor("Alliance").values()]
@@ -337,6 +344,12 @@ check(reds and all(fill_share(tile(g, n)) == 1 and tile(g, n).GetAlpha(tile(g, n
 dm = tile(g, "The Deadmines")
 check_eq((dm.GetWidth(dm), dm.GetHeight(dm)), (167, 56), "dungeon tile: 167 x 56")
 check_eq(dm.ready.fill.GetHeight(dm.ready.fill), 6, "dungeon tile: its readiness bar 6 high")
+def copy_of(name):
+    c_ = tile(g, name).copy
+    return c_.GetBlendMode(c_), bool(c_.IsShown(c_)), round(c_.GetAlpha(c_), 2)
+check_eq([copy_of(n) for n in ("Hall of Thanes", "The Stockade", "Uldaman (front)", "The Deadmines")],
+         [("MOD", True, 1), ("ADD", True, 1), ("ADD", True, 0.6), ("ADD", False, 0)],
+         "dungeon tile: Forever's painting multiplied with itself, a dark classic one lifted, a bright one alone")
 check(getattr(dm, "zone", None) is None, "dungeon tile: no zone on the tile (the hover has it)")
 check_eq(dm.range.GetText(dm.range), "%d-%d" % (vc.start, vc.last), "dungeon tile: its levels at the top right")
 sm = tile(g, "Scarlet Monastery (Cathedral)")
@@ -610,6 +623,10 @@ check(tabs_.party.icon.tex.endswith("Media\\AllSet") and tabs_.dungeons.icon.tex
       "side tabs: AllSet's thumbs-up for Party, the gate for Dungeons")
 check_eq((tabs_.party.GetWidth(tabs_.party), tabs_.party.GetHeight(tabs_.party)), (32, 32),
          "side tabs: without the game's window template, the classic 32 px tab")
+tabs_.party.sc.OnEnter(tabs_.party)
+_ln = g.PR.TooltipLines(g.SHOWN_TIP())[1]
+check(_ln and _ln.left == "Party" and abs(_ln.lc[2] - 0.82) < 0.01, "side tabs: the hover is the tab's name in gold, like the game's side tabs'")
+tabs_.party.sc.OnLeave(tabs_.party)
 f.left, f.top = 300, 700
 tabs_.party.sc.OnClick(tabs_.party, "LeftButton")
 pp = g.AllSetPartyPanel
@@ -636,11 +653,18 @@ check(f.IsShown(f) and lit_tabs(tabs_) == ["dungeons"], "side tabs: a click on t
 check_eq([list(t_.GetPoint(t_))[3:5] for t_ in (ptabs.party, ptabs.dungeons)],
          [list(t_.GetPoint(t_))[3:5] for t_ in (tabs_.party, tabs_.dungeons)], "side tabs: at the same place on both windows")
 play(w, LEAD, 1)
-# the minimap button's right-click closes the window whichever tab shows; closed, it opens on Party
-g.PR.ToggleWindow()
+# the minimap button (22 Dec 2026): left-click the Party tab, right-click the Dungeons tab, each closes its own tab
+g.PR.MinimapClick(None, "RightButton")
 check(not f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click closes it on the Dungeons tab")
-g.PR.ToggleWindow()
-check(pp.IsShown(pp), "window: closed, the minimap's right-click opens it on Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: closed, the minimap's left-click opens it on Party")
+g.PR.MinimapClick(None, "RightButton")
+check(f.IsShown(f) and not pp.IsShown(pp), "window: the minimap's right-click on the Party tab switches to Dungeons")
+g.PR.MinimapClick(None, "LeftButton")
+check(pp.IsShown(pp) and not f.IsShown(f), "window: the minimap's left-click on the Dungeons tab switches to Party")
+g.PR.MinimapClick(None, "LeftButton")
+check(not pp.IsShown(pp), "window: the minimap's left-click on the Party tab closes it")
+g.PR.ShowWindowTab("party")
 g.PR.Slash("dungeons")
 check(f.IsShown(f) and not pp.IsShown(pp), "window: /allset dungeons from the Party tab switches to Dungeons")
 g.PR.Slash("dungeons")
