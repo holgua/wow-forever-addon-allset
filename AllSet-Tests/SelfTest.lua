@@ -2750,10 +2750,11 @@ Step({ name = "Dungeons tab",
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
         -- spaced like the game's side tabs (22 Dec 2026): the gap between them is the one Forever's tabs have
         local m = Windows.ForeverTabMetrics()
-        local below, above = tabs and tabs.dungeons and tabs.dungeons:GetTop(), tabs and tabs.party and tabs.party:GetBottom()
-        Report(m ~= nil and below ~= nil and above ~= nil and math.abs((above - below) - m.gap) < 0.6,
-               ("Dungeons tab: the side tabs %s apart, Forever's gap is %s"):format(
-                   below and above and ("%.1f"):format(above - below) or "?", m and tostring(m.gap) or "?"))
+        local py, dy = tabs and tabs.party and select(5, tabs.party:GetPoint()), tabs and tabs.dungeons and select(5, tabs.dungeons:GetPoint())
+        local apart = py and dy and tabs.party:GetHeight() and (py - dy) - tabs.party:GetHeight()
+        Report(m ~= nil and apart ~= nil and math.abs(apart - m.gap) < 0.6,
+               ("Dungeons tab: Party and Dungeons tabs %s apart, Forever's gap is %s"):format(
+                   apart and ("%.1f"):format(apart) or "?", m and tostring(m.gap) or "?"))
         Report(f.title:GetText() == "AllSet", ('Dungeons tab: the window\'s title is "%s"'):format(f.title:GetText() or ""))
         local shown, bars, red, off = 0, 0, 0, {}
         for name, t in pairs(Windows.DungeonPanelTiles()) do

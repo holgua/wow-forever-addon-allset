@@ -109,7 +109,10 @@ local function Place(window, tabs)
     if prev and prev:GetBottom() and last:GetTop() then
         gap = math.min(MAX_GAP, math.max(0, (prev:GetBottom() - last:GetTop()) * Scale(last, window)))
         local w, h = last:GetSize()
-        if w and h and w > 0 and h > 0 then seen = { w = w, h = h, gap = gap } end
+        if w and h and w > 0 and h > 0 and not (seen and seen.w == w and seen.h == h and seen.gap == gap) then
+            seen = { w = w, h = h, gap = gap }
+            PR.Call("PlaceWindowTabs")      -- the AllSet window's tabs follow, shown or not (Core.lua)
+        end
     end
     tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -(gap + (tab.modern and 0 or BG_TOP)))
 end

@@ -721,13 +721,13 @@ check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=44, h=50, gap=7), "side tabs: F
 solo.clients[me].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 solo.run(0.1)
 check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=44, h=50, gap=2), "side tabs: Forever's tab metrics as measured (44 x 50, 2 apart in the fake game)")
-sf.sc.OnShow(sf)
-check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [2, -86], "side tabs: the AllSet window's tabs follow the measured gap")
+check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [2, -86],
+         "side tabs: the AllSet window's tabs follow the measured gap at once, shown or not")
 solo.clients[me].execute("""local t = CharacterFrame.ModeTabs.Tabs
     t[5].bottom = t[6].top + 9""")
 solo.clients[me].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 solo.run(0.1)
-sf.sc.OnShow(sf)
+sf.sc.OnShow(sf)       # and again when the window shows
 check_eq((sg.PR.ForeverTabMetrics().gap, list(stabs.dungeons.GetPoint(stabs.dungeons))[4]), (8, -92),
          "side tabs: a wider gap in the game's tabs (clamped to 8) is the AllSet window's too")
 # The Horde's own runs and quests (20 Dec 2026: the Horde research, dungeon-quest-filter/ladder/data/horde.json)

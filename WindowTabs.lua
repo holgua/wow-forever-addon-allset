@@ -102,6 +102,10 @@ local function PlaceTabs(win)
     end
 end
 
+function PR.PlaceWindowTabs()
+    for win in pairs(made) do PlaceTabs(win) end
+end
+
 local function MakeTabs(win, own)
     local tabs = {}
     made[win] = tabs
