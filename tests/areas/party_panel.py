@@ -2108,12 +2108,22 @@ check(not ze_.geo.figure and ze_.otherSkel.shown and ze_.questSkel.shown
       and not zg.rawget(ze_, "figureShown"),
       "focus: an offline column shows its skeleton, no 3D figure")
 # a click on Borin's header: he is in focus, saved; his column glides to 284
-boxes_ = []
+boxes_, heads_ = [], []
 zclick(ZB)
 for _ in range(60):
     play(zw, LEAD, 1 / 60, step=1 / 60)
     boxes_.append(zcol(ZB).drawBox)
+    for g_ in (ZA, ZB):             # Borin widens, you narrow: each header as drawn this frame
+        c_ = zcol(g_)
+        heads_.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips))
 play(zw, LEAD, 2)
+# Fix C (Holger, 22 Dec 2026): the header is laid out for the final width and clipped to the box as drawn; its centre
+# is the box's centre every frame, so no text jumps and none sticks out; at rest the header is where it always was
+check(all(h[5] and h[3] == h[1] and h[4] == math.floor((h[1] - h[2]) / 2 + 0.5) for h in heads_)
+      and len({h[3] for h in heads_ if h[0] == ZB}) > 3,
+      "focus: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::24]])
+check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZA, ZB)),
+      "focus: at rest the header fills its clip frame, not shifted")
 check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB
       and zwidths() == {ZA: 115, ZB: 284, ZC: 115, ZD: 115, ZE: 115},
       "focus: a click on Borin's header focuses him, saved %r" % zwidths())

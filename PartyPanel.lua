@@ -865,9 +865,16 @@ local function NewColumn()
     local function Mark(c) c.who, c.col = col.who, col; return c end
     col.name = nil
     -- header A (Header.lua): its one hover (Holger's pick C, 11 Dec 2026) is a cell of the column, as every other
-    col.hd = PR.NewHeader(cf, "small", function(name, click)
-        if click then return Mark(InviteCell(" " .. name, cf, click)) end
-        return Mark(Cell(" " .. name, 10, 10, cf))
+    -- the header sits on a clip frame as wide as the column is drawn (Holger, 22 Dec 2026, Fix C: while a column glides
+    -- to its new size its header is laid out for the final width, centred on the box as drawn and clipped at its edge:
+    -- nothing sticks out, no text jumps; FOLD.ApplyHead)
+    col.hdClip = CreateFrame("Frame", nil, cf)
+    col.hdClip:SetClipsChildren(true)
+    col.hdClip:SetSize(1, 1)
+    local hc = col.hdClip
+    col.hd = PR.NewHeader(hc, "small", function(name, click)
+        if click then return Mark(InviteCell(" " .. name, hc, click)) end
+        return Mark(Cell(" " .. name, 10, 10, hc))
     end)
     col.head = { col.hd.hover, col.hd.invite }
     -- the header's focus click (Holger, 20 Dec 2026, focus A): lit under the pointer, pressed 1 down (FOLD.HeadLight)
@@ -1014,10 +1021,20 @@ function FOLD.ApplyCell(c, band, x, box)
     local s = c.sides and c or c.skel
     if s then FOLD.ApplyDots(s, w, c:GetHeight()) end
 end
+-- A column's header as drawn: its clip frame as wide as the content box is now and as tall as the header, the header
+-- itself laid out for the final width (col.box) and shifted so its centre is the box's centre
+function FOLD.ApplyHead(col)
+    local box = col.drawBox or GRID.box
+    local final = col.box or box
+    col.hdClip:SetSize(math.max(1, box), math.max(1, col.hd.height or 1))
+    col.hd.frame:ClearAllPoints()
+    col.hd.frame:SetPoint("TOPLEFT", col.hdClip, "TOPLEFT", math.floor((box - final) / 2 + 0.5), 0)
+end
 local function ApplyColumnX(col, x)
     col.drawX = x
     local box = col.drawBox or GRID.box
-    ApplyAt(col.hd.frame, "head", x, 0, col.pressY or 0)
+    ApplyAt(col.hdClip, "head", x, 0, col.pressY or 0)
+    FOLD.ApplyHead(col)
     for _, c in ipairs(col.fixedCells) do FOLD.ApplyCell(c, c.band, x, box) end
     for _, c in ipairs(col.equip) do FOLD.ApplyCell(c, c.band, x, box) end
     ApplyAt(col.doll, "doll", x, 0, 2)
@@ -1551,6 +1568,7 @@ local function DrawColumn(col, now)
     local geo = col.geo
     FOLD.HeadModel(col)
     Need("head", hdr.Draw(col.headModel, f, Key(col, "head "), geo.box))
+    if col.drawX then FOLD.ApplyHead(col) end            -- (the header's height may have changed)
 
     local content = not col.stateText
     col.content = content
@@ -1955,6 +1973,7 @@ local function AlignHeads()
             col.headModel.rowH = r
             col.need = col.need or {}
             col.need.head = col.hd.Draw(col.headModel, f, Key(col, "head "), col.geo and col.geo.box or CELL_W)
+            if col.drawX then FOLD.ApplyHead(col) end
         end
     end
 end
