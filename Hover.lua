@@ -12,8 +12,9 @@
 --            a row's parts indented and small (part = true: Age and Pawn under Fit, Buff food under Consumables);
 --            small grey details after a name (detail: Rank 3); empty sections go; a scale is the content's last item
 --            (d:Scale, one shape for all: the text box's width, a 6 bar, its words 2 below, 22 in all); a chart is
---            the content's first item (d:Chart: bars on one scale, zoomed to them, no axis, a dashed line across, each
---            bar's label and name under it; the hover then as wide as a hover gets).
+--            the content's first item (d:Chart: bars on one scale of whole levels, zoomed to them, its two ends written
+--            on the left, a line along the bars' feet, a dashed line across, under each bar its label, name and level;
+--            the hover then as wide as a hover gets).
 --   Footer   optional, last, after a gap of 8: help text, rules and click hints, one grey (.66), small (d:Foot). An
 --            offline player's starts "Offline for 28 min: the last values AllSet heard." (d.offline).
 --
@@ -40,12 +41,15 @@ H.GAP_HEAD, H.GAP_SECTION, H.GAP_SCALE, H.GAP_FOOT = 6, 6, 6, 8
 H.LINE_GAP = 2                 -- the game's space between two lines of a tooltip
 H.SCALE_H, H.BAR_H = 22, 6
 -- The chart (Holger, 20 Dec 2026, the dungeon tile's hover, title-tabs/decisions.md in the project files): the bars 56
--- high at most and 36 wide, each in a third of the text box; the shortest a stub of 3, the scale starting under it by a
--- fifth of the bars' spread (at least 0.6) and ending at the tallest; the label 3 under the bars, the name under it, small
--- lines of 10; the dashed line one unit, dashes of 3 with gaps of 3, white at 55%
-H.CHART_H, H.CHART_BAR_W, H.CHART_MIN, H.CHART_GAP, H.CHART_TEXT = 56, 36, 3, 3, 10
+-- high at most and 36 wide, side by side right of the axis; the shortest a stub of 3. The scale (Holger, 22 Dec 2026,
+-- refine/dungeons-tab-fixes/brief.md) ends in whole levels: the lowest bar's rounded down, the highest's rounded up, at
+-- least one level apart, both written left of the bars (the axis: 16 wide, its line along the bars' feet from 12). Under
+-- each bar, 3 down, its label, its name and its level, in lines of 9 in a font of 8 (four columns: "Highest boss" and
+-- the longest word of a boss's name fit one). The dashed line one unit, dashes of 3 with gaps of 3, white at 55%
+H.CHART_H, H.CHART_BAR_W, H.CHART_MIN, H.CHART_GAP, H.CHART_TEXT, H.CHART_FONT = 56, 36, 3, 3, 9, 8
+H.CHART_AXIS, H.CHART_AXIS_LINE, H.CHART_AXIS_C = 16, 12, { 0.54, 0.54, 0.54 }
 H.CHART_DASH, H.CHART_LINE_ALPHA = 3, 0.55
-H.CHART_ROW = 22               -- the blank lines that keep the chart's room: 22 high each
+H.CHART_ROW = 10               -- the blank lines that keep the chart's room: 10 high each (no more than one over)
 H.INDENT = "    "              -- a row's parts: about 10 in from the rows (the small font's spaces)
 -- The palette (every colour has one job): white; gold, headings only; the grades' green, orange and red
 -- (PR.GRADE_TEXT); muted grey .50 (nothing there, unknown, waiting); secondary grey .66 (the footer, details); the
@@ -99,8 +103,9 @@ end
 function Desc:Waiting(word) return Item(self, { text = word, color = H.MUTED, waiting = true }) end
 -- A gap of a section's size without a heading (what stands apart: a total below the list it sums)
 function Desc:Gap() return Item(self, { gap = true }) end
--- The chart, always the content's first item: bars (a list of { value, color (the bar's), label, name, nameColor }, on
--- one scale), line (where the dashed line goes across, on the same scale; nil: none)
+-- The chart, always the content's first item: bars (a list of { value, color (the bar's), label, name, level (its value
+-- as a text), nameColor (the name's and the level's) }, on one scale), line (where the dashed line goes across, on the
+-- same scale; nil: none)
 function Desc:Chart(bars, line) self.chart, self.chartAt = bars, line; return self end
 -- The scale, always the content's last item: kind (PR.HOVER_SCALES), value (where this player is; nil: no mark), arg what
 -- the scale depends on (PR.GradeScale: the level for the bags', true for the drinks of one who conjures water)
@@ -143,6 +148,7 @@ local function Fonts()
         [H.GAP_FOOT] = Font("AllSetHoverGap8", H.GAP_FOOT - 2 * H.LINE_GAP),
         scale = Font("AllSetHoverScale", H.SCALE_H),
         chart = Font("AllSetHoverChart", H.CHART_ROW),
+        chartText = Font("AllSetHoverChartText", H.CHART_FONT),
         badge = Font("AllSetHoverBadge", 10),
         dots = Font("AllSetHoverDots", 10),
         small = GameTooltipTextSmall,
@@ -533,49 +539,57 @@ end
 ---------------------------------------------------------------------------
 -- The chart: bars on one scale, zoomed to them
 ---------------------------------------------------------------------------
--- A name's lines under its bar, in a column a third of the widest text box
-local function ChartColumn() return (H.MAX_W - 2 * H.PAD) / 3 end
-local function NameLines(text)
-    if not text or text == "" then return 0 end
-    local room, n, line = ChartColumn() - 4, 1, nil
+-- A column's width, for n bars in a text box w wide (nil: the widest)
+local function ChartColumn(n, w) return ((w or H.MAX_W - 2 * H.PAD) - H.CHART_AXIS) / n end
+-- A text's lines under its bar in a column col wide, and the width it takes there: the column's less 4, or its longest
+-- word's (never cut)
+local function ChartLines(text, col)
+    if not text or text == "" then return 0, 0 end
+    local room, n, line = col - 4, 1, nil
+    for word in text:gmatch("%S+") do room = math.max(room, math.ceil(Width(Fonts().chartText, word))) end
     for word in text:gmatch("%S+") do
         local try = line and (line .. " " .. word) or word
-        if line and Width(Fonts().small, try) > room then n, line = n + 1, word else line = try end
+        if line and Width(Fonts().chartText, try) > room then n, line = n + 1, word else line = try end
     end
-    return n
+    return n, room
 end
--- The chart's height: the bars, the labels and the longest name under them
+-- The chart's height: the bars and the most lines under one
 function PR.HoverChartHeight(bars)
-    local names = 0
-    for _, b in ipairs(bars) do names = math.max(names, NameLines(b.name)) end
-    return H.CHART_H + H.CHART_GAP + H.CHART_TEXT * (1 + names)
+    local lines, col = 0, ChartColumn(#bars)
+    for _, b in ipairs(bars) do
+        lines = math.max(lines, ChartLines(b.label, col) + ChartLines(b.name, col) + ChartLines(b.level, col))
+    end
+    return H.CHART_H + H.CHART_GAP + H.CHART_TEXT * lines
 end
 -- The blank lines (H.CHART_ROW high, H.LINE_GAP apart) that keep the chart's room
 function PR.HoverChartRows(bars)
     return math.max(1, math.ceil((PR.HoverChartHeight(bars) + H.LINE_GAP) / (H.CHART_ROW + H.LINE_GAP)))
 end
--- Where the bars' scale starts and ends: under the shortest by a fifth of the spread (at least 0.6), at the tallest
+-- The scale's two ends, whole levels: the lowest value rounded down, the highest rounded up, at least one apart; a value
+-- that reads as a whole level ("lvl 21.0") counts as that level
 function PR.HoverChartScale(bars, line)
     local lo, hi = line, line
     for _, b in ipairs(bars) do
         lo = (not lo or b.value < lo) and b.value or lo
         hi = (not hi or b.value > hi) and b.value or hi
     end
-    lo, hi = lo or 0, hi or 1
-    return lo - math.max(0.6, (hi - lo) * 0.2), hi + 0.05
+    lo = math.floor((lo or 0) + 0.05)
+    return lo, math.max(lo + 1, math.ceil((hi or 1) - 0.05))
 end
--- A value's height on the chart (at least the stub)
-function PR.HoverChartY(v, lo, hi) return math.max(H.CHART_MIN, H.CHART_H * (v - lo) / math.max(0.01, hi - lo)) end
+-- A value's height on the chart (at least the stub, at most the chart's)
+function PR.HoverChartY(v, lo, hi)
+    return math.min(H.CHART_H, math.max(H.CHART_MIN, H.CHART_H * (v - lo) / math.max(0.01, hi - lo)))
+end
 
 local function ApplyChartH(r, h) r:SetHeight(h) end
-local function ApplyChartLine(r, y) r:SetPoint("BOTTOMLEFT", r.anchor, "TOPLEFT", 0, -(H.CHART_H - y)) end
+local function ApplyChartLine(r, y) r:SetPoint("BOTTOMLEFT", r.anchor, "TOPLEFT", H.CHART_AXIS_LINE, -(H.CHART_H - y)) end
 local function ApplyChartRed(r, v) r.cr = v; r:SetColorTexture(v, r.cg or 0, r.cb or 0) end
 local function ApplyChartGreen(r, v) r.cg = v; r:SetColorTexture(r.cr or 0, v, r.cb or 0) end
 local function ApplyChartBlue(r, v) r.cb = v; r:SetColorTexture(r.cr or 0, r.cg or 0, v) end
 local CHART_COLOR = { { "red", ApplyChartRed }, { "green", ApplyChartGreen }, { "blue", ApplyChartBlue } }
 
 -- The chart's own widgets on the overlay, kept (their heights glide while the same hover shows): a frame on the chart's
--- first line, a bar per column, the dashed line
+-- first line, a bar per column, the axis along their feet, the dashed line
 local function ChartFrame(f)
     if f.chart then return f.chart end
     local c = CreateFrame("Frame", nil, f)
@@ -585,6 +599,10 @@ local function ChartFrame(f)
     c.line:SetFrameLevel(c:GetFrameLevel() + 1)
     c.line:SetHeight(1)
     c.line.anchor = c
+    c.axis = c:CreateTexture(nil, "ARTWORK")
+    c.axis:SetColorTexture(H.CHART_AXIS_C[1], H.CHART_AXIS_C[2], H.CHART_AXIS_C[3], 1)
+    c.axis:SetHeight(1)
+    c.axis:SetPoint("TOPLEFT", c, "TOPLEFT", H.CHART_AXIS_LINE, -H.CHART_H)
     f.chart = c
     return c
 end
@@ -615,10 +633,14 @@ local function DrawChart(T, st, f, w)
     local Motion = PR.Motion
     if not same then Motion.Hold(c, true) end
     local lo, hi = PR.HoverChartScale(bars, at)
-    local col = w / #bars
+    local font, col = Fonts().chartText, ChartColumn(#bars, w)
     local values = {}
+    c.axis:SetWidth(w - H.CHART_AXIS_LINE)
+    for _, e in ipairs({ { hi, 0 }, { lo, -H.CHART_H } }) do     -- the scale's ends, each level with where it is
+        f.Text(font, tostring(e[1]), H.SECONDARY):SetPoint("LEFT", c, "TOPLEFT", 0, e[2])
+    end
     for i, b in ipairs(bars) do
-        local cx = (i - 0.5) * col
+        local cx = H.CHART_AXIS + (i - 0.5) * col
         local r = ChartBar(c, i)
         r:ClearAllPoints()
         r:SetPoint("BOTTOM", c, "TOPLEFT", cx, -H.CHART_H)
@@ -628,23 +650,27 @@ local function DrawChart(T, st, f, w)
         Motion.To(c, "bar" .. i, "height", y, "bar", ApplyChartH, r)
         local bc = b.color or H.WHITE
         for k, part in ipairs(CHART_COLOR) do Motion.To(c, "bar" .. i, part[1], bc[k], "color", part[2], r) end
-        local label = f.Text(Fonts().small, b.label or "", H.SECONDARY)
-        label:SetJustifyH("CENTER")
-        label:SetPoint("TOP", c, "TOPLEFT", cx, -(H.CHART_H + H.CHART_GAP))
-        if b.name and b.name ~= "" then
-            local name = f.Text(Fonts().small, b.name, b.nameColor)
-            name:SetWidth(col - 4)
-            name:SetWordWrap(true)
-            name:SetJustifyH("CENTER")
-            name:SetPoint("TOP", label, "BOTTOM", 0, 0)
+        -- under it its label, its name and its level, each under the one above
+        local above
+        for k, text in ipairs({ b.label or "", b.name or "", b.level or "" }) do
+            if text ~= "" then
+                local t = f.Text(font, text, k == 1 and H.SECONDARY or b.nameColor)
+                local _, room = ChartLines(text, col)
+                t:SetWidth(room)
+                t:SetWordWrap(true)
+                t:SetJustifyH("CENTER")
+                if above then t:SetPoint("TOP", above, "BOTTOM", 0, 0)
+                else t:SetPoint("TOP", c, "TOPLEFT", cx, -(H.CHART_H + H.CHART_GAP)) end
+                above = t
+            end
         end
     end
     for i = #bars + 1, #c.bars do c.bars[i]:Hide() end
-    c.values, c.lineAt = values, nil
+    c.values, c.lineAt, c.list, c.lo, c.hi = values, nil, bars, lo, hi
     if at then
         local line = c.line
-        line:SetWidth(w)
-        local n = math.floor(w / (2 * H.CHART_DASH))
+        line:SetWidth(w - H.CHART_AXIS_LINE)
+        local n = math.floor((w - H.CHART_AXIS_LINE) / (2 * H.CHART_DASH))
         for k = 1, n do
             local dash = c.dashes[k]
             if not dash then
@@ -667,8 +693,8 @@ local function DrawChart(T, st, f, w)
     if not same then Motion.Hold(c, false) end
     c.drawn = true
 end
--- The chart drawn on a tooltip's overlay (the tests and the tooltip checks): its frame, the bars' target heights in
--- order and the dashed line's, or nil
+-- The chart drawn on a tooltip's overlay (the tests and the tooltip checks): its frame (list: its bars as described; lo,
+-- hi: its scale), the bars' target heights in order and the dashed line's, or nil
 function PR.HoverChartDrawn(T)
     local st = state[T or own]
     local c = st and st.overlay and st.overlay.chart

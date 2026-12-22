@@ -601,8 +601,9 @@ function agree.filter(ctx, Fault)
 end
 
 -- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
--- tile's levels, its chart drawn (three bars: Party, Hardest pull, Highest boss) with each fight's row in its bar's
--- colour; and a red tile (red, not only dimmed for experience) shows why: a fight or a player that isn't green
+-- tile's levels, its chart drawn: Typical party, Your party in the tile's own colour, and a bar per fight (one when the
+-- hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in whole
+-- levels, each fight's row under The fights in its bar's colour; and a red tile (red, not only dimmed for experience) shows why: a fight or a player that isn't green
 function agree.dungeon(ctx, Fault)
     local lines = ctx.lines
     if not (lines[1] and lines[1].left == ctx.name) then
@@ -613,8 +614,26 @@ function agree.dungeon(ctx, Fault)
     if not (range and range.right == ctx.levels) then
         Fault(('Suggested level range says "%s", the tile "%s"'):format(range and range.right or "", ctx.levels or ""))
     end
-    local _, bars = Places.HoverChartDrawn()
-    if not (bars and #bars == 3) then Fault("no chart of three bars") end
+    local chart = Places.HoverChartDrawn()
+    local list = chart and chart.list or {}
+    local want = ctx.fights == 1 and { "Typical party", "Your party", "Hardest pull and highest boss" }
+        or { "Typical party", "Your party", "Hardest pull", "Highest boss" }
+    if #list ~= #want then Fault(("a chart of %d bars, not %d"):format(#list, #want)) end
+    for i, label in ipairs(want) do
+        local b = list[i]
+        if b then
+            if b.label ~= label then Fault(('the chart\'s bar %d says "%s", not "%s"'):format(i, b.label or "", label)) end
+            if not (b.level or ""):find("^lvl %d+%.%d$") then Fault(('the bar "%s" has no level'):format(label)) end
+            local row = i > 2 and Find(lines, label)
+            if i > 2 and not (row and lines[row].rc and GradeOf(lines[row].rc) == GradeOf(b.nameColor)) then
+                Fault(('the row "%s" isn\'t in its bar\'s colour'):format(label))
+            end
+        end
+    end
+    if list[2] and GradeOf(list[2].nameColor) ~= ctx.grade then Fault("Your party's bar isn't in the tile's colour") end
+    if chart and not (chart.lo == math.floor(chart.lo) and chart.hi == math.floor(chart.hi) and chart.hi > chart.lo) then
+        Fault("the chart's scale doesn't end in whole levels")
+    end
     if ctx.grade == "bad" and not ctx.nobodyXp then
         local why = false
         local at = Find(lines, ctx.solo and "Your own readiness" or "The party")

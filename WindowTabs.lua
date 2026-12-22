@@ -18,7 +18,10 @@ PR.WINDOW_TABS = {
     { id = "dungeons", name = "Dungeons", icon = MEDIA .. "Dungeons" },
 }
 local TOP = 34                     -- the window's top to the first tab
-local X = -2                       -- the tabs' left edge under the window's right edge (as the mock-up's)
+local X = 2                        -- the tabs' left edge this far right of the window's: their art, about 4 wider than the
+                                   -- tab on each side, then starts under the middle of the window's border (at -2 it
+                                   -- showed inside the window, about 2 past the border; Holger in game, 21 and 22 Dec
+                                   -- 2026, measured on his screenshots)
 local GAP = 2                      -- between two of Forever's tabs
 local GAP_CLASSIC = 14             -- between two classic tabs (their art reaches 11 above each)
 
@@ -91,7 +94,9 @@ local function MakeTabs(win, own)
         PR.Mouse(b, {
             click = function(self)
                 PR.ShowWindowTab(self.tabId)
-                Light(self, self.tabId == PR.WindowTab())    -- a click on the tab shown keeps it lit
+                -- the game checks a button at the click: each window lights only its own tab, whichever opens (until
+                -- 334-alpha the tab clicked stayed lit on the window it closed)
+                Light(self, self.tabId == own)
             end,
             enter = function(self)
                 local T = PR.HoverTip()

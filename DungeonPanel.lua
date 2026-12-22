@@ -6,20 +6,21 @@
 --   The header: "You're ready for N of 36 dungeons" alone, "Your party is ready for N of 36 dungeons" in a party (green
 --   and not dimmed counts), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
 --   at level 25" (DungeonRating.lua rates a party under five with stand-ins).
---   The body scrolls: the faction's dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start
---   level, 6 tiles to a row. A band folds like the party panel's categories (a click on its name, an arrow before it;
+--   The body shows every open band up to the screen's height and scrolls past it (Holger, 22 Dec 2026): the faction's
+--   dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 6 tiles to a row. A band folds like the party panel's categories (a click on its name, an arrow before it;
 --   saved, dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when nobody gets
 --   experience there), and the bands below glide up.
 --   A dungeon's tile (167 x 52): its painting scaled up to cover it, "Rich" (a second copy multiplied over it, darker at
---   the top behind the texts); the name white in Morpheus 11, a split part on its second line smaller; its levels in
+--   the top behind the texts); the name white in Morpheus 13, a split part on its second line smaller; its levels in
 --   gold at the top right; the party's readiness for it as a bar along the bottom edge (6 high), as long as the score,
 --   in its grade's colour (DungeonRating.lua judges, this only draws). Dimmed (.42, texts grey) when nobody in the party
 --   gets experience there any more or its grade is red (then slightly red too). A click selects it (a gold rim).
---   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Party, Hardest pull and Highest boss in levels
---   of a standard party, a dashed line at the party's, each fight green under it, orange a little over it, red beyond,
---   its name under its bar in that colour; The party (each player's own readiness phrase, "no experience" small and
---   grey after the name of one over the dungeon's last level; alone "Your own readiness"); The fights (by name, their bars' colours); The
---   dungeon (Suggested level range, Zone, Quests).
+--   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Typical party (yours with everyone at typical
+--   strength), Your party, Hardest pull and Highest boss (one bar and one row when both are the same enemy) in levels of a
+--   standard party, "lvl 12.2" under each, a dashed line at your party's; the parties in the colour the dungeon is for
+--   them, each fight green under the line, orange a little over it, red beyond; The party (each player's own readiness
+--   phrase, "no experience" small and grey after the name of one over the dungeon's last level; alone "Your own
+--   readiness"); The fights (by name, their bars' colours); The dungeon (Suggested level range, Zone, Quests).
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
 -- counts; a band folding fades its tiles out and its lamps in, the bands below glide; the hover's chart bars glide.
 -- Opening it or switching to it draws in place. Reads only the cache and the rules.
@@ -33,9 +34,11 @@ local PAD = 12                            -- the window's left edge to the tiles
 local TOP = 30                            -- the window's top to the header
 local HEAD_H = 36                         -- the header: the count and the stand-in line, centred
 local SEP = 2                             -- the header's line to the body
-local BODY_MAX = 400                      -- the body scrolls past this
+local BODY_START = 400                    -- the body's height until it is first drawn
+local SCREEN = 40                         -- the window stays this much lower than the screen, the body scrolls past it
 local FOOT = 8                            -- the body to the window's foot
-local LANE = 22                           -- the scroll bar's lane right of the tiles
+local SEL = 2                             -- the selected tile's gold rim, around it: the body has this room beside the tiles
+local LANE = 22 + SEL                     -- right of the tiles: the rim's room and the scroll bar's lane
 local RIGHT = 8                           -- the lane to the window's right edge
 local INSET_TOP = 26                      -- the template's darker inset, under the title bar
 local BAND_H, BAND_GAP, BAND_FOOT = 24, 4, 4   -- a band's header row, its space to the tiles, under its last row
@@ -47,7 +50,6 @@ local EDGE = 1                            -- a tile's frame
 local RD_H, TRACK_H = 6, 4                -- a tile's readiness bar, its track
 local DIM = 0.42                          -- a dimmed tile
 local RED_A = 0.3                         -- the red over a red tile's painting
-local SEL = 2                             -- the selected tile's gold rim
 local GRID_W = COLS * TILE_W + (COLS - 1) * GAP
 local W = PAD + GRID_W + LANE + RIGHT
 
@@ -59,19 +61,18 @@ local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
 local RED_C = { 0.75, 0.05, 0.02 }        -- the red over a red tile
 local SEP_C = { 0.23, 0.16, 0.09 }        -- the header's line
 local RULE_C = { 0.62, 0.52, 0.30, 0.95 } -- a band's rule (the party panel's categories')
-local PARTY_C = { 0.79, 0.79, 0.79 }      -- the chart's party bar
 local LAMP_NONE = { 0.25, 0.24, 0.22 }    -- a lamp of a dungeon nobody gets experience in
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
--- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 11 and its part about 72%; the
--- levels beside it in the game's UI font at 9 (Holger in game, 20 Dec 2026: the name a size larger, the levels a size
--- smaller); the header's count at 14, its stand-in line at 10
+-- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 13 and its part 10; the
+-- levels beside it in the game's UI font at 11 (Holger in game, 21 Dec 2026: 11, 8 and 9 were too small); the header's
+-- count at 14, its stand-in line at 10
 local nameFont = CreateFont("AllSetDungeonName")
-nameFont:SetFont("Fonts\\MORPHEUS.TTF", 11, "")
+nameFont:SetFont("Fonts\\MORPHEUS.TTF", 13, "")
 local partFont = CreateFont("AllSetDungeonPart")
-partFont:SetFont("Fonts\\MORPHEUS.TTF", 8, "")
+partFont:SetFont("Fonts\\MORPHEUS.TTF", 10, "")
 local lineFont = CreateFont("AllSetDungeonLine")
-lineFont:SetFont("Fonts\\FRIZQT__.TTF", 9, "")
+lineFont:SetFont("Fonts\\FRIZQT__.TTF", 11, "")
 local countFont = CreateFont("AllSetDungeonCount")
 countFont:SetFont("Fonts\\FRIZQT__.TTF", 14, "")
 local standFont = CreateFont("AllSetDungeonStandIns")
@@ -138,7 +139,7 @@ PR.dungeonPanel = f
 f.window = window
 if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 if window and ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-f:SetSize(W, TOP + HEAD_H + SEP + BODY_MAX + FOOT)
+f:SetSize(W, TOP + HEAD_H + SEP + BODY_START + FOOT)
 PR.Stacked(f)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
@@ -173,11 +174,17 @@ local function ApplyRed(t, v) t.cr = v; t:SetColorTexture(v, t.cg or 0, t.cb or 
 local function ApplyGreen(t, v) t.cg = v; t:SetColorTexture(t.cr or 0, v, t.cb or 0) end
 local function ApplyBlue(t, v) t.cb = v; t:SetColorTexture(t.cr or 0, t.cg or 0, v) end
 local function ApplyHeight(r, h) r:SetHeight(h) end
-local function ApplyBandY(b, y) b.head:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -y) end
+local function ApplyBandY(b, y) b.head:SetPoint("TOPLEFT", f.content, "TOPLEFT", SEL, -y) end
 local function ApplyBody(_, h)
     f.scroll:SetHeight(h)
     f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)
 end
+-- The body's tallest: the window as high as the screen, less a margin
+local function BodyMax()
+    local screenH = UIParent:GetHeight() or 0
+    return (screenH > 300 and screenH - SCREEN or 768) - (TOP + HEAD_H + SEP + FOOT)
+end
+PR.DungeonBodyMax = BodyMax
 local function Colour(key, t, c)
     Motion.To(f, key, "red", c[1], "color", ApplyRed, t)
     Motion.To(f, key, "green", c[2], "color", ApplyGreen, t)
@@ -221,11 +228,16 @@ f.sep:SetHeight(1)
 
 -- The body: a scroll frame (the game's, with its scroll bar in the lane right of the tiles) and its content
 f.scroll = CreateFrame("ScrollFrame", "AllSetDungeonScroll", f, window and "UIPanelScrollFrameTemplate" or nil)
-f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TOP + HEAD_H + SEP))
-f.scroll:SetSize(GRID_W, BODY_MAX)
+-- wider than the tiles by the selected one's rim on each side: a scroll frame cuts what stands out of it (Holger in game,
+-- 22 Dec 2026: the rim of the first tile in a row had no left side)
+f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - SEL, -(TOP + HEAD_H + SEP))
+f.scroll:SetSize(GRID_W + 2 * SEL, BODY_START)
 f.content = CreateFrame("Frame", nil, f.scroll)
-f.content:SetSize(GRID_W, BODY_MAX)
+f.content:SetSize(GRID_W + 2 * SEL, BODY_START)
 f.scroll:SetScrollChild(f.content)
+-- the scroll bar only while there is something to scroll (the game's template shows and hides it then)
+f.scroll.scrollBarHideable = true
+if f.scroll.ScrollBar then f.scroll.ScrollBar:Hide() end
 PR.MouseScrollBar(f.scroll)
 
 ---------------------------------------------------------------------------
@@ -501,14 +513,19 @@ function PR.DungeonHover(d, players)
     local members = PR.DungeonMembers(players)
     local ch = PR.DungeonChart(d, players, members)
     local h = PR.HoverNew(d.name)
-    local pullC, bossC
+    local fights = {}                        -- { label, its enemy, its levels and grade }: one when both are one enemy
+    if d.pull == d.boss then fights[1] = { "Hardest pull and highest boss", Cap(d.pull), ch and ch.one }
+    else fights[1], fights[2] = { "Hardest pull", Cap(d.pull), ch and ch.pull }, { "Highest boss", d.boss, ch and ch.boss } end
     if ch then
-        pullC, bossC = PR.GRADE_TEXT[ch.pull.grade], PR.GRADE_TEXT[ch.boss.grade]
-        h:Chart({ { value = ch.party, color = PARTY_C, label = "Party" },
-                  { value = ch.pull.green, color = PR.GRADE_BAR[ch.pull.grade], label = "Hardest pull", name = Cap(d.pull),
-                    nameColor = pullC },
-                  { value = ch.boss.green, color = PR.GRADE_BAR[ch.boss.grade], label = "Highest boss", name = d.boss,
-                    nameColor = bossC } }, ch.party)
+        local bars = {}
+        local function Add(label, name, level, grade)
+            bars[#bars + 1] = { value = level, color = PR.GRADE_BAR[grade], label = label, name = name,
+                                level = ("lvl %.1f"):format(level), nameColor = PR.GRADE_TEXT[grade] }
+        end
+        Add("Typical party", nil, ch.typical, ch.typicalGrade)
+        Add("Your party", nil, ch.party, ch.partyGrade)
+        for _, x in ipairs(fights) do Add(x[1], x[2], x[3].green, x[3].grade) end
+        h:Chart(bars, ch.party)
     end
     if #players == 1 then
         local text, c = OwnPhrase(players[1])
@@ -521,8 +538,7 @@ function PR.DungeonHover(d, players)
         end
     end
     h:Head("The fights")
-    h:Row("Hardest pull", Cap(d.pull), pullC)
-    h:Row("Highest boss", d.boss, bossC)
+    for _, x in ipairs(fights) do h:Row(x[1], x[2], x[3] and PR.GRADE_TEXT[x[3].grade]) end
     h:Head("The dungeon")
     h:Row("Suggested level range", Levels(d) .. (d.estimate and " (estimate)" or ""))
     h:Row("Zone", d.zone)
@@ -533,12 +549,12 @@ end
 DungeonTip = PR.DungeonHover
 
 -- What a tile's hover is compared with (the mouse list's agree, Mouse.lua): the tile as drawn, its name, levels, grade,
--- and whether it is dimmed for experience only
+-- how many fights its chart has, and whether it is dimmed for experience only
 function PR.DungeonTileAgree(self)
     local r = self.d and PR.DungeonRating(self.d, guids)
     if not r then return nil end
     return { kind = "dungeon", id = self.d.name, name = self.d.name, levels = self.range:GetText(), grade = r.grade,
-             nobodyXp = r.nobodyXp, solo = #guids == 1 }
+             nobodyXp = r.nobodyXp, solo = #guids == 1, fights = self.d.pull == self.d.boss and 1 or 2 }
 end
 
 ---------------------------------------------------------------------------
@@ -646,7 +662,7 @@ Redraw = function()
         end
     end
     Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
-    Motion.To(f, "window", "body", math.min(BODY_MAX, y + 4), "layout", ApplyBody)
+    Motion.To(f, "window", "body", math.min(BodyMax(), y + 4), "layout", ApplyBody)
 end
 
 local function Update()
