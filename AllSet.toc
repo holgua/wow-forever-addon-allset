@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: AllSet
-## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means fix this: talents, Durability, Fit, food, potions, bags. Minimap button: each player's gear, bags, mail; right-click: the party and its dungeons, side by side in one window. Everyone needs AllSet.
+## Notes: See who in your party is dungeon-ready on each group frame's badge (green: AllSet). Red means fix this: talents, Durability, Fit, food, potions, bags. Minimap button: left-click the party, side by side in one window; right-click its dungeons. Everyone needs AllSet.
 ## Author: TooOldForThisGroup
 ## Version: @project-version@
 ## SavedVariables: AllSetDB

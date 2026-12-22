@@ -1,6 +1,6 @@
 -- Layer: presentation
--- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a click opens your own
--- panel (for now), with everything AllSet holds about you. Drag it around the minimap's edge; the position is saved.
+-- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a left click opens the party
+-- panel, a right click the dungeons. Drag it around the minimap's edge; the position is saved.
 -- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing; its tooltip is
 -- the readiness hover of your own panel.
 local _, ns = ...
@@ -50,8 +50,8 @@ end
 function PR.MinimapHover()
     local H = PR.HOVER
     return PR.HoverNew("AllSet"):Corner(PR.VERSION or "")
-        :Row("Left-click", "Your details", nil, nil, { kc = H.CLICK })
-        :Row("Right-click", "Party panel", nil, nil, { kc = H.CLICK })
+        :Row("Left-click", "Party panel", nil, nil, { kc = H.CLICK })
+        :Row("Right-click", "Dungeons", nil, nil, { kc = H.CLICK })
 end
 function PR.ShowTooltip(owner, anchor)
     local T = PR.HoverTip()
@@ -61,18 +61,14 @@ function PR.ShowTooltip(owner, anchor)
     PR.HoverShow(T)
 end
 
--- A click on AllSet's line in the game's add-on menu (Holger, 12 Dec 2026): left, your own details panel; right, the
--- AllSet window on its Party tab (WindowTabs.lua); each closes again when it is open.
--- The menu closes on the click, so the panels open by the minimap.
-function PR.AddonMenuClick(mouseButton)
-    if mouseButton == "RightButton" then
-        PR.ToggleWindow(Minimap)
-    else
-        local p = PR.detailsPanel
-        if p and p:IsShown() and p.guid == PR.myGUID then PR.HideDetailsPanel()
-        else PR.ShowOwnDetailsPanel(Minimap, true) end
-    end
+-- One click for the button and AllSet's line in the game's add-on menu (Holger, 22 Dec 2026): left, the AllSet window
+-- on its Party tab; right, on its Dungeons tab (WindowTabs.lua); a click on the tab that shows closes the window.
+-- Your own details panel opens from the character sheet's button and AllSet's side tab there.
+-- The menu closes on the click, so the window opens by the minimap.
+function PR.MinimapClick(anchor, mouseButton)
+    PR.ToggleWindowTab(mouseButton == "RightButton" and "dungeons" or "party", anchor)
 end
+function PR.AddonMenuClick(mouseButton) PR.MinimapClick(Minimap, mouseButton) end
 
 local function Make()
     local b = CreateFrame("Button", "AllSetMinimapButton", Minimap)
@@ -103,11 +99,9 @@ local function Make()
     border:SetSize(53, 53)
     border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 
-    -- left: your own details panel; right: the AllSet window on its Party tab (Holger, 9 Dec 2026; one window with the
-    -- Dungeons tab since 20 Dec 2026), closed again whichever tab shows
-    PR.Mouse(b, { click = function(self, mouseButton)
-                      if mouseButton == "RightButton" then PR.ToggleWindow(self) else PR.ShowOwnDetailsPanel(self, true) end
-                  end,
+    -- left: the AllSet window on its Party tab; right: on its Dungeons tab (Holger, 22 Dec 2026); a click on the tab
+    -- that shows closes the window
+    PR.Mouse(b, { click = function(self, mouseButton) PR.MinimapClick(self, mouseButton) end,
                   enter = function(self) PR.ShowTooltip(self, "ANCHOR_LEFT") end,
                   leave = function() PR.HideTips() end,
                   dragStart = function(self)
