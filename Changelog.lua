@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "347-alpha", {
+        { "Dungeons tab: a level band opens and folds cleanly.", "Its tiles are revealed from the top, or covered from the bottom, as the bands below glide with them, instead of showing over the next band while it moves." },
+    } },
     { "346-alpha", {
         { "Dungeons tab: the classic dungeons' pictures are bright.", "They were nearly black; now they are the loading screens' paintings, sharper too, and the shade behind every dungeon's name is lighter." },
     } },

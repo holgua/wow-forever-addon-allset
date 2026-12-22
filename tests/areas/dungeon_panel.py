@@ -394,8 +394,8 @@ check_eq([b.label.GetText(b.label) for b in bands_],
 check_eq(sum(len(b.list) for b in bands_), len(shown), "bands: every tile in one band")
 b20 = bands_[1]
 pts = [list(tile(g, d.name).GetPoint(tile(g, d.name)))[3:5] for d in b20.list.values()]
-check_eq(pts[:7], [[0, 0], [171, 0], [342, 0], [513, 0], [684, 0], [855, 0], [0, -60]],
-         "bands: 6 tiles to a row, 171 apart, the next row 60 down")
+check_eq(pts[:7], [[2, -2], [173, -2], [344, -2], [515, -2], [686, -2], [857, -2], [2, -62]],
+         "bands: 6 tiles to a row, 171 apart, the next row 60 down (inside the box, 2 in: its clip keeps the rim)")
 
 # The body's height (Holger, 22 Dec 2026): every open band up to the screen's height, scrolled only past it
 def body_wants():
@@ -423,7 +423,7 @@ for b in bands_:
     for d_ in b.list.values():
         t_ = tile(g, d_.name)
         tx, ty = list(t_.GetPoint(t_))[3:5]
-        left, top = hx + tx, -hy + 28 - ty
+        left, top = hx - RIM + tx, -hy + 26 - ty
         if not (left - RIM >= 0 and left + 167 + RIM <= f.scroll.GetWidth(f.scroll) and top - RIM >= 0
                 and top + 56 + RIM <= f.content.GetHeight(f.content)):
             cut.append((d_.name, left, top))
@@ -561,6 +561,57 @@ l0.sc.OnLeave(l0)
 b10.head.sc.OnClick(b10.head, "LeftButton")
 play(w, LEAD, 2)
 check(not g.PR.DungeonBandFolded("10-19") and b10.box.shown and band_y(b30) == y30, "bands: a second click opens it again")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A band opening or folding never draws its tiles over what is below (Holger, 22 Dec 2026: the tiles showed at full size
+# while the headers below were still gliding): the box's height moves with the headers and clips its tiles
+# ---------------------------------------------------------------------------------------------------------------------
+def box_bottom(b):
+    return -list(b.head.GetPoint(b.head))[4] + 24 + 2 + b.box.GetHeight(b.box)
+
+
+def overlaps():
+    """Every frame's worst case: how far a visible box reaches below the next visible header's top, and whether
+    some box is partly open (so the check isn't empty)."""
+    shown_ = [b for b in bands_ if b.list]
+    worst, partial = 0, False
+    for b, nxt in zip(shown_, shown_[1:]):
+        if b.box.shown:
+            worst = max(worst, box_bottom(b) - (-list(nxt.head.GetPoint(nxt.head))[4]))
+            partial = partial or 0 < b.revealH < b.full
+    return worst, partial
+
+
+def watch(w, seconds):
+    worst, partial, steps = 0, False, int(seconds / 0.05)
+    for _ in range(steps):
+        w.run(0.05)
+        if d.sc.OnUpdate:
+            d.sc.OnUpdate(d, 0.05)
+        o, p_ = overlaps()
+        worst, partial = max(worst, o), partial or p_
+    return worst, partial
+
+
+check(all(b.box.clips for b in bands_), "band motion: every band's box clips its tiles")
+for label, want in (("folding one band", [b10]), ("opening it again", [b10])):
+    b10.head.sc.OnClick(b10.head, "LeftButton")
+    worst, partial = watch(w, 0.8)
+    check(worst <= 0.001 and partial, "band motion: %s, no tile reaches below the next header at any moment" % label, (worst, partial))
+for label, fold in (("folding every band", True), ("opening every band", False)):
+    for b in bands_:                                     # what the menu's Collapse all and Expand all do: every band at once
+        if b.list and g.PR.DungeonBandFolded(b.id) != fold:
+            b.head.sc.OnClick(b.head, "LeftButton")
+    worst, partial = watch(w, 0.8)
+    check(worst <= 0.001 and partial, "band motion: %s at once, no tile reaches below the next header at any moment" % label, (worst, partial))
+play(w, LEAD, 2)
+for b in bands_:                                         # open again, as the tests below expect
+    if b.list and g.PR.DungeonBandFolded(b.id):
+        b.head.sc.OnClick(b.head, "LeftButton")
+play(w, LEAD, 2)
+check_eq([(b.box.shown, b.box.GetHeight(b.box)) for b in bands_ if b.list],
+         [(True, math.ceil(len(b.list) / 6) * 60 - 4 + 4) for b in bands_ if b.list],
+         "band motion: lands open, each box its rows and the rim's room")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The side tabs: Party and Dungeons; a click opens the other in the window's place, its content fading in
