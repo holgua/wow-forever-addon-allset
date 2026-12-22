@@ -122,6 +122,9 @@ function Desc:Foot(text)
     self.foot[#self.foot + 1] = text:find("[%.!?]$") and text or (text .. ".")
     return self
 end
+-- A side tab's name alone, as the game's own side tab hovers draw it (Holger, 22 Dec 2026): the box only as wide as the
+-- word, the title in gold (H.GOLD, the caller's colour)
+function Desc:Tab() self.tab = true; self.color = self.color or H.GOLD; return self end
 -- The player is offline: the footer starts with it ("Offline for 28 min: the last values AllSet heard.")
 function Desc:Offline(text) self.offline = text; return self end
 
@@ -434,7 +437,7 @@ function PR.Hover(T, d)
         SetFont(T, st, T:NumLines(), F.small)
     end
     if T.SetMinimumWidth then
-        T:SetMinimumWidth(d.chart and H.MAX_W or (d.offline or d.foot) and H.FOOT_W or H.MIN_W)
+        T:SetMinimumWidth(d.tab and 0 or d.chart and H.MAX_W or (d.offline or d.foot) and H.FOOT_W or H.MIN_W)
         st.widened = true
     end
 end
