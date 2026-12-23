@@ -126,3 +126,29 @@ check_eq([(b.bag, b.total) for b in _bags.bags.values()], [(0, 16), (2, 14), (5,
 _safe = wd.g(LEAD).PR.SafeText
 check_eq([_safe(t) for t in ("Plain, words: 1.2", "|cffff0000Red|r |Hitem:1|h[Link]|h", "a|TInterface\\x:99|tb||c", "one\ntwo|nthree")],
          ["Plain, words: 1.2", "Red [Link]", "abc", "one two three"], "SafeText: the words stay, the codes go")
+
+# Every number in a decoded row is one the game's functions take: they raise an error on an ID above 2147483647
+NUMBERS = r"""
+local bad, tried = {}, 0
+local function Walk(v, item, s)
+    if type(v) == "table" then for k, x in pairs(v) do Walk(k, item, s); Walk(x, item, s) end
+    elseif type(v) == "number" and not (v >= -2147483647 and v <= 2147483647) then
+        if #bad < 10 then bad[#bad + 1] = item .. " " .. s .. ": " .. v end
+    end
+end
+for _, item in ipairs(PR.ITEMS) do
+    for _, seed in ipairs(SEEDS_ARG[item.name] or {}) do
+        for at in seed:gmatch("()%w+") do
+            for _, n in ipairs({ "2147483648", "99999999999999999999", ("9"):rep(400), "zzzzzzzzzzzz" }) do
+                local s = seed:sub(1, at - 1) .. n .. seed:sub(at):gsub("^%w+", "")
+                tried = tried + 1
+                Walk((PR.DecodeRow(item, s)), item.name, s)
+            end
+        end
+    end
+end
+return tried, table.concat(bad, "\n")
+"""
+tried, wrong = lua_.execute(NUMBERS)
+check(tried > 1000, "decoders: rows with numbers the game doesn't have tried", "%d tried" % tried)
+check(wrong == "", "decoders: no number the game doesn't have comes out of another player's row", wrong)

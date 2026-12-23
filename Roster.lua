@@ -123,19 +123,40 @@ local function SenderIs(unit, sender)
 end
 
 -- The group member who sent a message: by the last 8 characters of their GUID, and by the sender's name too when two
--- members share those (players from two realms). nil for someone not in the group. Names are compared only then, so
--- an ordinary message makes no garbage.
+-- members share those (players from two realms). nil for someone not in the group, and for a message whose sender's
+-- name is another member's and not that player's: only a player's own AllSet speaks for them. A name that is nobody's
+-- in the group (the game words it another way, or hasn't loaded it) decides nothing. A player's sender name is
+-- compared once, so an ordinary message makes no garbage.
 local function EndsWith(g, id) return #g >= 8 and g:find(id, #g - 7, true) == #g - 7 end
+
+local senderOf = {}         -- [guid] = the sender's name of their last message, known to be theirs
+local function SentByAnother(guid, sender)
+    if senderOf[guid] == sender then return false end
+    local units, n = GroupUnits()
+    local another = false
+    for i = 1, n do
+        local g = PR.GameAPI.UnitGUID(units[i])
+        if g and not Secret(g) and SenderIs(units[i], sender) then
+            if g == guid then senderOf[guid] = sender; return false end
+            another = true
+        end
+    end
+    return another
+end
 
 function PR.SenderGUID(id, sender)
     if not id then return end
+    if Secret(sender) then sender = nil end
     local units, n = GroupUnits()
     local found, count = nil, 0
     for i = 1, n do
         local g = PR.GameAPI.UnitGUID(units[i])
         if g and not Secret(g) and EndsWith(g, id) then found, count = found or g, count + 1 end
     end
-    if count <= 1 or not sender then return count == 1 and found or nil end
+    if count <= 1 or not sender then
+        if count ~= 1 or (sender and SentByAnother(found, sender)) then return nil end
+        return found
+    end
     for i = 1, n do
         local g = PR.GameAPI.UnitGUID(units[i])
         if g and not Secret(g) and EndsWith(g, id) and SenderIs(units[i], sender) then return g end

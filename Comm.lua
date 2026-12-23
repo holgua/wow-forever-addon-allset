@@ -537,13 +537,16 @@ local function ForMe(ids)
 end
 
 -- Incoming. sender: the name the game gives with the message (CHAT_MSG_ADDON), to tell apart two members whose GUIDs
--- end the same.
+-- end the same, and to take a message only from the player it is about (PR.SenderGUID).
+local CHECK_ID_MAX = 20
 function PR.OnAddonMessage(text, _, sender)
     local kind, m = PR.Decode(text)
     local protocol = kind and tonumber(m.protocol)
     -- Every message starts with its type, the protocol and the sender's id (protocol 3 on): anything else is ignored on
     -- purpose (a type this AllSet doesn't know, a broken message, one of an AllSet before protocol 3)
     if not protocol or not m.id or #m.id ~= 8 then return end
+    -- a check's id goes back in the answer, so one longer than any AllSet makes is a broken message
+    if m.checkId and #m.checkId > CHECK_ID_MAX then return end
     local guid = PR.SenderGUID(m.id, sender)
     if guid == MyGUID() then return end                        -- our own, echoed back
     local b, bytes = Bucket(), #text
