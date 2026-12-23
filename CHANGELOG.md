@@ -1,5 +1,10 @@
 # AllSet
 
+## 369-alpha
+
+- **48 more bosses tell their story.** Click a boss of the lower Blackrock Spire, Dire Maul or Blackmaw Hold in the Dungeons tab: the window now tells who the boss is, how the fight goes and where to find it.
+- **Sabella No-Eyes is on the list.** The rare furbolg of Blackmaw Hold and her two drops were missing. Impaan the Imprisoner now shows the three imps he calls, and Shadow Hunter Vosh'gajin is level 58, not 59.
+
 ## 368-alpha
 
 - **65 more bosses tell their story.** Click a boss of Krol'Dok Stronghold, the back of Uldaman, Zul'Farrak, Maraudon, Alcaz Island Prison, the Sunken Temple or Blackrock Depths in the Dungeons tab: the window now tells who the boss is, how the fight goes and where to find it.
