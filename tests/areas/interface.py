@@ -139,7 +139,7 @@ own = c4.eval("""function()
     for _, entry in ipairs(AllSet.Game.GAME_API) do
         local space, name = entry:match("^(.-)%.?([^.]+)$")
         local game = space == "" and _G[name] or (_G[space] and _G[space][name])
-        if name ~= "SetModelUnit" and not rawequal(PR.GameAPI[name], game) then out[#out + 1] = entry end
+        if name ~= "SetModelUnit" and name ~= "SetModelCreature" and not rawequal(PR.GameAPI[name], game) then out[#out + 1] = entry end
     end
     local n = 0
     for _ in pairs(PR.GameAPI) do n = n + 1 end
@@ -154,6 +154,11 @@ model = c4.eval("""function()
     return unit
 end""")()
 check_eq(model, "party2", "seam: SetModelUnit is the model's own SetUnit")
+check_eq(c4.eval("""function()
+    local npc
+    PR.GameAPI.SetModelCreature({ SetCreature = function(_, id) npc = id end }, 639)
+    return npc
+end""")(), 639, "seam: SetModelCreature is the model's own SetCreature")
 
 # A stand-in for the send: AllSet's messages go to it, not to the game; taken out, they go to the game again
 _sent0 = len(w4.sent)

@@ -38,15 +38,17 @@ HEAD = """-- Layer: shared
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
 -- the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest
 -- boss (boss, bossLevel and bossParts). Rares and optional bosses don't count.
+-- PR.DUNGEON_WEIGHTS: what a boss weighs in bossParts, and each of its adds (DungeonRating.lua weighs the others with them).
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
 -- PR.DUNGEON_DETAILS: each dungeon's bosses and quests by its name, for its side panel and the quest panel, the highest level
 -- first; a function that makes them (GameData.lua keeps the one shown), so the 36 others cost next to nothing. A boss: name,
--- level (or "52-53"; none: not known), adds (none: not known), more (at least that many), later (how many more join during
--- the fight), kind ("rare" or "optional"), drops, each { item ID, chance in percent (none: not known) }. A quest: id, faction
--- (none: everyone who can enter), level, from (the level it can be taken at), giver, zone and x, y (where the giver is), xp
--- (none: not known), rewards (item IDs). Quest and item names come from the game.
+-- npc (the game's NPC ID, whose model the boss window draws; a pair's or a group's first), level (or "52-53"; none: not
+-- known), adds (none: not known), more (at least that many), later (how many more join during the fight), kind ("rare" or
+-- "optional"), drops, each { item ID, chance in percent (none: not known) }. A quest: id, faction (none: everyone who can
+-- enter), level, from (the level it can be taken at), giver, zone and x, y (where the giver is), xp (none: not known),
+-- rewards (item IDs). Quest and item names come from the game.
 local _, ns = ...
 local PR = ns.PR
 
@@ -172,7 +174,7 @@ def giver(names, quest):
 def _details(names, d):
     out = ["    [%s] = function() return {" % _q(names["dungeon"][d["id"]]), "      bosses = {"]
     for b in highest_first(d["bosses"]):
-        f = ["name = " + _q(who(names, b))]
+        f = ["name = " + _q(who(names, b)), "npc = %d" % _list(b["npc"])[0]]
         f += ["level = " + _levels(b["level"])] if b["level"] else []
         f += ["adds = %d" % b["adds"]] if b["adds"] is not None else []
         f += ["more = true"] if b.get("more") else []
@@ -203,7 +205,7 @@ def lua(facts=None, names=None):
     if facts is None:
         facts, names = load()
     out = [HEAD + "PR.DUNGEON_BANDS = { %s }\n" % ", ".join("{ %d, %d }" % tuple(b) for b in facts["bands"]),
-           "PR.DUNGEON_RANGES = {"]
+           "PR.DUNGEON_WEIGHTS = { boss = %s, add = %s }\n" % (BOSS, ADD), "PR.DUNGEON_RANGES = {"]
     out += [_range(names, d) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
     for i in facts["instances"]:
         ids = [str(q) for q in filter_quests(facts, i["key"])]

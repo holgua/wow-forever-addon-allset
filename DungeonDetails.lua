@@ -10,13 +10,13 @@
 --   each fight is for it; under each its name and the level it needs;
 --   Readiness: each player's own phrase (alone one row, "Readiness");
 --   Bosses, the highest level first: level, name (the chart's fights in their colour, with "hardest pull" and "highest
---   boss"), rare or optional, how many adds and how many join later. A click opens one in place: its drops, with the
---   chance and the game's own hover. One is open at a time;
+--   boss"), rare or optional, how many adds and how many join later. A click opens the boss window (BossPanel.lua; until
+--   23 Dec 2026 its drops opened in place);
 --   Quests, the highest level first, your faction's: level, title, experience. A click opens the quest panel
 --   (QuestPanel.lua), the same one the party panel opens.
 -- What it says is PR.DungeonDetailsModel's, from the cache, the rules (DungeonRating.lua judges) and the static data
--- (DungeonData.lua); this only draws. It moves (Motion.lua): a party change glides the chart and flips the phrases, a boss
--- that opens or closes glides what is below; another dungeon is drawn in place and fades in.
+-- (DungeonData.lua); this only draws. It moves (Motion.lua): a party change glides the chart and flips the phrases;
+-- another dungeon is drawn in place and fades in.
 local _, ns = ...
 local PR = ns.PR
 local Motion = PR.Motion
@@ -31,16 +31,10 @@ local W = f:GetWidth() - X - RIGHT        -- the panel's width
 local CW = W - LEFT - 29                  -- the texts' width: the scroll bar's lane right of them
 local ROW_H, LINE_H = 16, 18
 local HEAD_H, HEAD_GAP, HEAD_FOOT = 24, 8, 4
-local LEVEL_X, NAME_X, COL_GAP = 14, 54, 6
-local DROP_ICON, DROP_GAP, MORE_FOOT = 14, 3, 5
-local DROP_W = CW - NAME_X - DROP_ICON - COL_GAP - 38     -- a drop's name: its icon left of it, its chance right
+local NAME_X, COL_GAP = 40, 6             -- a line's level at the edge, its name beside it
 local WHITE, GOLD, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.66, 0.66, 0.66 }
 local MUTED = PR.HOVER.MUTED
 local GREY_CODE = "|cffa8a8a8"
-local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
--- An item's quality colour, blue and purple lighter: small on the dark panel the game's own are hard to read (the design
--- review of 23 Dec 2026)
-local LIGHTER = { [3] = { 0.23, 0.61, 1 }, [4] = { 0.75, 0.48, 0.96 } }
 local SMALL, HEAD = "GameFontHighlightSmall", "GameFontHighlight"
 
 -- The chart (until 23 Dec 2026 on the tile's hover, Hover.lua; Holger's rules of 20 and 22 Dec 2026,
@@ -66,11 +60,11 @@ end
 ---------------------------------------------------------------------------
 local function Cap(text) return (text:gsub("^%l", string.upper)) end
 local function NameOf(guid) return PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown" end
-local function FirstName(guid)
+function PR.FirstName(guid)
     local n = NameOf(guid)
     return type(n) == "string" and not PR.Secret(n) and n:match("^[^%s%-]+") or n
 end
-local function ClassColour(guid)
+function PR.ClassRGB(guid)
     local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(guid, "game.classFile") or ""]
     return c and { c.r, c.g, c.b } or WHITE
 end
@@ -94,15 +88,10 @@ function PR.DungeonAddsText(b)
         or b.adds == 1 and "1 add" or (b.adds .. " adds")
     return later and (now .. ", " .. later) or now
 end
--- A drop chance: whole percents, a decimal under 1%; nil when it isn't known
-local function Chance(c)
-    if not c then return nil end
-    return (c < 1 and ("%.1f"):format(c) or tostring(math.floor(c + 0.5))) .. "%"
-end
 
 -- d: the dungeon; players: the players rated (guids), in the panel's order. Returns { name, levels, zone, bars (the
 -- chart's, each { label, name, level, value, warn, color, nameColor }), at (the dashed line's level), players = { { name,
--- nameColor, text, color } }, bosses = { { level, name, color, tags, adds, drops = { { id, chance } } } }, quests = { { id,
+-- nameColor, text, color } }, bosses = { { level, name, npc, color, tags, adds, drops = { { id, chance } } } }, quests = { { id,
 -- level, xp } }, none (the words when there is no quest) }
 function PR.DungeonDetailsModel(d, players, members)
     local ch = PR.DungeonChart(d, players, members)
@@ -122,7 +111,7 @@ function PR.DungeonDetailsModel(d, players, members)
     end
     for i, guid in ipairs(players) do
         local text, c = OwnPhrase(guid)
-        m.players[i] = { name = FirstName(guid), nameColor = ClassColour(guid), text = text, color = c }
+        m.players[i] = { name = PR.FirstName(guid), nameColor = PR.ClassRGB(guid), text = text, color = c }
     end
     local details = PR.DungeonDetails(d.name) or { bosses = {}, quests = {} }
     for i, b in ipairs(details.bosses) do
@@ -134,7 +123,7 @@ function PR.DungeonDetailsModel(d, players, members)
                 c = x[3] and PR.GRADE_TEXT[x[3].grade] or c
             end
         end
-        m.bosses[i] = { level = b.level and tostring(b.level) or "?", name = b.name, color = c, tags = table.concat(tags, ", "),
+        m.bosses[i] = { level = b.level and tostring(b.level) or "?", name = b.name, npc = b.npc, color = c, tags = table.concat(tags, ", "),
                         adds = PR.DungeonAddsText(b), drops = b.drops }
     end
     local faction = PR.myGUID and PR.Get(PR.myGUID, "game.faction")
@@ -215,7 +204,6 @@ local function ApplyBlockH(r, h)
     if not drawing then ApplyPlaces() end
 end
 local function ApplyShare(r, a) r:SetAlpha(a) end
-local function ApplyMore(r, a) r:SetAlpha(a); r:SetShown(a > 0.01) end
 local function Block()
     local r = CreateFrame("Frame", nil, s.content)
     r:SetWidth(CW + 2 * IN)
@@ -435,58 +423,12 @@ local function DrawChart(bars, at)
 end
 
 ---------------------------------------------------------------------------
--- The lines: a boss (a click opens its drops under it), a quest (a click opens the quest panel)
+-- The lines: a boss (a click opens the boss window), a quest (a click opens the quest panel)
 ---------------------------------------------------------------------------
-local Refresh
 local NO_TIP = function() return false end
-local function DropFill(self) GameTooltip:SetItemByID(self.item) end
-local function DropEnter(self) if self.item and GameTooltip then PR.TooltipBeside(self, DropFill) end end
-local function DropRow(more, i)
-    local r = more.drops[i]
-    if r then return r end
-    r = CreateFrame("Frame", nil, more)
-    r:SetSize(CW - NAME_X, DROP_ICON)
-    r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(DROP_ICON, DROP_ICON)
-    r.icon:SetPoint("TOPLEFT")
-    r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    r.chance = r:CreateFontString(nil, "OVERLAY", SMALL)
-    r.chance:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -2)
-    r.chance:SetTextColor(GREY[1], GREY[2], GREY[3])
-    r.text = PR.WrapText(r, SMALL, DROP_W)
-    r.text:SetPoint("TOPLEFT", r, "TOPLEFT", DROP_ICON + COL_GAP, -2)
-    r:EnableMouse(true)
-    PR.Mouse(r, { enter = DropEnter, leave = function() PR.HideTips() end, tip = function(self) return self.item ~= nil end,
-                  name = function() return "Boss drop" end })
-    more.drops[i] = r
-    return r
-end
--- A boss's drops, drawn into its line; gives their height
-local function DrawDrops(line, key, drops, items)
-    local more = line.more
-    local y = 0
-    for i, drop in ipairs(drops) do
-        local r, item = DropRow(more, i), items and items[drop[1]]
-        r.item = drop[1]
-        r.icon:SetTexture(item and item.icon or UNKNOWN_ICON)
-        local q = item and (LIGHTER[item.quality] or PR.QUALITY_RGB[item.quality]) or item and WHITE or MUTED
-        local text = item and (item.name .. (item.slot and (" " .. GREY_CODE .. item.slot .. "|r") or "")) or PR.LOADING
-        Say(r.text, key .. ":drop" .. i, text, q)
-        local _, h = Measure(SMALL, text, DROP_W)
-        r.chance:SetText(Chance(drop[2]) or "")                      -- snap: static data
-        r:SetPoint("TOPLEFT", more, "TOPLEFT", 0, -y)                -- snap: under the drop above it, inside its boss
-        r:SetHeight(math.max(DROP_ICON, math.ceil(h) + 2))           -- snap: a long name wraps
-        r:Show()
-        y = y + r:GetHeight() + DROP_GAP
-    end
-    for i = #drops + 1, #more.drops do more.drops[i]:Hide() end
-    more.none:SetShown(#drops == 0)
-    return (#drops == 0 and ROW_H or y) + MORE_FOOT
-end
+local shown                          -- the dungeon drawn last (an entry of PR.DUNGEON_RANGES)
 local function LineClick(self)
-    if self.quest then PR.ToggleQuestPanel(self.quest, f); return end
-    s.open = s.open ~= self.boss and self.boss or nil
-    Refresh()
+    if self.quest then PR.ToggleQuestPanel(self.quest, f) else PR.ToggleBossPanel(shown, self.boss) end
 end
 local function NewLine(kind)
     local r = Block()
@@ -499,31 +441,15 @@ local function NewLine(kind)
     r.on:SetColorTexture(1, 1, 1, 0.10)
     r.on:Hide()
     r.lvl = r.click:CreateFontString(nil, "OVERLAY", SMALL)
-    r.lvl:SetPoint("TOPLEFT", r, "TOPLEFT", IN + LEVEL_X, -4)
+    r.lvl:SetPoint("TOPLEFT", r, "TOPLEFT", IN, -4)
     r.lvl:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     r.name = PR.WrapText(r.click, SMALL, CW - NAME_X)
     r.name:SetPoint("TOPLEFT", r, "TOPLEFT", IN + NAME_X, -4)
     r.right = r.click:CreateFontString(nil, "OVERLAY", SMALL)
     r.right:SetPoint("TOPRIGHT", r, "TOPRIGHT", -IN, -4)
     r.right:SetTextColor(GREY[1], GREY[2], GREY[3])
-    if kind == "boss" then
-        r.arrow = f.Arrow(r.click)
-        r.arrow:SetPoint("LEFT", r, "TOPLEFT", IN, -LINE_H / 2)
-        r.more = CreateFrame("Frame", nil, r)
-        r.more:SetPoint("TOPLEFT", r, "TOPLEFT", IN + NAME_X, 0)
-        r.more:SetSize(CW - NAME_X, 1)
-        r.more:Hide()
-        r.more.drops = {}
-        r.more.none = r.more:CreateFontString(nil, "OVERLAY", SMALL)
-        r.more.none:SetPoint("TOPLEFT")
-        r.more.none:SetText("No drop known")
-        r.more.none:SetTextColor(MUTED[1], MUTED[2], MUTED[3])
-    end
-    local boss = kind == "boss"
-    PR.Mouse(r.click, { click = LineClick, tip = NO_TIP, does = boss and "toggle" or "opens",
-                        state = boss and function(self) return s.open == self.boss end or nil,
-                        press = function() return { r.name } end,
-                        name = function() return boss and "Boss line" or "Quest line" end })
+    PR.Mouse(r.click, { click = LineClick, tip = NO_TIP, does = "opens", press = function() return { r.name } end,
+                        name = function() return kind == "boss" and "Boss line" or "Quest line" end })
     return r
 end
 local bosses, quests = {}, {}
@@ -561,22 +487,19 @@ local function DrawBanner(name)
     if wide then b.part:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -1)     -- snap: as above
     else b.part:SetPoint("BOTTOMLEFT", b.name, "BOTTOMRIGHT", 5, 1) end      -- snap: as above
 end
-local drawn = {}                     -- the dungeon, the players and their members drawn last
 -- A dungeon's details: d, the players rated and their members (DungeonRating.lua). still: drawn in place (the window
 -- opens)
 function s.Draw(d, players, members, still)
     local other = s.dungeon ~= d.name
-    drawn.d, drawn.players = d, players
+    shown = d
     if other then
-        s.dungeon, s.open = d.name, nil
+        s.dungeon = d.name
         s.scroll:SetVerticalScroll(0)
     end
     local m = PR.DungeonDetailsModel(d, players, members)
     s.model = m
-    local opened = s.open and m.bosses[s.open]
-    PR.RefreshDungeonNames(m.quests, opened and opened.drops)
-    local me = PR.myGUID
-    local titles, items = me and PR.Get(me, "game.dungeonQuests"), me and PR.Get(me, "game.dungeonItems")
+    PR.RefreshDungeonNames(m.quests)
+    local titles = PR.myGUID and PR.Get(PR.myGUID, "game.dungeonQuests")
     if other or still then Motion.Hold(s, true) end
     drawing, n = true, 0
     if other then DrawBanner(d.name) end
@@ -598,17 +521,13 @@ function s.Draw(d, players, members, still)
     SetBlock(party, "party", #m.players * ROW_H)
     heads.bosses.count:SetText(tostring(#m.bosses))                  -- snap: static data
     SetBlock(heads.bosses, "head:bosses", FULL_HEAD)
+    local open = PR.BossPanelShows()
     for i, b in ipairs(m.bosses) do
         local r, key = bosses[i] or NewLine("boss"), "boss:" .. i
         bosses[i] = r
         r.click.boss = i
-        local open = s.open == i
         local h = DrawLine(r, key, b.level, b.name .. (b.tags ~= "" and (" " .. GREY_CODE .. b.tags .. "|r") or ""), b.adds, b.color)
-        r.more:SetPoint("TOPLEFT", r, "TOPLEFT", IN + NAME_X, -h)    -- snap: under its boss's name
-        r.on:SetShown(open)
-        f.PointArrow(r.arrow, open)
-        if open then h = h + DrawDrops(r, key, b.drops, items) end
-        Motion.To(s, key, "more", open and 1 or 0, "fade", ApplyMore, r.more)
+        r.on:SetShown(open == i)
         SetBlock(r, key, h)
     end
     for i = #m.bosses + 1, #bosses do bosses[i]:Hide() end
@@ -639,15 +558,10 @@ function s.Draw(d, players, members, still)
         end
     end
 end
-Refresh = function()
-    if drawn.d and f:IsShown() then s.Draw(drawn.d, drawn.players) end
-    f.Fades()
-end
-
 -- What it draws, read from outside: the dungeon's name, its model, the chart (list: its bars; lo, hi: its
--- scale; at: the dashed line's level), the boss and quest lines, the boss open (its place in the list, or nil)
+-- scale; at: the dashed line's level), the boss and quest lines
 function PR.DungeonDetailsDrawn()
-    return { dungeon = s.dungeon, model = s.model, chart = chart, bosses = bosses, quests = quests, open = s.open,
+    return { dungeon = s.dungeon, model = s.model, chart = chart, bosses = bosses, quests = quests,
              facts = facts, party = party, heads = heads, none = none, frame = s }
 end
 f:HookScript("OnHide", function() Motion.Settle(s) end)

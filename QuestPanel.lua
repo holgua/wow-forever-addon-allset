@@ -230,53 +230,68 @@ end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
-local f = CreateFrame("Frame", "AllSetQuestPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-PR.questPanel = f
-f:SetSize(W, 200)
-f.host = PR.partyPanel              -- the window it was opened from: the party panel or the Dungeons tab
-PR.Stacked(f, function() return f.host end)            -- with its host (Mouse.lua)
-f:SetClampedToScreen(true)
-f:EnableMouse(true)
-f:Hide()
-PR.WindowBackdrop(f, 0.07, 0.05, 0.03, 0.97)
-tinsert(UISpecialFrames, "AllSetQuestPanel")       -- Esc closes it
-f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-f.close:SetPoint("TOPRIGHT", 2, 2)
-PR.MouseListed(f.close, { does = "closes", name = function() return "the close button" end })
+-- What the quest panel and the boss window (BossPanel.lua) have in common, made here once: the window itself (opened from
+-- a host, in front with it, Esc and its close button close it), the parchment sheet, the dark plate with its heading,
+-- the place beside the host, the sizes, fonts and inks
+local function NewWindow(name, host)
+    local w = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    w:SetSize(W, 200)
+    w.host = host                       -- the window it was opened from
+    PR.Stacked(w, function() return w.host end)            -- with its host (Mouse.lua)
+    w:SetClampedToScreen(true)
+    w:EnableMouse(true)
+    w:Hide()
+    PR.WindowBackdrop(w, 0.07, 0.05, 0.03, 0.97)
+    tinsert(UISpecialFrames, name)                         -- Esc closes it
+    w.close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
+    w.close:SetPoint("TOPRIGHT", 2, 2)
+    PR.MouseListed(w.close, { does = "closes", name = function() return "the close button" end })
+    return w
+end
+-- The game's parchment over its own colour (the colour shows where the game has no such file)
+local function NewSheet(parent)
+    local s = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    s:SetSize(SHEET_W, 120)
+    s.ground = s:CreateTexture(nil, "BACKGROUND", nil, -2)
+    s.ground:SetAllPoints()
+    s.ground:SetColorTexture(0.91, 0.84, 0.69)
+    s.parchment = s:CreateTexture(nil, "BACKGROUND", nil, -1)
+    s.parchment:SetAllPoints()
+    s.parchment:SetTexture(PARCHMENT)
+    s.parchment:SetTexCoord(0, 0.586, 0, 0.66)
+    if s.SetBackdrop then
+        s:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        s:SetBackdropBorderColor(0.48, 0.35, 0.21)
+    end
+    return s
+end
+-- A dark plate, its heading on a band
+local function NewPlate(parent, words)
+    local p = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    p:SetSize(SHEET_W, 60)
+    if p.SetBackdrop then
+        p:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+        p:SetBackdropColor(0.15, 0.10, 0.06, 1)
+        p:SetBackdropBorderColor(0.36, 0.27, 0.19)
+    end
+    p.band = p:CreateTexture(nil, "ARTWORK")
+    p.band:SetPoint("TOPLEFT", p, "TOPLEFT", 1, -1)
+    p.band:SetPoint("TOPRIGHT", p, "TOPRIGHT", -1, -1)
+    p.band:SetHeight(24)
+    p.band:SetColorTexture(0.23, 0.16, 0.10, 1)
+    p.head = p:CreateFontString(nil, "OVERLAY", TITLE_FONT)
+    p.head:SetPoint("TOP", p, "TOP", 0, -6)
+    p.head:SetTextColor(0.94, 0.89, 0.77)
+    p.head:SetText(words)
+    return p
+end
 
--- The sheet: the game's parchment over its own colour (the colour shows where the game has no such file)
-f.sheet = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local f = NewWindow("AllSetQuestPanel", PR.partyPanel)     -- its host: the party panel or the Dungeons tab
+PR.questPanel = f
+f.sheet = NewSheet(f)
 f.sheet:SetPoint("TOPLEFT", f, "TOPLEFT", SIDE, -TOP)
-f.sheet:SetSize(SHEET_W, 120)
-f.sheet.ground = f.sheet:CreateTexture(nil, "BACKGROUND", nil, -2)
-f.sheet.ground:SetAllPoints()
-f.sheet.ground:SetColorTexture(0.91, 0.84, 0.69)
-f.sheet.parchment = f.sheet:CreateTexture(nil, "BACKGROUND", nil, -1)
-f.sheet.parchment:SetAllPoints()
-f.sheet.parchment:SetTexture(PARCHMENT)
-f.sheet.parchment:SetTexCoord(0, 0.586, 0, 0.66)
-if f.sheet.SetBackdrop then
-    f.sheet:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f.sheet:SetBackdropBorderColor(0.48, 0.35, 0.21)
-end
--- The Rewards plate: dark, its header on a band
-f.plate = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+f.plate = NewPlate(f, WORDS.rewards)
 f.plate:SetPoint("TOPLEFT", f, "TOPLEFT", SIDE, -TOP - 120)
-f.plate:SetSize(SHEET_W, 60)
-if f.plate.SetBackdrop then
-    f.plate:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-    f.plate:SetBackdropColor(0.15, 0.10, 0.06, 1)
-    f.plate:SetBackdropBorderColor(0.36, 0.27, 0.19)
-end
-f.plate.band = f.plate:CreateTexture(nil, "ARTWORK")
-f.plate.band:SetPoint("TOPLEFT", f.plate, "TOPLEFT", 1, -1)
-f.plate.band:SetPoint("TOPRIGHT", f.plate, "TOPRIGHT", -1, -1)
-f.plate.band:SetHeight(24)
-f.plate.band:SetColorTexture(0.23, 0.16, 0.10, 1)
-f.plate.head = f.plate:CreateFontString(nil, "OVERLAY", TITLE_FONT)
-f.plate.head:SetPoint("TOP", f.plate, "TOP", 0, -6)
-f.plate.head:SetTextColor(0.94, 0.89, 0.77)
-f.plate.head:SetText(WORDS.rewards)
 
 local Text = PR.WrapText
 -- A text's height as it will be drawn, measured on a hidden font string of its own: the line's own may still show the
@@ -574,23 +589,29 @@ end
 
 -- Right of its host, top edges level, GAP apart; when the screen has no room on the right, left of the party panel, or
 -- over the Dungeons tab's list, its right edge at the side panel (host.sideX), below the title bar. Anchored to it, so
--- it moves with it when that is dragged.
+-- it moves with it when that is dragged. Gives how far below its host's top it sits.
 local OVER_Y = 28
-local function Place()
-    local panel = f.host
+local function Place(w)
+    local panel = w.host
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
     local reach = PR.WindowTabsReach(panel)    -- the side tabs stand right of the panel: dock beyond them
     local right = left and width and screen and screen - (left + width + GAP + reach) or W
-    f:ClearAllPoints()
+    w:ClearAllPoints()
     if right < W and panel.sideX then
-        f:SetPoint("TOPRIGHT", panel, "TOPLEFT", panel.sideX - GAP, -OVER_Y)
+        w:SetPoint("TOPRIGHT", panel, "TOPLEFT", panel.sideX - GAP, -OVER_Y)
+        return OVER_Y
     elseif right < W and left and left - GAP >= W then
-        f:SetPoint("TOPRIGHT", panel, "TOPLEFT", -GAP, 0)
+        w:SetPoint("TOPRIGHT", panel, "TOPLEFT", -GAP, 0)
     else
-        f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP + reach, 0)
+        w:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP + reach, 0)
     end
+    return 0
 end
+PR.SideWindow = { New = NewWindow, Sheet = NewSheet, Plate = NewPlate, Place = Place, Height = H, W = W, SIDE = SIDE,
+                  SHEET_W = SHEET_W, IN = IN, TEXT_W = TEXT_W, NAME_W = NAME_W, COUNT_W = COUNT_W, BAR_H = BAR_H,
+                  LINE_H = LINE_H, BOX_GAP = BOX_GAP, BODY_FONT = BODY_FONT, SMALL_FONT = SMALL_FONT,
+                  INK = INK, INK_SOFT = INK_SOFT, PLATE_TEXT = PLATE_TEXT }
 
 -- What it shows changed: the quest, any player's cache, the pages kept
 local function Stamp(guids)
@@ -625,7 +646,7 @@ Refresh = function(force)
         Draw(f.model)
         f.draws = (f.draws or 0) + 1
     end
-    Place()
+    Place(f)
 end
 function PR.RefreshQuestPanel()
     if f:IsShown() then f.lines:Step(); f.boxes:Step() end
@@ -634,6 +655,7 @@ end
 
 -- Opened (or switched) on a quest: drawn in place, nothing moves while it opens
 local function Open(id, host)
+    PR.CloseBossPanel()             -- either the quest or a boss, whichever window it was opened from (BossPanel.lua)
     local switching = f:IsShown()
     f.quest, f.host = id, host
     f:Show()
@@ -661,7 +683,7 @@ function PR.ToggleQuestPanel(id, host)
 end
 -- The quest it shows (nil: closed); with host only when it was opened from there
 function PR.QuestPanelShows(host) return f:IsShown() and (not host or f.host == host) and f.quest or nil end
--- Closed while it was opened from host
+-- Closed while it was opened from host (nil: from any)
 function PR.CloseQuestPanel(host) if PR.QuestPanelShows(host) then f:Hide() end end
 f:SetScript("OnHide", function()
     Motion.Settle(f)

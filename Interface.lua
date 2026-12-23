@@ -53,6 +53,7 @@ local groups = {
                       "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
                       "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
                       "ToggleQuestPanel", "QuestPanelShows", "QuestPanelModel", "RefreshQuestPanel", "questPanel",
+                      "ToggleBossPanel", "BossPanelShows", "BossPanelModel", "bossPanel",
                       "PartyPanelPlayers", "ShowDungeonPanel", "HideDungeonPanel", "ToggleDungeonPanel",
                       "RefreshDungeonPanel", "dungeonPanel", "DungeonPanelPlayers", "DungeonPanelTiles",
                       "DungeonPanelBands", "DungeonBandFolded", "DungeonPanelSelected", "DungeonTileRating",

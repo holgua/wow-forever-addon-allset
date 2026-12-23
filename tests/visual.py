@@ -1977,14 +1977,28 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "side tabs, the level bands with the dungeons around 20 lit; the side panel of the dungeon selected", dump(w, LEAD, dp_))
     ok(dp_.title.GetText(dp_.title) == "AllSet" and gd_.PR.WindowTab() == "dungeons",
        "dungeons tab: the window's title is AllSet, its Dungeons tab shows")
-    # The Deadmines clicked, its first boss open (his drops) and then one of its quests in the quest panel
+    # The Deadmines clicked, its first boss in the boss window, the boss with the most drops (it scrolls), and then one of
+    # its quests in the quest panel
     vc_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]
     vc_.sc.OnClick(vc_, "LeftButton")
     dd_ = gd_.PR.DungeonDetailsDrawn()
     dd_.bosses[1].click.sc.OnClick(dd_.bosses[1].click, "LeftButton")
     land(w, LEAD)
-    add("dungeon-panel-boss", "Dungeons tab, The Deadmines selected, Edwin VanCleef open: his drops with their slots and "
-        "chances", dump(w, LEAD, dp_))
+    bp_ = gd_.AllSetBossPanel
+    ok(gd_.PR.BossPanelShows() == 1 and dd_.bosses[1].on.shown, "dungeons tab: a click on a boss opens the boss window, its line lit")
+    add("dungeon-boss", "Boss window from the Dungeons tab: Edwin VanCleef's name and level on the painting (his model is the "
+        "game's: not drawn here), the level he needs with the party's on the strip, his drops and who each is for", dump(w, LEAD, bp_))
+    most_ = max(((len(list(b.drops.values())), d.name, i) for d in gd_.PR.DungeonsFor("Alliance").values()
+                 for i, b in gd_.PR.DungeonDetails(d.name).bosses.items()), key=lambda x: x[0])
+    long_ = gd_.PR.DungeonPanelTiles()[most_[1]]
+    long_.sc.OnClick(long_, "LeftButton")
+    dd_.bosses[most_[2]].click.sc.OnClick(dd_.bosses[most_[2]].click, "LeftButton")
+    land(w, LEAD)
+    ok(bp_.bar.shown and bp_.GetHeight(bp_) <= dp_.GetHeight(dp_), "dungeons tab: a long list of drops scrolls in the boss window")
+    add("dungeon-boss-scrolls", "Boss window with the longest list of drops: as high as the AllSet window, its bar at the edge",
+        dump(w, LEAD, bp_))
+    vc_.sc.OnClick(vc_, "LeftButton")
+    land(w, LEAD)
     dd_.quests[1].click.sc.OnClick(dd_.quests[1].click, "LeftButton")
     land(w, LEAD)
     ok(gd_.PR.QuestPanelShows(dp_) == dd_.quests[1].click.quest, "dungeons tab: a click on a quest opens the quest panel")
@@ -2316,7 +2330,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        % (sorted(set(drawn_) - set(on_list) - set(left)), sorted(x for x in on_list if on_list.count(x) > 1),
           sorted((set(on_list) | set(left)) - set(drawn_)), sorted({x.step for x in T.SCREENS.values()} - steps_)))
     # the quest titles the game gives with their own ellipsis ("What Comes Around...") are names, not AllSet's words
-    titles_ = "{ %s }" % ", ".join('["%s"] = true' % t.replace('"', '\\"') for t in sp_.QUEST_TITLES.values() if "..." in t)
+    titles_ = "{ %s }" % ", ".join('["%s"] = true' % t.replace('"', '\\"') for t in
+                                   set(sp_.QUEST_TITLES.values()) | set(gd_.QUEST_TITLES.values()) if "..." in t)
     _checks(screens, ok, g.LOAD_TESTS(), w.clients[LEAD].eval(titles_))
     _kit_layout(screens, ok)
     os.makedirs(OUT, exist_ok=True)
