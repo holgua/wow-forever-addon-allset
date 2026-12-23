@@ -113,8 +113,20 @@ class GameFiles:
 
     def table(self, name):
         path = self.get(name + ".csv", "%s/db2/%s/csv?build=%s" % (WAGO, name, self.client))
+        if not os.path.getsize(path):                       # every client has the tables asked for: the server failed
+            os.remove(path)
+            raise SystemExit("wago.tools gave no table %s" % name)
         with open(path, encoding="utf-8", newline="") as f:
             return list(csv.DictReader(f))
+
+    def forget_missing(self):
+        """Forget every file and name the server didn't have, so that they are asked for once more"""
+        for name in os.listdir(self.folder):
+            if not os.path.getsize(os.path.join(self.folder, name)):
+                os.remove(os.path.join(self.folder, name))
+        self._ids = {k: v for k, v in (self._ids or {}).items() if v is not None}
+        with open(os.path.join(self.folder, "names.json"), "w") as f:
+            json.dump(self._ids, f, indent=1, sort_keys=True)
 
     def file(self, fdid):
         return self.get(str(fdid), "%s/api/casc/%s?version=%s" % (WAGO, fdid, self.client), missing_ok=True)

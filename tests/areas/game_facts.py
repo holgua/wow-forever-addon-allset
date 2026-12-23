@@ -8,6 +8,7 @@ import contextlib
 import datetime
 import io
 import json
+import tempfile
 
 from harness import *  # noqa: F401,F403
 
@@ -208,18 +209,25 @@ check(sorted(_few) == ["docs", "lua", "xml"] and all(type(n) is int for v in _fe
 
 def looked_up(quick_has, all_have):
     """The exit code of "quick" and which clients it asked, with a stand-in for each"""
-    asked, was = [], (gf.Client, gf.look)
-    gf.Client = lambda version, few=None: asked.append("few" if few else "all") or (quick_has if few else all_have)
-    gf.look = lambda client, *_: ({"client": "1.60.1.1"}, [] if client else ["X.lua:1: Gone"])
+    asked, was = [], (gf.Client, gf.look, gf.newest)
+    left = [all_have] if isinstance(all_have, bool) else list(all_have)
+
+    def client(version, few=None):
+        asked.append("few" if few else "all")
+        has = quick_has if few else left.pop(0) if len(left) > 1 else left[0]
+        return type("Stand", (), {"has": has, "files": type("Files", (), {"forget_missing": lambda _: asked.append("forget")})()})()
+    gf.Client, gf.newest = client, lambda: asked.append("newest") or ("1.60.1.1", None)
+    gf.look = lambda client, *_: ({"client": "1.60.1.1"}, [] if client.has else ["X.lua:1: Gone"])
     try:
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             return gf.main(["quick", "--client", "1.60.1.1"]), asked
     finally:
-        gf.Client, gf.look = was
+        gf.Client, gf.look, gf.newest = was
 
 
-check_eq([looked_up(True, True), looked_up(False, True), looked_up(False, False)], [(0, ["few"]), (0, ["few", "all"]), (1, ["few", "all"])],
-         "quick: a name those files lack is looked up in all of them before it counts as gone")
+check_eq([looked_up(True, True), looked_up(False, True), looked_up(False, (False, True)), looked_up(False, False)],
+         [(0, ["few"]), (0, ["few", "all"]), (0, ["few", "all", "forget", "all"]), (1, ["few", "all", "forget", "all", "newest"])],
+         "quick: a name counts as gone when all the files lack it twice and the server still answers after that")
 
 # A server that says "too many requests" is waited for (wago.tools did on the first run on GitHub), any other fault
 # six times, longer each time
@@ -255,7 +263,45 @@ def fetched(*answers):
         tp.urllib.request.urlopen, tp.time, tp._hold = was
 
 
+def newest_from(*answers):
+    """What newest gives for these answers in turn, and the seconds it waited between them"""
+    left, waited, was = list(answers), [], (tp.fetch, gf.time)
+    tp.fetch, gf.time = lambda url: left.pop(0), type("Clock", (), {"sleep": staticmethod(waited.append)})
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            return gf.newest()[0], waited
+    except SystemExit as e:
+        return str(e).split(":")[0], waited
+    finally:
+        tp.fetch, gf.time = was
+
+
+def forgotten():
+    """What is left of a folder with a missing file and a missing name, and what a table the server doesn't give does"""
+    files, was = object.__new__(tp.GameFiles), tp.fetch
+    with tempfile.TemporaryDirectory() as folder:
+        files.folder, files.client, files._ids = folder, "1.60.1.1", {"a.blp": 7, "b.blp": None}
+        for name, text in (("1", "x"), ("2", "")):
+            with open(os.path.join(folder, name), "w") as f:
+                f.write(text)
+        files.forget_missing()
+        tp.fetch = lambda url: b""
+        try:
+            files.table("Map")
+            table = "read"
+        except SystemExit as e:
+            table = str(e)
+        finally:
+            tp.fetch = was
+        return sorted(os.listdir(folder)), files._ids, table
+
+
 if tp:
+    check_eq([newest_from(_answer.encode()), newest_from(b"", b"<html>", _answer.encode()), newest_from(*[b""] * 5)],
+             [("1.60.1.71619", []), ("1.60.1.71619", [30, 60]), ("wago.tools doesn't say which client is the newest", [30, 60, 120, 240])],
+             "daily check: a server that gives no client to read is asked again, then the run breaks off")
+    check_eq(forgotten(), (["1", "names.json"], {"a.blp": 7}, "wago.tools gave no table Map"),
+             "the files: what the server lacked is asked for again; an empty table is its fault, and never kept")
     check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 20),
               fetched((502, None), "a"), fetched(*[(502, None)] * 6), fetched((404, None))],
              [(b"a", 0), (b"a", 67), (b"a", 300), (429, 38), (b"a", 5), (502, 135), (b"", 0)],
