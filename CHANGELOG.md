@@ -1,5 +1,10 @@
 # AllSet
 
+## 367-alpha
+
+- **Framerate and Network keep measuring inside dungeons.** The game can keep your AFK state hidden there, which could stop AllSet's measuring and the quick updates of another player's open details panel.
+- **Profession quests are found more surely.** The party panel's quest filter also knows a profession's heading by your own skill list.
+
 ## 366-alpha
 
 - **54 more bosses tell their story.** Click a boss of the Excavation Site, Gnomeregan, the City of Dalaran, the Scarlet Monastery, Razorfen Kraul, the front of Uldaman, Razorfen Downs or The Drowned City in the Dungeons tab: the window now tells who the boss is, how the fight goes and where to find it.
