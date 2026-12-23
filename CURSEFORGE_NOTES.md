@@ -1,7 +1,9 @@
-# AllSet 358-alpha
+# AllSet 359-alpha
 
 ## Every change since 315
 
+- **Click a dungeon to see everything about it.** The Dungeons tab has a panel beside its list, always open: the dungeon's level range and zone, the chart of your party against its hardest pull and highest boss, each player's readiness, its bosses with their adds, and your faction's quests with their experience. Click a boss for its drops and their chances, a quest to read who gives it, where, and what you can choose from. The hover over a dungeon is gone.
+- **Quest rewards load.** A piece of gear among a quest's rewards could keep loading until you typed /reload; now its name shows as soon as the game has it.
 - **"Details", not "party panel".** The minimap button's hover and the AllSet window's first side tab now read "Details".
 - **The character window's AllSet tab opens the Details tab** (the party's), where it opened your own details panel before. The quest window sits 2 px further from the window's side tabs, and the Quests line shows no filter name after its funnel.
 - **Each player speaks for themselves.** What the panels show about a player comes only from that player's own AllSet, and a number the game doesn't have is no longer passed on to it.
