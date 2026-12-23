@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "366-alpha", {
+        { "54 more bosses tell their story.", "Click a boss of the Excavation Site, Gnomeregan, the City of Dalaran, the Scarlet Monastery, Razorfen Kraul, the front of Uldaman, Razorfen Downs or The Drowned City in the Dungeons tab: the window now tells who the boss is, how the fight goes and where to find it." },
+        { "Two more bosses are marked as optional.", "Plaguemaw the Rotting in Razorfen Downs and the Primeval Elemental in The Drowned City only come when you call them." },
+    } },
     { "365-alpha", {
         { "More bosses tell their story.", "Click a boss of the Hall of Thanes, Ragefire Chasm, the Ruins of Lordaeron, Wailing Caverns, Shadowfang Keep, Blackfathom Deeps or The Stockade in the Dungeons tab: the window now tells who the boss is, how the fight goes and where to find it." },
         { "Two bosses are now marked as optional.", "Mad Magglish in Wailing Caverns is no rare spawn, and Baron Aquanis in Blackfathom Deeps only comes when the Horde calls him." },
