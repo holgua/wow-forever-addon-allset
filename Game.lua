@@ -342,7 +342,7 @@ end
 -- The places of the maps its quests' headers name (the party panel's quest filter, Holger, 10 Dec 2026):
 -- game.questPlaces = { [map ID] = { name, zone, continent, zoneName, continentName, dungeon } }, the zone a dungeon's
 -- entrance zone (PR.MapPlace), the names in this client's language, dungeon true for a dungeon's map (the quest filter's
--- dungeons, Holger, 20 Dec 2026; a listed dungeon quest's dungeon map too, GameData.lua PR.DUNGEONS); and the
+-- dungeons, Holger, 20 Dec 2026; a listed dungeon quest's dungeon map too, DungeonData.lua PR.DUNGEONS); and the
 -- professions they name: game.professionNames = { [skill line] = name }. Read with the titles.
 local function MapName(id)
     local info = MapInfo(id)

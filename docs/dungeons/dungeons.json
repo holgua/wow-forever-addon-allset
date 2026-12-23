@@ -1,0 +1,805 @@
+{
+ "bands": [[10, 19], [20, 29], [30, 39], [40, 49], [50, 57], [58, 60]],
+
+ "instances": [
+  {"key": "ragefire", "map": 213, "otherQuests": [5724]},
+  {"key": "thanes"},
+  {"key": "lordaeron", "otherQuests": [97289, 97291, 97292]},
+  {"key": "wailing", "map": 279, "otherQuests": [1489, 1490]},
+  {"key": "deadmines", "map": 291},
+  {"key": "shadowfang", "map": 310},
+  {"key": "blackfathom", "map": 221, "otherQuests": [6564, 78916, 78917]},
+  {"key": "stockade", "map": 225},
+  {"key": "excavation", "otherQuests": [95663, 95664, 95682, 95697, 95737, 95795, 95809, 98823, 98824]},
+  {"key": "gnomeregan", "map": 226, "otherQuests": [2842, 2843, 2923, 2925, 2927, 2931, 2947, 2952, 2953, 4601, 4602, 4603, 4604, 4605, 4606, 80324, 80325]},
+  {"key": "dalaran", "otherQuests": [96602, 96603, 96609, 96812]},
+  {"key": "kraul", "map": 301},
+  {"key": "scarlet", "map": 302},
+  {"key": "drowned"},
+  {"key": "downs", "map": 300, "otherQuests": [6522, 93604, 96773, 97196]},
+  {"key": "uldaman", "map": 230, "otherQuests": [721, 722, 2199, 2200, 2201, 2204, 2240, 2279, 2280, 2284, 2318, 2338, 2340, 2341, 2361, 3375]},
+  {"key": "kroldok", "otherQuests": [94969, 94974, 94981, 94997, 94998, 95056]},
+  {"key": "zulfarrak", "map": 219, "otherQuests": [2861, 2864, 96770, 96775]},
+  {"key": "maraudon", "map": 280, "otherQuests": [7046, 96776]},
+  {"key": "alcaz", "otherQuests": [8970, 95263, 95454, 95483, 96337, 96369, 96376, 96377, 96379]},
+  {"key": "sunken", "map": 220, "otherQuests": [3380, 8733]},
+  {"key": "depths", "map": 242, "otherQuests": [3802, 4001, 4002, 4004, 4083, 4121, 4122, 4128, 4133, 4242, 4282, 4295, 4322, 4324, 4342, 4361, 4362, 4363, 7604, 9015, 82062, 97197]},
+  {"key": "diremaul", "map": 234, "otherQuests": [1193, 5519, 5528, 7429, 7462, 7483, 7484, 7485, 7492, 7494, 7498, 7499, 7500, 7501, 7502, 7503, 7504, 7505, 7506, 7507, 7508, 7703, 7877, 8948, 8949, 8950, 8967, 8990, 84555, 98685]},
+  {"key": "blackmaw", "otherQuests": [6031, 6032, 8461, 8464, 8481, 8484, 8485, 86798, 92067, 97327]},
+  {"key": "spire", "map": 253, "otherQuests": [4734, 4735, 4743, 4764, 4765, 4766, 4768, 4769, 4907, 4974, 4981, 4983, 5002, 5047, 5102, 5127, 5160, 6502, 6569, 6602, 7761, 8966, 8989, 8995, 98325]},
+  {"key": "stratholme", "map": 317, "otherQuests": [5125, 5213, 5243, 5263, 5282, 5463, 8945, 8968, 8991]},
+  {"key": "scholomance", "map": 306, "otherQuests": [5531, 5582, 8969, 8992]},
+  {"key": "shapers"}
+ ],
+
+ "dungeons": [
+  {"id": "thanes", "instance": "thanes", "faction": "Alliance", "zone": 1537, "lastLevel": 18, "runs": {"Alliance": [4, 6]}, "new": true,
+   "pull": {"npc": 261319, "parts": [[16, 3.036]]},
+   "bosses": [
+    {"npc": 261306, "level": 14, "adds": 0, "drops": [[271096, 32.13], [270227, 33.74], [271097, 34.13]]},
+    {"npc": 261316, "level": 16, "adds": 1, "more": true, "drops": [[271095, 35.0], [270231, 33.01], [270230, 31.99]]},
+    {"npc": 261311, "level": 16, "adds": 0, "drops": [[271098, 32.01], [270228, 34.52], [270229, 33.47]]},
+    {"npc": 261319, "level": 16, "adds": 2, "more": true, "drops": [[270260, 26.29], [270256, 28.87], [270261, 26.09]]}
+   ],
+   "quests": [
+    {"id": 96395, "level": 15, "from": 10, "giver": 265002, "zone": 16919, "xp": 2300, "rewards": [279899, 279900]},
+    {"id": 96403, "level": 15, "from": 10, "giver": 265003, "zone": 1537, "at": [32.6, 44.6], "xp": 2950, "rewards": [279898, 280096]},
+    {"id": 96394, "level": 15, "from": 10, "giver": 264943, "zone": 1537, "at": [34.0, 48.8], "xp": 2300, "rewards": [279897, 280095]},
+    {"id": 96393, "level": 16, "from": 9, "giver": 264936, "zone": 1, "at": [64.8, 58.4], "xp": 3200, "rewards": [279894, 279895, 279896]},
+    {"id": 98423, "level": 16, "from": 9, "giver": {"item": 281030}, "zone": 16919, "xp": 2550, "rewards": []}
+   ]},
+
+  {"id": "ragefire", "instance": "ragefire", "faction": "Horde", "zone": 1637, "lastLevel": 18, "runs": {"Horde": [5, 8]},
+   "pull": {"npc": 11519, "parts": [[16, 1.875], [15, 2]]},
+   "bosses": [
+    {"npc": 11517, "level": 16, "adds": 0, "drops": [[272999, 31.06], [272998, 33.8], [272996, 31.63]]},
+    {"npc": 11520, "level": 16, "adds": 0, "drops": [[14148, 27.81], [14145, 29.63], [14149, 30.2]]},
+    {"npc": 11518, "level": 16, "adds": 2, "drops": [[14147, 29.9], [14151, 32.53], [14150, 31.2]]},
+    {"npc": 11519, "level": 16, "adds": 2, "drops": [[273007, 30.99], [273005, 32.85], [273003, 32.58]]}
+   ],
+   "quests": [
+    {"id": 5722, "level": 16, "from": 9, "giver": 11833, "zone": 1638, "at": [70.1, 29.5], "xp": 880, "rewards": []},
+    {"id": 5723, "level": 15, "from": 9, "giver": 11833, "zone": 1638, "at": [70.1, 29.5], "xp": 800, "rewards": []},
+    {"id": 5725, "level": 16, "from": 9, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 1450, "rewards": [15449, 15450, 15451]},
+    {"id": 5728, "level": 16, "from": 9, "giver": 4949, "zone": 1637, "at": [31.7, 37.8], "xp": 1150, "rewards": []},
+    {"id": 5761, "level": 16, "from": 9, "giver": 3216, "zone": 1637, "at": [49.5, 50.6], "xp": 1150, "rewards": []}
+   ]},
+
+  {"id": "lordaeron", "instance": "lordaeron", "faction": "both", "zone": 85, "lastLevel": 21, "runs": {"Alliance": [1, 2], "Horde": [1, 1]}, "new": true,
+   "pull": {"npc": 250627, "count": 4, "parts": [[16, 4]]},
+   "bosses": [
+    {"npc": 250483, "level": 17, "adds": 3, "drops": [[271201, 28.74], [271203, 32.23], [271202, 31.86]]},
+    {"npc": 250660, "level": 17, "adds": 0, "drops": [[271205, 29.48], [271206, 31.48], [271204, 31.08]]},
+    {"npc": 256035, "level": 19, "adds": 0, "kind": "optional", "drops": [[271212, 32.96], [271218, 35.53], [271211, 31.51]]},
+    {"npc": 250631, "level": 18, "adds": 0, "kind": "optional", "drops": [[271208, 32.77], [271207, 33.18], [271216, 34.05]]},
+    {"npc": 256097, "level": 19, "adds": 0, "drops": [[271209, 32.83], [271217, 34.69], [271210, 32.47]]},
+    {"npc": 250657, "level": 20, "adds": 0, "drops": [[271215, 32.94], [271213, 33.82], [271214, 32.42]]},
+    {"npc": 255699, "level": 19, "adds": 0, "kind": "rare", "drops": [[6641, null], [6642, null]]}
+   ],
+   "quests": [
+    {"id": 95250, "faction": "Alliance", "level": 21, "from": 16, "giver": 265701, "zone": 16611, "xp": 3900, "rewards": [279864, 279865, 279867]},
+    {"id": 95195, "faction": "Alliance", "level": 22, "from": 16, "giver": {"item": 268535}, "zone": 16611, "xp": 6200, "rewards": [279868, 279869]},
+    {"id": 95189, "faction": "Alliance", "level": 22, "from": 16, "giver": {"item": 268579}, "zone": 16611, "xp": 6200, "rewards": [280567]},
+    {"id": 92415, "faction": "Alliance", "level": 22, "from": 15, "giver": {"item": 251270}, "zone": 16611, "xp": 6200, "rewards": []},
+    {"id": 92401, "faction": "Horde", "level": 22, "from": 15, "giver": 250686, "zone": 130, "at": [44.4, 42.8], "xp": 7050, "rewards": [251485, 251486]},
+    {"id": 92421, "faction": "Horde", "level": 22, "from": 15, "giver": 266484, "zone": 1497, "at": [57.8, 88.2], "xp": 4600, "rewards": [279874, 279875]},
+    {"id": 95216, "faction": "Horde", "level": 22, "from": 16, "giver": 11835, "zone": 1497, "at": [46.6, 71.8], "xp": 5450, "rewards": [279876, 279877]},
+    {"id": 92422, "faction": "Horde", "level": 22, "from": 15, "giver": 251001, "zone": 85, "at": [65.2, 60.2], "xp": null, "rewards": [251533, 251534]},
+    {"id": 97288, "faction": "Horde", "level": 21, "from": 15, "giver": {"item": 280438}, "zone": 16611, "xp": 3450, "rewards": []},
+    {"id": 95204, "faction": "Horde", "level": 22, "from": 16, "giver": {"item": 275521}, "zone": 16611, "xp": 5450, "rewards": [280567]}
+   ]},
+
+  {"id": "wailing", "instance": "wailing", "faction": "both", "zone": 17, "lastLevel": 24, "runs": {"Alliance": [2, 3], "Horde": [2, 3]},
+   "pull": {"npc": 3670, "parts": [[21, 1.25], [20, 2]]},
+   "bosses": [
+    {"npc": 3671, "level": 20, "adds": 0, "drops": [[5404, 26.39], [273088, 27.44], [10412, 26.97]]},
+    {"npc": 3653, "level": 20, "adds": 0, "drops": [[13245, 40.24], [273084, 9.36], [6447, 39.35]]},
+    {"npc": 3669, "level": 20, "adds": 3, "drops": [[6460, 30.3], [10410, 30.24], [6465, 30.8]]},
+    {"npc": 3670, "level": 21, "adds": 2, "drops": [[6472, 30.0], [6473, 27.89], [273089, 28.9]]},
+    {"npc": 3674, "level": 21, "adds": 0, "drops": [[6449, 30.05], [273137, 30.73], [6448, 29.07]]},
+    {"npc": 5912, "level": 20, "adds": 0, "kind": "rare", "drops": [[5243, 41.19], [6632, 43.62]]},
+    {"npc": 3673, "level": 21, "adds": 0, "drops": [[6469, 16.57], [6459, 27.29], [5970, 19.1]]},
+    {"npc": 5775, "level": 21, "adds": 0, "drops": [[6630, 32.08], [6631, 31.37], [6629, 33.08]]},
+    {"npc": 3655, "level": 18, "adds": 0, "kind": "rare", "drops": []},
+    {"npc": 3654, "level": 22, "adds": 0, "drops": [[6461, 27.78], [6463, 28.65], [6627, 28.63]]}
+   ],
+   "quests": [
+    {"id": 1486, "level": 17, "from": 13, "giver": 5767, "zone": 17, "at": [46.0, 35.7], "xp": 1600, "rewards": [918, 6480]},
+    {"id": 1487, "level": 21, "from": 15, "giver": 5768, "zone": 17, "at": [46.0, 35.7], "xp": 2050, "rewards": [6476, 6481, 8071]},
+    {"id": 1491, "level": 18, "from": 13, "giver": 3446, "zone": 17, "at": [62.4, 37.6], "xp": 1350, "rewards": []},
+    {"id": 959, "level": 18, "from": 14, "giver": 3665, "zone": 17, "at": [63.1, 37.6], "xp": 1350, "rewards": []},
+    {"id": 6981, "level": 26, "from": 15, "giver": {"item": 10441}, "zone": 718, "xp": 2650, "rewards": []},
+    {"id": 914, "faction": "Horde", "level": 22, "from": 11, "giver": 5770, "zone": 1638, "at": [75.7, 31.6], "xp": 2200, "rewards": [6504, 6505]},
+    {"id": 962, "faction": "Horde", "level": 18, "from": 14, "giver": 3419, "zone": 1638, "at": [22.8, 20.9], "xp": 1350, "rewards": [10919]}
+   ]},
+
+  {"id": "shadowfang-front", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 25, "runs": {"Alliance": [2, 4], "Horde": [2, 4]},
+   "pull": {"npc": 3914, "parts": [[20, 3.934]]},
+   "bosses": [
+    {"npc": 3914, "level": 20, "adds": 3, "drops": [[5254, 28.57], [273456, 30.44], [273457, 29.54]]},
+    {"npc": 3886, "level": 22, "adds": 0, "drops": [[1292, 30.24]]},
+    {"npc": 3887, "level": 24, "adds": 0, "drops": [[6321, 32.25], [6323, 32.47], [273637, 32.35]]}
+   ],
+   "quests": [
+    {"id": 1654, "faction": "Alliance", "level": 22, "from": 20, "giver": 6181, "zone": 1, "at": [52.4, 36.8], "xp": 825, "rewards": [6953], "filter": false},
+    {"id": 1098, "faction": "Horde", "level": 25, "from": 18, "giver": 1952, "zone": 130, "at": [43.4, 40.9], "xp": 2000, "rewards": [3324]}
+   ]},
+
+  {"id": "deadmines", "instance": "deadmines", "faction": "both", "zone": 40, "lastLevel": 24, "runs": {"Alliance": [1, 2], "Horde": [2, 3]},
+   "pull": {"npc": 639, "parts": [[21, 4.166]]},
+   "bosses": [
+    {"npc": 644, "level": 19, "adds": 2, "drops": [[872, 32.42], [273289, 31.75]]},
+    {"npc": 3586, "level": 19, "adds": null, "kind": "rare", "drops": [[5443, 46.16], [5444, 50.04]]},
+    {"npc": 642, "level": 20, "adds": 0, "drops": [[1937, 29.36], [2169, 29.78], [285292, 28.28]]},
+    {"npc": 1763, "level": 20, "adds": 2, "more": true, "drops": [[273297, 31.53], [1156, 31.95], [5199, 31.02]]},
+    {"npc": 646, "level": 20, "adds": 2, "drops": [[7230, 24.24], [5192, 24.37], [284715, 23.74]]},
+    {"npc": 647, "level": 20, "adds": 3, "drops": [[5201, 31.74], [5200, 31.53], [10403, 30.47]]},
+    {"npc": 645, "level": 20, "adds": 0, "kind": "optional", "drops": [[273298, 29.31], [5198, 28.71], [5197, 30.48]]},
+    {"npc": 639, "level": 21, "adds": 2, "drops": [[5191, 20.7], [5193, 20.22], [10399, 20.12]]}
+   ],
+   "quests": [
+    {"id": 92753, "faction": "Alliance", "level": 18, "from": 9, "giver": 253092, "zone": 40, "at": [52.4, 53.0], "xp": 4050, "rewards": []},
+    {"id": 214, "faction": "Alliance", "level": 17, "from": 14, "giver": 820, "zone": 40, "at": [56.6, 47.4], "xp": 1250, "rewards": [2074, 2089, 6094, 270005]},
+    {"id": 168, "faction": "Alliance", "level": 18, "from": 14, "giver": 656, "zone": 1519, "at": [70.2, 40.8], "xp": 1350, "rewards": [2037, 2036, 270007]},
+    {"id": 167, "faction": "Alliance", "level": 20, "from": 15, "giver": 656, "zone": 1519, "at": [70.2, 40.8], "xp": 1550, "rewards": [1893, 270012, 270013]},
+    {"id": 2040, "faction": "Alliance", "level": 20, "from": 15, "giver": 6579, "zone": 1519, "at": [62.6, 34.2], "xp": 1550, "rewards": [7606, 7607, 270015, 270016]},
+    {"id": 166, "faction": "Alliance", "level": 22, "from": 14, "giver": 234, "zone": 40, "at": [56.2, 47.6], "xp": 2600, "rewards": [6087, 2041, 2042]},
+    {"id": 373, "faction": "Alliance", "level": 22, "from": 16, "giver": {"item": 2874}, "zone": 1581, "xp": 875, "rewards": [2933], "filter": false}
+   ]},
+
+  {"id": "shadowfang-back", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 27, "runs": {"Alliance": [2, 4], "Horde": [2, 4]},
+   "pull": {"npc": 3927, "parts": [[25, 1.147], [20, 3.67]]},
+   "bosses": [
+    {"npc": 4278, "level": 24, "adds": 2, "drops": [[6320, 30.8], [3191, 32.79], [273643, 32.43]]},
+    {"npc": 4279, "level": 24, "adds": 2, "drops": [[6318, 30.17], [6319, 30.86], [273645, 32.78]]},
+    {"npc": 3872, "level": 25, "adds": 0, "kind": "rare", "drops": [[6642, null], [6641, null]]},
+    {"npc": 4274, "level": 25, "adds": 0, "drops": [[3230, 30.47], [273646, 30.14]]},
+    {"npc": 3927, "level": 25, "adds": 4, "drops": [[3748, 31.3], [6314, 31.21], [273647, 28.02]]},
+    {"npc": 4275, "level": 26, "adds": 0, "drops": [[6392, 27.85], [6220, 29.71], [6324, 28.9]]}
+   ],
+   "quests": [
+    {"id": 1740, "level": 25, "from": 20, "giver": 6247, "zone": 17, "at": [49.2, 57.2], "xp": 2550, "rewards": [6898, 15109], "filter": false},
+    {"id": 1013, "faction": "Horde", "level": 26, "from": 16, "giver": 2934, "zone": 1497, "at": [53.7, 54.5], "xp": 2100, "rewards": [4534, 6335]},
+    {"id": 1014, "faction": "Horde", "level": 27, "from": 18, "giver": 1938, "zone": 130, "at": [44.2, 39.8], "xp": 3300, "rewards": [6414]}
+   ]},
+
+  {"id": "blackfathom", "instance": "blackfathom", "faction": "both", "zone": 331, "lastLevel": 30, "runs": {"Alliance": [2, 2], "Horde": [2, 3]},
+   "pull": {"npc": 4831, "parts": [[25, 3.061]]},
+   "bosses": [
+    {"npc": 4887, "level": 25, "adds": 0, "drops": [[6907, 31.35], [6908, 30.41], [273839, 31.99]]},
+    {"npc": 4831, "level": 25, "adds": 2, "drops": [[11121, 32.28], [888, 32.68], [3078, 30.68]]},
+    {"npc": 6243, "level": 26, "adds": 0, "kind": "optional", "drops": [[273840, 31.5], [6906, 30.05], [6905, 31.54]]},
+    {"npc": 12902, "level": 26, "adds": 0, "drops": [[273843, 30.39], [273842, 28.69], [273841, 37.19]]},
+    {"npc": 4830, "level": 26, "adds": 0, "kind": "optional", "drops": [[6901, 31.21], [6904, 31.82], [6902, 31.96]]},
+    {"npc": 4832, "level": 27, "adds": 0, "drops": [[273846, 18.95], [1155, 19.94], [6903, 18.21]]},
+    {"npc": 12876, "level": 28, "adds": 0, "drops": []},
+    {"npc": 4829, "level": 28, "adds": 0, "drops": [[6909, 33.76], [6911, 29.99], [6910, 29.46]]}
+   ],
+   "quests": [
+    {"id": 1740, "level": 25, "from": 20, "giver": 6247, "zone": 17, "at": [49.2, 57.2], "xp": 2550, "rewards": [6898, 15109], "filter": false},
+    {"id": 1442, "faction": "Alliance", "level": 22, "from": 20, "giver": 3649, "zone": 148, "at": [37.4, 40.2], "xp": 440, "rewards": [6953], "filter": false},
+    {"id": 971, "faction": "Alliance", "level": 23, "from": 10, "giver": 2786, "zone": 1537, "at": [50.4, 6.0], "xp": 1500, "rewards": [6743]},
+    {"id": 1198, "faction": "Alliance", "level": 24, "from": 18, "giver": 4786, "zone": 1657, "at": [55.4, 24.6], "xp": 2900, "rewards": []},
+    {"id": 1200, "faction": "Alliance", "level": 27, "from": 18, "giver": 4787, "zone": 719, "xp": 3300, "rewards": [7001, 7002, 270031, 270032]},
+    {"id": 1275, "faction": "Alliance", "level": 24, "from": 18, "giver": 8997, "zone": 148, "at": [38.4, 43.0], "xp": 1600, "rewards": [7003, 7004, 270021]},
+    {"id": 1199, "faction": "Alliance", "level": 25, "from": 20, "giver": 4784, "zone": 1657, "at": [55.2, 23.6], "xp": 3100, "rewards": [6998, 7000, 270025]},
+    {"id": 6561, "faction": "Horde", "level": 27, "from": 18, "giver": 4787, "zone": 719, "xp": 1650, "rewards": [7001, 7002]},
+    {"id": 6562, "faction": "Horde", "level": 22, "from": 17, "giver": 11862, "zone": 406, "at": [47.4, 64.2], "xp": 435, "rewards": []},
+    {"id": 6563, "faction": "Horde", "level": 22, "from": 17, "giver": 12736, "zone": 331, "at": [11.6, 34.3], "xp": 1750, "rewards": []},
+    {"id": 6565, "faction": "Horde", "level": 26, "from": 17, "giver": 12736, "zone": 331, "at": [11.6, 34.3], "xp": 2650, "rewards": [17694, 17695]},
+    {"id": 6921, "faction": "Horde", "level": 27, "from": 21, "giver": 12736, "zone": 331, "at": [11.6, 34.3], "xp": 2750, "rewards": []}
+   ]},
+
+  {"id": "stockade", "instance": "stockade", "faction": "Alliance", "zone": 1519, "lastLevel": 30, "runs": {"Alliance": [2, 3]},
+   "pull": {"npc": 1716, "parts": [[29, 2.929]]},
+   "bosses": [
+    {"npc": 1696, "level": 24, "adds": 0, "drops": [[273805, 29.71], [273806, 30.72], [273804, 27.85]]},
+    {"npc": 1663, "level": 26, "adds": 0, "drops": [[273819, 28.32], [273817, 30.37], [273820, 27.8]]},
+    {"npc": 1720, "level": 26, "adds": null, "kind": "rare", "drops": [[2942, 33.63], [3228, 28.14], [2941, 31.5]]},
+    {"npc": 1666, "level": 27, "adds": 0, "drops": [[273808, 28.51], [273807, 29.28]]},
+    {"npc": 1717, "level": 28, "adds": 2, "drops": [[273809, 33.32], [273810, 27.81], [273811, 30.77]]},
+    {"npc": 1716, "level": 29, "adds": 2, "drops": [[273829, 19.29], [273827, 23.84], [273824, 20.58]]}
+   ],
+   "quests": [
+    {"id": 386, "level": 25, "from": 22, "giver": 859, "zone": 44, "at": [26.4, 46.6], "xp": 2000, "rewards": [3400, 1317, 270027]},
+    {"id": 377, "level": 26, "from": 22, "giver": 270, "zone": 10, "at": [72.0, 47.8], "xp": 2100, "rewards": [2033, 2906, 270029]},
+    {"id": 387, "level": 26, "from": 22, "giver": 1719, "zone": 1519, "at": [51.6, 69.4], "xp": 2650, "rewards": []},
+    {"id": 388, "level": 26, "from": 22, "giver": 1721, "zone": 1519, "at": [73.4, 46.6], "xp": 2650, "rewards": []},
+    {"id": 391, "level": 29, "from": 16, "giver": 1719, "zone": 1519, "at": [51.6, 69.4], "xp": 2350, "rewards": [2933]},
+    {"id": 378, "level": 27, "from": 22, "giver": 1074, "zone": 11, "at": [49.6, 18.2], "xp": 2750, "rewards": [3562, 1264, 270036]}
+   ]},
+
+  {"id": "excavation", "instance": "excavation", "faction": "both", "zone": 11, "lastLevel": 33, "runs": {"Alliance": [2, 3], "Horde": [3, 5]}, "new": true,
+   "pull": {"npc": 260325, "parts": [[29, 3.046]]},
+   "bosses": [
+    {"npc": 260322, "level": 28, "adds": 0, "drops": [[273024, 30.64], [273023, 30.22], [273022, 33.62]]},
+    {"npc": 260808, "level": 28, "adds": 0, "kind": "optional", "drops": []},
+    {"npc": 260325, "level": 29, "adds": 2, "drops": [[273026, 31.63], [273027, 28.51], [273025, 28.29]]},
+    {"npc": 260326, "level": 31, "adds": 0, "drops": [[273029, 30.52], [273028, 30.53], [273030, 29.55]]}
+   ],
+   "quests": [
+    {"id": 95772, "faction": "Alliance", "level": 31, "from": 24, "giver": 956, "zone": 44, "at": [25.6, 46.6], "xp": 6150, "rewards": []},
+    {"id": 95647, "faction": "Alliance", "level": 31, "from": 24, "giver": 1480, "zone": 11, "at": [11.9, 58.8], "xp": 4900, "rewards": []},
+    {"id": 98815, "faction": "Alliance", "level": 28, "from": 24, "giver": 2094, "zone": 11, "at": [8.6, 55.7], "xp": 1150, "rewards": []},
+    {"id": 95646, "faction": "Alliance", "level": 31, "from": 24, "giver": 1244, "zone": 11, "at": [56.3, 40.3], "xp": 6150, "rewards": [271670, 271664, 271667]},
+    {"id": 95810, "faction": "Alliance", "level": 31, "from": 24, "giver": {"item": 270865}, "zone": 16732, "at": [38.8, 52.3], "xp": 1250, "rewards": []}
+   ]},
+
+  {"id": "gnomeregan-front", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 32, "runs": {"Alliance": [1, 1], "Horde": [2, 3]},
+   "pull": {"npc": 7361, "parts": [[32, 2.286]]},
+   "bosses": [
+    {"npc": 7079, "level": 30, "adds": 0, "drops": [[9452, 33.01], [9453, 32.13], [9454, 31.85]]},
+    {"npc": 7361, "level": 32, "adds": 1, "drops": [[9445, 32.29], [274043, 33.12], [274042, 33.0]]},
+    {"npc": 6235, "level": 32, "adds": 0, "drops": [[9446, 31.26], [9448, 28.31], [9447, 29.3]]}
+   ],
+   "quests": [
+    {"id": 2904, "level": 30, "from": 24, "giver": 7850, "zone": 721, "xp": 2450, "rewards": [9536, 270042, 9535]},
+    {"id": 2951, "level": 30, "from": 25, "giver": {"object": 142487}, "zone": 721, "xp": null, "rewards": []},
+    {"id": 2930, "faction": "Alliance", "level": 30, "from": 25, "giver": 7950, "zone": 1537, "at": [70.0, 47.4], "xp": 3650, "rewards": [9605, 9604]},
+    {"id": 2924, "faction": "Alliance", "level": 30, "from": 24, "giver": 6169, "zone": 1537, "at": [69.0, 46.8], "xp": 3650, "rewards": []},
+    {"id": 2926, "faction": "Alliance", "level": 27, "from": 20, "giver": 1268, "zone": 1, "at": [45.8, 49.2], "xp": 3300, "rewards": []},
+    {"id": 2962, "faction": "Alliance", "level": 30, "from": 20, "giver": 1268, "zone": 1, "at": [45.8, 49.2], "xp": 2200, "rewards": []},
+    {"id": 2928, "faction": "Alliance", "level": 30, "from": 20, "giver": 6579, "zone": 1519, "at": [62.6, 34.2], "xp": 2450, "rewards": [9609, 270045, 9608]},
+    {"id": 2922, "faction": "Alliance", "level": 26, "from": 20, "giver": 7944, "zone": 1537, "at": [70.6, 50.4], "xp": 2650, "rewards": []}
+   ]},
+
+  {"id": "dalaran", "instance": "dalaran", "faction": "both", "zone": 36, "lastLevel": 33, "runs": {"Alliance": [1, 1], "Horde": [1, 1]}, "new": true,
+   "pull": {"npc": 246016, "parts": [[30, 3.312]]},
+   "bosses": [
+    {"npc": 247126, "level": 29, "adds": 0, "drops": [[273032, 35.07], [273033, 30.23], [273036, 34.71]]},
+    {"npc": 245999, "level": 30, "adds": 0, "drops": [[273034, 33.26], [273035, 33.31], [273031, 33.41]]},
+    {"npc": 246016, "level": 30, "adds": 2, "more": true, "drops": [[273045, 35.82], [273044, 33.37], [273043, 30.79]]},
+    {"npc": 247032, "level": 31, "adds": 0, "kind": "optional", "drops": [[273055, 30.69], [273054, 32.14], [273053, 37.18]]},
+    {"npc": 246008, "level": 31, "adds": 0, "drops": []},
+    {"npc": 246017, "level": 31, "adds": 0, "drops": [[273046, 34.59], [273048, 31.51], [273047, 32.15]]},
+    {"npc": 246003, "level": 32, "adds": 0, "drops": [[273039, 31.57], [273037, 34.12], [273038, 34.28]]},
+    {"npc": 246020, "level": 33, "adds": 0, "drops": [[273049, 33.68], [273052, 30.9], [273051, 30.3]]}
+   ],
+   "quests": [
+    {"id": 92458, "faction": "Alliance", "level": 33, "from": 24, "giver": 269127, "zone": 130, "at": [68.6, 45.2], "xp": 9400, "rewards": [279840, 279839, 279841]},
+    {"id": 92457, "faction": "Alliance", "level": 33, "from": 24, "giver": 269127, "zone": 130, "at": [68.6, 45.2], "xp": 9400, "rewards": [279837, 279838]},
+    {"id": 92456, "faction": "Alliance", "level": 33, "from": 24, "giver": 5502, "zone": 1519, "at": [31.6, 63.2], "xp": 9400, "rewards": [279836, 279835]},
+    {"id": 92489, "faction": "Alliance", "level": 33, "from": 24, "giver": 5694, "zone": 1519, "at": [48.8, 87.6], "xp": 9400, "rewards": [251962, 279849]},
+    {"id": 96984, "faction": "Horde", "level": 33, "from": 24, "giver": 269127, "zone": 130, "at": [68.6, 45.2], "xp": 9400, "rewards": [279842, 279843, 279844]},
+    {"id": 96987, "faction": "Horde", "level": 33, "from": 24, "giver": 268743, "zone": 16544, "xp": 9400, "rewards": [279845, 279846]},
+    {"id": 96986, "faction": "Horde", "level": 33, "from": 24, "giver": 2278, "zone": 267, "at": [62.6, 20.6], "xp": 9400, "rewards": [251963, 251965]},
+    {"id": 96988, "faction": "Horde", "level": 33, "from": 24, "giver": 11044, "zone": 1497, "at": [46.6, 74.4], "xp": 9400, "rewards": [279847, 279848]}
+   ]},
+
+  {"id": "gnomeregan-back", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 35, "runs": {"Alliance": [3, 4], "Horde": [3, 4]},
+   "pull": {"npc": 7800, "parts": [[34, 1.714]]},
+   "bosses": [
+    {"npc": 6229, "level": 32, "adds": 0, "drops": [[9449, 32.52], [9450, 31.52], [274068, 32.14]]},
+    {"npc": 6228, "level": 33, "adds": null, "kind": "rare", "drops": [[9455, 35.71], [9456, 32.32], [9457, 28.39]]},
+    {"npc": 7800, "level": 34, "adds": 0, "drops": [[9459, 23.43], [9458, 22.72], [9492, 22.32]]}
+   ],
+   "quests": [
+    {"id": 2945, "level": 34, "from": 28, "giver": {"item": 9326}, "zone": 721, "xp": 2700, "rewards": []},
+    {"id": 2929, "faction": "Alliance", "level": 35, "from": 25, "giver": 7937, "zone": 1537, "at": [69.8, 49.2], "xp": 4950, "rewards": [9623, 9624, 9625]},
+    {"id": 2841, "faction": "Horde", "level": 35, "from": 25, "giver": 3412, "zone": 1637, "at": [76.0, 25.4], "xp": 2750, "rewards": [9623, 9624, 9625]},
+    {"id": 2949, "faction": "Horde", "level": 34, "from": 28, "giver": {"object": 142487}, "zone": 721, "xp": 2700, "rewards": []}
+   ]},
+
+  {"id": "scarlet-graveyard", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 37, "runs": {"Alliance": [6, 9], "Horde": [6, 9]},
+   "pull": {"npc": 4543, "parts": [[34, 1.5]]},
+   "bosses": [
+    {"npc": 3983, "level": 32, "adds": 0, "drops": [[7682, 31.03], [7683, 30.9], [274290, 32.34]]},
+    {"npc": 6489, "level": 33, "adds": null, "kind": "rare", "drops": [[7686, 31.03], [7687, 32.76], [7688, 32.92]]},
+    {"npc": 6488, "level": 33, "adds": null, "kind": "rare", "drops": [[7690, 35.55], [7691, 28.57], [7689, 32.23]]},
+    {"npc": 6490, "level": 33, "adds": null, "kind": "rare", "drops": [[7709, 30.93], [7731, 32.65], [7708, 29.38]]},
+    {"npc": 4543, "level": 34, "adds": 0, "drops": [[7685, 31.73], [274291, 33.6], [7684, 32.51]]}
+   ],
+   "quests": [
+    {"id": 1051, "faction": "Horde", "level": 33, "from": 25, "giver": 3981, "zone": 796, "xp": 3300, "rewards": [4643, 7750, 7751]},
+    {"id": 1113, "faction": "Horde", "level": 33, "from": 30, "giver": 2055, "zone": 1497, "at": [48.8, 69.3], "xp": 3300, "rewards": []}
+   ]},
+
+  {"id": "kraul", "instance": "kraul", "faction": "both", "zone": 17, "lastLevel": 32, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 4420, "parts": [[32, 1.25], [30, 2]]},
+   "bosses": [
+    {"npc": 6168, "level": 28, "adds": 1, "kind": "optional", "drops": [[274155, 30.11], [274149, 29.81]]},
+    {"npc": 4424, "level": 30, "adds": 1, "drops": [[274159, 33.4], [6681, 32.73], [274158, 32.14]]},
+    {"npc": 4428, "level": 30, "adds": 2, "drops": [[2816, 33.22], [6685, 31.48], [6682, 32.32]]},
+    {"npc": 4420, "level": 32, "adds": 2, "drops": [[6687, 33.53], [274161, 32.95], [6686, 29.83]]},
+    {"npc": 4842, "level": 32, "adds": 1, "kind": "rare", "drops": [[6688, 48.81], [6689, 45.62]]},
+    {"npc": 4422, "level": 33, "adds": 0, "drops": [[274160, 31.77], [6691, 33.13], [6690, 31.11]]},
+    {"npc": 4425, "level": 32, "adds": 0, "kind": "rare", "drops": [[6697, 33.11], [6696, 26.14], [6695, 33.11]]},
+    {"npc": 4421, "level": 33, "adds": 0, "drops": [[6693, 30.33], [6694, 29.89], [6692, 30.74]]}
+   ],
+   "quests": [
+    {"id": 1144, "level": 30, "from": 23, "giver": 4508, "zone": 491, "xp": 3050, "rewards": [6748, 6749, 6750]},
+    {"id": 1221, "level": 26, "from": 20, "giver": 3446, "zone": 17, "at": [62.4, 37.6], "xp": 2100, "rewards": [6755]},
+    {"id": 1101, "faction": "Alliance", "level": 34, "from": 29, "giver": 4048, "zone": 357, "at": [89.6, 46.6], "xp": 3350, "rewards": [4197, 6725, 6742]},
+    {"id": 1142, "faction": "Alliance", "level": 30, "from": 25, "giver": 4510, "zone": 491, "xp": 3050, "rewards": [6751, 6752]},
+    {"id": 1102, "faction": "Horde", "level": 34, "from": 29, "giver": 4451, "zone": 1638, "at": [36.0, 59.9], "xp": 4050, "rewards": [4197, 6725, 6742]},
+    {"id": 1109, "faction": "Horde", "level": 33, "from": 30, "giver": 2055, "zone": 1497, "at": [48.8, 69.3], "xp": 3300, "rewards": []}
+   ]},
+
+  {"id": "scarlet-library", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 38, "runs": {"Alliance": [3, 4], "Horde": [3, 4]},
+   "pull": {"npc": 3974, "parts": [[34, 3.914]]},
+   "bosses": [
+    {"npc": 3974, "level": 34, "adds": 3, "drops": [[7710, 32.84], [7756, 31.67], [274292, 28.5]]},
+    {"npc": 6487, "level": 37, "adds": 0, "drops": [[7714, 29.38], [7713, 30.15], [274293, 29.22]]}
+   ],
+   "quests": [
+    {"id": 1050, "faction": "Alliance", "level": 38, "from": 28, "giver": 3979, "zone": 1537, "xp": 3550, "rewards": [7746]},
+    {"id": 96800, "faction": "Alliance", "level": 38, "from": 30, "giver": 264265, "zone": 36, "xp": 6952, "rewards": [276898, 276899]},
+    {"id": 1951, "level": 40, "from": 30, "giver": 6548, "zone": 400, "xp": 341, "rewards": []},
+    {"id": 1049, "faction": "Horde", "level": 38, "from": 28, "giver": 3978, "zone": 1638, "at": [34.4, 46.9], "xp": 3550, "rewards": [17508, 7747, 7749]},
+    {"id": 1160, "faction": "Horde", "level": 36, "from": 25, "giver": 4488, "zone": 1497, "at": [57.8, 65.4], "xp": 2100, "rewards": []}
+   ]},
+
+  {"id": "scarlet-armory", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "runs": {"Alliance": [7, 11], "Horde": [7, 11]},
+   "pull": {"npc": 3975, "parts": [[40, 1.5]]},
+   "bosses": [
+    {"npc": 3975, "level": 40, "adds": 0, "drops": [[10330, null], [7718, 24.68], [7719, 23.88]]}
+   ],
+   "quests": []},
+
+  {"id": "uldaman-front", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 43, "runs": {"Alliance": [5, 9], "Horde": [6, 9]},
+   "pull": {"npc": 6910, "parts": [[40, 3.046]]},
+   "bosses": [
+    {"npc": 6910, "level": 40, "adds": 2, "drops": [[9389, 22.63], [9388, 24.13], [9390, 22.9]]},
+    {"npc": 7228, "level": 40, "adds": 0, "drops": [[9408, 28.03], [9409, 28.79], [9407, 29.17]]},
+    {"npc": 7023, "level": 42, "adds": 0, "drops": [[274485, 10.4], [274428, 26.93], [274430, 27.26]]}
+   ],
+   "quests": [
+    {"id": 2418, "level": 36, "from": 30, "giver": 2817, "zone": 3, "at": [42.6, 53.0], "xp": 2100, "rewards": [9522, 10358, 10359, 270055]},
+    {"id": 709, "level": 40, "from": 30, "giver": 2785, "zone": 3, "at": [51.6, 76.6], "xp": 3150, "rewards": [4746, 270074, 270075]},
+    {"id": 720, "faction": "Alliance", "level": 35, "from": 35, "giver": 2910, "zone": 3, "at": [53.4, 43.2], "xp": 1350, "rewards": [], "filter": false},
+    {"id": 704, "faction": "Alliance", "level": 38, "from": 30, "giver": 1344, "zone": 38, "at": [65.8, 65.6], "xp": 2850, "rewards": [4980, 270059, 270060]},
+    {"id": 2198, "faction": "Alliance", "level": 41, "from": 37, "giver": {"item": 7666}, "zone": 1337, "xp": 3300, "rewards": [7673]},
+    {"id": 2398, "faction": "Alliance", "level": 40, "from": 35, "giver": 1356, "zone": 1537, "at": [74.2, 12.0], "xp": 440, "rewards": [9626, 9627, 270078]},
+    {"id": 17, "faction": "Alliance", "level": 42, "from": 36, "giver": 1470, "zone": 38, "at": [37.0, 49.2], "xp": 4800, "rewards": []},
+    {"id": 2202, "faction": "Horde", "level": 42, "from": 36, "giver": 6868, "zone": 3, "at": [2.4, 46.1], "xp": 3450, "rewards": [9030]},
+    {"id": 2283, "faction": "Horde", "level": 41, "from": 37, "giver": 6986, "zone": 1637, "at": [59.5, 36.6], "xp": 2450, "rewards": []}
+   ]},
+
+  {"id": "downs", "instance": "downs", "faction": "both", "zone": 17, "lastLevel": 43, "runs": {"Alliance": [3, 4], "Horde": [3, 4]},
+   "pull": {"npc": 7358, "parts": [[41, 1.875], [41, 1]]},
+   "bosses": [
+    {"npc": 7355, "level": 40, "adds": 0, "drops": [[10777, 32.74], [10775, 31.91], [10776, 33.08]]},
+    {"npc": 7357, "level": 39, "adds": 0, "drops": [[10771, 31.94], [10769, 32.59], [10770, 33.43]]},
+    {"npc": 8567, "level": 40, "adds": 0, "drops": [[274385, 33.23], [10772, 32.38], [6633, 30.04]]},
+    {"npc": 7354, "level": 40, "adds": 0, "kind": "rare", "drops": [[10768, 28.12], [10767, 30.18], [10758, 37.58]]},
+    {"npc": 7356, "level": 40, "adds": 0, "drops": [[274380, 32.47]]},
+    {"npc": 7358, "level": 41, "adds": 2, "drops": [[274381, 26.93], [10761, 31.22], [10764, 27.6]]}
+   ],
+   "quests": [
+    {"id": 3523, "level": 37, "from": 32, "giver": 8516, "zone": 722, "xp": 285, "rewards": []},
+    {"id": 3525, "level": 37, "from": 32, "giver": 8516, "zone": 722, "xp": 4250, "rewards": [10710]},
+    {"id": 6626, "level": 35, "from": 28, "giver": 12866, "zone": 17, "at": [49.0, 94.9], "xp": 3450, "rewards": []},
+    {"id": 3636, "faction": "Alliance", "level": 42, "from": 39, "giver": 1284, "zone": 1519, "at": [50.3, 45.5], "xp": 4300, "rewards": [10823, 10824]},
+    {"id": 3341, "faction": "Horde", "level": 42, "from": 37, "giver": 2308, "zone": 1497, "at": [74.0, 33.3], "xp": 4300, "rewards": [10823, 10824]},
+    {"id": 6521, "faction": "Horde", "level": 36, "from": 28, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 4200, "rewards": [17039, 17042, 17043]}
+   ]},
+
+  {"id": "drowned", "instance": "drowned", "faction": "both", "zone": 33, "lastLevel": 45, "runs": {"Alliance": [3, 5], "Horde": [3, 5]}, "new": true,
+   "pull": {"npc": 260202, "parts": [[39, 4.211]]},
+   "bosses": [
+    {"npc": 258905, "level": 37, "adds": 0, "drops": [[274600, 32.82], [274598, 33.6], [274599, 33.57]]},
+    {"npc": 260468, "level": [37, 38], "adds": null, "kind": "rare", "drops": []},
+    {"npc": 258924, "level": 38, "adds": 2, "drops": [[274602, 32.57], [274601, 33.74], [274613, 33.6]]},
+    {"npc": 260042, "level": 38, "adds": 0, "drops": [[274603, 34.53], [274604, 32.22], [274605, 33.18]]},
+    {"npc": 263886, "level": 38, "adds": 0, "drops": [[274615, 34.38], [274611, 32.27], [274612, 33.33]]},
+    {"npc": 264172, "level": 38, "adds": 5, "kind": "rare", "drops": [[286662, 53.43], [286658, 46.35]]},
+    {"npc": 260202, "level": 39, "adds": 3, "more": true, "drops": [[274606, 27.76], [274614, 31.39], [274607, 28.9]]},
+    {"npc": 260243, "level": 40, "adds": 0, "drops": [[274608, 33.1], [274610, 32.75], [274609, 34.08]]},
+    {"npc": 264177, "level": null, "adds": null, "kind": "rare", "drops": [[286646, 50.0], [286649, 50.0]]}
+   ],
+   "quests": [
+    {"id": 95788, "faction": "Alliance", "level": 40, "from": 30, "giver": 2277, "zone": 267, "at": [50.5, 57.1], "xp": 8450, "rewards": []},
+    {"id": 95787, "faction": "Alliance", "level": 40, "from": 30, "giver": 2277, "zone": 267, "at": [50.5, 57.1], "xp": 8450, "rewards": []},
+    {"id": 97130, "faction": "Alliance", "level": 40, "from": 34, "giver": 31439, "zone": 36, "at": [15.4, 73.9], "xp": 10450, "rewards": []},
+    {"id": 95789, "level": 40, "from": 34, "giver": 773, "zone": 33, "at": [27.0, 77.2], "xp": 10450, "rewards": [279882, 279930]},
+    {"id": 95791, "level": 40, "from": 34, "giver": 773, "zone": 33, "at": [27.0, 77.2], "xp": 10450, "rewards": [279883, 279884]},
+    {"id": 96774, "faction": "Horde", "level": 40, "from": 30, "giver": 264074, "zone": 215, "at": [32.6, 20.6], "xp": 8800, "rewards": []},
+    {"id": 95775, "faction": "Horde", "level": 40, "from": 30, "giver": 2519, "zone": 33, "at": [32.2, 27.8], "xp": 8450, "rewards": []},
+    {"id": 95776, "faction": "Horde", "level": 38, "from": 30, "giver": 2464, "zone": 33, "at": [32.2, 28.8], "xp": 9500, "rewards": [279888, 279889]}
+   ]},
+
+  {"id": "scarlet-cathedral", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "runs": {"Alliance": [4, 6], "Horde": [4, 6]},
+   "pull": {"npc": 3976, "parts": [[42, 3]]},
+   "bosses": [
+    {"npc": 4542, "level": 40, "adds": 0, "drops": [[19508, 33.07], [19509, 34.49], [19507, 31.34]]},
+    {"npc": 3976, "level": 42, "adds": 1, "drops": [[7726, 23.64], [7724, 25.04], [7723, 25.03]]}
+   ],
+   "quests": [
+    {"id": 1053, "faction": "Alliance", "level": 40, "from": 34, "giver": 3980, "zone": 267, "xp": 4700, "rewards": [6829, 6830, 6831, 11262]},
+    {"id": 1048, "faction": "Horde", "level": 42, "from": 33, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 5150, "rewards": [6802, 6803, 10711]}
+   ]},
+
+  {"id": "kroldok", "instance": "kroldok", "faction": "both", "zone": 16591, "lastLevel": 50, "runs": {"Alliance": [10, 15], "Horde": [10, 15]}, "new": true,
+   "pull": {"npc": 258964, "parts": [[44, 3.92]]},
+   "bosses": [
+    {"npc": 258966, "level": 42, "adds": 0, "drops": [[274997, 33.41], [274996, 30.97], [274995, 34.89]]},
+    {"npc": 264773, "level": 42, "adds": 2, "more": true, "drops": [[286428, 31.85], [286429, 32.81], [286430, 35.32]]},
+    {"npc": 258972, "level": 43, "adds": 0, "drops": [[274999, 32.09], [274998, 33.41], [275000, 33.21]]},
+    {"npc": 259281, "level": 43, "adds": 2, "drops": [[275001, 34.43], [275002, 34.81], [275003, 30.75]]},
+    {"npc": 258964, "level": 44, "adds": 3, "drops": [[275004, 34.28], [275005, 26.04], [275006, 27.97]]},
+    {"npc": 258968, "level": 45, "adds": 2, "drops": [[275009, 22.85], [275008, 22.41], [275007, 23.22]]}
+   ],
+   "quests": [
+    {"id": 96771, "faction": "Alliance", "level": 45, "from": 37, "giver": 268425, "zone": 36, "at": [17.9, 65.9], "xp": null, "rewards": []},
+    {"id": 94980, "faction": "Alliance", "level": 41, "from": 38, "giver": {"item": 267138}, "zone": 16842, "at": [64.4, 82.1], "xp": 3300, "rewards": []},
+    {"id": 94983, "faction": "Alliance", "level": 42, "from": 38, "giver": 258023, "zone": 16591, "at": [29.8, 48.7], "xp": null, "rewards": []},
+    {"id": 94984, "faction": "Alliance", "level": 44, "from": 39, "giver": 257591, "zone": 16591, "xp": 11050, "rewards": [279854, 279855]},
+    {"id": 94982, "faction": "Alliance", "level": 45, "from": 40, "giver": 257558, "zone": 16591, "at": [66.7, 81.0], "xp": 11500, "rewards": [279852, 279480, 279853]},
+    {"id": 94968, "faction": "Horde", "level": 45, "from": 40, "giver": 256418, "zone": 16591, "at": [59.4, 45.5], "xp": null, "rewards": [279852, 279480, 279853]},
+    {"id": 94972, "faction": "Horde", "level": 44, "from": 39, "giver": 256710, "zone": 16591, "at": [59.4, 44.0], "xp": 11050, "rewards": [279859, 279860]},
+    {"id": 94975, "faction": "Horde", "level": 42, "from": 38, "giver": 258570, "zone": 16591, "at": [33.4, 38.0], "xp": 8200, "rewards": [267090]},
+    {"id": 94973, "faction": "Horde", "level": 41, "from": 38, "giver": {"item": 267137}, "zone": 16842, "xp": 3300, "rewards": [267089]}
+   ]},
+
+  {"id": "uldaman-back", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 52, "runs": {"Alliance": [8, 12], "Horde": [8, 12]},
+   "pull": {"npc": 4854, "parts": [[45, 3.942]]},
+   "bosses": [
+    {"npc": 7206, "level": 44, "adds": 0, "drops": [[9411, 31.2], [9410, 31.62], [274431, 32.51]]},
+    {"npc": 7291, "level": 45, "adds": 2, "drops": [[9419, 25.28], [9412, 22.44], [11310, 22.79]]},
+    {"npc": 4854, "level": 45, "adds": 3, "drops": [[9416, 32.88], [9415, 30.57], [9414, 30.69]]},
+    {"npc": 2748, "level": 47, "adds": 0, "drops": [[9418, 31.58], [9413, 29.46], [274432, 31.19]]}
+   ],
+   "quests": [
+    {"id": 2278, "level": 47, "from": 40, "giver": {"object": 131474}, "zone": 1337, "xp": 5250, "rewards": [9587]},
+    {"id": 1360, "faction": "Alliance", "level": 43, "from": 33, "giver": 6294, "zone": 1537, "at": [74.2, 9.6], "xp": 3600, "rewards": []},
+    {"id": 1139, "faction": "Alliance", "level": 45, "from": 35, "giver": 2918, "zone": 1537, "at": [77.2, 10.0], "xp": 5850, "rewards": [6723, 270095]},
+    {"id": 2339, "faction": "Horde", "level": 44, "from": 37, "giver": 6868, "zone": 3, "at": [2.4, 46.1], "xp": 3750, "rewards": []},
+    {"id": 2342, "faction": "Horde", "level": 43, "from": 33, "giver": 5651, "zone": 1497, "at": [62.3, 48.6], "xp": 3600, "rewards": []}
+   ]},
+
+  {"id": "zulfarrak", "instance": "zulfarrak", "faction": "both", "zone": 440, "lastLevel": 55, "runs": {"Alliance": [12, 19], "Horde": [12, 19]},
+   "pull": {"npc": 7604, "parts": [[45, 3.914]]},
+   "bosses": [
+    {"npc": 10081, "level": 45, "adds": null, "kind": "rare", "drops": []},
+    {"npc": 7604, "level": 45, "adds": 3, "drops": [[274646, 30.53], [274647, 31.07], [274648, 31.3]]},
+    {"npc": 10080, "level": 45, "adds": 0, "kind": "rare", "drops": [[9484, null], [862, null], [9483, null]]},
+    {"npc": 10082, "level": 46, "adds": null, "kind": "rare", "drops": [[12470, 44.32], [274658, 46.41]]},
+    {"npc": 7272, "level": 46, "adds": 0, "drops": [[274639, 29.23], [274638, 29.32], [274641, 32.36]]},
+    {"npc": 7271, "level": 46, "adds": 0, "drops": [[18082, null], [18083, null], [274642, null]]},
+    {"npc": 7795, "level": 46, "adds": 0, "drops": [[274653, 28.71], [274652, 28.89], [274651, 29.13]]},
+    {"npc": 7273, "level": 46, "adds": 0, "kind": "optional", "drops": [[9467, 31.55], [9469, 29.17], [274657, 29.72]]},
+    {"npc": 7275, "level": 47, "adds": 1, "drops": [[9475, 24.23], [9470, 22.35], [9473, 23.66]]},
+    {"npc": 8127, "level": 48, "adds": 0, "drops": [[9379, 10.45], [9639, 29.52], [9641, 26.79]]},
+    {"npc": 7267, "level": 48, "adds": 1, "drops": [[9477, 28.04], [11086, 10.84], [9478, 29.54]]}
+   ],
+   "quests": [
+    {"id": 2991, "faction": "Alliance", "level": 47, "from": 40, "giver": 8022, "zone": 4, "xp": 5250, "rewards": []},
+    {"id": 2769, "faction": "Alliance", "level": 46, "from": 40, "giver": 6169, "zone": 1537, "xp": 410, "rewards": [], "filter": false},
+    {"id": 2770, "level": 50, "from": 40, "giver": 4453, "zone": 400, "xp": 700, "rewards": [11122]},
+    {"id": 3527, "level": 47, "from": 40, "giver": 8579, "zone": 440, "xp": 9050, "rewards": []},
+    {"id": 2865, "level": 45, "from": 40, "giver": 7876, "zone": 440, "xp": 3900, "rewards": []},
+    {"id": 3042, "level": 45, "from": 40, "giver": 7804, "zone": 440, "xp": 8300, "rewards": []},
+    {"id": 2846, "level": 46, "from": 40, "giver": 6546, "zone": 15, "xp": 600, "rewards": [9531, 270098, 9527]},
+    {"id": 2768, "level": 47, "from": 40, "giver": 7407, "zone": 440, "xp": 9050, "rewards": [9533, 9534, 270099]},
+    {"id": 2936, "faction": "Horde", "level": 45, "from": 40, "giver": 3188, "zone": 14, "at": [56.0, 74.7], "xp": 4850, "rewards": []}
+   ]},
+
+  {"id": "maraudon", "instance": "maraudon", "faction": "both", "zone": 405, "lastLevel": 53, "runs": {"Alliance": [5, 8], "Horde": [5, 7]},
+   "pull": {"npc": 12225, "parts": [[49, 2.419]]},
+   "bosses": [
+    {"npc": 12236, "level": 47, "adds": 2, "drops": [[17752, 22.37], [17755, 21.68], [17754, 23.8]]},
+    {"npc": 13282, "level": 48, "adds": 0, "drops": [[17745, 30.39], [17746, 29.19], [17744, 31.34]]},
+    {"npc": 12258, "level": 48, "adds": 0, "drops": [[17749, 24.53], [17750, 22.84], [17751, 25.4]]},
+    {"npc": 12237, "level": 48, "adds": null, "kind": "rare", "drops": [[17767, 29.04], [17742, 34.79], [17741, 32.67]]},
+    {"npc": 12225, "level": 49, "adds": 3, "drops": [[17738, 30.92], [17740, 32.62], [17739, 32.83]]},
+    {"npc": 13601, "level": 50, "adds": 0, "drops": [[17719, 31.77], [17717, 28.69], [17718, 30.35]]},
+    {"npc": 12203, "level": 50, "adds": 0, "drops": []},
+    {"npc": 13596, "level": 50, "adds": 0, "drops": [[17730, 31.43], [17732, 29.01], [17728, 29.4]]},
+    {"npc": 12201, "level": 51, "adds": 0, "drops": [[17780, 0.22], [17766, 17.34], [17710, 17.35]]}
+   ],
+   "quests": [
+    {"id": 7044, "level": 49, "from": 41, "giver": 13697, "zone": 2100, "xp": 340, "rewards": [17191]},
+    {"id": 93404, "level": 49, "from": 35, "giver": 254674, "zone": 16651, "at": [69.4, 71.8], "xp": null, "rewards": [272186, 272187]},
+    {"id": 7066, "level": 51, "from": 45, "giver": 12238, "zone": 2100, "xp": 600, "rewards": []},
+    {"id": 7067, "level": 48, "from": 39, "giver": 13717, "zone": 405, "at": [50.4, 86.6], "xp": 550, "rewards": [17774]},
+    {"id": 7028, "level": 47, "from": 41, "giver": 13656, "zone": 405, "at": [62.2, 39.6], "xp": 9050, "rewards": [17775, 17776, 17777, 17779]},
+    {"id": 7065, "faction": "Alliance", "level": 51, "from": 45, "giver": 13698, "zone": 405, "at": [63.8, 10.6], "xp": 6100, "rewards": [17705, 17743, 17753]},
+    {"id": 7070, "faction": "Alliance", "level": 42, "from": 38, "giver": 4967, "zone": 15, "at": [59.6, 41.2], "xp": 2050, "rewards": [17772, 17773]},
+    {"id": 7041, "faction": "Alliance", "level": 47, "from": 41, "giver": 11715, "zone": 405, "at": [68.4, 8.8], "xp": 5250, "rewards": [17768, 17778, 17770]},
+    {"id": 7029, "faction": "Horde", "level": 47, "from": 41, "giver": 11823, "zone": 405, "at": [23.2, 70.3], "xp": 5250, "rewards": [17768, 17778, 17770]},
+    {"id": 7064, "faction": "Horde", "level": 51, "from": 45, "giver": 13699, "zone": 405, "at": [26.9, 77.7], "xp": 6100, "rewards": [17753, 17743, 17705]},
+    {"id": 7068, "faction": "Horde", "level": 42, "from": 38, "giver": 7311, "zone": 1637, "at": [39.2, 86.3], "xp": 3450, "rewards": [17773, 17772]}
+   ]},
+
+  {"id": "alcaz", "instance": "alcaz", "faction": "both", "zone": 15, "lastLevel": 58, "runs": {"Alliance": [9, 14], "Horde": [9, 15]}, "new": true,
+   "pull": {"npc": 257016, "parts": [[52, 3.04]]},
+   "bosses": [
+    {"npc": 255997, "level": 50, "adds": 2, "drops": [[276737, 32.87], [276736, 29.32], [276735, 30.7]]},
+    {"npc": 255391, "level": 50, "adds": 2, "more": true, "drops": [[276732, 33.57], [276733, 30.33], [276734, 32.28]]},
+    {"npc": 256236, "level": 51, "adds": 2, "more": true, "drops": [[276741, 31.25], [276743, 35.19], [276742, 30.04]]},
+    {"npc": 257016, "level": 52, "adds": 2, "drops": [[276739, 31.82], [276738, 34.48], [276740, 32.94]]},
+    {"npc": [255702, 255707], "group": "zarla-blazeroar", "level": 53, "adds": 0, "drops": []}
+   ],
+   "quests": [
+    {"id": 96772, "faction": "Alliance", "level": 53, "from": 46, "giver": 20735, "zone": 36, "at": [15.4, 73.9], "xp": 14400, "rewards": []},
+    {"id": 96381, "faction": "Alliance", "level": 53, "from": 48, "giver": 260271, "zone": 15, "at": [63.5, 42.4], "xp": 11550, "rewards": [279826, 279829, 279825]},
+    {"id": 95262, "faction": "Alliance", "level": 53, "from": 48, "giver": 260146, "zone": 15, "at": [63.5, 42.4], "xp": 14400, "rewards": []},
+    {"id": 96335, "level": 53, "from": 48, "giver": 264770, "zone": 16620, "xp": 2850, "rewards": [274041]},
+    {"id": 96332, "faction": "Horde", "level": 53, "from": 48, "giver": 260383, "zone": 15, "at": [70.2, 19.0], "xp": 9700, "rewards": [279824, 279826, 279829]},
+    {"id": 96334, "faction": "Horde", "level": 53, "from": 48, "giver": 260383, "zone": 15, "at": [70.2, 19.0], "xp": 9700, "rewards": [279448, 279473]},
+    {"id": 95309, "faction": "Horde", "level": 53, "from": 48, "giver": 260383, "zone": 15, "at": [70.2, 19.0], "xp": 12100, "rewards": []}
+   ]},
+
+  {"id": "sunken", "instance": "sunken", "faction": "both", "zone": 8, "lastLevel": 58, "runs": {"Alliance": [4, 6], "Horde": [4, 6]},
+   "pull": {"npc": [5720, 5721], "parts": [[55, 2.714]]},
+   "bosses": [
+    {"npc": 8580, "level": 50, "adds": 0, "drops": [[10800, 29.42], [10798, 28.87], [10799, 31.85]]},
+    {"npc": [5713, 5714, 5715, 5712, 5717, 5716], "group": "troll-minibosses", "level": [50, 52], "adds": 0, "drops": []},
+    {"npc": 8443, "level": 50, "adds": 0, "drops": [[12462, 1.93], [10844, null], [10838, null]]},
+    {"npc": 5708, "level": 51, "adds": 0, "drops": [[10801, 49.08]]},
+    {"npc": [5720, 5721], "level": [51, 53], "adds": 1, "drops": [[12243, null], [10796, null], [10795, null]]},
+    {"npc": [5722, 5719], "level": [52, 53], "adds": 1, "drops": [[12243, null], [10796, null], [10795, null]]},
+    {"npc": 5710, "level": 54, "adds": 1, "drops": [[10806, 29.34], [10808, 29.86], [10807, 30.01]]},
+    {"npc": 5709, "level": 55, "adds": 0, "drops": [[10847, 1.58], [10828, 28.79], [10837, 26.76]]}
+   ],
+   "quests": [
+    {"id": 3446, "level": 51, "from": 46, "giver": 7771, "zone": 440, "at": [52.6, 45.8], "xp": 10600, "rewards": []},
+    {"id": 3447, "level": 51, "from": 46, "giver": 7771, "zone": 440, "at": [52.6, 45.8], "xp": 1200, "rewards": [10780, 10782, 10781]},
+    {"id": 1446, "level": 53, "from": 38, "giver": 5598, "zone": 47, "at": [33.6, 75.2], "xp": 6550, "rewards": [11123, 11124, 270115]},
+    {"id": 3373, "level": 55, "from": 48, "giver": {"item": 10454}, "zone": 1417, "xp": 2800, "rewards": [10455]},
+    {"id": 3528, "level": 53, "from": 40, "giver": 8579, "zone": 440, "at": [66.8, 22.4], "xp": 11400, "rewards": [10749, 10750, 10751, 270117]},
+    {"id": 1475, "faction": "Alliance", "level": 50, "from": 41, "giver": 5384, "zone": 1519, "at": [69.4, 40.6], "xp": 10200, "rewards": [1490]},
+    {"id": 1445, "faction": "Horde", "level": 50, "from": 38, "giver": 1443, "zone": 8, "at": [47.9, 54.8], "xp": 5900, "rewards": [1490]},
+    {"id": 4146, "faction": "Horde", "level": 52, "from": 47, "giver": 8496, "zone": 17, "at": [62.5, 38.7], "xp": 5100, "rewards": []}
+   ]},
+
+  {"id": "depths-front", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "runs": {"Alliance": [3, 5], "Horde": [3, 4]},
+   "pull": {"npc": 9041, "parts": [[56, 1.875], [56, 1]]},
+   "bosses": [
+    {"npc": 9025, "level": 51, "adds": 0, "drops": [[22271, 26.36], [11679, 23.14], [22234, 22.16]]},
+    {"npc": 9018, "level": 52, "adds": 0, "drops": [[11625, 23.12], [11626, 23.45], [22240, 22.68]]},
+    {"npc": 9319, "level": 52, "adds": null, "drops": [[11628, 24.29], [11629, 24.63], [11627, 22.71]]},
+    {"npc": 9024, "level": 52, "adds": 2, "drops": [[22270, 18.65], [11750, 25.81], [11748, 21.62]]},
+    {"npc": 9543, "level": 53, "adds": 3, "kind": "optional", "drops": []},
+    {"npc": [9032, 9027, 9031, 9030, 9028, 9029], "group": "ring-of-law", "level": 54, "adds": 0, "drops": [[11729, 25.05], [11731, 25.51], [277117, 18.54]]},
+    {"npc": 9056, "level": 54, "adds": 0, "drops": [[11839, 22.86], [22223, 20.92], [11842, 21.21]]},
+    {"npc": 9016, "level": 54, "adds": 0, "drops": [[11807, 20.47], [11802, 21.51], [22257, 32.7]]},
+    {"npc": 9476, "level": 55, "adds": 4, "kind": "optional", "drops": []},
+    {"npc": 9017, "level": 55, "adds": 0, "drops": [[11764, 22.72], [11767, 23.81], [11766, 23.19]]},
+    {"npc": 9537, "level": 55, "adds": 4, "kind": "optional", "drops": [[11922, null], [18044, 20.8], [11735, 22.86]]},
+    {"npc": 9499, "level": 55, "adds": 0, "kind": "optional", "drops": [[12791, 23.34], [12793, 23.48], [276877, 23.71]]},
+    {"npc": 9502, "level": 55, "adds": 0, "drops": [[22204, 18.28], [11744, 23.71], [22212, 22.89]]},
+    {"npc": [9035, 9038, 9040, 9037, 9036, 9034, 9039], "group": "the-seven", "level": [55, 56], "adds": 0, "drops": [[11921, null], [11923, null], [11925, null]]},
+    {"npc": 9041, "level": 56, "adds": 1, "drops": [[11782, 22.79], [22241, 25.69], [11783, 22.93]]},
+    {"npc": 16059, "level": 60, "adds": 4, "kind": "optional", "drops": [[22317, null], [22318, null], [22330, null]]}
+   ],
+   "quests": [
+    {"id": 4024, "level": 58, "from": 52, "giver": 9459, "zone": 46, "at": [94.8, 31.6], "xp": 6200, "rewards": [12066, 12082, 12083]},
+    {"id": 3801, "level": 52, "from": 48, "giver": 8888, "zone": 25, "xp": 11000, "rewards": [11000]},
+    {"id": 4136, "level": 53, "from": 48, "giver": 9544, "zone": 46, "at": [66.0, 22.0], "xp": 2650, "rewards": [11865, 11963, 12049]},
+    {"id": 4123, "level": 55, "from": 50, "giver": 9536, "zone": 46, "at": [65.2, 23.8], "xp": 5650, "rewards": []},
+    {"id": 4201, "level": 54, "from": 50, "giver": 9500, "zone": 1584, "xp": 5450, "rewards": [11962, 11866, 270120, 270121]},
+    {"id": 4241, "faction": "Alliance", "level": 54, "from": 48, "giver": 9560, "zone": 46, "at": [84.6, 68.8], "xp": 5450, "rewards": [12018, 12021, 12041, 270118]},
+    {"id": 4264, "faction": "Alliance", "level": 58, "from": 50, "giver": {"item": 11446}, "zone": 1584, "xp": 6200, "rewards": [12061, 12062, 12065, 16309]},
+    {"id": 4126, "faction": "Alliance", "level": 55, "from": 50, "giver": 1267, "zone": 1, "at": [46.8, 52.4], "xp": 7050, "rewards": [11964, 12000, 270123]},
+    {"id": 4263, "faction": "Alliance", "level": 56, "from": 48, "giver": 9561, "zone": 46, "at": [85.4, 70.0], "xp": 5800, "rewards": [12113, 12114, 12112, 12115]},
+    {"id": 4286, "faction": "Alliance", "level": 56, "from": 50, "giver": 9177, "zone": 46, "at": [84.6, 68.6], "xp": 5800, "rewards": []},
+    {"id": 3981, "faction": "Horde", "level": 52, "from": 48, "giver": 9081, "zone": 3, "at": [6.0, 47.7], "xp": 5100, "rewards": []},
+    {"id": 3982, "faction": "Horde", "level": 54, "from": 48, "giver": 9020, "zone": 1584, "xp": 4100, "rewards": []},
+    {"id": 3907, "faction": "Horde", "level": 56, "from": 48, "giver": 9084, "zone": 3, "at": [3.3, 48.3], "xp": 7300, "rewards": [12112, 12113, 12114, 12115]},
+    {"id": 4134, "faction": "Horde", "level": 55, "from": 50, "giver": 9078, "zone": 3, "at": [2.9, 47.8], "xp": 5650, "rewards": [3928, 6149, 11964, 12000]},
+    {"id": 7201, "faction": "Horde", "level": 54, "from": 48, "giver": 9078, "zone": 3, "at": [2.9, 47.8], "xp": 5450, "rewards": [12038]},
+    {"id": 4081, "faction": "Horde", "level": 52, "from": 48, "giver": {"object": 164867}, "zone": 3, "xp": 5100, "rewards": []},
+    {"id": 4082, "faction": "Horde", "level": 54, "from": 50, "giver": {"object": 164868}, "zone": 3, "xp": 5450, "rewards": []}
+   ]},
+
+  {"id": "diremaul-east", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "runs": {"Alliance": [2, 3], "Horde": [2, 3]},
+   "pull": {"npc": 14354, "parts": [[57, 2.72]]},
+   "bosses": [
+    {"npc": 14354, "level": 57, "adds": 4, "drops": [[18320, 18.99], [18316, 20.37]]},
+    {"npc": 14327, "level": 57, "adds": 1, "drops": [[18311, 24.05], [18301, 23.64], [18325, 22.2]]},
+    {"npc": 13280, "level": 57, "adds": 0, "drops": [[18324, 18.58], [18317, 18.02], [18305, 18.94]]},
+    {"npc": 11490, "level": 57, "adds": 0, "drops": [[18315, 17.66], [18323, 18.49], [18308, 18.18]]},
+    {"npc": 11492, "level": 58, "adds": 0, "drops": [[18321, 18.03], [18310, 16.27], [18328, 17.63]]},
+    {"npc": 16097, "level": 60, "adds": 1, "kind": "optional", "drops": [[22472, 16.1], [22315, 19.62], [22314, 16.57]]}
+   ],
+   "quests": [
+    {"id": 7488, "faction": "Alliance", "level": 57, "from": 54, "giver": 7877, "zone": 357, "at": [30.4, 46.0], "xp": 7550, "rewards": [18491, 270124, 270125]},
+    {"id": 7441, "level": 58, "from": 54, "giver": 14355, "zone": 357, "at": [76.8, 37.4], "xp": 7750, "rewards": [18411, 18410, 270127]},
+    {"id": 5526, "level": 60, "from": 56, "giver": 11801, "zone": 493, "at": [51.6, 44.8], "xp": 1650, "rewards": [18535, 18536]},
+    {"id": 7463, "level": 60, "from": 60, "giver": 14368, "zone": 2557, "xp": null, "rewards": []},
+    {"id": 7489, "faction": "Horde", "level": 57, "from": 54, "giver": 7776, "zone": 357, "at": [76.2, 43.8], "xp": 7550, "rewards": [18491]}
+   ]},
+
+  {"id": "depths-back", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "runs": {"Alliance": [3, 5], "Horde": [3, 4]},
+   "pull": {"npc": 8983, "parts": [[57, 1.25], [57, 2]]},
+   "bosses": [
+    {"npc": 9033, "level": 57, "adds": 0, "drops": [[11810, 15.61], [12557, null], [11820, 17.09]]},
+    {"npc": 8983, "level": 57, "adds": 2, "drops": [[11823, 21.79], [11822, 20.75], [11669, 21.95]]},
+    {"npc": 9156, "level": 57, "adds": 0, "drops": [[11808, 0.86], [11812, 22.79], [11814, 22.59]]},
+    {"npc": 8923, "level": 57, "adds": 0, "kind": "rare", "drops": [[11785, 27.61], [11787, 20.56], [11786, 24.13]]},
+    {"npc": 9938, "level": 57, "adds": 0, "drops": [[22208, 19.19], [11935, 18.39], [22275, 21.17]]},
+    {"npc": 9019, "level": 59, "adds": 1, "drops": [[11684, 1.02], [11934, 18.19], [11928, 17.65]]}
+   ],
+   "quests": [
+    {"id": 4341, "faction": "Alliance", "level": 59, "from": 50, "giver": 2784, "zone": 1537, "at": [39.4, 55.8], "xp": 6400, "rewards": [12548, 12543]},
+    {"id": 4003, "faction": "Horde", "level": 59, "from": 48, "giver": 4949, "zone": 1637, "at": [31.7, 37.8], "xp": 8050, "rewards": []},
+    {"id": 4132, "faction": "Horde", "level": 58, "from": 52, "giver": 9077, "zone": 3, "at": [5.8, 47.5], "xp": 7750, "rewards": [12059]},
+    {"id": 4063, "faction": "Horde", "level": 58, "from": 52, "giver": 2921, "zone": 3, "at": [25.9, 44.9], "xp": 6200, "rewards": [12108, 12109, 12110, 12111]}
+   ]},
+
+  {"id": "spire-lower", "instance": "spire", "faction": "both", "zone": 25, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 9196, "parts": [[59, 3.04]]},
+   "bosses": [
+    {"npc": 10263, "level": 57, "adds": null, "kind": "rare", "drops": [[13181, 32.7], [13182, 33.33]]},
+    {"npc": 9219, "level": 57, "adds": null, "kind": "rare", "drops": [[13286, 50.02]]},
+    {"npc": 9218, "level": 58, "adds": null, "kind": "rare", "drops": [[13285, 51.47], [13284, 45.6]]},
+    {"npc": 9217, "level": 58, "adds": null, "kind": "rare", "drops": [[13261, 30.83], [13282, 29.81], [13283, 35.35]]},
+    {"npc": 9196, "level": 59, "adds": 2, "drops": [[13167, 14.67], [13166, 14.5], [13168, 14.29]]},
+    {"npc": 9236, "level": 59, "adds": 2, "drops": [[12651, 13.91], [12653, 14.05], [13257, 13.95]]},
+    {"npc": 9237, "level": 59, "adds": 0, "drops": [[22231, 15.79], [12582, 16.17], [13177, 16.28]]},
+    {"npc": 9596, "level": 59, "adds": null, "kind": "rare", "drops": [[12637, 29.05], [12634, 30.93], [12621, 33.86]]},
+    {"npc": 10596, "level": 59, "adds": 0, "drops": [[13183, 21.0], [13244, 19.42], [13213, 25.83]]},
+    {"npc": 9736, "level": 59, "adds": 0, "drops": [[13253, 10.34], [13252, 9.88]]},
+    {"npc": 10220, "level": 59, "adds": 0, "drops": [[22313, 21.73], [13212, 22.04], [13211, 22.68]]},
+    {"npc": 9718, "level": 59, "adds": 2, "kind": "rare", "drops": [[13204, 32.73], [13198, 32.73], [13203, 30.51]]},
+    {"npc": 16080, "level": 60, "adds": null, "kind": "optional", "drops": [[22322, 21.21], [22319, 19.96], [22325, 19.84]]},
+    {"npc": 10376, "level": 60, "adds": 4, "kind": "rare", "drops": [[13218, 33.85], [13185, 31.91], [13184, 26.74]]},
+    {"npc": 10584, "level": 60, "adds": 0, "kind": "optional", "drops": [[13258, 22.79], [22232, 21.86], [13259, 21.15]]},
+    {"npc": 10268, "level": 60, "adds": 0, "drops": [[13205, 24.53], [13208, 24.72], [13206, 23.67]]},
+    {"npc": 9568, "level": 60, "adds": 0, "drops": [[13143, 2.69], [13163, 14.85], [13161, 16.39]]}
+   ],
+   "quests": [
+    {"id": 4742, "level": 60, "from": 57, "giver": 10296, "zone": 1583, "xp": 3300, "rewards": [12344]},
+    {"id": 4729, "level": 59, "from": 55, "giver": 10260, "zone": 46, "at": [66.2, 21.7], "xp": 6400, "rewards": [12264]},
+    {"id": 4862, "level": 59, "from": 55, "giver": 10260, "zone": 46, "at": [66.2, 21.7], "xp": 6400, "rewards": [12529]},
+    {"id": 4866, "level": 60, "from": 55, "giver": 9563, "zone": 46, "at": [64.8, 23.8], "xp": 9950, "rewards": [15873]},
+    {"id": 4867, "level": 60, "from": 55, "giver": 10799, "zone": 1583, "xp": 9950, "rewards": [15867]},
+    {"id": 4788, "level": 58, "from": 40, "giver": 10460, "zone": 440, "at": [67.2, 23.8], "xp": 7750, "rewards": [20218, 20219]},
+    {"id": 5001, "faction": "Alliance", "level": 59, "from": 55, "giver": 10257, "zone": 1583, "xp": 6400, "rewards": []},
+    {"id": 5081, "faction": "Alliance", "level": 60, "from": 55, "giver": 9560, "zone": 46, "at": [85.0, 69.0], "xp": 8300, "rewards": [13958, 13959, 13961, 13962, 13963]},
+    {"id": 4701, "faction": "Alliance", "level": 59, "from": 55, "giver": 9562, "zone": 46, "at": [85.3, 68.6], "xp": 6400, "rewards": [15824, 15825, 15827]},
+    {"id": 5089, "faction": "Alliance", "level": 60, "from": 55, "giver": {"item": 12780}, "zone": 1583, "xp": 6600, "rewards": []},
+    {"id": 4724, "faction": "Horde", "level": 59, "from": 55, "giver": 9081, "zone": 3, "at": [6.0, 47.7], "xp": 6400, "rewards": [15824, 15825, 15827]},
+    {"id": 4903, "faction": "Horde", "level": 60, "from": 55, "giver": 9077, "zone": 3, "at": [5.8, 47.5], "xp": 8300, "rewards": [13958, 13959, 13961, 13962, 13963]},
+    {"id": 4982, "faction": "Horde", "level": 59, "from": 55, "giver": 10257, "zone": 1583, "xp": 6400, "rewards": []}
+   ]},
+
+  {"id": "diremaul-west", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 11488, "parts": [[60, 2.16]]},
+   "bosses": [
+    {"npc": 11467, "level": 59, "adds": 0, "kind": "rare", "drops": [[18387, 25.3], [18345, 34.45], [18346, 36.89]]},
+    {"npc": 11489, "level": 60, "adds": 0, "drops": [[18353, 23.34], [18352, 22.76], [18393, 22.08]]},
+    {"npc": 11487, "level": 60, "adds": 0, "drops": [[18374, 18.76], [18397, 18.58], [18350, 18.49]]},
+    {"npc": 11488, "level": 60, "adds": 1, "drops": [[18377, 16.27], [18347, 22.46], [18383, 21.13]]},
+    {"npc": 11496, "level": 61, "adds": 0, "drops": [[18372, 16.92], [18381, 18.46], [18384, 19.63]]},
+    {"npc": 11486, "level": 61, "adds": 0, "drops": [[18392, 19.24], [18396, 19.11], [18376, 18.64]]},
+    {"npc": 14506, "level": 62, "adds": null, "kind": "optional", "drops": [[18757, 25.0], [18756, 31.03], [18754, 21.12]]}
+   ],
+   "quests": [
+    {"id": 7482, "faction": "Alliance", "level": 60, "from": 54, "giver": 14374, "zone": 357, "at": [31.6, 44.6], "xp": 3300, "rewards": []},
+    {"id": 7461, "level": 60, "from": 56, "giver": 14358, "zone": 2557, "xp": 9950, "rewards": []},
+    {"id": 1318, "level": 60, "from": 56, "giver": 14325, "zone": 2557, "xp": 8300, "rewards": [18366, 18367, 18368, 18369]},
+    {"id": 7481, "faction": "Horde", "level": 60, "from": 54, "giver": 14373, "zone": 357, "at": [75.2, 43.8], "xp": 8300, "rewards": []}
+   ]},
+
+  {"id": "blackmaw", "instance": "blackmaw", "faction": "both", "zone": 16, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]}, "new": true,
+   "pull": {"npc": 247231, "parts": [[59, 3.92]]},
+   "bosses": [
+    {"npc": 269104, "level": 55, "adds": null, "kind": "rare", "drops": [[280080, 49.78], [280079, 47.68]]},
+    {"npc": 269111, "level": 55, "adds": null, "kind": "rare", "drops": [[280078, 44.41], [280077, 51.6]]},
+    {"npc": 247206, "level": 57, "adds": 0, "drops": [[280056, 32.29], [280058, 31.48], [280057, 31.2]]},
+    {"npc": 247195, "level": 58, "adds": 0, "drops": [[280063, 28.92], [280062, 31.46], [280064, 28.95]]},
+    {"npc": 247198, "level": 58, "adds": 0, "drops": [[280060, 32.42], [280061, 32.0], [280059, 32.13]]},
+    {"npc": [247207, 247996], "level": [58, 59], "adds": 1, "drops": [[280065, 32.44], [280067, 30.62], [280066, 32.23]]},
+    {"npc": 247231, "level": 59, "adds": 3, "more": true, "drops": [[280073, 31.98], [280072, 31.34], [280071, 32.61]]},
+    {"npc": 247209, "level": 59, "adds": 2, "more": true, "drops": [[280068, 30.92], [280069, 21.48], [280070, 24.75]]},
+    {"npc": 247234, "level": 60, "adds": 0, "drops": [[280075, 30.51], [280076, 31.24], [280074, 32.81]]},
+    {"npc": 250034, "level": null, "adds": null, "kind": "rare", "drops": [[280086, 48.67], [280085, 47.1]]},
+    {"npc": 247412, "level": null, "adds": null, "kind": "rare", "drops": [[280081, 41.28], [280082, 56.88]]}
+   ],
+   "quests": [
+    {"id": 92344, "faction": "Alliance", "level": 55, "from": 45, "giver": 4217, "zone": 1657, "at": [35.2, 8.0], "xp": 11300, "rewards": []},
+    {"id": 97173, "faction": "Alliance", "level": 59, "from": 52, "giver": 31439, "zone": 36, "at": [15.4, 74.0], "xp": 12800, "rewards": []},
+    {"id": 92069, "level": null, "from": 45, "giver": 8405, "zone": 16, "at": [42.4, 42.7], "xp": null, "rewards": [260213, 260214, 260215]},
+    {"id": 92070, "level": 55, "from": 35, "giver": {"item": 249698}, "zone": 16, "xp": 11300, "rewards": [279893]},
+    {"id": 96246, "level": 60, "from": 55, "giver": 235903, "zone": 16, "at": [42.0, 38.9], "xp": 13200, "rewards": []},
+    {"id": 92066, "level": 55, "from": 45, "giver": 249853, "zone": 16, "at": [41.4, 20.0], "xp": 11300, "rewards": [279891, 279892]},
+    {"id": 92065, "level": 60, "from": 47, "giver": 236573, "zone": 16, "at": [42.4, 20.2], "xp": 13200, "rewards": [260216, 260217, 260218, 260219]},
+    {"id": 92343, "faction": "Horde", "level": 55, "from": 45, "giver": 5770, "zone": 1638, "at": [75.6, 31.2], "xp": 11300, "rewards": []},
+    {"id": 97198, "faction": "Horde", "level": 59, "from": 52, "giver": 253957, "zone": 215, "at": [33.4, 22.4], "xp": 16100, "rewards": []}
+   ]},
+
+  {"id": "scholomance", "instance": "scholomance", "faction": "both", "zone": 28, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 10504, "parts": [[60, 3.04]]},
+   "bosses": [
+    {"npc": 10433, "level": 58, "adds": 0, "drops": [[18692, 3.76], [14576, 3.97], [276069, 3.63]]},
+    {"npc": 10506, "level": 60, "adds": 0, "drops": [[13983, 23.37], [13956, 18.18], [14024, 23.26]]},
+    {"npc": 10432, "level": 60, "adds": 0, "drops": [[18691, 3.48], [14577, 3.1], [276073, 3.96]]},
+    {"npc": 10508, "level": 60, "adds": 0, "drops": [[13314, 1.94], [14487, 15.47], [14525, 13.95]]},
+    {"npc": 16118, "level": 60, "adds": null, "kind": "optional", "drops": [[22326, 20.96], [22331, 18.24], [22332, 20.33]]},
+    {"npc": 10502, "level": 60, "adds": 0, "drops": [[23201, null], [23200, null], [18680, null]]},
+    {"npc": 10504, "level": 60, "adds": 2, "drops": [[16722, null]]},
+    {"npc": 10507, "level": 60, "adds": 0, "drops": [[16716, null]]},
+    {"npc": 10901, "level": 60, "adds": 0, "drops": [[16705, null]]},
+    {"npc": 11261, "level": 60, "adds": 0, "drops": [[16684, null]]},
+    {"npc": 10505, "level": 60, "adds": 0, "drops": [[16710, null]]},
+    {"npc": 10503, "level": 61, "adds": 0, "kind": "optional", "drops": [[14545, 12.23], [18689, 12.41], [14548, 11.59]]},
+    {"npc": 11622, "level": 61, "adds": 1, "drops": [[18686, 11.56], [14539, 12.22], [14537, 12.64]]},
+    {"npc": 1853, "level": 61, "adds": 0, "drops": [[13937, 1.88], [22433, 12.65], [13938, 12.24]]},
+    {"npc": 14516, "level": 62, "adds": null, "kind": "optional", "drops": [[18759, 24.31], [18760, 22.77], [18761, 23.58]]}
+   ],
+   "quests": [
+    {"id": 5343, "faction": "Alliance", "level": 60, "from": 52, "giver": 11023, "zone": 28, "xp": 14300, "rewards": []},
+    {"id": 5505, "faction": "Alliance", "level": 60, "from": 55, "giver": 11056, "zone": 28, "xp": 14300, "rewards": [13704], "filter": false},
+    {"id": 5529, "level": 58, "from": 55, "giver": 11035, "zone": 139, "xp": 13500, "rewards": []},
+    {"id": 5382, "level": 60, "from": 55, "giver": 11216, "zone": 28, "xp": 14200, "rewards": []},
+    {"id": 5515, "level": 60, "from": 55, "giver": 11216, "zone": 28, "xp": 6600, "rewards": []},
+    {"id": 5384, "level": 60, "from": 55, "giver": 11216, "zone": 28, "xp": 14200, "rewards": [15805, 15806, 13544]},
+    {"id": 4771, "level": 60, "from": 57, "giver": 11035, "zone": 139, "xp": 9950, "rewards": [15853, 15854]},
+    {"id": 5466, "level": 60, "from": 57, "giver": 11286, "zone": 28, "xp": 7950, "rewards": [13982, 13986, 13984, 14002]},
+    {"id": 5341, "faction": "Horde", "level": 60, "from": 52, "giver": 11022, "zone": 85, "at": [83.1, 71.6], "xp": 6600, "rewards": []}
+   ]},
+
+  {"id": "stratholme", "instance": "stratholme", "faction": "both", "zone": 139, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 10440, "parts": [[62, 1.562]]},
+   "bosses": [
+    {"npc": 10516, "level": 57, "adds": 0, "drops": [[22406, 17.21], [13408, 17.18], [13404, 18.76]]},
+    {"npc": 10558, "level": 57, "adds": 0, "kind": "rare", "drops": [[12103, null], [13378, 19.09], [13384, 18.13]]},
+    {"npc": 10393, "level": 58, "adds": 0, "kind": "rare", "drops": [[13396, 27.11], [13394, 30.87], [13395, 36.03]]},
+    {"npc": 10808, "level": 58, "adds": 0, "drops": [[13401, 19.21], [13400, 18.19], [13403, 18.04]]},
+    {"npc": 10435, "level": 58, "adds": 0, "drops": [[18722, 14.56], [18725, 14.82], [18727, 14.72]]},
+    {"npc": [16101, 16102], "level": [59, 60], "adds": 0, "kind": "optional", "drops": [[22327, null], [22329, null], [22328, null]]},
+    {"npc": 10436, "level": 59, "adds": 0, "drops": [[13534, 16.35], [18729, 16.13], [18728, 16.4]]},
+    {"npc": 11143, "level": 60, "adds": 3, "kind": "optional", "drops": [[13393, 17.88], [13390, 4.47], [13388, 18.85]]},
+    {"npc": 11120, "level": 60, "adds": 0, "drops": [[276419, 31.68], [276404, 33.74], [276403, 32.38]]},
+    {"npc": 10997, "level": 60, "adds": 0, "drops": [[18721, 16.77], [22403, 17.36], [22407, 16.97]]},
+    {"npc": 10811, "level": 60, "adds": 0, "drops": [[13386, 18.83], [18716, 17.29], [13387, 17.88]]},
+    {"npc": 10437, "level": 60, "adds": 0, "drops": [[18738, 16.84], [13529, 17.09], [13533, 10.32]]},
+    {"npc": 10809, "level": 60, "adds": 0, "kind": "rare", "drops": [[13399, 29.69], [13397, 32.77], [13954, 31.13]]},
+    {"npc": 10438, "level": 61, "adds": 0, "drops": [[18737, 18.0], [13524, 17.34], [13528, 10.11]]},
+    {"npc": 10439, "level": 61, "adds": 0, "drops": [[18723, 11.12], [13372, 10.51], [13375, 11.29]]},
+    {"npc": 10813, "level": 62, "adds": 0, "drops": [[13353, 1.68], [13359, null], [13348, null]]},
+    {"npc": 11121, "level": 62, "adds": 0, "kind": "optional", "drops": [[276434, 33.08], [276456, 32.84], [276455, 30.97]]},
+    {"npc": 10440, "level": 62, "adds": 0, "drops": [[13505, 0.15], [13340, 14.46], [13344, 13.96]]}
+   ],
+   "quests": [
+    {"id": 5212, "level": 60, "from": 55, "giver": 11035, "zone": 139, "at": [74.0, 49.8], "xp": 14300, "rewards": []},
+    {"id": 5251, "level": 60, "from": 55, "giver": 11039, "zone": 139, "at": [71.6, 50.1], "xp": 14300, "rewards": []},
+    {"id": 5262, "level": 60, "from": 55, "giver": 11039, "zone": 139, "at": [71.6, 50.1], "xp": 8300, "rewards": []},
+    {"id": 5214, "level": 60, "from": 55, "giver": 11033, "zone": 139, "at": [73.7, 49.4], "xp": 7510, "rewards": [13171]},
+    {"id": 5848, "level": 60, "from": 52, "giver": 11936, "zone": 28, "at": [65.5, 75.0], "xp": 6600, "rewards": []},
+    {"id": 5122, "level": 60, "from": 55, "giver": 10917, "zone": 2017, "xp": null, "rewards": []},
+    {"id": 5281, "level": 60, "from": 55, "giver": 11140, "zone": 139, "at": [10.9, 26.8], "xp": 6600, "rewards": [13315], "filter": false},
+    {"id": 6163, "faction": "Horde", "level": 60, "from": 56, "giver": 11878, "zone": 139, "at": [22.2, 63.5], "xp": 6600, "rewards": [17001, 16999]}
+   ]},
+
+  {"id": "diremaul-north", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+   "pull": {"npc": 11501, "parts": [[62, 2.296]]},
+   "bosses": [
+    {"npc": 14326, "level": 59, "adds": 0, "kind": "optional", "drops": [[18498, null], [18493, null], [18494, null]]},
+    {"npc": 14322, "level": 59, "adds": 0, "kind": "optional", "drops": [[18425, 69.87]]},
+    {"npc": 14321, "level": 59, "adds": 0, "kind": "optional", "drops": [[18498, null], [18493, null], [18494, null]]},
+    {"npc": 14323, "level": 59, "adds": 0, "kind": "optional", "drops": [[18498, null], [18493, null], [18494, null]]},
+    {"npc": 14325, "level": 61, "adds": 0, "kind": "optional", "drops": [[18502, 26.63], [18503, 18.96], [18505, 22.75]]},
+    {"npc": 11501, "level": 62, "adds": 1, "drops": [[18520, 22.65], [18523, 23.13], [18526, 22.59]]}
+   ],
+   "quests": [
+    {"id": 5518, "level": 60, "from": 56, "giver": 14338, "zone": 2557, "xp": 6600, "rewards": [18258]},
+    {"id": 5525, "level": 60, "from": 57, "giver": 14338, "zone": 2557, "xp": 6600, "rewards": []}
+   ]},
+
+  {"id": "shapers", "instance": "shapers", "faction": "both", "zone": 490, "lastLevel": 60, "runs": {"Alliance": [1, 1], "Horde": [1, 1]}, "new": true,
+   "pull": {"npc": [261811, 253218], "parts": [[62, 3.827]]},
+   "bosses": [
+    {"npc": 261974, "level": 61, "adds": 0, "drops": [[280029, null], [280028, null]]},
+    {"npc": 253201, "level": 61, "adds": 0, "drops": [[280011, 50.3], [280010, 50.2], [280009, 48.41]]},
+    {"npc": [261811, 253218], "level": 61, "adds": 2, "drops": [[280013, 28.75], [280014, 31.05], [280012, 32.35]]},
+    {"npc": 262127, "level": 61, "adds": 0, "drops": [[280045, 33.18], [280022, 30.73], [280021, 31.96]]},
+    {"npc": 261812, "level": 61, "adds": 0, "drops": [[280020, 30.89], [280019, 31.13], [280018, 31.74]]},
+    {"npc": 261813, "level": 61, "adds": 0, "drops": [[280017, 27.66], [280016, 29.82], [280015, 33.49]]},
+    {"npc": 262297, "level": 62, "adds": 0, "drops": [[280026, null], [280027, null]]},
+    {"npc": 272561, "level": 62, "adds": 0, "drops": [[280029, null], [280028, null], [280026, null]]},
+    {"npc": 262081, "level": 62, "adds": 0, "drops": [[280032, null], [280031, null]]},
+    {"npc": 261809, "level": 62, "adds": 0, "drops": [[280025, 31.54], [280024, 31.3], [280023, 31.02]]}
+   ],
+   "quests": [
+    {"id": 95790, "faction": "Alliance", "level": 60, "from": 55, "giver": 8256, "zone": 16667, "xp": 17650, "rewards": [279931, 279901]},
+    {"id": 95925, "faction": "Alliance", "level": 60, "from": 55, "giver": 8256, "zone": 1537, "at": [71.5, 16.3], "xp": 17650, "rewards": [279908, 279910, 279912]},
+    {"id": 95924, "faction": "Alliance", "level": 60, "from": 57, "giver": 8256, "zone": 1537, "at": [71.5, 16.3], "xp": 17650, "rewards": [279903, 279905]},
+    {"id": 95928, "faction": "Horde", "level": 60, "from": 55, "giver": 263445, "zone": 215, "at": [35.0, 21.2], "xp": 17650, "rewards": [279904, 279906]},
+    {"id": 97049, "faction": "Horde", "level": 60, "from": 55, "giver": 10136, "zone": 1497, "at": [47.3, 72.4], "xp": 17650, "rewards": [279932, 279902]},
+    {"id": 95926, "faction": "Horde", "level": 60, "from": 55, "giver": 2055, "zone": 1497, "at": [49.3, 69.9], "xp": 17650, "rewards": [279908, 279910, 279912]}
+   ]}
+ ]
+}

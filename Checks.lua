@@ -274,7 +274,7 @@ function PR.Check(id) return BY_ID[id] end
 -- The party panel's quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; rebuilt on the game's menu
 -- with dungeon quests, 20 Dec 2026, refine/quest-filters/brief.md): its lines, each a tick, a tick shows. Every quest is
 -- of one kind: Class/Race (under a class header, and a player without it is another class), Profession (under a
--- profession header), a dungeon's (under a dungeon's header, or on the dungeon list, GameData.lua PR.DUNGEONS: "d:" and
+-- profession header), a dungeon's (under a dungeon's header, or on the dungeon list, DungeonData.lua PR.DUNGEONS: "d:" and
 -- the dungeon's key, "d:deadmines", or "d:m" and the dungeon map's ID for a dungeon the list doesn't name; "dother" when
 -- the dungeon has no name here) or Other (every other quest, Elite/group quests too). On top, Other Continents and Other
 -- Zones cover a quest by its zone (a dungeon's: the zone of its entrance) on another continent, or another zone, than
