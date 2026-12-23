@@ -1,7 +1,9 @@
-# AllSet 354-alpha
+# AllSet 355-alpha
 
 ## Every change since 315
 
+- **Two more dungeons in the quest filter.** Quests of Ruins of Lordaeron and Shaper's Terrace now count as dungeon quests in the party panel, each under its dungeon's name.
+- **Dire Maul (East) for the Horde.** Its hover on the Dungeons tab now counts 4 quests, no longer one that only the Alliance can take.
 - **One width for every column.** A click on a header in the party panel no longer widens that player's column. The party's size alone sets the width: alone and in a party of two or three the widest columns with the big paper doll, a little narrower with four, narrower with five.
 - **No AllSet looks like offline.** The column of a player without AllSet is narrow now, its rows drawn as grey dotted outlines, and folded categories show the outlines too. A click on "No AllSet" still starts the whisper that invites them.
 - **The AllSet window's side tabs are spaced like the game's.** Party and Dungeons no longer overlap; they sit as far apart as the character sheet's side tabs.
