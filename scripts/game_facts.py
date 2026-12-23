@@ -3,7 +3,11 @@
   python scripts/game_facts.py                 reads AllSet's code, asks the client for every name, writes
                                                tests/game_facts.json and prints what is missing
   python scripts/game_facts.py --client V      another client than the newest WoW Forever one
+  python scripts/game_facts.py quick           the newest client by the few files that answered last time, a tenth of the
+                                               requests; only when one no longer does, by all of them. Writes nothing
   python scripts/game_facts.py names           every game name in the code with where it stands (no network)
+  python scripts/game_facts.py new             the newest client and whether it came out in the last two days: client=,
+                                               new= (for GITHUB_OUTPUT; the daily Game client check, client-check.yml)
 
 Run it when AllSet uses a new name of the game (tests/areas/game_facts.py fails until then) or a new client is out. The
 first run fetches about 3,000 files from wago.tools, 2 to 3 minutes, and keeps them in ~/.cache/allset-game-files
@@ -16,14 +20,16 @@ What it asks, and where the client says it:
   events      the documentation            enums      the documentation
   templates   and font objects: the window code's XML
   atlases     the client's atlas table     textures   its list of files, by name or by number
+  files       the numbers of the files that answered, for "quick"
   secret      which of the functions may hand AllSet a secret value, for whom ("own": also about yourself), and whether it is a yes or no
 
-tests/game_facts.json holds AllSet's own names, yes or no, and the client's number. The repository is public: nothing of
+tests/game_facts.json holds AllSet's own names, yes or no, the client's number and the numbers of the files. The repository is public: nothing of
 Blizzard's files goes into it.
 """
 import argparse
 import bisect
 import concurrent.futures
+import datetime
 import glob
 import html
 import json
@@ -612,21 +618,28 @@ NOT_YOURS = {"SecretWhenUnitIdentityRestricted", "SecretWhenUnitNameIdentityRest
 
 
 def _at_once(what, over):
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
         return list(pool.map(what, over))
 
 
 class Client:
     """The game's published files of one client (wago.tools), each fetched once, outside the repository"""
 
-    def __init__(self, version):
+    def __init__(self, version, few=None):
+        """few: only these files, by number, as answering_files gave them ({ "docs": [...], "lua": [...], "xml": [...] })"""
         sys.path.insert(0, os.path.join(REPO, "scripts"))
         import true_pictures
         self.fetch, self.wago = true_pictures.fetch, true_pictures.WAGO
         self.files = true_pictures.GameFiles(version)
+        self.texts = {r["BaseTag"] for r in self.files.table("GlobalStrings")}
+        if few:
+            self.ids = {"%s.%s" % (n, "xml" if kind == "xml" else "lua"): n for kind in few for n in few[kind]}
+            self._have(list(self.ids))
+            self._read(["%s.lua" % n for n in few["docs"]], ["%s.%s" % (n, k) for k in ("lua", "xml") for n in few[k]])
+            return
         listing = os.path.join(self.files.folder, "interface-files.json")
         if not os.path.exists(listing):
-            print("Listing the window code's files ...", flush=True)
+            print("Listing the window code's files ...", file=sys.stderr, flush=True)
             first = self._page(1)
             pages = [first] + _at_once(self._page, range(2, first["last_page"] + 1))
             with open(listing, "w") as f:
@@ -638,10 +651,37 @@ class Client:
         self._have(docs + lists)
         code = loaded({n: self.text(n) for n in lists}, self.ids)
         self._have(code)
-        print("Reading %d files of the documentation and %d of the window code ..." % (len(docs), len(code)), flush=True)
+        print("Reading %d files of the documentation and %d of the window code ..." % (len(docs), len(code)), file=sys.stderr, flush=True)
+        self._read(docs, code)
+
+    def _read(self, docs, code):
+        self.doc_files, self.code_files = docs, list(code)
         self.docs = documentation([self.text(n) for n in docs])
         self.words, self.members, self.xml = window_code([(n, self.text(n)) for n in code])
-        self.texts = {r["BaseTag"] for r in self.files.table("GlobalStrings")}
+
+    def answering_files(self, asked):
+        """The numbers of the fewest files that still give every answer for these names ({ kind: names }): every file that
+        documents one of the functions (it says what is secret), then the ones that answer most of what is left"""
+        def answers(docs, words, members, xml):
+            return ({("functions", n) for n in asked["functions"] if n in docs["functions"] or n in docs["spaces"]
+                     or n in xml or n in (members if "." in n else words)}
+                    | {("methods", n) for n in asked["methods"] if n in docs["methods"] or "." + n in members}
+                    | {("events", n) for n in asked["events"] if n in docs["events"]}
+                    | {("enums", n) for n in asked["enums"] if n in docs["enums"]}
+                    | {("templates", n) for n in asked["templates"] if n in xml or n in words})
+        nothing, none = documentation([]), (set(), set(), set())
+        by_file = {("docs", n): answers(documentation([self.text(n)]), *none) for n in self.doc_files}
+        by_file.update({("xml" if n.endswith(".xml") else "lua", n): answers(nothing, *window_code([(n, self.text(n))]))
+                        for n in self.code_files})
+        functions = {n for n in self.docs["functions"] if n in asked["functions"]}
+        chosen = [f for f, a in by_file.items() if f[0] == "docs" and any(k == "functions" and n in functions for k, n in a)]
+        left = set().union(*by_file.values()) - set().union(*(by_file[f] for f in chosen))
+        left -= {("functions", n) for n in self.texts}
+        while left:
+            best = max(sorted(by_file), key=lambda f: len(by_file[f] & left))
+            chosen.append(best)
+            left -= by_file[best]
+        return {kind: sorted(self.ids[n] for k, n in chosen if k == kind) for kind in ("docs", "lua", "xml")}
 
     def _page(self, n):
         for _ in range(4):
@@ -654,7 +694,7 @@ class Client:
     def _have(self, names_):
         missing = [n for n in names_ if not os.path.exists(os.path.join(self.files.folder, str(self.ids[n])))]
         if missing:
-            print("Fetching %d files ..." % len(missing), flush=True)
+            print("Fetching %d files ..." % len(missing), file=sys.stderr, flush=True)
             _at_once(lambda n: self.files.file(self.ids[n]), missing)
 
     def text(self, name):
@@ -781,19 +821,40 @@ ONE = {"functions": "function or global", "methods": "method", "events": "event"
        "templates": "template or font", "atlases": "atlas", "textures": "texture"}
 
 
+NEW_FOR = datetime.timedelta(days=2)       # two daily runs see each client, so one missed run misses nothing
+
+
 def newest():
-    """The newest WoW Forever client wago.tools has"""
+    """The newest WoW Forever client wago.tools has, and when it came out (UTC)"""
     sys.path.insert(0, os.path.join(REPO, "scripts"))
     import true_pictures
-    return json.loads(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))["wowf"]["version"]
+    return latest(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))
+
+
+def latest(answer):
+    """The client and its time in wago.tools' answer; an error when it can't be read"""
+    build = json.loads(answer)["wowf"]
+    if not re.fullmatch(r"\d+(\.\d+){3}", build["version"]):
+        raise ValueError("wago.tools names no client: %r" % build["version"])
+    return build["version"], datetime.datetime.strptime(build["created_at"], "%Y-%m-%d %H:%M:%S")
+
+
+def is_new(came, now):
+    """Whether a client that came out then is still to be looked at by the daily check"""
+    return now - came < NEW_FOR
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=["names"])
+    parser.add_argument("what", nargs="?", choices=["names", "new", "quick"])
     parser.add_argument("--client")
     parser.add_argument("--repo", default=REPO, help="another copy of AllSet's code, an older version's")
     args = parser.parse_args(argv)
+    if args.what == "new":
+        client, came = newest()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        print("client=%s\nnew=%s" % (client, "yes" if is_new(came, now) else "no"))
+        return 0
     sources = lua_files(args.repo)
     found, unread = names(sources, globals_of(args.repo))
     if args.what == "names":
@@ -801,21 +862,41 @@ def main(argv=None):
             for name, where in sorted(found[kind].items()):
                 print("%-10s %-55s %s" % (kind, name, ", ".join(where[:4])))
         return 0
-    client = Client(args.client or newest())
+    version = args.client or newest()[0]
+    if args.what == "quick":
+        with open(FACTS, encoding="utf-8") as f:
+            few = json.load(f)["files"]
+        facts, wrong = look(Client(version, few), sources, found, unread)
+        if wrong:
+            print("%d to look at by the files that answered last time: asking all of them ..." % len(wrong), file=sys.stderr, flush=True)
+            facts, wrong = look(Client(version), sources, found, unread)
+    else:
+        client = Client(version)
+        facts, wrong = look(client, sources, found, unread)
+        facts["files"] = client.answering_files(found)
+        if os.path.samefile(args.repo, REPO):
+            with open(FACTS, "w", encoding="utf-8", newline="\n") as f:
+                f.write(written(facts))
+    print("\n".join(wrong + ["", "WoW Forever %s: %d names, %d to look at" % (
+        facts["client"], sum(len(found[k]) for k in KINDS), len(wrong))]))
+    return 1 if wrong else 0
+
+
+def look(client, sources, found, unread):
+    """What this client answers for the names, and what is wrong by it"""
     facts = {"client": client.files.client}
     for kind in KINDS:
         asked = sorted(found[kind])
         facts[kind] = dict(zip(asked, _at_once(lambda n: bool(client.has(kind, n)), asked) if kind == "textures"
                                else [bool(client.has(kind, n)) for n in asked]))
     facts["secret"] = {n: r for n, r in sorted(client.docs["secret"].items()) if n in found["functions"]}
-    if os.path.samefile(args.repo, REPO):
-        with open(FACTS, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(facts, f, indent=1)
-            f.write("\n")
-    wrong = faults(found, unread, facts) + unguarded(sources, facts["secret"])
-    print("\n".join(wrong + ["", "WoW Forever %s: %d names, %d to look at" % (
-        facts["client"], sum(len(found[k]) for k in KINDS), len(wrong))]))
-    return 1 if wrong else 0
+    return facts, faults(found, unread, facts) + unguarded(sources, facts["secret"])
+
+
+def written(facts):
+    """tests/game_facts.json: one name a line, the files' numbers on one line per kind"""
+    text = json.dumps(facts, indent=1)
+    return re.sub(r"\[[\d,\s]*\]", lambda m: re.sub(r"\s+", " ", m[0]).replace("[ ", "[").replace(" ]", "]"), text) + "\n"
 
 
 if __name__ == "__main__":

@@ -4,6 +4,9 @@ secret is asked about before it is used. No network here: a name the facts don't
 
 Run alone: python tests/run_tests.py game_facts   (the harness: tests/harness.py)
 """
+import contextlib
+import datetime
+import io
 import json
 
 from harness import *  # noqa: F401,F403
@@ -152,7 +155,7 @@ check(not _wrong, "AllSet asks WoW Forever %s only for what it has (python scrip
 check(sum(len(_found[k]) for k in gf.KINDS) > 550 and all(_found[k] for k in gf.KINDS), "the reader finds AllSet's names of every kind")
 _wrong = gf.unguarded(SOURCES, FACTS["secret"])
 check(not _wrong, "AllSet asks whether a value the game may keep secret is, before it uses it", "\n".join(_wrong))
-check(set(FACTS) == {"client", "secret"} | set(gf.KINDS)
+check(set(FACTS) == {"client", "secret", "files"} | set(gf.KINDS)
       and all(type(v) is bool for k in gf.KINDS for v in FACTS[k].values())
       and all(set(r) == {"own", "values", "boolean"} for r in FACTS["secret"].values()),
       "tests/game_facts.json holds names, yes or no and numbers, nothing of the game's files")
@@ -163,6 +166,100 @@ check(set(FACTS) == {"client", "secret"} | set(gf.KINDS)
 # ---------------------------------------------------------------------------
 BO = "Borin Stonehand"
 
+
+# ---------------------------------------------------------------------------
+# The daily check (.github/workflows/client-check.yml): the newest client, looked up in the two days after it came out
+# ---------------------------------------------------------------------------
+_answer = '{"wow": {"version": "12.0.1.1"}, "wowf": {"version": "1.60.1.71619", "created_at": "2026-12-22 22:01:07"}}'
+_client, _came = gf.latest(_answer)
+_day = datetime.timedelta(days=1)
+check((_client, str(_came)) == ("1.60.1.71619", "2026-12-22 22:01:07"), "daily check: the newest client and its time", _client)
+check([gf.is_new(_came, _came + n * _day) for n in (0, 1, 1.9, 2, 30)] == [True, True, True, False, False],
+      "daily check: a client is new for two days, so two daily runs see it")
+for _bad in ('{"wowf": {"version": "1.60.1.71619\\nnew=yes", "created_at": "2026-12-22 22:01:07"}}', "{}", ""):
+    try:
+        gf.latest(_bad)
+        check(False, "daily check: an answer it can't read is an error: %r" % _bad)
+    except (ValueError, KeyError):
+        check(True, "daily check: an answer it can't read is an error: %r" % _bad)
+_flow = open(os.path.join(REPO, ".github", "workflows", "client-check.yml"), encoding="utf-8").read()
+_names, _report = _flow[_flow.index("\n  names:\n"):].split("\n  report-names:\n")
+check("contents: read" in _names and "write" not in _names and "GITHUB_TOKEN" not in _names,
+      "daily check: the job that reads the game's files may write nothing and holds no token")
+check("upload-artifact" not in _flow and "actions/cache" not in _flow, "daily check: the game's files are kept nowhere")
+check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0], "daily check: the job that opens the issue runs no script")
+
+# The daily check asks only the files that answered last time: the fewest that still give every answer
+_client = object.__new__(gf.Client)
+_client.ids, _client.texts = {"a.lua": 1, "b.lua": 2, "c.lua": 3, "d.xml": 4, "e.lua": 5}, {"REWARDS"}
+_text = {"a.lua": 'APIDocumentation:AddDocumentationTable({ Namespace = "C_Map", Functions = { { Name = "GetMapInfo", '
+                  'SecretWhenInCombat = true, Returns = { { Name = "x", Type = "bool" } } } } })',
+         "b.lua": "C_Map.GetMapInfo() Shared() f:SetAll()", "c.lua": "Shared()", "d.xml": '<Font name="SomeFont"/>', "e.lua": "Unasked()"}
+_client.text = _text.get
+_client._read(["a.lua"], ["b.lua", "c.lua", "d.xml", "e.lua"])
+_asked = dict({k: {} for k in gf.KINDS}, functions={"C_Map.GetMapInfo": 1, "Shared": 1, "REWARDS": 1, "Gone": 1}, methods={"SetAll": 1},
+              templates={"SomeFont": 1})
+check_eq(_client.answering_files(_asked), {"docs": [1], "lua": [2], "xml": [4]},
+         "quick: the documentation of every function asked for, then the fewest files; none for a name nobody has")
+_few = FACTS["files"]
+check(sorted(_few) == ["docs", "lua", "xml"] and all(type(n) is int for v in _few.values() for n in v) and 50 < sum(map(len, _few.values())) < 300,
+      "quick: the facts hold those files' numbers, no names", {k: len(v) for k, v in _few.items()})
+
+
+def looked_up(quick_has, all_have):
+    """The exit code of "quick" and which clients it asked, with a stand-in for each"""
+    asked, was = [], (gf.Client, gf.look)
+    gf.Client = lambda version, few=None: asked.append("few" if few else "all") or (quick_has if few else all_have)
+    gf.look = lambda client, *_: ({"client": "1.60.1.1"}, [] if client else ["X.lua:1: Gone"])
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return gf.main(["quick", "--client", "1.60.1.1"]), asked
+    finally:
+        gf.Client, gf.look = was
+
+
+check_eq([looked_up(True, True), looked_up(False, True), looked_up(False, False)], [(0, ["few"]), (0, ["few", "all"]), (1, ["few", "all"])],
+         "quick: a name those files lack is looked up in all of them before it counts as gone")
+
+# A server that says "too many requests" is waited for (wago.tools did on the first run on GitHub), any other fault
+# six times, longer each time
+import urllib.error  # noqa: E402
+
+try:
+    import true_pictures as tp  # noqa: E402
+except ImportError:                 # it needs Pillow, which the Release workflow doesn't install: it fetches nothing
+    tp = None
+
+
+def fetched(*answers):
+    """What fetch gives for these answers in turn (a code with its Retry-After, or a text), and the seconds it waited"""
+    left, waited, clock = list(answers), [], [0.0]
+
+    def urlopen(request, timeout):
+        answer = left.pop(0)
+        if isinstance(answer, str):
+            return io.BytesIO(answer.encode())
+        raise urllib.error.HTTPError("x", answer[0], "x", {"Retry-After": answer[1]} if answer[1] else {}, None)
+
+    def sleep(seconds):
+        waited.append(seconds)
+        clock[0] += seconds
+    was = tp.urllib.request.urlopen, tp.time, tp._hold
+    tp.urllib.request.urlopen, tp._hold = urlopen, 0.0
+    tp.time = type("Clock", (), {"monotonic": staticmethod(lambda: clock[0]), "sleep": staticmethod(sleep)})
+    try:
+        return tp.fetch("https://example.org/x"), round(sum(waited))
+    except urllib.error.HTTPError as e:
+        return e.code, round(sum(waited))
+    finally:
+        tp.urllib.request.urlopen, tp.time, tp._hold = was
+
+
+if tp:
+    check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 20),
+              fetched((502, None), "a"), fetched(*[(502, None)] * 6), fetched((404, None))],
+             [(b"a", 0), (b"a", 67), (b"a", 300), (429, 38), (b"a", 5), (502, 135), (b"", 0)],
+             "fetch: waits as long as the server asks, gives up after 20 such answers or six faults, no file is nothing")
 
 # The fake client pretends nothing the game's files deny, but for the names on the list with their reasons
 _has = World(details_party()).clients[LEAD].eval("""function(name)
