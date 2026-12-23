@@ -58,6 +58,8 @@ read_globals = {
 
 -- Written by scripts/release_notes.py from CHANGELOG.md: one changelog line per Lua line
 files["Changelog.lua"] = { max_line_length = false }
+-- Written by scripts/dungeons.py from docs/dungeons/bosses.json: a boss's story, fight or place is one string
+files["AllSet_Bosses/BossTexts.lua"] = { max_line_length = false }
 -- Written by scripts/simulated_party.py, never by hand: a row is one string, as long as AllSet sends it
 files["AllSet-Tests/SimulatedParty.lua"] = { max_line_length = false }
 

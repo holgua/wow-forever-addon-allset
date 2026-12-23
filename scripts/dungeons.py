@@ -8,8 +8,12 @@ Climb page from the same two. What follows from the facts is never
 typed: the highest boss and its weight, the number of quests, the quest filter's list (here), the start levels
 (DungeonRating.lua). docs/dungeons/README.md has every field.
 
-  python scripts/dungeons.py                 writes DungeonData.lua
-  python scripts/dungeons.py check           fails on a fault in the two files, or when DungeonData.lua isn't what they give
+docs/dungeons/bosses.json holds what the boss window tells of a boss, by its NPC ID (a group by its name in dungeons.json).
+It becomes AllSet_Bosses/BossTexts.lua, an add-on of its own that the game loads with the first click on a boss.
+
+  python scripts/dungeons.py                 writes DungeonData.lua and AllSet_Bosses/BossTexts.lua
+  python scripts/dungeons.py check           fails on a fault in the files, or when the Lua isn't what they give
+  python scripts/dungeons.py texts           what is missing in the boss texts, by dungeon
   python scripts/dungeons.py show deadmines  a dungeon with the names beside its IDs
   python scripts/dungeons.py changes [ref]   what changed since a git ref (origin/main), by name: for the pull request
 """
@@ -22,7 +26,9 @@ import sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FACTS = "docs/dungeons/dungeons.json"
 NAMES = "docs/dungeons/names.json"
+TEXTS = "docs/dungeons/bosses.json"
 LUA = os.path.join(REPO, "DungeonData.lua")
+TEXTS_LUA = os.path.join(REPO, "AllSet_Bosses", "BossTexts.lua")
 SIDES = ("Alliance", "Horde")
 COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 BOSS, ADD = 1.875, 0.5          # a boss weighs 1.25 x 1.5, each of its adds 0.5 (Holger, 20 Dec 2026)
@@ -53,6 +59,18 @@ local _, ns = ...
 local PR = ns.PR
 
 """
+TEXTS_HEAD = """-- Layer: texts
+-- AllSet_Bosses: what the boss window (AllSet's BossPanel.lua) tells of a boss. Written by scripts/dungeons.py from
+-- docs/dungeons/bosses.json. Never edit by hand: change that, then run the script.
+-- An add-on of its own that the game loads on demand: Lua keeps a file's texts in memory from the moment the file is
+-- loaded, so only who clicks a boss pays for them (23 Dec 2026).
+-- By NPC ID, a pair's or a group's first as DungeonData.lua has it. Each: title (the game's own, under the name), who
+-- ("her", "it" or "them", for "Where to find her"; none: "him"), story, fight, place; what nobody knows is left out.
+AllSet.Data.SetBossTexts({
+"""
+TEXT_FIELDS = ("story", "fight", "place")
+PRONOUNS = ("him", "her", "it", "them")
+JARGON = re.compile(r"\b(adds?|aggro|CC|DPS|mobs?)\b|\.\.\.|\u2026")     # not in a text (refine/boss-texts: quest-text prose)
 
 
 def _read(path, ref=None):
@@ -65,6 +83,11 @@ def _read(path, ref=None):
 def load():
     """The facts and the names"""
     return _read(FACTS), _read(NAMES)
+
+
+def load_texts():
+    """The bosses' texts"""
+    return _read(TEXTS)
 
 
 def _list(v):
@@ -218,6 +241,28 @@ def lua(facts=None, names=None):
     return "\n".join(out + ["}", ""])
 
 
+def text_key(boss):
+    """Where a boss's texts stand in bosses.json: its group's name, else its NPC ID, a pair's first"""
+    return boss["group"] if "group" in boss else str(_list(boss["npc"])[0])
+
+
+def texts_lua(facts=None, names=None, texts=None):
+    """AllSet_Bosses/BossTexts.lua as the files give it, in the dungeons' order"""
+    if facts is None:
+        facts, names = load()
+    texts = load_texts() if texts is None else texts
+    out = []
+    for d in facts["dungeons"]:
+        told = [b for b in d["bosses"] if text_key(b) in texts]
+        out += ["    -- " + names["dungeon"][d["id"]]] if told else []
+        for b in told:
+            t = texts[text_key(b)]
+            f = [("title", t.get("title")), ("who", t["pronoun"] if t["pronoun"] != "him" else None)]
+            f = ["%s = %s" % (k, _q(v)) for k, v in f + [(k, t.get(k)) for k in TEXT_FIELDS] if v]
+            out.append("    [%d] = { %s }," % (_list(b["npc"])[0], ",\n      ".join(f)))
+    return TEXTS_HEAD + "\n".join(out + ["})", ""])
+
+
 # ----- What must hold -----
 
 def used_ids(facts):
@@ -310,6 +355,49 @@ def faults(facts=None, names=None):
     return out
 
 
+def text_faults(facts=None, texts=None):
+    """What is wrong in the bosses' texts, one line each; a boss without a text is none (missing_texts names it)"""
+    facts = load()[0] if facts is None else facts
+    texts = load_texts() if texts is None else texts
+    keys = [text_key(b) for d in facts["dungeons"] for b in d["bosses"]]
+    out = ["%s: %s is no boss of %s" % (TEXTS, k, FACTS) for k in texts if k not in keys]
+    out += ["%s: boss %s is in two dungeons" % (FACTS, k) for k in sorted(set(texts)) if keys.count(k) > 1]
+    for k, t in texts.items():
+        def bad(text):
+            out.append("%s: %s: %s" % (TEXTS, k, text))
+        for f in sorted(set(t) - {"title", "pronoun", "sources"} - set(TEXT_FIELDS)):
+            bad("no field " + f)
+        if t.get("pronoun") not in PRONOUNS:
+            bad("pronoun %s, not one of %s" % (t.get("pronoun"), ", ".join(PRONOUNS)))
+        if not t.get("sources") or not all(isinstance(s, str) and s.startswith("https://") for s in t["sources"]):
+            bad("sources: at least one address")
+        for f in ("title",) + TEXT_FIELDS:
+            v = t.get(f, "x.")
+            if not isinstance(v, str) or not v or v != " ".join(v.split()) or f != "title" and v[-1] not in ".!?":
+                bad(f + " isn't a text of whole sentences")
+            elif JARGON.search(v):
+                bad("%s: %r isn't in a quest text's words" % (f, JARGON.search(v).group(0)))
+    return out
+
+
+def missing_texts(facts=None, names=None, texts=None):
+    """What the boss texts lack, one line a dungeon: "The Deadmines: Miner Johnson (story)" """
+    if facts is None:
+        facts, names = load()
+    texts = load_texts() if texts is None else texts
+    out = []
+    for d in facts["dungeons"]:
+        lack = []
+        for b in d["bosses"]:
+            t = texts.get(text_key(b))
+            gone = [f for f in TEXT_FIELDS if t and f not in t]
+            if not t or gone:
+                lack.append(who(names, b) + (" (%s)" % ", ".join(gone) if t else ""))
+        if lack:
+            out.append("%s: %s" % (names["dungeon"][d["id"]], ", ".join(lack)))
+    return out
+
+
 # ----- For a reader -----
 
 def readable(facts, names):
@@ -369,11 +457,15 @@ def changes(ref):
 
 def main(args):
     if args == ["check"]:
-        wrong = faults()
-        if not wrong and (open(LUA, encoding="utf-8").read() if os.path.exists(LUA) else "") != lua():
-            wrong = ["DungeonData.lua isn't what docs/dungeons/ gives: run python scripts/dungeons.py"]
-        print("\n".join(wrong) or "The dungeons are in order, and DungeonData.lua is what docs/dungeons/ gives")
+        wrong = faults() + text_faults()
+        for path, text in () if wrong else ((LUA, lua()), (TEXTS_LUA, texts_lua())):
+            if (open(path, encoding="utf-8").read() if os.path.exists(path) else "") != text:
+                wrong.append("%s isn't what docs/dungeons/ gives: run python scripts/dungeons.py" % os.path.basename(path))
+        print("\n".join(wrong) or "The dungeons are in order, and DungeonData.lua and BossTexts.lua are what docs/dungeons/ gives")
         return 1 if wrong else 0
+    if args == ["texts"]:
+        print("\n".join(missing_texts()) or "Every boss has a story, a fight and a place")
+        return 0
     if len(args) == 2 and args[0] == "show":
         facts, names = load()
         found = [_line(k[1:], v) for k, v in readable(facts, names).items() if k[0] == names["dungeon"].get(args[1])]
@@ -387,13 +479,14 @@ def main(args):
     if args:
         print(__doc__)
         return 2
-    wrong = faults()
+    wrong = faults() + text_faults()
     if wrong:
         print("\n".join(wrong))
         return 1
-    with open(LUA, "w", encoding="utf-8") as f:
-        f.write(lua())
-    print("wrote DungeonData.lua")
+    for path, text in ((LUA, lua()), (TEXTS_LUA, texts_lua())):
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        print("wrote " + os.path.relpath(path, REPO).replace(os.sep, "/"))
     return 0
 
 

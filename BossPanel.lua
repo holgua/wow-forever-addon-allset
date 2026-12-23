@@ -4,12 +4,15 @@
 -- https://claude.ai/artifact/4c2d3f6JTkvsNjjeAbEjmt). A click on a boss of the Dungeons tab's side panel
 -- (DungeonDetails.lua) opens it where the quest panel opens, as wide, on the same parchment (PR.SideWindow, QuestPanel.lua).
 -- Never both: opening one closes the other. From the top:
---   the banner: the dungeon's painting, darker; at its foot on the left the boss's name and "Level 21, optional"; right of
---   them its 3D model, drawn by the game from its NPC ID (a pair's or group's first), which a drag turns. A game that
---   draws no model leaves the painting. The names have their column, the model its own: neither covers the other;
+--   the banner: the dungeon's painting, darker; at its foot on the left the boss's name and "Level 21 Defias Kingpin",
+--   the game's own title, and "optional" or "rare"; right of them its 3D model, drawn by the game from its NPC ID
+--   (a pair's or group's first), which a drag turns. A game that draws no model leaves the painting. The names have their
+--   column, the model its own: neither covers the other;
 --   under it, scrolling where it would be higher than the AllSet window:
---   the parchment: how many adds; "Needs lvl 20.0" and your party's level on a strip in the chart's red, orange and
---   green, from the same math (PR.DungeonBossFight, DungeonRating.lua); without a level neither;
+--   the parchment: how many adds, unless the fight's text names them; "Needs lvl 20.0" and your party's level on a strip
+--   in the chart's red, orange and green, from the same math (PR.DungeonBossFight, DungeonRating.lua); without a level
+--   neither; Story, The fight and Where to find him, each only where AllSet knows it: texts of their own (docs/dungeons/
+--   bosses.json) that the game loads with the first boss clicked (PR.LoadBossTexts, AddOns.lua). Without them the rest stays;
 --   Drops, the epic ones first, then by chance (DungeonData.lua's order): icon, name and slot, who of the party it is for
 --   (its class's own armour at its level, the weapons it can use: PR.ClassUses), the chance, the game's own item hover.
 --   A boss without a known drop has no such plate.
@@ -26,6 +29,7 @@ local BANNER_H, FOOT_H = 172, 60
 local NAME_X, NAME_W = 10, 146            -- the banner's left edge to the names; their column
 local MODEL_X = NAME_X + NAME_W + 2       -- the model's column, from there to the banner's right edge
 local BAR_W, BAR_H = TEXT_W - S.NAME_W - S.COUNT_W - 6, S.BAR_H    -- the strip
+local TOP, HEAD_GAP, TEXT_GAP = 10, 12, 3 -- the parchment's edge to its text; over a heading, under it
 local AROUND = 4                          -- the strip's levels below orange and above green
 local MARK_W, MARK_H = 2, 12
 local ICON, ROW_GAP, HEAD_H = 28, S.BOX_GAP, 30
@@ -35,6 +39,7 @@ local SCROLL_W, THUMB_MIN, WHEEL = 6, 24, 40
 local SMALL = "GameFontHighlightSmall"
 local GOLD, WHITE, MUTED = { 1, 0.82, 0 }, { 1, 1, 1 }, PR.HOVER.MUTED
 local GREY, GREY_CODE = { 0.66, 0.66, 0.66 }, "|cffa8a8a8"
+local NONE = {}
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 local UNKNOWN_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 -- The grades' colours as ink on the parchment
@@ -46,6 +51,13 @@ local LIGHTER = { [3] = { 0.23, 0.61, 1 }, [4] = { 0.75, 0.48, 0.96 } }
 ---------------------------------------------------------------------------
 -- What it says (PR.BossPanelModel)
 ---------------------------------------------------------------------------
+-- "Level 21 Defias Kingpin, optional": the level, the game's own title without its "The", the kind
+local function Sub(b, title)
+    title = title and title:gsub("^The ", "")
+    local sub = b.level and "Level " .. b.level .. (title and " " .. title or "")
+                or title and title .. ", level unknown" or "Level unknown"
+    return sub .. (b.kind and ", " .. b.kind or "")
+end
 -- A drop chance: whole percents, a decimal under 1%; "" when it isn't known
 local function Chance(c)
     if not c then return "" end
@@ -70,13 +82,17 @@ local function For(use, players)
     if unknown then return nil end
     return "For: " .. (#players > 1 and "nobody in your party" or "other classes")
 end
--- d: the dungeon; i: the boss's place in its list; players: the players rated (guids). Returns { name, sub ("Level 21,
--- optional"), npc, adds, fight (PR.DungeonBossFight's, or nil), needs ("Needs lvl 20.0"), party ("lvl 22.1"), drops = { {
--- id, text, color, icon, chance, who } } }
+-- d: the dungeon; i: the boss's place in its list; players: the players rated (guids). Returns { name, sub, npc, adds (nil: the
+-- fight's text names them), texts = { { heading, text } }, fight (PR.DungeonBossFight's, or nil), needs ("Needs lvl 20.0"),
+-- party ("lvl 22.1"), drops = { { id, text, color, icon, chance, who } } }
 function PR.BossPanelModel(d, i, players)
     local b = PR.DungeonDetails(d.name).bosses[i]
-    local m = { name = b.name, npc = b.npc, adds = PR.DungeonAddsText(b):gsub("^%l", string.upper), drops = {} }
-    m.sub = (b.level and "Level " .. b.level or "Level unknown") .. (b.kind and ", " .. b.kind or "")
+    local t = PR.BossText(b.npc) or NONE
+    local m = { name = b.name, npc = b.npc, sub = Sub(b, t.title), texts = {}, drops = {} }
+    if not t.fight then m.adds = PR.DungeonAddsText(b):gsub("^%l", string.upper) end
+    for _, part in ipairs({ { "Story", t.story }, { "The fight", t.fight }, { "Where to find " .. (t.who or "him"), t.place } }) do
+        if part[2] then m.texts[#m.texts + 1] = part end
+    end
     local fight = PR.DungeonBossFight(d, b, players)
     if fight then
         m.fight = fight
@@ -209,7 +225,7 @@ f.scroll:SetScript("OnMouseWheel", function(_, delta)
     f.bar:SetValue(to)              -- snap: the wheel scrolls at once
 end)
 
--- The parchment: the adds, the level it needs, your party's on the strip
+-- The parchment: the adds, the level it needs, your party's on the strip, the texts
 local sheet = S.Sheet(f.content)
 f.sheet = sheet
 sheet:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, 0)
@@ -219,9 +235,8 @@ local function SheetText(font, width, c, justify)
     return t
 end
 sheet.adds = SheetText(S.SMALL_FONT, TEXT_W, S.INK_SOFT)
-sheet.adds:SetPoint("TOPLEFT", sheet, "TOPLEFT", IN, -10)
+sheet.adds:SetPoint("TOPLEFT", sheet, "TOPLEFT", IN, -TOP)
 sheet.needs = SheetText(S.BODY_FONT, TEXT_W, S.INK)
-sheet.needs:SetPoint("TOPLEFT", sheet.adds, "BOTTOMLEFT", 0, -8)
 local strip = CreateFrame("Frame", nil, sheet)
 sheet.strip = strip
 strip:SetPoint("TOPLEFT", sheet.needs, "BOTTOMLEFT", 0, -2)
@@ -247,6 +262,10 @@ strip.mark = strip:CreateTexture(nil, "OVERLAY", nil, 2)
 strip.mark:SetSize(MARK_W, MARK_H)
 strip.mark:SetColorTexture(0.10, 0.05, 0, 1)
 strip.mark:SetPoint("CENTER", strip.rim, "CENTER", 0, 0)
+sheet.texts = {}
+for k = 1, 3 do
+    sheet.texts[k] = { head = SheetText(S.TITLE_FONT, TEXT_W, S.INK_TITLE), body = SheetText(S.BODY_FONT, TEXT_W, S.INK) }
+end
 
 -- The drops
 local plate = S.Plate(f.content, "Drops")
@@ -309,22 +328,42 @@ local function ApplyWhoY(r, y) r.who:SetPoint("TOPLEFT", r, "TOPLEFT", ICON + 7,
 local function ApplyMark(r, x) r:SetPoint("CENTER", strip, "TOPLEFT", S.NAME_W + x, -math.floor(S.LINE_H / 2)) end
 local function Say(fs, key, text, c) Motion.Text(f, key, fs, text, "text", c[1], c[2], c[3]) end
 
--- The strip: 4 levels below orange to 4 above green; gives its height
-local function DrawStrip(m)
+-- The level it needs and the strip, 4 levels below orange to 4 above green, from y down; gives where they end
+local function DrawStrip(m, y)
     local fight = m.fight
     sheet.needs:SetShown(fight ~= nil)
     strip:SetShown(m.party ~= nil)
-    if not fight then return 0 end
+    if not fight then return y end
+    y = y + (y > TOP and 8 or 0)
+    sheet.needs:SetPoint("TOPLEFT", sheet, "TOPLEFT", IN, -y)        -- snap: another boss is drawn in place
     sheet.needs:SetText(m.needs)                                     -- snap: static data
-    local h = 8 + S.Height(S.BODY_FONT, TEXT_W, m.needs)
-    if not m.party then return h end
+    y = y + S.Height(S.BODY_FONT, TEXT_W, m.needs)
+    if not m.party then return y end
     local lo, hi = fight.warn - AROUND, fight.green + AROUND
     local function X(v) return math.max(0.01, math.min(0.99, (v - lo) / (hi - lo))) * BAR_W end
     strip.zones[2]:SetWidth(X(fight.green))                          -- snap: static data
     strip.zones[3]:SetWidth(X(fight.warn))                           -- snap: static data
     Motion.To(f, "mark", "x", X(fight.party), "bar", ApplyMark, strip.rim)
     Say(strip.lvl, "party", m.party, INK_GRADE[fight.grade])
-    return h + 2 + S.LINE_H
+    return y + 2 + S.LINE_H
+end
+-- Story, The fight, Where to find him: a heading and its text each, from y down; gives where they end
+local function DrawTexts(m, y)
+    for k, line in ipairs(sheet.texts) do
+        local part = m.texts[k]
+        line.head:SetShown(part ~= nil)
+        line.body:SetShown(part ~= nil)
+        if part then
+            y = y + (y > TOP and HEAD_GAP or 0)
+            line.head:SetPoint("TOPLEFT", sheet, "TOPLEFT", IN, -y)  -- snap: another boss is drawn in place
+            line.head:SetText(part[1])                               -- snap: static data
+            y = y + S.Height(S.TITLE_FONT, TEXT_W, part[1]) + TEXT_GAP
+            line.body:SetPoint("TOPLEFT", sheet, "TOPLEFT", IN, -y)  -- snap: another boss is drawn in place
+            line.body:SetText(part[2])                               -- snap: static data
+            y = y + S.Height(S.BODY_FONT, TEXT_W, part[2])
+        end
+    end
+    return y
 end
 local function DrawDrops(m)
     plate:SetShown(m.drops[1] ~= nil)
@@ -354,8 +393,9 @@ end
 local function Draw(m)
     front.name:SetText(m.name)                                       -- snap: another boss is drawn in place
     front.sub:SetText(m.sub)                                         -- snap: as above
-    sheet.adds:SetText(m.adds)                                       -- snap: as above
-    local sheetH = 10 + S.Height(S.SMALL_FONT, TEXT_W, m.adds) + DrawStrip(m) + 12
+    sheet.adds:SetShown(m.adds ~= nil)
+    sheet.adds:SetText(m.adds or "")                                 -- snap: as above
+    local sheetH = DrawTexts(m, DrawStrip(m, TOP + (m.adds and S.Height(S.SMALL_FONT, TEXT_W, m.adds) or 0))) + 12
     Motion.To(f, "sheet", "h", sheetH, "layout", ApplyH, sheet)
     plate:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, -(sheetH + 4))      -- snap: under the sheet, whose height is the boss's
     local drops = DrawDrops(m)
@@ -392,6 +432,7 @@ function PR.RefreshBossPanel() Refresh(false) end
 function PR.ToggleBossPanel(d, i)
     if f:IsShown() and f.d == d and f.boss == i then f:Hide(); return end
     PR.CloseQuestPanel()            -- either a boss or a quest, whichever window it was opened from
+    PR.LoadBossTexts()
     f.d, f.boss = d, i
     f:Show()
     Levels()

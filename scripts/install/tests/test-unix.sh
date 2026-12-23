@@ -88,7 +88,7 @@ run && out_has "AllSet $twin is already installed and up to date" \
 sed -i.bak 's/^## Version: .*/## Version: 0.1/' "$addons/AllSet/AllSet.toc" && rm -f "$addons/AllSet/AllSet.toc.bak"
 touch "$addons/AllSet/Old.lua"
 run && out_has "Updated AllSet from 0.1 to" && [ ! -e "$addons/AllSet/Old.lua" ] \
-  && [ -z "$(ls -A "$addons" | grep -Ev '^AllSet(-Tests)?$')" ] \
+  && [ -z "$(ls -A "$addons" | grep -Ev '^AllSet(-Tests|_Bosses)?$')" ] \
   && pass "older version replaced, no leftovers" || fail "older version replaced"
 
 ALLSET_RELEASES_URL="http://127.0.0.1:9/" run; code=$?
@@ -179,6 +179,47 @@ run; code=$?
   && [ -f "$addons/AllSet-Tests/AllSet-Tests.toc" ] && pass "AllSet up to date, AllSet-Tests missing: installs it" \
   || fail "AllSet up to date, AllSet-Tests missing"
 
+# The bosses' texts, the second folder of AllSet's zip since 23 Dec 2026 (AllSet_Bosses): installed with the other two, taken
+# away again by a version without it, and a swap that fails half-way puts all three back. Zips built here: the real AllSet
+# with this checkout's AllSet_Bosses (99.0-alpha) and without it (99.1-alpha, 99.2-alpha).
+version_of() { sed -n 's/^## Version: //p' "$addons/$1/$1.toc" 2>/dev/null | tr -d '\r'; }
+make_version() {   # version, "bosses" for a zip with AllSet_Bosses
+  mkdir -p "$rel/$1"
+  python3 - "$rel/$real/AllSet-$real-forever.zip" "$rel/$1/AllSet-$1-forever.zip" "$1" "$repo" "${2:-}" <<'PY'
+import os, re, sys, zipfile
+src, out, version, repo, bosses = sys.argv[1:]
+stamp = lambda text: re.sub(r"(?m)^## Version: .*$", "## Version: " + version, text)
+with zipfile.ZipFile(src) as a, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for n in a.namelist():
+        if not n.endswith("/") and not n.startswith("AllSet_Bosses/"):
+            z.writestr(n, stamp(a.read(n).decode()) if n.endswith(".toc") else a.read(n))
+    for f in sorted(os.listdir(os.path.join(repo, "AllSet_Bosses"))) if bosses else []:
+        z.writestr("AllSet_Bosses/" + f, stamp(open(os.path.join(repo, "AllSet_Bosses", f), encoding="utf-8").read()))
+PY
+  python3 "$repo/scripts/tests_zip.py" build "$1" --out "$work/built" >/dev/null && cp "$work/built/AllSet-Tests-$1-forever.zip" "$rel/$1/"
+}
+install_version() { tags "$1" > "$work/one.json"; ALLSET_TAGS_FILE="$work/one.json" run; }
+make_version 99.0-alpha bosses; make_version 99.1-alpha
+install_version 99.0-alpha; code=$?
+[ $code -eq 0 ] && [ "$(version_of AllSet) $(version_of AllSet_Bosses) $(version_of AllSet-Tests)" = "99.0-alpha 99.0-alpha 99.0-alpha" ] \
+  && [ -s "$addons/AllSet_Bosses/BossTexts.lua" ] && [ -z "$(ls -A "$addons" | grep -Ev '^AllSet(-Tests|_Bosses)?$')" ] \
+  && pass "zip with the bosses' texts: all three folders of one version" || fail "zip with the bosses' texts"
+# mv fails on the last folder: the two before it are already swapped
+mkdir -p "$work/failing"
+printf '#!/bin/bash\ncase "$1" in */.AllSet-Tests-new.*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v mv)" > "$work/failing/mv"; chmod +x "$work/failing/mv"
+before=$(cd "$addons" && find . -type f | sort | xargs cksum)
+path_before="$PATH"; PATH="$work/failing:$PATH"
+install_version 99.1-alpha; code=$?
+PATH="$path_before"
+[ $code -ne 0 ] && out_has "The old version was kept" && [ "$(cd "$addons" && find . -type f | sort | xargs cksum)" = "$before" ] \
+  && [ -z "$(ls -A "$addons" | grep -Ev '^AllSet(-Tests|_Bosses)?$')" ] \
+  && pass "a swap that fails half-way: all three folders as before" || fail "a swap that fails half-way"
+install_version 99.1-alpha; code=$?
+[ $code -eq 0 ] && [ "$(version_of AllSet) $(version_of AllSet-Tests)" = "99.1-alpha 99.1-alpha" ] && [ ! -e "$addons/AllSet_Bosses" ] \
+  && pass "zip without them: installs, the old folder goes" || fail "zip without the bosses' texts"
+rm -rf "$rel/99.0-alpha" "$rel/99.1-alpha"
+install_version "$real" >/dev/null; [ "$(version_of AllSet)" = "$real" ] || fail "back to $real"
+
 # An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
 # replace it: it stops, links the new one and says how to save it. A current copy carries on.
 sed 's/^SCRIPT_VERSION=[0-9]*$/SCRIPT_VERSION=999/' "$src" > "$work/newer.sh"
@@ -201,10 +242,11 @@ else [ $code -ne 0 ] && out_has "Save Link As" && cmp -s "$src" "$scripts/instal
 ALLSET_LATEST_SCRIPT_FILE="$scripts/install.sh" run; code=$?
 [ $code -eq 0 ] && ! out_has "out of date" && pass "current script: carries on" || fail "current script"
 # A version 7 copy (AllSet only) updates itself to this one and installs both add-ons.
+this_version=$(sed -n 's/^SCRIPT_VERSION=//p' "$src")
 sed 's/^SCRIPT_VERSION=[0-9]*$/SCRIPT_VERSION=7/' "$src" > "$scripts/install.sh"
 rm -rf "$addons/AllSet-Tests"
 ALLSET_LATEST_SCRIPT_FILE="$(cd "$(dirname "$src")" && pwd)/$(basename "$src")" run; code=$?
-[ $code -eq 0 ] && out_has "Updated this install script to its newest copy (version 8)" && cmp -s "$src" "$scripts/install.sh" \
+[ $code -eq 0 ] && out_has "Updated this install script to its newest copy (version $this_version)" && cmp -s "$src" "$scripts/install.sh" \
   && [ -f "$addons/AllSet-Tests/AllSet-Tests.toc" ] && pass "version 7 copy: updates itself, installs both" || fail "version 7 copy"
 cp "$src" "$scripts/install.sh"
 
@@ -371,6 +413,15 @@ pkg; touch "$work/pkg/AllSet/.hidden"
 check; [ $? -ne 0 ] && out_has "hidden file" && pass "package check: hidden file refused" || fail "package check: hidden file"
 pkg; mkdir -p "$work/pkg/Other"
 check; [ $? -ne 0 ] && out_has "besides the AllSet folder" && pass "package check: extra folder refused" || fail "package check: extra folder"
+# The bosses' texts beside it: a folder of plain add-on files with its toc, checked like the other
+bpkg() { pkg; cp -R "$repo/AllSet_Bosses" "$work/pkg/AllSet_Bosses"; }
+bpkg; check && out_has "Package OK" && pass "package check: AllSet_Bosses beside AllSet accepted" || fail "package check: AllSet_Bosses"
+bpkg; touch "$work/pkg/AllSet_Bosses/run.command"
+check; [ $? -ne 0 ] && out_has "never ships" && pass "package check: unexpected file in AllSet_Bosses refused" || fail "package check: unexpected file in AllSet_Bosses"
+bpkg; rm "$work/pkg/AllSet_Bosses/AllSet_Bosses.toc"
+check; [ $? -ne 0 ] && out_has "doesn't contain AllSet_Bosses/AllSet_Bosses.toc" && pass "package check: AllSet_Bosses without its toc refused" || fail "package check: AllSet_Bosses without its toc"
+pkg; mkdir -p "$work/pkg/AllSet AllSet_Bosses"
+check; [ $? -ne 0 ] && out_has "besides the AllSet folder" && pass "package check: a folder named like both refused" || fail "package check: a folder named like both"
 # AllSet-Tests' zip: its own folder only
 tpkg() { rm -rf "$work/pkg"; mkdir -p "$work/pkg"; cp -R "$addons/AllSet-Tests" "$work/pkg/AllSet-Tests"; }
 tcheck() { ALLSET_CHECK_ONLY="$work/pkg" ALLSET_CHECK_NAME=AllSet-Tests run; }

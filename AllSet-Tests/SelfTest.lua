@@ -2731,7 +2731,33 @@ Step({ name = "Dungeons tab",
 
 -- The boss window (Holger, 23 Dec 2026): a boss's drops named by this game, his model drawn by it. What it says against
 -- its own model and the game: his name, the model inside the banner and clear of the names, every drop with its icon and
--- who it is for, nothing over another, as high as the AllSet window at most
+-- who it is for, nothing over another, as high as the AllSet window at most. His texts (Story, The fight, Where to find
+-- him) as his model has them, whole, one under the other on the parchment; they come from an add-on of their own that the
+-- game loads with the first boss clicked
+local BOSS_TEXTS = "AllSet_Bosses"
+local textsBefore                         -- whether they were loaded before the run's first boss
+local function TextsLoaded() return C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(BOSS_TEXTS) and true or false end
+local function TextFaults(bp, Fault)
+    local last, sheet = nil, Rect(bp.sheet)
+    for k, line in ipairs(bp.sheet.texts) do
+        local part = bp.model.texts[k]
+        if line.head:IsShown() ~= (part ~= nil) or line.body:IsShown() ~= (part ~= nil) then
+            Fault("text " .. k .. (part and " missing" or " left over"))
+        end
+        if part and line.head:IsShown() and line.body:IsShown() then
+            if line.head:GetText() ~= part[1] or line.body:GetText() ~= part[2] then Fault("the text under " .. part[1]) end
+            for _, fs in ipairs({ line.head, line.body }) do
+                local r = Rect(fs)
+                if fs.IsTruncated and fs:IsTruncated() then Fault(part[1] .. " cut short") end
+                if r and last and r[4] > last + 1 then Fault(part[1] .. " over the text above") end
+                if r and sheet and (r[1] < sheet[1] - 1 or r[3] > sheet[3] + 1 or r[2] < sheet[2] - 1) then
+                    Fault(part[1] .. " past the parchment")
+                end
+                last = r and r[2] or last
+            end
+        end
+    end
+end
 local function BossLoading()
     for _, r in ipairs(Windows.bossPanel.plate.rows) do
         if r:IsShown() and Plain(r.text:GetText() or ""):find("^Loading") then return "its drops still loading" end
@@ -2751,6 +2777,7 @@ local function BossFaults()
     end
     if figure[1] < math.max(name[3], sub[3]) - 1 then Fault("the model over the names") end
     if name[4] > banner[4] or name[2] < sub[4] - 1 or sub[2] < banner[2] then Fault("the names past the banner") end
+    TextFaults(bp, Fault)
     local below, n = nil, 0
     for _, r in ipairs(bp.plate.rows) do
         if r:IsShown() then
@@ -2771,13 +2798,15 @@ local function BossReport(name)
     local faults, n = BossFaults()
     local drawn, id = Windows.bossPanel.ModelDrawn(), Windows.bossPanel.npc
     Report(#faults == 0, ("%s: %s"):format(name, faults[1] and table.concat(faults, "; ")
-           or ("%s, %d drops with their icons and who they are for"):format(Windows.bossPanel.model.name, n)))
+           or ("%s, %d texts, %d drops with their icons and who they are for"):format(Windows.bossPanel.model.name,
+               #Windows.bossPanel.model.texts, n)))
     Report(drawn, ("%s: the game %s the model of NPC %s"):format(name, drawn and "draws" or "doesn't draw", tostring(id)))
 end
 -- A click opens it, his line lit; never with the quest panel, in both orders; a second click closes it
 Step({ name = "Dungeons tab boss", limit = 10,
     prepare = function()
         Windows.ShowWindowTab("dungeons")
+        textsBefore = TextsLoaded()
         if Windows.BossPanelShows() ~= 1 then Click(Windows.DungeonDetailsDrawn().bosses[1].click) end
     end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() and not BossLoading() end,
@@ -2787,6 +2816,13 @@ Step({ name = "Dungeons tab boss", limit = 10,
         local line = d.bosses[1]
         Report(Windows.BossPanelShows() == 1 and Visible(bp) and line.on:IsShown(),
                "Dungeons tab boss: a click opens the boss window, its line lit")
+        if textsBefore then
+            Skip("Dungeons tab boss: the bosses' texts were loaded before this run, /reload and run it again to see them wait")
+        else
+            Report(true, "Dungeons tab boss: the bosses' texts not loaded before the first boss")
+        end
+        Report(TextsLoaded(), "Dungeons tab boss: " .. BOSS_TEXTS .. (TextsLoaded() and " loaded by the first boss"
+               or " not loaded: not installed, turned off or of another version"))
         BossReport("Dungeons tab boss")
         local b, w, side = Rect(bp), Rect(f), Rect(f.side)
         local beside, over = b and w and b[1] >= w[3], b and side and b[3] <= side[1] + 1 and b[1] >= w[1]
@@ -2813,8 +2849,8 @@ Step({ name = "Dungeons tab boss", limit = 10,
     after = function() if Windows.BossPanelShows() then Windows.bossPanel:Hide() end end })
 
 -- The models of a large boss, a small one and a pair (its first), each on a screenshot: a boss's model has any size, and
--- only the game knows how it sits in the banner
-local BOSS_MODELS = { { "a large boss", "Maraudon", "Princess Theradras" }, { "a small boss", "The Deadmines", "Cookie" },
+-- only the game knows how it sits in the banner; true: one with texts, which must show
+local BOSS_MODELS = { { "a large boss", "Maraudon", "Princess Theradras" }, { "a small boss", "The Deadmines", "Cookie", true },
                       { "a pair", nil, " and " } }
 Step({ name = "Boss window models",
     prepare = function() Windows.ShowWindowTab("dungeons") end,
@@ -2849,6 +2885,9 @@ Step({ name = "Boss window models",
                 check = function()
                     if not found then return Report(false, ("Boss window, %s: %s not on the list"):format(want[1], want[3])) end
                     BossReport("Boss window, " .. want[1])
+                    if want[4] then
+                        Report(#Windows.bossPanel.model.texts > 0, ("Boss window, %s: its texts show"):format(want[1]))
+                    end
                     CheckFrame("Boss window, " .. want[1], Windows.bossPanel)
                     Screen("Boss window, " .. want[1], Windows.dungeonPanel, { Windows.bossPanel })
                 end })

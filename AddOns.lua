@@ -48,10 +48,22 @@ function PR.AddOnState(index)
     return "E"
 end
 
+-- The bosses' texts are an add-on of their own (AllSet_Bosses, in AllSet's zip; Holger, 23 Dec 2026: "we can't keep all of
+-- the in memory all the time"): Lua keeps every text of a loaded file, so the file loads with the first boss clicked, once a
+-- session (the game can't unload one), and hands its texts to PR.SetBossTexts. Turned off, missing or of another version it
+-- stays out, and the window does without. Not an add-on of the player's: it is left out of the addons row below.
+local BOSS_TEXTS = "AllSet_Bosses"
+function PR.LoadBossTexts()
+    local load, isLoaded, getMeta = API("LoadAddOn"), API("IsAddOnLoaded"), API("GetAddOnMetadata")
+    if not (load and isLoaded and getMeta) or isLoaded(BOSS_TEXTS) then return end
+    local version = getMeta(BOSS_TEXTS, "Version")               -- nil: not installed
+    if version and version == getMeta("AllSet", "Version") then load(BOSS_TEXTS) end
+end
+
 ---------------------------------------------------------------------------
 -- The addons row: every add-on, grouped (only this client can read its add-ons' TOC files)
 ---------------------------------------------------------------------------
--- Every installed add-on as "folder:letter", in the game's order: "BugSack:L,Details:O,Questie:V".
+-- Every installed add-on (but AllSet_Bosses) as "folder:letter", in the game's order: "BugSack:L,Details:O,Questie:V".
 -- Letters as PR.ADDON_STATES (L loaded, O disabled, V out of date, D/B dependency missing/disabled,
 -- E can't load). Folder names with "," ":" or ";" are left out: they can't be told apart on the wire.
 -- After the letter, how the add-on is grouped (Holger, 4 Dec 2026: the details panel lists each add-on once, Questie,
@@ -152,7 +164,7 @@ local function AddOnGroups()
     local list, byName = {}, {}
     for i = 1, num() do
         local folder = getInfo(i)
-        if type(folder) == "string" and folder ~= "" and not folder:find("[,:;]") then
+        if type(folder) == "string" and folder ~= "" and folder ~= BOSS_TEXTS and not folder:find("[,:;]") then
             local category = getMeta and getMeta(i, "X-Category")
             list[#list + 1] = { folder = folder, letter = PR.AddOnState(i), index = i,
                                 lib = PR.IsLibraryAddOn(folder, category) }

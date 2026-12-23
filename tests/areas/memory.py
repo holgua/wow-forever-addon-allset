@@ -112,3 +112,71 @@ gpm.PR.ShowDetailsPanel(wpm.guid(BORIN)); play(wpm, LEAD, 2)
 details_kb = garbage(lambda i: (level_up(20 + i), gpm.PR.RefreshDetailsPanel()), 10) - base
 check(party_kb < details_kb + 3, "garbage: a level-up on the party panel (%.1f KB) at most 3 KB above the details "
       "panel's redraw of it (%.1f KB)" % (party_kb, details_kb))
+
+# The bosses' texts (23 Dec 2026, Holger: "we can't keep all of the in memory all the time"): an add-on of their own that the
+# first boss clicked loads. 125 KB of stand-in texts, what about 265 bosses need, against a folder with none: the same
+# memory at login, on the Dungeons tab, with a dungeon selected and a quest open; the texts' own size once with the first
+# boss, nothing more with the bosses after it.
+import tempfile  # noqa: E402
+
+TEXT_KB = 125
+
+
+def bosses_folder(at, kb):
+    """An AllSet_Bosses with kb of texts for the 265 bosses, each text its own, and none for kb 0"""
+    npcs = sorted({b.npc for d in gpm.PR.DUNGEON_RANGES.values() for b in gpm.PR.DungeonDetails(d.name).bosses.values()})
+    each = kb * 1024 // (3 * len(npcs))
+    text = lambda n, part: ("%s of %d. " % (part, n) + "They wait in the dark for whoever dares to come this way. " * 9)[:each - 1] + "."
+    os.makedirs(at)
+    with open(os.path.join(at, "AllSet_Bosses.toc"), "w") as fh:
+        fh.write("## LoadOnDemand: 1\n\nBossTexts.lua\n")
+    with open(os.path.join(at, "BossTexts.lua"), "w") as fh:
+        fh.write("AllSet.Data.SetBossTexts({\n" + "".join(
+            '[%d] = { title = "Lord %d", story = "%s", fight = "%s", place = "%s" },\n' % (n, n, *(text(n, p) for p in ("Story", "Fight", "Place")))
+            for n in npcs if kb) + "})\n")
+    return at
+
+
+def boss_memory(folder):
+    """KB in use, collected: at login; a dungeon selected and a quest seen; its first boss open; its bosses all seen"""
+    w = World([dict(party()[0], bosses=folder)])
+    g, out = w.g(LEAD), []
+    w.fire(LEAD, "PLAYER_ENTERING_WORLD", True, False)
+    w.run(10)
+    dungeon_names(w.clients[LEAD])
+
+    def click(frame):
+        frame.sc.OnClick(frame, "LeftButton")
+        play(w, LEAD, 1)
+
+    def count():
+        for _ in range(4):
+            g.collectgarbage("collect")
+        out.append(g.collectgarbage("count"))
+    count()
+    g.PR.Slash("dungeons")
+    click(g.PR.DungeonPanelTiles()["Blackrock Depths (front)"])
+    drawn = g.PR.DungeonDetailsDrawn()
+    click(drawn.quests[1].click); click(drawn.quests[1].click)
+    count()
+    asked = len(g.LOADED_ON_DEMAND)
+    click(drawn.bosses[1].click)
+    told = sum(1 for t in g.AllSetBossPanel.sheet.texts.values() if t.head.shown)
+    count()
+    for n in range(2, len(list(drawn.model.bosses.values())) + 1):
+        click(drawn.bosses[n].click)
+    click(drawn.bosses[1].click)
+    count()
+    return out, (asked, len(g.LOADED_ON_DEMAND), told)
+
+
+with tempfile.TemporaryDirectory() as _d:
+    none, seen0 = boss_memory(bosses_folder(os.path.join(_d, "none"), 0))
+    full, seen = boss_memory(bosses_folder(os.path.join(_d, "full"), TEXT_KB))
+check_eq((seen0, seen), ((0, 1, 0), (0, 1, 3)), "memory: the bosses' texts load with the first boss clicked and show")
+login, tab, first, all_ = (f - n for f, n in zip(full, none))
+check(abs(login) < 2 and abs(tab) < 2, "memory: 125 KB of boss texts cost nothing at login, on the Dungeons tab or on a quest "
+      "(under 2 KB)", (login, tab))
+# 125 KB of letters, 100 KB of Lua's own around them: a table of four texts for each of 265 bosses, each text's header
+check(TEXT_KB * 0.9 < first < TEXT_KB * 2, "memory: the first boss clicked costs the texts once (125 KB of them at most 250 KB)", first)
+check(abs(all_ - first) < 4, "memory: every boss after it nothing more (under 4 KB)", (first, all_))

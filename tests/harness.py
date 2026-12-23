@@ -25,6 +25,11 @@ TESTS_DIR = (os.environ.get("ALLSET_TESTS_DIR")
              or next((d for d in [os.path.join(os.path.dirname(os.path.abspath(ADDON_DIR)), "AllSet-Tests")]
                       if ADDON_DIR != REPO and os.path.isfile(os.path.join(d, "AllSet-Tests.toc"))), None)
              or os.path.join(REPO, "AllSet-Tests"))
+# AllSet_Bosses, the bosses' texts the game loads on demand (23 Dec 2026): beside the packaged add-on tested, as its zip has
+# it, else the repository's; a member's "bosses" names another folder. On every player's AddOns list unless a member's
+# "bosses_state" is another state ("missing": not installed); its files run only when AllSet asks for them (LoadAddOn)
+BOSSES_DIR = next((d for d in [os.path.join(os.path.dirname(os.path.abspath(ADDON_DIR)), "AllSet_Bosses")]
+                   if ADDON_DIR != REPO and os.path.isdir(d)), os.path.join(REPO, "AllSet_Bosses"))
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
 _BYTECODE = {}
 def bytecode():
@@ -347,7 +352,11 @@ class World:
         g.NOW = self.now
         g.COMBAT = False
         g.VERSION_STR = version
+        g.BOSSES_DIR = self.members[idx].get("bosses", BOSSES_DIR)
         installed = [dict(folder="AllSet", title="AllSet", state="loaded")]
+        if self.members[idx].get("bosses_state") != "missing":
+            installed.append(dict(folder="AllSet_Bosses", title="AllSet Bosses", state=self.members[idx].get("bosses_state", "ondemand"),
+                                  version=self.members[idx].get("bosses_version", version), deps=lua.table_from(["AllSet"])))
         for folder, state in self.members[idx].get("addons", {}).items():
             # a state, or { state, title, version, category, deps }: what the add-on's TOC says
             a = dict(folder=folder, title=folder, state=state) if isinstance(state, str) else {"folder": folder, "title": folder, **state}

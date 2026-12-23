@@ -610,8 +610,8 @@ local function Place(w)
 end
 PR.SideWindow = { New = NewWindow, Sheet = NewSheet, Plate = NewPlate, Place = Place, Height = H, W = W, SIDE = SIDE,
                   SHEET_W = SHEET_W, IN = IN, TEXT_W = TEXT_W, NAME_W = NAME_W, COUNT_W = COUNT_W, BAR_H = BAR_H,
-                  LINE_H = LINE_H, BOX_GAP = BOX_GAP, BODY_FONT = BODY_FONT, SMALL_FONT = SMALL_FONT,
-                  INK = INK, INK_SOFT = INK_SOFT, PLATE_TEXT = PLATE_TEXT }
+                  LINE_H = LINE_H, BOX_GAP = BOX_GAP, TITLE_FONT = TITLE_FONT, BODY_FONT = BODY_FONT,
+                  SMALL_FONT = SMALL_FONT, INK = INK, INK_TITLE = INK_TITLE, INK_SOFT = INK_SOFT, PLATE_TEXT = PLATE_TEXT }
 
 -- What it shows changed: the quest, any player's cache, the pages kept
 local function Stamp(guids)

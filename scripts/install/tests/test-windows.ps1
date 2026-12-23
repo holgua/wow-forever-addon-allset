@@ -192,6 +192,53 @@ Run
 if ($code -eq 0 -and $out -notmatch 'already installed and up to date' -and $out -match [regex]::Escape("Installed AllSet-Tests $real") -and (Test-Path -LiteralPath $testsToc)) {
   Pass 'AllSet up to date, AllSet-Tests missing: installs it' } else { Fail 'AllSet up to date, AllSet-Tests missing' }
 
+# The bosses' texts, the second folder of AllSet's zip since 23 Dec 2026 (AllSet_Bosses): installed with the other two, and
+# taken away again by a version without it. Zips built here: the real AllSet with this checkout's AllSet_Bosses (99.0-alpha)
+# and without it (99.1-alpha).
+$repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..')).Path
+function Version-Of($addon) {
+  $t = Join-Path $addons "$addon\$addon.toc"
+  if (Test-Path -LiteralPath $t) { ((Get-Content -LiteralPath $t) -match '^## Version: ') -replace '^## Version: ', '' } else { 'none' }
+}
+function New-Version($version, [switch]$bosses) {
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $dir = Join-Path $work "make-$version"
+  [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $rel "$real\AllSet-$real-forever.zip"), $dir)
+  $folder = Join-Path $dir 'AllSet_Bosses'
+  if (Test-Path -LiteralPath $folder) { Remove-Item -LiteralPath $folder -Recurse -Force }
+  if ($bosses) { Copy-Item -LiteralPath (Join-Path $repo 'AllSet_Bosses') -Destination $folder -Recurse }
+  foreach ($t in Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.toc') {
+    [IO.File]::WriteAllText($t.FullName, ([IO.File]::ReadAllText($t.FullName) -replace '(?m)^## Version: [^\r\n]*', "## Version: $version"))
+  }
+  New-Item -ItemType Directory -Force -Path (Join-Path $rel $version) | Out-Null
+  # Entry by entry: Windows PowerShell's CreateFromDirectory writes "\" into the paths, which the script refuses
+  $zip = [IO.Compression.ZipFile]::Open((Join-Path $rel "$version\AllSet-$version-forever.zip"), 'Create')
+  foreach ($f in Get-ChildItem -LiteralPath $dir -Recurse -File) {
+    $name = $f.FullName.Substring($dir.Length).TrimStart('\', '/').Replace('\', '/')
+    [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $f.FullName, $name) | Out-Null
+  }
+  $zip.Dispose()
+  $py = if ($onWindows) { 'python' } else { 'python3' }
+  & $py (Join-Path $repo 'scripts/tests_zip.py') build $version --out (Join-Path $work 'built') | Out-Null
+  Copy-Item -LiteralPath (Join-Path $work "built\AllSet-Tests-$version-forever.zip") -Destination (Join-Path $rel $version)
+}
+$one = Join-Path $work 'one.json'
+New-Version '99.0-alpha' -bosses; New-Version '99.1-alpha'
+'[{"ref":"refs/tags/99.0-alpha"}]' | Set-Content -LiteralPath $one
+$env:ALLSET_TAGS_FILE = $one; Run
+$left = @(Get-ChildItem -LiteralPath $addons -Force | Where-Object { $_.Name -notin 'AllSet', 'AllSet_Bosses', 'AllSet-Tests' }).Count
+if ($code -eq 0 -and (Version-Of 'AllSet') -eq '99.0-alpha' -and (Version-Of 'AllSet_Bosses') -eq '99.0-alpha' -and (Version-Of 'AllSet-Tests') -eq '99.0-alpha' -and
+    $left -eq 0 -and (Test-Path -LiteralPath (Join-Path $addons 'AllSet_Bosses\BossTexts.lua'))) {
+  Pass "zip with the bosses' texts: all three folders of one version" } else { Fail "zip with the bosses' texts" }
+'[{"ref":"refs/tags/99.1-alpha"}]' | Set-Content -LiteralPath $one
+Run
+if ($code -eq 0 -and (Version-Of 'AllSet') -eq '99.1-alpha' -and (Version-Of 'AllSet-Tests') -eq '99.1-alpha' -and -not (Test-Path -LiteralPath (Join-Path $addons 'AllSet_Bosses'))) {
+  Pass 'zip without them: installs, the old folder goes' } else { Fail "zip without the bosses' texts" }
+"[{`"ref`":`"refs/tags/$real`"}]" | Set-Content -LiteralPath $one
+Run; Remove-Item Env:ALLSET_TAGS_FILE
+if ((Version-Of 'AllSet') -ne $real) { Fail "back to $real" }
+foreach ($v in '99.0-alpha', '99.1-alpha') { Remove-Item -LiteralPath (Join-Path $rel $v) -Recurse -Force }
+
 # An outdated copy replaces itself with the newest copy and runs it; a copy that isn't a whole script doesn't
 # replace it: it stops, links the new one and says how to save it. A current copy carries on.
 $original = Join-Path $PSScriptRoot '..\install-allset-windows.cmd'
@@ -211,7 +258,8 @@ if ($onWindows) {   # the new copy is started with cmd.exe
   $env:ALLSET_LATEST_SCRIPT_FILE = (Resolve-Path -LiteralPath $original).Path
   Run
   $same = [IO.File]::ReadAllText($installer) -eq [IO.File]::ReadAllText($original)
-  if ($code -eq 0 -and $out -match 'Updated this install script to its newest copy \(version 8\)' -and $same -and (Test-Path -LiteralPath $testsToc)) {
+  $thisVersion = [regex]::Match([IO.File]::ReadAllText($original), '(?m)^\s*\$scriptVersion = (\d+)').Groups[1].Value
+  if ($code -eq 0 -and $out -match "Updated this install script to its newest copy \(version $thisVersion\)" -and $same -and (Test-Path -LiteralPath $testsToc)) {
     Pass 'version 7 copy: updates itself, installs both' } else { Fail 'version 7 copy' }
   Copy-Item -LiteralPath $original -Destination $installer -Force
 } else {
@@ -308,6 +356,14 @@ New-Pkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet\.hidden') | Out-N
 if ($code -ne 0 -and $out -match 'hidden file') { Pass 'package check: hidden file refused' } else { Fail 'package check: hidden file' }
 New-Pkg; New-Item -ItemType Directory -Path (Join-Path $pkg 'Other') | Out-Null; Check
 if ($code -ne 0 -and $out -match 'besides the AllSet folder') { Pass 'package check: extra folder refused' } else { Fail 'package check: extra folder' }
+# The bosses' texts beside it: a folder of plain add-on files with its toc, checked like the other
+function New-BossPkg { New-Pkg; Copy-Item -LiteralPath (Join-Path $repo 'AllSet_Bosses') -Destination (Join-Path $pkg 'AllSet_Bosses') -Recurse }
+New-BossPkg; Check
+if ($code -eq 0 -and $out -match 'Package OK') { Pass 'package check: AllSet_Bosses beside AllSet accepted' } else { Fail 'package check: AllSet_Bosses' }
+New-BossPkg; New-Item -ItemType File -Path (Join-Path $pkg 'AllSet_Bosses\run.exe') | Out-Null; Check
+if ($code -ne 0 -and $out -match 'never ships') { Pass 'package check: unexpected file in AllSet_Bosses refused' } else { Fail 'package check: unexpected file in AllSet_Bosses' }
+New-BossPkg; Remove-Item -LiteralPath (Join-Path $pkg 'AllSet_Bosses\AllSet_Bosses.toc'); Check
+if ($code -ne 0 -and $out -match "doesn't contain AllSet_Bosses") { Pass 'package check: AllSet_Bosses without its toc refused' } else { Fail 'package check: AllSet_Bosses without its toc' }
 # AllSet-Tests' zip: its own folder only
 function New-TestsPkg {
   if (Test-Path -LiteralPath $pkg) { Remove-Item -LiteralPath $pkg -Recurse -Force }

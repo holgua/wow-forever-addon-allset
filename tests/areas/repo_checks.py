@@ -39,6 +39,17 @@ check_eq({k: tests_toc.get(k) for k in ("Interface", "Title", "Dependencies", "G
          "toc: AllSet-Tests.toc has AllSet's interface number, depends on AllSet, sits under it, saves AllSetTests")
 check("X-Curse-Project-ID" not in tests_toc and len(tests_toc.get("Notes", "")) <= 300,
       "toc: AllSet-Tests.toc has no CurseForge project and Notes of at most 300 characters")
+# AllSet_Bosses' toc (the bosses' texts, 23 Dec 2026): in AllSet's zip as a folder of its own, loaded by the game on demand
+bosses_toc = dict(re.findall(r"^## ([\w-]+): (.*)$", open(os.path.join(ROOT, "AllSet_Bosses", "AllSet_Bosses.toc"),
+                                                          encoding="utf-8").read(), re.M))
+check_eq({k: bosses_toc.get(k) for k in ("Interface", "Dependencies", "Group", "LoadOnDemand", "SavedVariables", "Version", "X-Curse-Project-ID")},
+         {"Interface": toc.get("Interface"), "Dependencies": "AllSet", "Group": "AllSet", "LoadOnDemand": "1",
+          "SavedVariables": None, "Version": "@project-version@", "X-Curse-Project-ID": None},
+         "toc: AllSet_Bosses.toc has AllSet's interface number, depends on AllSet, sits under it, loads on demand, saves nothing")
+_notes = bosses_toc.get("Notes", "")
+check(0 < len(_notes) <= 300 and "..." not in _notes, "toc: AllSet_Bosses.toc has Notes of at most 300 characters", _notes)
+check("move-folders:\n  AllSet/AllSet_Bosses: AllSet_Bosses\n" in open(os.path.join(ROOT, ".pkgmeta")).read(),
+      "toc: the packager puts AllSet_Bosses beside AllSet in the one zip (.pkgmeta)")
 # The packager reads ".pkgmeta" line by line: a comment after an entry becomes part of its name (8 Dec 2026, PR 325's
 # first run packed AllSet-Tests into AllSet's zip), so the entry must be the whole line.
 check("AllSetSelfTest" not in toc.get("SavedVariables", "")

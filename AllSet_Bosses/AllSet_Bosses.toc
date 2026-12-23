@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: AllSet Bosses
+## Notes: What AllSet's boss window tells of each boss: the story, the fight and where to find them. The game loads it with your first click on a boss.
+## Author: TooOldForThisGroup
+## Version: @project-version@
+## Dependencies: AllSet
+## Group: AllSet
+## LoadOnDemand: 1
+## X-License: MIT
+
+BossTexts.lua
