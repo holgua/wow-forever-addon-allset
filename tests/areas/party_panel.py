@@ -1823,7 +1823,7 @@ def fly(words_):
 def fstate():
     play(fw, AL, 1.5)
     s_ = FPF.FilterState()
-    return dict(select=s_.select, view=s_.view, lines=list(s_.lines.values()), hidden=list(s_.hidden.values()),
+    return dict(select=s_.select, lines=list(s_.lines.values()), hidden=list(s_.hidden.values()),
                 count=s_.count, dungeons=s_.dungeons)
 
 
@@ -1840,8 +1840,8 @@ def pick(*words_):
 
 check(FF.GetHeight(FF) == 14 and FF.GetWidth(FF) == 14 and FF.point == "LEFT" and FF.relPoint == "RIGHT" and FF.y == 0,
       "filter: the filter's funnel right after the word Quests, 14 square, on the word's middle")
-check((FPF.filterView.GetText(FPF.filterView) or "") == "" and fg.rawget(FF, "ResetButton") is None,
-      "filter: Default: no view name, and never a reset cross (Holger, 22 Dec 2026)")
+check(fg.rawget(FF, "ResetButton") is None and fg.rawget(FPF, "filterView") is None,
+      "filter: Default: no view name (none at all since 23 Dec 2026), and never a reset cross (Holger, 22 Dec 2026)")
 check(FF.gold == 1 and len(FF.rows) == 12, "filter: the funnel is gold while a filter is ticked (Default hides some) %r" % FF.gold)
 check(not FMN.IsShown(FMN), "menu: closed until the funnel is clicked")
 open_menu()
@@ -1968,17 +1968,16 @@ check([l_[0] for l_ in m_] == ["The Deadmines", "Shadowfang Keep"]
 # Select None: every line unticked, every quest hidden, no view name
 pick("Select: Default", "None")
 st_ = fstate()
-check(st_["select"] == "None" and st_["view"] == "" and len(fparty().hidden) == len([1 for c_ in fparty().quests.values() if c_.listed])
+check(st_["select"] == "None" and len(fparty().hidden) == len([1 for c_ in fparty().quests.values() if c_.listed])
       and all(l_.endswith("=false") for l_ in st_["lines"]),
       "select: None unticks every line and hides every quest: %r" % st_)
 # tick The Deadmines: Only The Deadmines; its quest red for Maelwyn stays hidden until Red for Someone is ticked
 pick("Dungeon Quests", "The Deadmines")
 st_ = fstate()
 dq_ = drawn(FMN)[1]
-check(st_["view"] == "Only The Deadmines" and FPF.filterView.GetText(FPF.filterView) == "Only The Deadmines"
-      and fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[1] == "some",
-      "dungeons: The Deadmines ticked after None: Only The Deadmines, Oh Brother still hidden (red), Dungeon Quests "
-      "a dash while only some are: %r %r" % (st_["view"], dq_))
+check(fparty().quests[104].hidden == "red" and st_["dungeons"] == "some" and dq_[1] == "some",
+      "dungeons: The Deadmines ticked after None: Oh Brother still hidden (red), Dungeon Quests "
+      "a dash while only some are: %r" % (dq_,))
 pick("Red for Someone")
 fs = {c["guid"]: c for c in snap(fw, AL)}
 check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:shadowfang",
@@ -1987,8 +1986,7 @@ check(fs[FA]["quests"]["open"] == [104] and fparty().quests[1013].hidden == "d:s
 pick("Dungeon Quests")
 st_ = fstate()
 dq_ = drawn(FMN)[1]
-check(st_["view"] == "Only The Deadmines, Shadowfang Keep" and dq_[1] == "all",
-      "dungeons: Dungeon Quests ticks every dungeon: Only The Deadmines, Shadowfang Keep, ticked: %r" % st_["view"])
+check(dq_[1] == "all", "dungeons: Dungeon Quests ticks every dungeon: %r" % (dq_,))
 pick("Dungeon Quests")
 check(fstate()["dungeons"] == "none" and FP.QuestFilterOn("d:stockade"),
       "dungeons: Dungeon Quests again unticks them all, the list's dungeons nobody has a quest of too")

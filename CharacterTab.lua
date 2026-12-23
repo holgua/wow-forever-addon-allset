@@ -4,8 +4,9 @@
 -- 4 Dec 2026: "BRING IT BACK"). It looks like the tab above it (Holger, 4 Dec 2026: until 0.96-alpha a 32 px classic
 -- tab, smaller than Forever's): as big as Forever's last side tab, in the same art (LargeSideTabButtonTemplate, read
 -- from that tab: its Background, Mask, SelectedTexture and HighlightTexture atlases), AllSet's icon cut by the mask
--- like theirs; without side tabs or their art, the classic 32 px tab (SpellBook-SkillLineTab). A click opens your own
--- details panel right of the side tabs and lights the tab; a second click closes it. Display only: it decides nothing,
+-- like theirs; without side tabs or their art, the classic 32 px tab (SpellBook-SkillLineTab). A click opens the AllSet
+-- window on its Details tab, the party's (Holger, 23 Dec 2026: it opened your own details panel until then), right of the
+-- side tabs and lights the tab; a second click closes it. Display only: it decides nothing,
 -- reads no player state, and never shows, hides or changes the character window or its tabs (that taints them: secret
 -- values then fail in the game's own code).
 local _, ns = ...
@@ -90,9 +91,20 @@ function PR.CharacterSideTabs(window)
     return found
 end
 
-local function OwnPanelOpen()
-    local p = PR.detailsPanel
-    return p and p:IsShown() and p.guid ~= nil and p.guid == PR.GameAPI.UnitGUID("player") or false
+-- The AllSet window shows its Details tab (WindowTabs.lua)
+local function DetailsOpen()
+    return PR.WindowTab() == "party"
+end
+
+-- Where the window opens from this tab, unless the player has moved it: its top left at the game's side tabs' top right
+-- (the character window's right edge without them), where your details panel opened before
+local function OpenPlace()
+    if PR.Setting("partyPanelPos") then return nil end
+    local a = PR.CharacterPanelAnchor()
+    local r, t = a and a.GetRight and a:GetRight(), a and a.GetTop and a:GetTop()
+    if not (r and t) or PR.Secret(r) or PR.Secret(t) then return nil end
+    local k = Scale(a, UIParent)
+    return { x = math.floor(r * k + 0.5), y = math.floor(t * k + 0.5) }
 end
 
 -- Below the last side tab shown, at its left edge, its art as far from it as the tabs are apart; with none, low on
@@ -134,7 +146,7 @@ local function GameArt(model)
     return art
 end
 
--- Lit while your own details panel is open: the game's selected art, or the classic checked look
+-- Lit while the AllSet window shows its Details tab: the game's selected art, or the classic checked look
 local function Light(b, on)
     b:SetChecked(on)
     if b.modern then b.selected:SetShown(on) end
@@ -219,9 +231,8 @@ local function Make(window, model)
     if art then DressModern(b, model, art) else DressClassic(b) end
     PR.Mouse(b, {
         click = function(self)
-            if OwnPanelOpen() then PR.HideDetailsPanel()
-            else PR.ShowOwnDetailsPanel(PR.CharacterPanelAnchor() or self, false) end
-            Light(self, OwnPanelOpen())
+            PR.ToggleWindowTab("party", self, OpenPlace())
+            Light(self, DetailsOpen())
         end,
         enter = function(self)
             local T = PR.HoverTip()
@@ -231,17 +242,17 @@ local function Make(window, model)
             PR.HoverShow(T)
         end,
         leave = function() PR.HideTips() end, light = "own",
-        does = "toggle", state = function() return OwnPanelOpen() and true or false end,
+        does = "toggle", state = function() return DetailsOpen() end,
         name = function() return "AllSet's side tab" end })
-    -- Lit while your own details panel is open, however it was opened or closed: at once when the panel shows or
-    -- hides (PR.LightCharacterTab, hooked below); this poll, twice a second, catches the panel switching to another
-    -- player, and places the tab again when the game's side tabs changed (a new one after a level-up)
+    -- Lit while the Details tab shows, however it was opened or closed: at once when the panel shows or hides
+    -- (PR.LightCharacterTab, hooked below); this poll, twice a second, places the tab again when the game's side tabs
+    -- changed (a new one after a level-up)
     local acc = 0
     b:SetScript("OnUpdate", function(self, elapsed)
         acc = acc + (elapsed or 0)
         if acc < 0.5 then return end
         acc = 0
-        local open = OwnPanelOpen()
+        local open = DetailsOpen()
         if self:GetChecked() ~= open then Light(self, open) end
         local tabs = PR.CharacterSideTabs(CharacterFrame)
         if tabs[#tabs] ~= placedBelow or #tabs ~= placedCount then Place(CharacterFrame, tabs) end
@@ -263,15 +274,15 @@ function PR.UpdateCharacterTab(late)
         tab = Make(window, tabs[#tabs])
     end
     Place(window, tabs)
-    Light(tab, OwnPanelOpen())
+    Light(tab, DetailsOpen())
     if not late then C_Timer.After(0, function() PR.UpdateCharacterTab(true) end) end
 end
 
 function PR.CharacterTab() return tab end
 
--- The own details panel opened or closed: the tab lights or goes dark in the same frame
+-- The Details tab opened or closed: the tab lights or goes dark in the same frame
 function PR.LightCharacterTab()
-    if tab then Light(tab, OwnPanelOpen()) end
+    if tab then Light(tab, DetailsOpen()) end
 end
 
 -- The player opens the window; AllSet only listens (HookScript runs after the game's own OnShow, untouched)
@@ -281,8 +292,8 @@ f:SetScript("OnEvent", function()
     if CharacterFrame and CharacterFrame.HookScript then
         CharacterFrame:HookScript("OnShow", function() PR.UpdateCharacterTab() end)
     end
-    if PR.detailsPanel and PR.detailsPanel.HookScript then
-        PR.detailsPanel:HookScript("OnShow", function() PR.LightCharacterTab() end)
-        PR.detailsPanel:HookScript("OnHide", function() PR.LightCharacterTab() end)
+    if PR.partyPanel and PR.partyPanel.HookScript then
+        PR.partyPanel:HookScript("OnShow", function() PR.LightCharacterTab() end)
+        PR.partyPanel:HookScript("OnHide", function() PR.LightCharacterTab() end)
     end
 end)

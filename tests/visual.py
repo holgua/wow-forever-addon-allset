@@ -775,15 +775,15 @@ def run(ns):
     ok(ql >= 0 and ql + qw <= g.UIParent.GetWidth(g.UIParent), "quest panel: no room beside the party panel, on screen")
     quest_click(135)
     land(w, LEAD)
-    # dragged to the screen's left edge, as a leader would: right of it and of its side tabs, top edges level, 2 apart from the tabs
+    # dragged to the screen's left edge, as a leader would: right of it and of its side tabs, top edges level, 4 apart from the tabs
     pp.ClearAllPoints(pp)
     pp.SetPoint(pp, "TOPLEFT", g.UIParent, "TOPLEFT", 20, -20)
     ok(quest_click(135), "quest panel: a click on Defias Brotherhood (yours) opens it")
     land(w, LEAD)
     pl, pb, pw, ph = pp.GetRect(pp)
     ql, qb, qw, qh = qp.GetRect(qp)
-    ok(abs(ql - (pl + pw) - 2 - g.PR.WindowTabsReach(pp)) < 0.01 and abs((qb + qh) - (pb + ph)) < 0.01,
-       "quest panel: right of the party panel and its side tabs, 2 apart, top edges level (%r, %r)" % ((pl, pb, pw, ph), (ql, qb, qw, qh)))
+    ok(abs(ql - (pl + pw) - 4 - g.PR.WindowTabsReach(pp)) < 0.01 and abs((qb + qh) - (pb + ph)) < 0.01,
+       "quest panel: right of the party panel and its side tabs, 4 apart, top edges level (%r, %r)" % ((pl, pb, pw, ph), (ql, qb, qw, qh)))
     ok(g.PR.QuestPanelShows() == 135 and qp.IsShown(qp), "quest panel: it shows the quest clicked")
     add("quest-panel-own", "Quest panel: your own quest (Defias Brotherhood) beside the party panel, your page at once, "
         "every player's progress per objective (Cira done, dimmed), the rewards, Abandon, Share and Untrack",
@@ -920,14 +920,15 @@ def run(ns):
     add("character-window", "Character window: AllSet's side tab below the game's, no button on the character sheet (off by default)",
         dump(w, LEAD, g.CharacterFrame))
     g.PR.HideDetailsPanel()
+    g.PR.HidePartyPanel()
     tab = g.PR.CharacterTab()
     ok(tab is not None and c.eval("AllSetCharacterTab:IsVisible()")
        and c.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"),
        "character window: AllSet's side tab shown, below the last of Forever's six side tabs")
     tab.sc.OnClick(tab, "LeftButton")
     g.TICK()
-    add("character-window-open", "Character window: AllSet's tab clicked, your details panel right of the side tabs, "
-        "the tab lit", dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetDetailsPanel))
+    add("character-window-open", "Character window: AllSet's tab clicked, the AllSet window on Details right of the side tabs, "
+        "the tab lit", dump(w, LEAD, g.CharacterFrame) + dump(w, LEAD, g.AllSetPartyPanel))
 
     # Pawn's upgrade arrows (Holger, 4 Dec 2026): a ring that replaces Finger 1, and a one-handed weapon with the off hand
     # empty, which Pawn says fills it: the arrow on the empty Off Hand slot, and its tooltip says so
@@ -2148,7 +2149,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ppf.ClearAllPoints(ppf)
     ppf.SetPoint(ppf, *[was_[i_] for i_ in range(1, 6)])
 
-    # Select None, then The Deadmines and Red for Someone ticked: "Only The Deadmines", the Deadmines' quest "[26D]", a dash
+    # Select None, then The Deadmines and Red for Someone ticked: the Deadmines' quest "[26D]", a dash
     # on Dungeon Quests (Aldric has a Shadowfang Keep quest too)
     gf.QUEST_TITLES[1013] = "The Book of Ur"
     gf.QUESTS = cf_.table_from(list(gf.QUESTS.values()) + [cf_.table_from({"id": 1013, "level": 22, "ready": False})])
@@ -2163,8 +2164,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         land(wf, fal)
     ok(not ffaults() and fline(fmenu_, "Dungeon Quests").check.tick == "some", "filter menu: a dash while some dungeons are ticked %r" % ffaults())
     fshot("party-panel-filter", "Party panel: the quest filter's menu, Dungeon Quests with a dash and its fly-out: "
-          "Only The Deadmines, its quest [26D] the only one shown")
-    ok(ppf.filterView.GetText(ppf.filterView) == "Only The Deadmines", "the quest filter shows its view for its screen")
+          "its quest [26D] the only one shown, no name after the funnel")
+    ok(cf_.eval("rawget(AllSetPartyPanel, 'filterView') == nil"), "the quest filter shows no view name for its screen")
     fmenu_.Hide(fmenu_)
     gf.PR.SetQuestFilters(cf_.eval("{}"))
     cf_.execute('PR.SetSetting("questFilters", nil)')

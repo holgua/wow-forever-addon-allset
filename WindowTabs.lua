@@ -14,7 +14,7 @@ local Motion = PR.Motion
 
 local MEDIA = "Interface\\AddOns\\AllSet\\Media\\"
 PR.WINDOW_TABS = {
-    { id = "party", name = "Party", icon = MEDIA .. "AllSet" },
+    { id = "party", name = "Details", icon = MEDIA .. "AllSet" },
     { id = "dungeons", name = "Dungeons", icon = MEDIA .. "Dungeons" },
 }
 local TOP = 34                     -- the window's top to the first tab
@@ -40,11 +40,23 @@ end
 
 local function ApplyFade(list, a) for _, r in ipairs(list) do r:SetAlpha(a) end end
 
--- Opens the window on a tab: in the place of the tab shown (closed then), else as the tab opens by itself (anchor)
-function PR.ShowWindowTab(id, anchor)
+-- A window opened at a place of its own (a tab of the character window): moved left as far as its side tabs need to stay
+-- on the screen, as wide as the party made it. Its top stays.
+local function KeepTabsOnScreen(win, place)
+    local screen, width = UIParent:GetWidth(), win:GetWidth()
+    if not (screen and width) then return end
+    local over = place.x + width + PR.WindowTabsReach(win) - screen
+    if over <= 0 then return end
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", math.max(0, math.floor(place.x - over)), place.y)
+end
+
+-- Opens the window on a tab: in the place of the tab shown (closed then), else as the tab opens by itself (anchor), or at
+-- a place given (at: { x, y } of its top left, which a saved place of the window still beats)
+function PR.ShowWindowTab(id, anchor, place)
     local cur = PR.WindowTab()
     if cur == id or not frames[id] then return end
-    local at
+    local at = place
     if cur then
         local left, top = frames[cur]:GetLeft(), frames[cur]:GetTop()
         if left and top and not PR.Secret(left) then at = { x = math.floor(left + 0.5), y = math.floor(top + 0.5) } end
@@ -52,6 +64,7 @@ function PR.ShowWindowTab(id, anchor)
     end
     show[id](anchor, at)
     local win = frames[id]
+    if place and not cur and not PR.Setting("partyPanelPos") then KeepTabsOnScreen(win, place) end
     Motion.To(win, "tab", "alpha", cur and 0 or 1, "snap", ApplyFade, content[id])
     Motion.To(win, "tab", "alpha", 1, "fade", ApplyFade, content[id])
 end
@@ -62,8 +75,8 @@ function PR.HideWindow()
 end
 -- `/allset dungeons` and the minimap button's right-click: the window closes while it shows that tab, else it opens on
 -- it (from the other tab: in its place)
-function PR.ToggleWindowTab(id, anchor)
-    if PR.WindowTab() == id then hide[id]() else PR.ShowWindowTab(id, anchor) end
+function PR.ToggleWindowTab(id, anchor, place)
+    if PR.WindowTab() == id then hide[id]() else PR.ShowWindowTab(id, anchor, place) end
 end
 -- The minimap button's right-click: the window closes, whichever tab shows; closed, it opens on Party
 function PR.ToggleWindow(anchor)

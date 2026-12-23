@@ -94,7 +94,7 @@ Tests.SCREENS = {
     { name = "Party panel settled", step = "Party panel motion", visual = {} },
     -- the AllSet window's Dungeons tab (20 Dec 2026): the header, the bands, the tiles, the side panel with the dungeon
     -- selected (23 Dec 2026), a boss open, a drop's hover, a quest in the quest panel; a band folded; the side tabs
-    -- (the Party tab is the party panel's screens)
+    -- (the Details tab is the party panel's screens)
     { name = "Dungeons tab", step = "Dungeons tab",
       visual = { "dungeon-panel", "dungeon-panel-three", "solo-dungeon-panel" } },
     { name = "Dungeons tab click", mouse = "click", step = "Dungeons tab", visual = {} },

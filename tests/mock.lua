@@ -1969,6 +1969,7 @@ if CHARACTER_SHEET ~= false then
         modeTabs.level = 5
         modeTabs:SetSize(64, 384)
         modeTabs:SetPoint("TOPLEFT", CharacterFrame, "TOPRIGHT", 0, -30)
+        modeTabs.left, modeTabs.right, modeTabs.top, modeTabs.bottom = 700, 764, 770, 386
         CharacterFrame.ModeTabs = modeTabs
         modeTabs.Tabs = {}
         for i = 1, SIDE_TABS do

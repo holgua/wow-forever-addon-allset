@@ -615,7 +615,7 @@ check((pt[0], pt[2]) == ("TOPLEFT", "TOPRIGHT") and pt[3] >= 2 + PR.WindowTabsRe
 UI.w = 1300
 PR.RefreshQuestPanel()
 pt = list(qp.GetPoint(qp))
-check_eq((pt[0], pt[2], pt[3], pt[4]), ("TOPRIGHT", "TOPLEFT", f.sideX - 2, -28), "quest panel: no room there: over the list, its right edge at the side panel")
+check_eq((pt[0], pt[2], pt[3], pt[4]), ("TOPRIGHT", "TOPLEFT", f.sideX - 4, -28), "quest panel: no room there: over the list, its right edge at the side panel")
 check(qp.GetFrameLevel(qp) > f.GetFrameLevel(f) + 60, "quest panel: in front of the list and its darker foot")
 UI.w = wide_
 w.clients[LEAD].execute("AllSetDungeonPanel.GetRect = nil")
@@ -823,7 +823,7 @@ check_eq((tabs_.party.GetWidth(tabs_.party), tabs_.party.GetHeight(tabs_.party))
          "side tabs: without the game's window template, the classic 32 px tab")
 tabs_.party.sc.OnEnter(tabs_.party)
 _ln = g.PR.TooltipLines(g.SHOWN_TIP())[1]
-check(_ln and _ln.left == "Party" and abs(_ln.lc[2] - 0.82) < 0.01, "side tabs: the hover is the tab's name in gold, like the game's side tabs'")
+check(_ln and _ln.left == "Details" and abs(_ln.lc[2] - 0.82) < 0.01, "side tabs: the hover is the tab's name in gold, like the game's side tabs'")
 tabs_.party.sc.OnLeave(tabs_.party)
 f.left, f.top = 300, 700
 tabs_.party.sc.OnClick(tabs_.party, "LeftButton")

@@ -50,7 +50,7 @@ end
 function PR.MinimapHover()
     local H = PR.HOVER
     return PR.HoverNew("AllSet"):Corner(PR.VERSION or "")
-        :Row("Left-click", "Party panel", nil, nil, { kc = H.CLICK })
+        :Row("Left-click", "Details", nil, nil, { kc = H.CLICK })
         :Row("Right-click", "Dungeons", nil, nil, { kc = H.CLICK })
 end
 function PR.ShowTooltip(owner, anchor)

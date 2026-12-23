@@ -15,7 +15,7 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 
 ## Not leading? Check yourself before you queue
 
-You don't need a group for AllSet. Click the AllSet button on your minimap, or the AllSet tab on your character window, and your own panel opens: your gear's Durability and Fit, unspent talent points, spells to learn at the trainer, food, drinks and potions for your level, and how full your bags are. Point at your readiness for a short list of what to fix ("Drinks 4 left", "Replace Waist"), and sort it out in town before the group forms.
+You don't need a group for AllSet. Click the AllSet button on your minimap, or the AllSet tab on your character window, and your own Details open: your gear's Durability and Fit, unspent talent points, spells to learn at the trainer, food, drinks and potions for your level, and how full your bags are. Point at your readiness for a short list of what to fix ("Drinks 4 left", "Replace Waist"), and sort it out in town before the group forms.
 
 When your next leader uses AllSet, you already have it: they see you're set without asking. Asked to install it by your leader? Install it and you're done; there's nothing to set up.
 
@@ -23,7 +23,7 @@ When your next leader uses AllSet, you already have it: they see you're set with
 
 ## The whole party at once
 
-Left-click the AllSet button on the minimap for the AllSet window on its Party tab, the party panel (right-click opens its Dungeons tab): every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Alone, it is one wide column with your portrait and a bigger paper doll. In a party every column is equally wide, wider in a smaller party; only the column of a player who is offline or has no AllSet is narrow, its rows drawn as grey outlines. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. Yellow and red bars light up where something needs doing. Click a category's name to fold it into one row: a small lamp per value for each player, lit yellow or red where something needs doing, and for the quests one lamp filled like the quest log, its hover with the quests a player shares with the party, has alone and misses; View folds or opens them all at once. Point at a lamp for the details. A player's Bags hover lists their special bags (a Reagent Bag, a quiver) under their own headings, and a click on the Bags bar opens their bags, the special ones in a section of their own.
+Left-click the AllSet button on the minimap for the AllSet window on its Details tab (right-click opens its Dungeons tab): every player of your party side by side, in the order of your party frames, with the same rows as the details panel. Alone, it is one wide column with your portrait and a bigger paper doll. In a party every column is equally wide, wider in a smaller party; only the column of a player who is offline or has no AllSet is narrow, its rows drawn as grey outlines. Point at a player's header for everything it doesn't show: their score and what to fix or improve, where their Hearthstone is set and its cooldown, the experience to the next level and rested, and their mail. Yellow and red bars light up where something needs doing. Click a category's name to fold it into one row: a small lamp per value for each player, lit yellow or red where something needs doing, and for the quests one lamp filled like the quest log, its hover with the quests a player shares with the party, has alone and misses; View folds or opens them all at once. Point at a lamp for the details. A player's Bags hover lists their special bags (a Reagent Bag, a quiver) under their own headings, and a click on the Bags bar opens their bags, the special ones in a section of their own.
 
 ## How ready, and why not
 
@@ -40,7 +40,7 @@ The score weighs what hurts a run: what makes a player weaker in a fight, and wh
 
 ## The party's quests lined up
 
-The party panel lists each player's quests by level under Ready to turn in and Open, under Not on, while someone lacks one, the quests most of the party has that this player doesn't, and last, in light grey, under Recently turned in (the last 24 hours): at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the panel: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request each dungeon's quests, other quests, other continents and zones, and lists what it hides. A dungeon quest reads [18D].
+The Details tab lists each player's quests by level under Ready to turn in and Open, under Not on, while someone lacks one, the quests most of the party has that this player doesn't, and last, in light grey, under Recently turned in (the last 24 hours): at a glance you see who lacks a quest or still has one to hand in, and a turn-in lights up as it happens. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the window: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request each dungeon's quests, other quests, other continents and zones, and lists what it hides. A dungeon quest reads [18D].
 
 ## Which dungeon fits your party
 
@@ -48,7 +48,7 @@ The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) s
 
 ## Any player's gear, food, bags and talents
 
-Click the AllSet tab on your character window to open the details panel, laid out like the character window. Its header gives the player's level and class, where they are and how ready they are ("Kind of ready"), and an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its minutes left, the mail waiting. Tabs down its side switch to each player in your group; point at one for that player's readiness. 
+A player's details panel is laid out like the character window. Its header gives the player's level and class, where they are and how ready they are ("Kind of ready"), and an envelope when they have unread mail or a full inbox. A bar along it shows their experience to the next level, blue while rested. Point at each for the details: experience to go, where their Hearthstone is set and its minutes left, the mail waiting. Tabs down its side switch to each player in your group; point at one for that player's readiness. 
 
 - **Equipment:** every item on a paper doll around their character, with a bar for how worn it is. Durability, age and Pawn all count: gear they've long outleveled is worn out too, and so is an item when Pawn scores one in their bags clearly higher (by every Pawn scale they use; the bigger the upgrade, the lower). A green arrow shows a Pawn upgrade waiting in their bags.
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
@@ -61,7 +61,7 @@ Click the AllSet tab on your character window to open the details panel, laid ou
 
 On the game's group frames, a round badge under each player's role icon shows who has AllSet: green with AllSet, grey without. Point at it and the game's tooltip for that player says how ready they are; their panel says why. The badge takes no clicks, so click-casting and mouseover heals work as before.
 
-Someone without AllSet reads "No AllSet" in their header on the party panel and the details panel. Click it and your chat box opens with a whisper asking them to install AllSet; press Enter to send it, or Escape.
+Someone without AllSet reads "No AllSet" in their header in the Details tab and a player's details panel. Click it and your chat box opens with a whisper asking them to install AllSet; press Enter to send it, or Escape.
 
 ## Install
 

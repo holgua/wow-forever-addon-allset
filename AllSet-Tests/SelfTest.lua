@@ -651,9 +651,9 @@ Step({ name = "Add-on menu hover", check = function()
     Windows.ShowTooltip(Minimap, "ANCHOR_LEFT")
     local lines = Places.TooltipLines()
     local ok = #lines >= 4 and lines[1].left == "AllSet" and lines[1].right == AllSet.Version
-        and lines[3].left == "Left-click" and lines[3].right == "Party panel"
+        and lines[3].left == "Left-click" and lines[3].right == "Details"
         and lines[4].left == "Right-click" and lines[4].right == "Dungeons"
-    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Party panel, Right-click: Dungeons"
+    Report(ok, ok and "Add-on menu hover: AllSet and its version, Left-click: Details, Right-click: Dungeons"
         or "Add-on menu hover: the lines are not AllSet, the version and the two clicks")
     Screen("Add-on menu hover", Minimap, { Places.ShownTip() }, { tip = true, place = Minimap })
 end, after = function() Places.HideTips() end })
@@ -700,7 +700,7 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
             Report(ok, ok and "Character window: no side tabs found, AllSet's side tab on the window's right edge"
                 or "Character window: no side tabs found, AllSet's side tab not on the window's right edge")
         end
-        -- Lit while your details panel is open: the lit art adds light or is the game's own selected frame, never a
+        -- Lit while the Details tab shows: the lit art adds light or is the game's own selected frame, never a
         -- texture laid over the icon (until 0.97-alpha a black square with a yellow edge, Holger's screenshot, 4 Dec 2026)
         if Visible(tab) and rt then
             local lit = tab.GetCheckedTexture and tab:GetCheckedTexture()
@@ -1586,7 +1586,7 @@ PartyStep({ name = "Party panel quest pointed",
     end })
 
 -- The quest panel (11 Dec 2026, refine/quest-panel/task.md): a click on a quest line opens it beside the party panel
--- (2 apart, top edges level, or left of it), the quest lit in every column; your own quest at once with its buttons
+-- (4 apart, top edges level, or left of it), the quest lit in every column; your own quest at once with its buttons
 -- on; another player's quest "Checking..." and then that player's page, "Text from X's game", the buttons greyed
 -- out; a click on the same line closes it
 -- A quest line in your column (own), or in another player's for a quest not in your log
@@ -1606,14 +1606,14 @@ end
 local function QuestPanelPlaced(qp, pp)
     local a, b = Rect(qp), Rect(pp)
     if not (a and b) then return "not on screen" end
-    -- { left, bottom, right, top } in screen pixels; 2 units apart at the panel's scale
-    local gap = 2 * (qp:GetEffectiveScale() or 1)
+    -- { left, bottom, right, top } in screen pixels; 4 units apart at the panel's scale (2 until 23 Dec 2026)
+    local gap = 4 * (qp:GetEffectiveScale() or 1)
     local right, left = math.abs(a[1] - b[3] - gap) <= 1, math.abs(b[1] - a[3] - gap) <= 1
     local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale()
     if not (right or left) and screen - b[3] - gap < a[3] - a[1] and b[1] - gap < a[3] - a[1] then
         return nil, "no room beside the party panel, on screen over its edge"
     end
-    if not (right or left) then return ("%.0f from the party panel, not 2"):format(a[1] - b[3]) end
+    if not (right or left) then return ("%.0f from the party panel, not 4"):format(a[1] - b[3]) end
     if math.abs(a[4] - b[4]) > 1 then return ("top edge %.0f off the party panel's"):format(a[4] - b[4]) end
 end
 local function QuestLit(f, id)
@@ -2646,7 +2646,7 @@ Step({ name = "Panels overlapping",
     end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
--- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Party tab, its side tabs): the
+-- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Details tab, its side tabs): the
 -- header's count, the faction's dungeons in level bands, each with a readiness bar, the click that selects one, and the side
 -- panel with its details (agreed with its tile, TooltipChecks.lua, Tests.DungeonSideFaults); then a boss open with its
 -- drops, a quest open in the quest panel, a band folded (its lamps), and
@@ -2872,10 +2872,10 @@ Step({ name = "Window tabs",
         local ok = Visible(p) and not d:IsShown() and Windows.WindowTab() == "party"
         local pl, pt = p:GetLeft(), p:GetTop()
         Report(ok and (not left or (pl and math.abs(pl - left) < 1 and math.abs(pt - top) < 1)) and true or false,
-               "Window tabs: the Party tab opens the party panel in the window's place")
+               "Window tabs: the Details tab opens the party panel in the window's place")
         if ok then Windows.WindowTabButtons(p).dungeons:Click() end
-        Report(Visible(d) and not p:IsShown() and true or false, "Window tabs: the Dungeons tab opens again from the Party tab")
-        for _, w in ipairs({ { d, "dungeons", "Dungeons" }, { p, "party", "Party" } }) do
+        Report(Visible(d) and not p:IsShown() and true or false, "Window tabs: the Dungeons tab opens again from the Details tab")
+        for _, w in ipairs({ { d, "dungeons", "Dungeons" }, { p, "party", "Details" } }) do
             local lit = {}
             for id, b in pairs(Windows.WindowTabButtons(w[1])) do
                 if b:GetChecked() or (b.modern and b.selected:IsShown()) then lit[#lit + 1] = id end

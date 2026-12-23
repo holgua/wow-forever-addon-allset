@@ -151,7 +151,7 @@ f:EnableMouse(true)
 f:Hide()
 if not window then PR.WindowBackdrop(f, 0.05, 0.05, 0.07, 0.96) end
 tinsert(UISpecialFrames, "AllSetDungeonPanel")     -- Esc closes it
-PR.MouseDragSaved(f, "partyPanelPos")              -- one window: the Party tab's place is its place
+PR.MouseDragSaved(f, "partyPanelPos")              -- one window: the Details tab's place is its place
 if window and f.CloseButton then
     f.close = f.CloseButton
 else
