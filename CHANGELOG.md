@@ -1,5 +1,15 @@
 # AllSet
 
+## 356-alpha
+
+- **Plain words.** Everything another player's AllSet sends is shown as plain words, and a bag shows only sizes the game has.
+- **What AllSet shares.** The README now lists every value AllSet shares with your group.
+
+## 355-alpha
+
+- **Two more dungeons in the quest filter.** Quests of Ruins of Lordaeron and Shaper's Terrace now count as dungeon quests in the party panel, each under its dungeon's name.
+- **Dire Maul (East) for the Horde.** Its hover on the Dungeons tab now counts 4 quests, no longer one that only the Alliance can take.
+
 ## 354-alpha
 
 - No change for players.

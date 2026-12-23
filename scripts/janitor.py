@@ -52,7 +52,8 @@ MAX_CHANGED_LINES = 400
 # against, the recorders the proof stands on (the harness, the fake client, the screens and the runner), the layer
 # guard's lists, the scripts that run releases and CI (nothing here measures them), the changelog, and the janitor
 OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "curseforge/", "CHANGELOG.md",
-              "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
+              "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "DungeonData.lua",
+              "docs/dungeons/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
               "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
               "CLAUDE.md", "README.md"]

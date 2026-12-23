@@ -360,6 +360,12 @@ local ESC = { ["~"] = "~t", ["^"] = "~h", ["*"] = "~a", [";"] = "~s", ["|"] = "~
 local UNESC = { t = "~", h = "^", a = "*", s = ";", p = "|", n = "\n" }
 local function Escape(s) return ((s or ""):gsub("\r", ""):gsub("[~%^%*;|\n]", ESC)) end
 local function Unescape(s) return (s:gsub("~(%a)", UNESC)) end
+-- The same for another player's text: plain words, its line breaks kept (PR.SafeText)
+local function UnescapeSafe(s)
+    local lines = PR.Split(Unescape(s), "\n")
+    for i, line in ipairs(lines) do lines[i] = PR.SafeText(line) end
+    return table.concat(lines, "\n")
+end
 
 -- An objective's name without the game's count: "Red Silk Bandana: 6/10" and "6/10 Red Silk Bandana" are
 -- "Red Silk Bandana" (each player's count is their own, the questCounts row)
@@ -425,7 +431,9 @@ local function Items(list)
     for item, count in (list or ""):gmatch("(%d+)%.(%d+)") do out[#out + 1] = { id = item + 0, count = count + 0 } end
     return out
 end
-local function DecodeQuestPage(value)
+-- own: this player's own page, straight from its game (Game.lua), whose texts keep the game's codes
+local function DecodeQuestPage(value, own)
+    local Words = own and Unescape or UnescapeSafe
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local f = PR.Split(value, "^")
     local id = tonumber(f[1])
@@ -434,10 +442,10 @@ local function DecodeQuestPage(value)
     if f[4] ~= "" then
         for _, o in ipairs(PR.Split(f[4], "*")) do
             local need, name = o:match("^(%d+)%.(.*)$")
-            if need then objectives[#objectives + 1] = { need = need + 0, name = Unescape(name) } end
+            if need then objectives[#objectives + 1] = { need = need + 0, name = Words(name) } end
         end
     end
-    return { known = true, id = id, summary = Unescape(f[2]), text = Unescape(f[3]), objectives = objectives,
+    return { known = true, id = id, summary = Words(f[2]), text = Words(f[3]), objectives = objectives,
              choices = Items(f[5]), rewards = Items(f[6]), xp = tonumber(f[7]) or 0, money = tonumber(f[8]) or 0 }
 end
 
