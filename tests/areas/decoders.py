@@ -120,6 +120,9 @@ return tried, table.concat(bad, "\n")
 tried, coded = lua_.execute(CODES)
 check(tried > 5000, "decoders: thousands of rows with game codes tried", "%d tried" % tried)
 check(coded == "", "decoders: no game code and no control character comes out of another player's row", coded)
+_bags = wd.g(LEAD).PR.DecodeBagContents("0:0:16=4542x8/1:4245:999999999=2589/2:4245:14=/2:4245:14=/77:4245:14=/5:22250:100=")
+check_eq([(b.bag, b.total) for b in _bags.bags.values()], [(0, 16), (2, 14), (5, 100)],
+         "decoders: a bag number or size the game doesn't have, or a bag twice, makes no slots in the bag window")
 _safe = wd.g(LEAD).PR.SafeText
 check_eq([_safe(t) for t in ("Plain, words: 1.2", "|cffff0000Red|r |Hitem:1|h[Link]|h", "a|TInterface\\x:99|tb||c", "one\ntwo|nthree")],
          ["Plain, words: 1.2", "Red [Link]", "abc", "one two three"], "SafeText: the words stay, the codes go")
