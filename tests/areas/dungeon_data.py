@@ -106,15 +106,21 @@ for what, key, change, want in (
     check(len(found) == 1 and want in found[0], "boss texts: %s is found" % what, found)
 missing = dungeons.missing_texts(FACTS, NAMES, TEXTS)
 check("The Deadmines: Miner Johnson (story)" in missing and len(missing) <= 37, "boss texts: what is missing is named, by dungeon", missing[:3])
-# The dungeons whose texts are written (two of five batches, levels 13 to 42): only a story no source tells is missing
-written = missing[:next(i for i, m in enumerate(missing) if m.startswith("Krol'Dok Stronghold: "))]
+# The dungeons whose texts are written (four of five batches): only a story no source tells is missing
+later = ("Scholomance", "Stratholme", "Shaper's Terrace")
+written = [m for m in missing if not m.startswith(later)]
 check_eq(written, ["Hall of Thanes: Plunder (story)",
                    "Ruins of Lordaeron: Viktor the Vile (story), The Abandoned (story), Bjork (story)",
                    "The Deadmines: Miner Johnson (story)", "The Stockade: Bruegal Ironknuckle (story)",
                    "Excavation Site: Saltspine (story), Shadetooth (story)",
                    "Scarlet Monastery (Graveyard): Ironspine (story)", "Razorfen Kraul: Earthcaller Halmgar (story)",
-                   "The Drowned City: Umbra (story), Gill (story)"],
-         "boss texts: every boss from the Hall of Thanes to the Scarlet Monastery has a text")
+                   "The Drowned City: Umbra (story), Gill (story)", "Krol'Dok Stronghold: Kroog (story)",
+                   "Zul'Farrak: Dustwraith (story), Sandarr Dunereaver (story), Zerillis (story)",
+                   "Maraudon: Meshlok the Harvester (story)", "Sunken Temple: Spawn of Hakkar (story)",
+                   "Blackrock Depths (back): Panzor the Invincible (story)",
+                   "Blackrock Spire (Lower): Spirestone Butcher (story), Spirestone Battle Lord (story), Spirestone Lord Magus (story), Crystal Fang (story)",
+                   "Blackmaw Hold: Moontouched Wanderer (story), Gortek the Apprentice (story), Sabella No-Eyes (story), Tunnelweb Matriarch (story), Mopes (story)"],
+         "boss texts: every boss from the Hall of Thanes to Blackmaw Hold has a text")
 group = dungeons.texts_lua(FACTS, NAMES, {"the-seven": {"title": "The Doomed", "pronoun": "them", "place": "Here."},
                                           "5720": {"pronoun": "him", "story": "Two."}})
 check('[9035] = { title = "The Doomed",\n      who = "them",\n      place = "Here." },' in group and '[5720] = { story = "Two." },' in group,

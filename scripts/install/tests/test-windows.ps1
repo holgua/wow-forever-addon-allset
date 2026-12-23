@@ -97,7 +97,7 @@ if ($code -eq 0 -and $out -match "AllSet $twin is already installed and up to da
 (Get-Content -LiteralPath $toc) -replace '^## Version: .*', '## Version: 0.1' | Set-Content -LiteralPath $toc
 New-Item -ItemType File -Force -Path (Join-Path $addons 'AllSet\Old.lua') | Out-Null
 Run
-$leftovers = @(Get-ChildItem -LiteralPath $addons -Force | Where-Object { $_.Name -cnotmatch '^AllSet(-Tests)?$' })
+$leftovers = @(Get-ChildItem -LiteralPath $addons -Force | Where-Object { $_.Name -cnotmatch '^AllSet(-Tests|_Bosses)?$' })
 if ($code -eq 0 -and $out -match 'Updated AllSet from 0\.1 to' -and -not (Test-Path -LiteralPath (Join-Path $addons 'AllSet\Old.lua')) -and $leftovers.Count -eq 0) {
   Pass 'older version replaced, no leftovers' } else { Fail 'older version replaced' }
 
