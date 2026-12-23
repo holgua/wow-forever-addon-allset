@@ -1,5 +1,14 @@
 # AllSet
 
+## 357-alpha
+
+- **Each player speaks for themselves.** What the panels show about a player comes only from that player's own AllSet, and a number the game doesn't have is no longer passed on to it.
+
+## 356-alpha
+
+- **Plain words.** Everything another player's AllSet sends is shown as plain words, and a bag shows only sizes the game has.
+- **What AllSet shares.** The README now lists every value AllSet shares with your group.
+
 ## 355-alpha
 
 - **Two more dungeons in the quest filter.** Quests of Ruins of Lordaeron and Shaper's Terrace now count as dungeon quests in the party panel, each under its dungeon's name.

@@ -1,6 +1,8 @@
 # AllSet-Tests' zip (scripts/tests_zip.py, 8 Dec 2026): built next to AllSet's by the Release workflow, the same
 # version; each zip holds only its own add-on (guard 4). Run by run_tests.py, which defines check() and REPO.
+import contextlib as _cl
 import importlib.util as _ilu
+import io as _io
 import tempfile as _tf
 import zipfile as _zf
 
@@ -47,6 +49,49 @@ with _tf.TemporaryDirectory() as _d:
           "tests zip: AllSet's zip with a self-test file, another folder or a file naming AllSet-Tests fails", found)
     check(any("outside AllSet/" in p for p in tz.problems(path, path, "240-alpha")),
           "tests zip: AllSet-Tests' zip in AllSet's place fails (outside AllSet/)")
+    # The maintainer's name is out of what players download (Holger, 23 Dec 2026): out of the comments, never a text
+    _name = tz.zip_names.NAME
+    _named = os.path.join(_d, "named.zip")
+    _allset_zip(_named, "240-alpha", [("AllSet/Badges.lua", "local a = 1\n-- green (%s, 8 Dec 2026)\n" % _name)])
+    found = tz.problems(_named, path, "240-alpha")
+    check(len(found) == 1 and "Badges.lua" in found[0] and "line 2" in found[0],
+          "zip names: a zip whose comment names the maintainer fails the check, with file and line", found)
+    with _zf.ZipFile(path) as z:
+        check(not any(tz.zip_names.named(z.read(n).decode()) for n in z.namelist()),
+              "zip names: AllSet-Tests' zip is built without the name")
+    _lua = ("-- Two states (%s, 8 Dec 2026: \"only two\"), %s's pick\n--[[ %s\n said ]]\nlocal a = \"-- %s's\" -- %s\n"
+            "local b = [[ -- %s ]]" % ((_name,) * 6))
+    check(tz.zip_names.clean(_lua, "a.lua") ==
+          "-- Two states (8 Dec 2026: \"only two\"), the maintainer's pick\n--[[ the maintainer\n said ]]\n"
+          "local a = \"-- %s's\" -- the maintainer\nlocal b = [[ -- %s ]]" % (_name, _name),
+          "zip names: comments lose the name and keep their lines; a string is left as it is",
+          tz.zip_names.clean(_lua, "a.lua"))
+    _src = os.path.join(_d, "src")
+    os.makedirs(_src)
+    with open(os.path.join(_src, "a.lua"), "w", newline="") as fh:
+        fh.write("local a = 1 -- %s\r\n" % _name)
+    check(tz.zip_names.clean_folder(_src) == [] and open(os.path.join(_src, "a.lua"), newline="").read()
+          == "local a = 1 -- the maintainer\r\n", "zip names: a folder's files are rewritten, their line ends kept")
+    with open(os.path.join(_src, "b.lua"), "w") as fh:
+        fh.write("print('%s')\n" % _name)
+    with _cl.redirect_stdout(_io.StringIO()) as _said:
+        _code = tz.zip_names.main([_src])
+    check(tz.zip_names.clean_folder(_src) == ["b.lua:1"] and _code == 1 and "b.lua:1" in _said.getvalue(),
+          "zip names: the name in a text players would read stops the build")
+# Every file AllSet ships: the name goes, the code and the number of lines stay
+_code_of = lambda t: tz.zip_names.LUA.sub(lambda m: "" if m.group(1) else m.group(0), t)
+_bad = []
+for _f in sorted(f for f in os.listdir(REPO) if f.endswith((".lua", ".toc"))):
+    _old = open(os.path.join(REPO, _f), encoding="utf-8").read()
+    _new = tz.zip_names.clean(_old, _f)
+    if tz.zip_names.named(_new) or _old.count("\n") != _new.count("\n") or (_f.endswith(".lua") and _code_of(_old) != _code_of(_new)):
+        _bad.append(_f)
+check(not _bad, "zip names: every file AllSet ships loses the name and nothing else", _bad)
+
+with _tf.TemporaryDirectory() as _d:
+    path = tz.build("240-alpha", _d)
+    _good = os.path.join(_d, "AllSet-240-alpha-forever.zip")
+    _allset_zip(_good, "240-alpha")
     _extra = os.path.join(_d, "extra.zip")
     with _zf.ZipFile(path) as src, _zf.ZipFile(_extra, "w") as z:
         for n in src.namelist():

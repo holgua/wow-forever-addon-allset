@@ -1,7 +1,10 @@
-# AllSet 355-alpha
+# AllSet 357-alpha
 
 ## Every change since 315
 
+- **Each player speaks for themselves.** What the panels show about a player comes only from that player's own AllSet, and a number the game doesn't have is no longer passed on to it.
+- **Plain words.** Everything another player's AllSet sends is shown as plain words, and a bag shows only sizes the game has.
+- **What AllSet shares.** The README now lists every value AllSet shares with your group.
 - **Two more dungeons in the quest filter.** Quests of Ruins of Lordaeron and Shaper's Terrace now count as dungeon quests in the party panel, each under its dungeon's name.
 - **Dire Maul (East) for the Horde.** Its hover on the Dungeons tab now counts 4 quests, no longer one that only the Alliance can take.
 - **One width for every column.** A click on a header in the party panel no longer widens that player's column. The party's size alone sets the width: alone and in a party of two or three the widest columns with the big paper doll, a little narrower with four, narrower with five.

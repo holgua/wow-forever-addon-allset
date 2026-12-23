@@ -208,13 +208,16 @@ end
 
 -- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), total, free, kind (nil for a normal bag),
 --   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
+-- A bag number or size the game doesn't have, or a bag twice, is left out: the bag window makes a slot for each one
+local MAX_BAG, MAX_SLOTS = 20, 100
 local function DecodeBagContents(value)
     if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
-    local out = { known = true, bags = {} }
+    local out, seen = { known = true, bags = {} }, {}
     for part in value:gmatch("[^/]+") do
         local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
-        if bag then
-            bag, total = tonumber(bag), tonumber(total)
+        bag, total = tonumber(bag), tonumber(total)
+        if bag and bag <= MAX_BAG and total <= MAX_SLOTS and not seen[bag] then
+            seen[bag] = true
             local b = { bag = bag, label = LABEL[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
                         free = total, kind = kind ~= "" and kind or nil, slots = {} }
             local i = 0

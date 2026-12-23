@@ -91,3 +91,64 @@ lua_.globals().SEEDS_ARG = lua_.table_from({k: lua_.table_from(v) for k, v in SE
 tried, failures = lua_.execute(FUZZ)
 check(tried > 10000, "decoders: thousands of rows tried", "%d tried" % tried)
 check(failures == "", "decoders: no row from the network makes a decoder error, each hands back its shape", failures)
+
+# Every text in a decoded row is plain words: the game draws "|" codes (a colour, a texture of any size, a link) wherever
+# AllSet shows a text, so none a changed AllSet sends may come through, nor a control character but a page's line break
+CODES = r"""
+local codes = { "|cffff0000red|r", "|TInterface\\Icons\\x:99|t", "|Hplayer:x|hlink|h", "|Kq1|k", "|cnRED_FONT_COLOR:x|r",
+                "|A:atlas:9:9|a", "|", "||", "|c|cffffffffffffffff", "\1", "\n", "~pcffff0000x~pr", "~pTx~pt", "~p" }
+local bad, tried = {}, 0
+local function Walk(v, item, s)
+    if type(v) == "table" then for k, x in pairs(v) do Walk(k, item, s); Walk(x, item, s) end
+    elseif type(v) == "string" and (item ~= "questPage" and v:find("[|%c]") or v:gsub("\n", ""):find("[|%c]")) then
+        if #bad < 10 then bad[#bad + 1] = item .. " " .. string.format("%q", s) .. ": " .. string.format("%q", v) end
+    end
+end
+for _, item in ipairs(PR.ITEMS) do
+    for _, seed in ipairs(SEEDS_ARG[item.name] or {}) do
+        for at = 0, math.min(#seed, 200) do
+            for _, code in ipairs(codes) do
+                local s = seed:sub(1, at) .. code .. seed:sub(at + 1)
+                tried = tried + 1
+                Walk((PR.DecodeRow(item, s)), item.name, s)
+            end
+        end
+    end
+end
+return tried, table.concat(bad, "\n")
+"""
+tried, coded = lua_.execute(CODES)
+check(tried > 5000, "decoders: thousands of rows with game codes tried", "%d tried" % tried)
+check(coded == "", "decoders: no game code and no control character comes out of another player's row", coded)
+_bags = wd.g(LEAD).PR.DecodeBagContents("0:0:16=4542x8/1:4245:999999999=2589/2:4245:14=/2:4245:14=/77:4245:14=/5:22250:100=")
+check_eq([(b.bag, b.total) for b in _bags.bags.values()], [(0, 16), (2, 14), (5, 100)],
+         "decoders: a bag number or size the game doesn't have, or a bag twice, makes no slots in the bag window")
+_safe = wd.g(LEAD).PR.SafeText
+check_eq([_safe(t) for t in ("Plain, words: 1.2", "|cffff0000Red|r |Hitem:1|h[Link]|h", "a|TInterface\\x:99|tb||c", "one\ntwo|nthree")],
+         ["Plain, words: 1.2", "Red [Link]", "abc", "one two three"], "SafeText: the words stay, the codes go")
+
+# Every number in a decoded row is one the game's functions take: they raise an error on an ID above 2147483647
+NUMBERS = r"""
+local bad, tried = {}, 0
+local function Walk(v, item, s)
+    if type(v) == "table" then for k, x in pairs(v) do Walk(k, item, s); Walk(x, item, s) end
+    elseif type(v) == "number" and not (v >= -2147483647 and v <= 2147483647) then
+        if #bad < 10 then bad[#bad + 1] = item .. " " .. s .. ": " .. v end
+    end
+end
+for _, item in ipairs(PR.ITEMS) do
+    for _, seed in ipairs(SEEDS_ARG[item.name] or {}) do
+        for at in seed:gmatch("()%w+") do
+            for _, n in ipairs({ "2147483648", "99999999999999999999", ("9"):rep(400), "zzzzzzzzzzzz" }) do
+                local s = seed:sub(1, at - 1) .. n .. seed:sub(at):gsub("^%w+", "")
+                tried = tried + 1
+                Walk((PR.DecodeRow(item, s)), item.name, s)
+            end
+        end
+    end
+end
+return tried, table.concat(bad, "\n")
+"""
+tried, wrong = lua_.execute(NUMBERS)
+check(tried > 1000, "decoders: rows with numbers the game doesn't have tried", "%d tried" % tried)
+check(wrong == "", "decoders: no number the game doesn't have comes out of another player's row", wrong)
