@@ -93,10 +93,13 @@ end
 function Tests.GameNames()
     local names = {}
     for guid in Players.EachPlayer() do
-        local titles = Players.Get(guid, "game.questTitles")
-        if type(titles) == "table" then
-            for _, title in pairs(titles) do
-                if type(title) == "string" and not Text.Secret(title) then names[title] = true end
+        -- the quests in a log, and a dungeon's on the Dungeons tab ("Oh Brother...", 23 Dec 2026)
+        for _, key in ipairs({ "game.questTitles", "game.dungeonQuests" }) do
+            local titles = Players.Get(guid, key)
+            if type(titles) == "table" then
+                for _, title in pairs(titles) do
+                    if type(title) == "string" and not Text.Secret(title) then names[title] = true end
+                end
             end
         end
     end

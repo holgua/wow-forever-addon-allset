@@ -665,6 +665,7 @@ for d_ in PR.DungeonsFor(faction).values():
 check_eq(bad, [], "side panel: every dungeon of the Alliance drawn right")
 dm.sc.OnClick(dm, "LeftButton")
 play(w, LEAD, 2)
+check(w.tests(LEAD).GameNames()["Oh Brother..."], "self test: a dungeon quest's own title keeps its dots, it isn't a text cut short")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # A band folds: its tiles fade out, its lamps fade in, the bands below glide up; saved; opens again
