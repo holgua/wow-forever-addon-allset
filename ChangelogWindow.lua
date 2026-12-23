@@ -211,7 +211,6 @@ local function InitEvery(b, node)
     b.treeNode, b.allsetNode = node, node
     b.allsetEveryCount:SetText(node:GetData().count)
     OwnIcon(b)
-    b.StateIcon:SetSize(14, 14)                 -- as the header's
 end
 
 -- A change: the diamond, the headline in white, the text in grey below

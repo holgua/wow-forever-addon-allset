@@ -15,62 +15,161 @@ function RECORD_POINT(o, point, rel, relPoint, x, y)
     pts[#pts + 1] = { p = point, rel = rel or rawget(o, "parent"), relp = relPoint or point, x = x or 0, y = y or 0 }
 end
 
--- The game's font objects and their sizes
-FONT_SIZE = { GameFontNormal = 12, GameFontHighlight = 12, GameFontNormalLarge = 16, GameFontHighlightLarge = 16,
-              GameFontNormalSmall = 10, GameFontHighlightSmall = 10, GameFontDisableSmall = 10, GameFontNormalLeft = 12,
-              NumberFontNormalSmall = 10, GameFontNormalHuge = 20, GameTooltipText = 12,
-              GameTooltipTextSmall = 10 }
-CHAR_W = 0.5            -- an average character's width, in font sizes (Friz Quadrata)
-
--- A text without its colour codes; an inline texture ("|T<file>:<height>:<width>|t") counts as characters as wide as it is
-function PLAIN(text)
-    text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    return (text:gsub("|T[^:|]*:(%d+):?(%d*)[^|]*|t", function(h, w)
-        return ("#"):rep(math.ceil(tonumber(w ~= "" and w or h) / (12 * CHAR_W)))
-    end))
-end
 -- The tallest inline texture in a text, or 0
 function ICON_HEIGHT(text)
     local h = 0
     for n in tostring(text):gmatch("|T[^:|]*:(%d+)[^|]*|t") do h = math.max(h, tonumber(n)) end
     return h
 end
+-- A font string's face and size, and its own width and height, with the width of its text on one line
+-- (text_measure.lua)
 function FONT_OF(fs)
-    local fo = rawget(fs, "fontObject")
-    if type(fo) == "table" then return rawget(fs, "fontSize") or fo.fontSize or FONT_SIZE[fo.name or ""] or 12 end
-    -- a font object by its name: the game's sizes above, else AllSet's own (CreateFont)
-    local own = fo and not FONT_SIZE[fo] and _G[fo]
-    local size = rawget(fs, "fontSize") or FONT_SIZE[fo or ""] or type(own) == "table" and own.fontSize or 12
-    return size
-end
--- Lines a text takes at a width (nil: one line), wrapping between words
-function TEXT_LINES(text, size, width)
-    local plain = PLAIN(text)
-    local per = width and width > 0 and math.max(1, math.floor(width / (size * CHAR_W))) or math.huge
-    local lines, cur = 0, 0
-    for para in (plain .. "\n"):gmatch("(.-)\n") do
-        lines, cur = lines + 1, 0
-        for word in para:gmatch("%S+") do
-            local n = #word
-            if cur == 0 then cur = n
-            elseif cur + 1 + n <= per then cur = cur + 1 + n
-            else lines = lines + 1; cur = n end
-        end
-    end
-    return lines
+    return FONT_FACE(rawget(fs, "fontObject"), rawget(fs, "font"), rawget(fs, "fontSize"))
 end
 function TEXT_SIZE(fs)
-    local text = rawget(fs, "text") or ""
-    local size = FONT_OF(fs)
+    local text = tostring(rawget(fs, "text") or "")
+    local face, size = FONT_OF(fs)
     -- a width of 0 is no width in the game: the text is as wide as it is (the charts' labels, SetWidth(0))
     local w = rawget(fs, "w")
     if w == 0 then w = nil end
-    local widest = 0
-    for para in (PLAIN(text) .. "\n"):gmatch("(.-)\n") do widest = math.max(widest, #para) end
-    local natural = widest * size * CHAR_W
-    local lines = TEXT_LINES(text, size, w)
+    local natural = TEXT_WIDTH(text, size, face)
+    local lines = TEXT_LINES(text, size, w, face)
     return w or natural, rawget(fs, "h") or (lines * size + (lines - 1) * 2), natural
 end
+
+-- The game's window templates as its own files build them (WoW Forever 1.60.1: Blizzard_SharedXML's
+-- SharedUIPanelTemplates.xml, PortraitFrame.xml, NineSlice.lua, Mainline/NineSliceLayouts.lua with Camelot's overrides,
+-- SecureScrollTemplates.xml, SecureUIPanelTemplates.xml): every piece of art with its place, its size
+-- (tests/game_sizes.json), its layer and its frame's level. mock.lua makes the frames and calls these.
+local function Art(frame, layer, sub, atlas)
+    local t = frame:CreateTexture(nil, layer, nil, sub)
+    t:SetAtlas(atlas, true)
+    return t
+end
+-- A border of eight pieces: the corners at their offsets, each edge between two corners (NineSliceUtil.ApplyLayout)
+local function NineSlice(f, layer, sub, art)
+    local p = f.pieces
+    if not p then
+        p = {}
+        for _, k in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+            p[k] = f:CreateTexture(nil, layer, nil, sub)
+        end
+        f.pieces = p
+    end
+    for k, t in pairs(p) do
+        t:SetAtlas(art[k][1], true)
+        t:ClearAllPoints()
+        if #k > 6 then t:SetPoint(k, f, k, art[k][2] or 0, art[k][3] or 0) end
+    end
+    p.TOP:SetPoint("TOPLEFT", p.TOPLEFT, "TOPRIGHT"); p.TOP:SetPoint("TOPRIGHT", p.TOPRIGHT, "TOPLEFT")
+    p.BOTTOM:SetPoint("BOTTOMLEFT", p.BOTTOMLEFT, "BOTTOMRIGHT"); p.BOTTOM:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "BOTTOMLEFT")
+    p.LEFT:SetPoint("TOPLEFT", p.TOPLEFT, "BOTTOMLEFT"); p.LEFT:SetPoint("BOTTOMLEFT", p.BOTTOMLEFT, "TOPLEFT")
+    p.RIGHT:SetPoint("TOPRIGHT", p.TOPRIGHT, "BOTTOMRIGHT"); p.RIGHT:SetPoint("BOTTOMRIGHT", p.BOTTOMRIGHT, "TOPRIGHT")
+end
+local INSET_BORDER = { TOPLEFT = { "UI-Frame-InnerTopLeft" }, TOPRIGHT = { "UI-Frame-InnerTopRight" },
+                       BOTTOMLEFT = { "UI-Frame-InnerBotLeftCorner", 0, -1 }, BOTTOMRIGHT = { "UI-Frame-InnerBotRight", 0, -1 },
+                       TOP = { "_UI-Frame-InnerTopTile" }, BOTTOM = { "_UI-Frame-InnerBotTile" },
+                       LEFT = { "!UI-Frame-InnerLeftTile" }, RIGHT = { "!UI-Frame-InnerRightTile" } }
+local function InsetArt(f)
+    f.Bg = f:CreateTexture(nil, "BACKGROUND", nil, -5)
+    f.Bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Marble")
+    f.Bg:SetAllPoints(f)
+    f.Bg.tiled = 256
+    NineSlice(f, "BORDER", -5, INSET_BORDER)
+end
+-- The window's border with a portrait in its corner or without (PortraitFrameTemplate, ButtonFrameTemplateNoPortrait)
+function WINDOW_BORDER(o, portrait)
+    NineSlice(o.NineSlice, "OVERLAY", 0, {
+        TOPLEFT = portrait and { "UI-Frame-PortraitMetal-CornerTopLeft", -13, 16 } or { "UI-Frame-Metal-CornerTopLeft", -8, 16 },
+        TOPRIGHT = { "UI-Frame-Metal-CornerTopRight", 2, 16 },
+        BOTTOMLEFT = { "UI-Frame-Metal-CornerBottomLeft", portrait and -13 or -8, -8 },
+        BOTTOMRIGHT = { "UI-Frame-Metal-CornerBottomRight", 2, -8 },
+        TOP = { "_UI-Frame-Metal-EdgeTop" }, BOTTOM = { "_UI-Frame-Metal-EdgeBottom" },
+        LEFT = { "!UI-Frame-Metal-EdgeLeft" }, RIGHT = { "!UI-Frame-Metal-EdgeRight" } })
+    o.Bg:SetPoint("TOPLEFT", o, "TOPLEFT", portrait and 2 or 7, -21)
+end
+function WINDOW_ART(o)
+    local bg = o:CreateTexture(nil, "BACKGROUND", nil, -6)
+    o.Bg = bg
+    bg:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock")
+    bg.tiled = 256
+    bg:SetPoint("TOPLEFT", o, "TOPLEFT", 2, -21); bg:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", -2, 2)
+    o.TopTileStreaks = Art(o, "BORDER", 0, "_UI-Frame-TopTileStreaks")
+    o.TopTileStreaks:SetPoint("TOPLEFT", o, "TOPLEFT", 6, -21); o.TopTileStreaks:SetPoint("TOPRIGHT", o, "TOPRIGHT", -2, -21)
+    o.PortraitContainer:SetSize(1, 1)
+    o.PortraitContainer:SetPoint("TOPLEFT", o, "TOPLEFT", 0, 0)
+    local face = o.PortraitContainer:CreateTexture(nil, "OVERLAY")
+    o.PortraitContainer.portrait = face
+    face:SetSize(62, 62)
+    face:SetPoint("TOPLEFT", o.PortraitContainer, "TOPLEFT", -5, 7)
+    face.mask = true
+    o.TitleContainer:SetHeight(20)
+    o.TitleContainer:SetPoint("TOPLEFT", o, "TOPLEFT", 58, -1); o.TitleContainer:SetPoint("TOPRIGHT", o, "TOPRIGHT", -24, -1)
+    TEMPLATE_ART.UIPanelCloseButton(o.CloseButton)
+    o.CloseButton:SetSize(28, 28)
+    o.CloseButton:SetPoint("TOPRIGHT", o, "TOPRIGHT", 0, 3)
+    o.Inset:SetPoint("TOPLEFT", o, "TOPLEFT", 4, -60); o.Inset:SetPoint("BOTTOMRIGHT", o, "BOTTOMRIGHT", -6, 26)
+    InsetArt(o.Inset)
+    WINDOW_BORDER(o, true)
+end
+TEMPLATE_ART = {
+    InsetFrameTemplate = function(o)
+        o.parentLevel = true
+        InsetArt(o)
+    end,
+    UIPanelCloseButton = function(o)
+        o.level = 510
+        o:SetSize(24, 24)
+        Art(o, "ARTWORK", 0, "RedButton-Exit"):SetAllPoints(o)
+    end,
+    -- the red button: its two ends 12 wide, its middle between them, each a part of one picture
+    UIPanelButtonTemplate = function(o)
+        o:SetSize(40, 22)
+        o.art = {}
+        for i, tc in ipairs({ { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }) do
+            local t = o:CreateTexture(nil, "BACKGROUND")
+            t:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+            t:SetTexCoord(tc[1], tc[2], 0, 0.6875)
+            t:SetPoint(i == 3 and "TOPRIGHT" or "TOPLEFT", o, i == 3 and "TOPRIGHT" or "TOPLEFT", i == 2 and 12 or 0, 0)
+            t:SetPoint(i == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT", o, i == 1 and "BOTTOMLEFT" or "BOTTOMRIGHT", i == 2 and -12 or 0, 0)
+            if i ~= 2 then t:SetWidth(12) end
+            o.art[i] = t
+        end
+    end,
+}
+-- The scroll bar of a UIPanelScrollFrameTemplate: its two buttons' arrows and its knob (18 x 24); it has no track
+function SCROLL_ART(o)
+    local bar = o.ScrollBar
+    for _, k in ipairs({ "Up", "Down" }) do
+        local b = bar["Scroll" .. k .. "Button"]
+        local t = b:CreateTexture(nil, "ARTWORK")
+        t:SetTexture("Interface\\Buttons\\UI-ScrollBar-Scroll" .. k .. "Button-Up")
+        t:SetTexCoord(0.20, 0.80, 0.25, 0.75)
+        t:SetAllPoints(b)
+    end
+    bar.knob = bar:CreateTexture(nil, "ARTWORK")
+    bar.knob:SetTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+    bar.knob:SetTexCoord(0.20, 0.80, 0.125, 0.875)
+    bar.knob:SetSize(18, 24)
+end
+-- The knob as far down the bar as the list is scrolled
+local function PlaceKnob(scroll)
+    local bar = rawget(scroll, "ScrollBar")
+    local r, child = RECT(bar), rawget(scroll, "scrollChild")
+    local range = (child and rawget(child, "h") or 0) - (rawget(scroll, "h") or 0)
+    local at = range > 0 and math.min(1, (rawget(scroll, "vscroll") or 0) / range) or 0
+    bar.knob:ClearAllPoints()
+    bar.knob:SetPoint("TOP", bar, "TOP", 0, r and -(r[4] - r[2] - 24) * at or 0)
+end
+
+-- The atlases the game has, with their sizes; one the numbers file doesn't know stops the test, so no screen falls back
+-- to other art than the game's without a word
+C_Texture = { GetAtlasInfo = function(name)
+    local art = GAME_SIZES.atlases[name]
+    assert(art, "tests/game_sizes.json has no atlas " .. tostring(name)
+        .. ": add it to ATLASES in scripts/true_pictures.py and run it with --numbers")
+    return { width = art.size[1], height = art.size[2] }
+end }
 
 local function AnchorXY(r, p)
     local x = p:find("LEFT") and r[1] or p:find("RIGHT") and r[3] or (r[1] + r[3]) / 2
@@ -92,7 +191,6 @@ function RECT(o)
         local pts = rawget(o, "points")
         local w, h = rawget(o, "w"), rawget(o, "h")
         if rawget(o, "kind") == "FontString" then w, h = TEXT_SIZE(o) end
-        if rawget(o, "template") == "UIPanelCloseButton" then w, h = w or 24, h or 24 end     -- the template's size
         if pts and #pts > 0 then
             local L, R, B, T, CX, CY
             local ok = true
@@ -113,8 +211,7 @@ function RECT(o)
         elseif rawget(o, "left") and rawget(o, "top") then
             r = { o.left, o.bottom, o.right, o.top }
         else
-            -- placed by the game: a scroll frame's child at its top left, a window template's parts where the template
-            -- puts them
+            -- placed by the game: a scroll frame's child at its top left
             local p = rawget(o, "parent")
             local pr = p and RECT(p)
             if pr then
@@ -122,10 +219,6 @@ function RECT(o)
                 if rawget(p, "scrollChild") == o then
                     local v = rawget(p, "vscroll") or 0      -- scrolled: the child moves up by as much
                     r = { L, T - (h or 0) + v, L + (w or 0), T + v }
-                elseif o == rawget(p, "NineSlice") or o == rawget(p, "Bg") then r = { pr[1], pr[2], pr[3], pr[4] }
-                elseif o == rawget(p, "PortraitContainer") then r = { L - 5, T - 57, L + 57, T + 5 }
-                elseif o == rawget(p, "CloseButton") then r = { pr[3] - 22, T - 20, pr[3] + 2, T + 4 }
-                elseif p == rawget(rawget(p, "parent") or {}, "PortraitContainer") then r = { pr[1], pr[2], pr[3], pr[4] }
                 end
             end
         end
@@ -246,7 +339,8 @@ function DUMP(root)
     local function Walk(o, level, clip)
         if not Shown(o) then return end
         seq = seq + 1
-        local lv = rawget(o, "level") or level
+        local lv = rawget(o, "level") or rawget(o, "parentLevel") and level - 1 or level
+        if rawget(o, "template") == "UIPanelScrollFrameTemplate" then PlaceKnob(o) end
         local p = rawget(o, "parent")
         if p and rawget(p, "scrollChild") == o then clip = RECT(p) end
         frames[#frames + 1] = { o = o, level = lv, seq = seq, clip = clip }
@@ -287,17 +381,21 @@ function DUMP(root)
             -- an edit box's text (the self test's results window), as many lines as its scroll frame shows
             local etext = rawget(o, "kind") == "EditBox" and rawget(o, "text")
             if etext and etext ~= "" then
-                local r, size, w = RECT(o), FONT_OF(o), rawget(o, "w")
+                local r, w = RECT(o), rawget(o, "w")
+                local face, size = FONT_OF(o)
                 local clip = p and RECT(p)
                 if r then
                     local room = clip and (r[4] - clip[2]) or math.huge
                     local keep, used = {}, 0
                     for line in (etext .. "\n"):gmatch("(.-)\n") do
-                        local h = TEXT_LINES(line, size, w) * (size + 2)
+                        local h = TEXT_LINES(line, size, w, face) * (size + 2)
                         if used + h > room then break end
                         keep[#keep + 1], used = line, used + h
                     end
-                    out[#out + 1] = { t = "text", name = NameOf(o) .. ".text", kind = "FontString",
+                    local breaks = {}
+                    TEXT_LINES(table.concat(keep, "\n"), size, w, face, breaks)
+                    out[#out + 1] = { t = "text", name = NameOf(o) .. ".text", kind = "FontString", face = FACE_NAME(face),
+                                      breaks = breaks,
                                       text = table.concat(keep, "\n"), size = size, font = rawget(o, "fontObject"),
                                       justify = "LEFT", valign = "TOP", width = w, rect = { r[1], r[4] - used, r[1] + (w or 0), r[4] } }
                 end
@@ -316,10 +414,16 @@ function DUMP(root)
                 local k = rawget(c, "kind")
                 if (k == "Texture" or k == "FontString" or k == "Line") and Shown(c) and rawget(c, "layer") ~= "HIGHLIGHT"
                    and rawget(o, "highlight") ~= c and not (rawget(o, "checkedTex") == c and not rawget(o, "checked")) then
-                    regions[#regions + 1] = { c = c, l = LAYER[rawget(c, "layer") or "ARTWORK"] or 3, i = i }
+                    -- by layer, then its sublevel; in one layer the game draws the texts over the textures
+                    regions[#regions + 1] = { c = c, l = LAYER[rawget(c, "layer") or "ARTWORK"] or 3, i = i,
+                                              sub = k == "FontString" and 100 or rawget(c, "sublevel") or 0 }
                 end
             end
-            table.sort(regions, function(a, b) if a.l ~= b.l then return a.l < b.l end return a.i < b.i end)
+            table.sort(regions, function(a, b)
+                if a.l ~= b.l then return a.l < b.l end
+                if a.sub ~= b.sub then return a.sub < b.sub end
+                return a.i < b.i
+            end)
             for _, rg in ipairs(regions) do
                 local c = rg.c
                 if rg.l >= LAYER.ARTWORK then Fill() end
@@ -337,18 +441,23 @@ function DUMP(root)
                               color = Color(c), vertex = Vertex(c), masked = rawget(c, "mask") and true or nil,
                               portrait = rawget(c, "portraitUnit"), desaturated = rawget(c, "desaturated"),
                               rotation = rawget(c, "rotation"), blend = rawget(c, "blend"), va = rawget(c, "va"),
-                              gradient = Gradient(c),
+                              gradient = Gradient(c), tiled = rawget(c, "tiled"),
                               tc = rawget(c, "tcL") and { c.tcL, c.tcR, c.tcT, c.tcB } or nil })
                 else
                     local text = rawget(c, "text")
                     if text and text ~= "" then
                         local _, _, natural = TEXT_SIZE(c)
-                        Node(c, { t = "text", text = text, size = FONT_OF(c), color = Color(c),
+                        local face, size = FONT_OF(c)
+                        local breaks = {}
+                        local shadow, edge = FONT_EDGE(rawget(c, "fontObject"), c)
+                        TEXT_LINES(text, size, rawget(c, "w"), face, breaks)
+                        Node(c, { t = "text", text = text, size = size, face = FACE_NAME(face), breaks = breaks, color = Color(c),
                                   font = rawget(c, "fontObject"), justify = rawget(c, "justifyH"),
                                   -- the changelog's paragraphs (prose) are set to the top (SetJustifyV); the other
                                   -- texts are drawn in the middle of where they sit, as before 6 Dec 2026
                                   valign = rawget(c, "prose") and "TOP" or nil,
-                                  outline = rawget(c, "fontFlags"), natural = natural, width = rawget(c, "w") })
+                                  outline = rawget(c, "fontFlags") or edge, shadow = shadow, natural = natural, width = rawget(c, "w"),
+                                  wide = WORD_CUT(text, size, rawget(c, "w"), face) or nil })
                     end
                 end
             end
@@ -447,30 +556,30 @@ end
 -- Returns the lines as nodes, after placing the tooltip (T: the one shown, GameTooltip or AllSetTooltip) at the top
 -- left of the screen (or its top left at atL, atT).
 local TIP_PAD, TIP_GAP = 10, 2
-local function Size(T, i, f)
-    if i == 1 then return 14 end
-    if f and f.fontSize then return f.fontSize end
-    return f == GameTooltipTextSmall and 10 or 12
-end
+local DOUBLE_GAP = 1.5          -- at least so far between a double line's two sides, in font sizes
 function VISUAL_TOOLTIP(atL, atT, T)
     T = T or SHOWN_TIP()
     local name = T.tipName
     local lines, out = T.lines, {}
     local width = rawget(T, "minWidth") or 0
-    local sizes = {}
+    local sizes, faces = {}, {}
     for i, t in ipairs(lines) do
-        local size = Size(T, i, T.fonts[i])
-        sizes[i] = size
+        local face, size = TIP_FONT(T, i, T.fonts[i])
+        faces[i], sizes[i] = face, size
         local d = T.doubles[i]
         if not T.wraps[i] then
-            local rsize = d and Size(T, i, T.rfonts[i]) or size
-            width = math.max(width, d and (#PLAIN(d[1]) * size + #PLAIN(d[2]) * rsize + 3 * size) * CHAR_W or #PLAIN(t) * size * CHAR_W)
+            local w = TEXT_WIDTH(d and d[1] or t, size, face)
+            if d then
+                local rface, rsize = TIP_FONT(T, i, T.rfonts[i])
+                w = w + TEXT_WIDTH(d[2], rsize, rface) + DOUBLE_GAP * size
+            end
+            width = math.max(width, w)
         end
     end
     width = math.max(width, 120)
     local heights, h = {}, TIP_PAD * 2
     for i, t in ipairs(lines) do
-        local n = T.wraps[i] and TEXT_LINES(t, sizes[i], width) or 1
+        local n = T.wraps[i] and TEXT_LINES(t, sizes[i], width, faces[i]) or 1
         heights[i] = t == " " and sizes[i] or math.max(n * sizes[i] + (n - 1) * 2, ICON_HEIGHT(t))      -- an inline icon makes its line taller
         h = h + heights[i] + (i > 1 and TIP_GAP or 0)
     end
@@ -492,23 +601,25 @@ function VISUAL_TOOLTIP(atL, atT, T)
         end
         if fsL then At(fsL, TIP_PAD, width) end
         if d then
-            local rsize = Size(T, i, T.rfonts[i])
-            local rw = #PLAIN(d[2]) * rsize * CHAR_W
-            if fsL then At(fsL, TIP_PAD, #PLAIN(d[1]) * size * CHAR_W) end
+            local rface, rsize = TIP_FONT(T, i, T.rfonts[i])
+            local rw = TEXT_WIDTH(d[2], rsize, rface)
+            if fsL then At(fsL, TIP_PAD, TEXT_WIDTH(d[1], size, faces[i])) end
             if fsR then At(fsR, T.w - TIP_PAD - rw, rw) end
-            out[#out + 1] = { t = "text", text = d[1], size = size, color = { d[3], d[4], d[5], T.alphas[i] or 1 }, justify = "LEFT",
-                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + #(PLAIN(d[1]):gsub("%s+$", "")) * size * CHAR_W, top },
+            out[#out + 1] = { t = "text", text = d[1], size = size, face = FACE_NAME(faces[i]), color = { d[3], d[4], d[5], T.alphas[i] or 1 }, justify = "LEFT",
+                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + TEXT_WIDTH((d[1]:gsub("%s+$", "")), size, faces[i]), top },
                               name = name .. ".line" .. i .. "left" }
             if (T.ralphas[i] or 1) > 0 then
-                out[#out + 1] = { t = "text", text = d[2], size = rsize, color = { c[1], c[2], c[3], T.ralphas[i] or 1 }, justify = "RIGHT",
+                out[#out + 1] = { t = "text", text = d[2], size = rsize, face = FACE_NAME(rface), color = { c[1], c[2], c[3], T.ralphas[i] or 1 }, justify = "RIGHT",
                                   rect = { L + T.w - TIP_PAD - rw, bottom, L + T.w - TIP_PAD, top },
                                   name = name .. ".line" .. i .. "right" }
             end
         elseif t ~= " " then
             local wrap = T.wraps[i]
-            out[#out + 1] = { t = "text", text = t, size = size, color = { c[1], c[2], c[3], 1 }, justify = "LEFT",
+            local breaks = {}
+            TEXT_LINES(t, size, wrap and width, faces[i], breaks)
+            out[#out + 1] = { t = "text", text = t, size = size, face = FACE_NAME(faces[i]), breaks = breaks, color = { c[1], c[2], c[3], 1 }, justify = "LEFT",
                               width = wrap and width or nil,
-                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + (wrap and width or #PLAIN(t) * size * CHAR_W), top },
+                              rect = { L + TIP_PAD, bottom, L + TIP_PAD + (wrap and width or TEXT_WIDTH(t, size, faces[i])), top },
                               name = name .. ".line" .. i }
         end
         y = bottom - TIP_GAP

@@ -925,30 +925,30 @@ check("Ragefire Chasm" in sshown and "The Stockade" not in sshown, "dungeons tab
 sd = sg.PR.DungeonDetailsDrawn()
 check(not sd.heads.party.text.shown and party_rows(sg) == [("Readiness", party_rows(sg)[0][1])],
       "side panel: alone, one row Readiness, no heading", party_rows(sg))
-# With the game's window template: Forever's side tabs, 44 x 50, the icon filling the tab under its mask
+# With the game's window template: Forever's side tabs, 55 x 55, the icon filling the tab under its mask
 stabs = sg.PR.WindowTabButtons(sf)
-check(sf.window and (stabs.party.GetWidth(stabs.party), stabs.party.GetHeight(stabs.party)) == (44, 50)
+check(sf.window and (stabs.party.GetWidth(stabs.party), stabs.party.GetHeight(stabs.party)) == (55, 55)
       and stabs.party.modern and stabs.dungeons.mask is not None and stabs.dungeons.selected.shown
       and not stabs.party.selected.shown,
-      "side tabs: with the game's window, Forever's 44 x 50 tabs, the icon under the tab's mask, Dungeons lit")
-check_eq(list(stabs.party.GetPoint(stabs.party))[1:5], [sf, "TOPRIGHT", 2, -34],
-         "side tabs: 2 right of the window's edge, their art's left side under its border, 34 down")
-check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [2, -91],
-         "side tabs: the next one 57 under it (50 and the gap of 7 measured on Forever's: 22 Dec 2026), before the character window has shown its own")
-check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=44, h=50, gap=7), "side tabs: Forever's tab metrics fall back to 44 x 50 and a gap of 7")
+      "side tabs: with the game's window, Forever's 55 x 55 tabs, the icon under the tab's mask, Dungeons lit")
+check_eq(list(stabs.party.GetPoint(stabs.party))[1:5], [sf, "TOPRIGHT", -3.5, -34],
+         "side tabs: their art's left side under the window's border, their tops 34 down")
+check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [-3.5, -91],
+         "side tabs: the next one 57 under it (55 and the gap of 2 in the game's files), before the character window has shown its own")
+check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=55, h=55, gap=2), "side tabs: Forever's tab metrics fall back to 55 x 55 and a gap of 2")
 # Once the character window has shown Forever's tabs, the AllSet window's follow them (22 Dec 2026: ours overlapped, the
 # game's don't): their size and the gap measured between them, placed again each time the window shows
 solo.clients[me].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 solo.run(0.1)
-check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=44, h=50, gap=2), "side tabs: Forever's tab metrics as measured (44 x 50, 2 apart in the fake game)")
-check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [2, -86],
-         "side tabs: the AllSet window's tabs follow the measured gap at once, shown or not")
+check_eq(dict(sg.PR.ForeverTabMetrics()), dict(w=55, h=55, gap=2), "side tabs: Forever's tab metrics as measured (55 x 55, 2 apart)")
+check_eq(list(stabs.dungeons.GetPoint(stabs.dungeons))[3:5], [-3.5, -91],
+         "side tabs: the AllSet window's tabs stay put once the character window has shown the game's (until 362-alpha they moved 5 right)")
 solo.clients[me].execute("""local t = CharacterFrame.ModeTabs.Tabs
     t[5].bottom = t[6].top + 9""")
 solo.clients[me].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 solo.run(0.1)
 sf.sc.OnShow(sf)       # and again when the window shows
-check_eq((sg.PR.ForeverTabMetrics().gap, list(stabs.dungeons.GetPoint(stabs.dungeons))[4]), (8, -92),
+check_eq((sg.PR.ForeverTabMetrics().gap, list(stabs.dungeons.GetPoint(stabs.dungeons))[4]), (8, -97),
          "side tabs: a wider gap in the game's tabs (clamped to 8) is the AllSet window's too")
 # The Horde's own runs and quests (20 Dec 2026: the Horde research, dungeon-quest-filter/ladder/data/horde.json)
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],

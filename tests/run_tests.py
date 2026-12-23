@@ -113,7 +113,7 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "security_janitor.py": "security_janitor_tests",
                 "readiness_spec.py": ("power_pace", "site_tests", "climb"),
                 "dungeons.py": ("dungeon_data", "dungeon_panel", "climb"), "climb.py": "climb",
-                "drops.py": "drops_tests",
+                "drops.py": "drops_tests", "true_pictures.py": "true_widths",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 # The website (docs/site/, scripts/site.py) and what it is built from besides Lua: the gallery cards, the logo, page.json
 SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/page.json")
@@ -144,7 +144,7 @@ def fitting_files(changed):
         elif f.startswith("tests/") and f.endswith(".py") and name in UNIT_FILES:
             need.add(name)
         elif f.startswith(SCREENS):
-            need.add("screens")
+            need.update(("screens",) if f.startswith("tests/visual/") else ("screens", "true_widths"))
         elif f.startswith(SITE):
             need.add("site_tests")
         elif f.startswith(SPEC):

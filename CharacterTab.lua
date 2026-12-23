@@ -18,19 +18,20 @@ local SLACK = 8                    -- how far off the window's right edge a side
 local MIN_SIZE, MAX_SIZE = 20, 80  -- a side tab is about this big
 local MAX_ASPECT = 1.5             -- and about square (Forever's are a little taller than wide)
 local MAX_GAP = 8                -- below the last tab: as far as the tabs are apart, never over it
--- Forever's side tabs as the game's window shows them (Holger, 22 Dec 2026, measured on his screenshots: 56.8 apart,
--- 50 of it the tab; AllSet's window tabs sat 52 apart with the old 2): used until the character window has shown them
-local FALLBACK = { w = 44, h = 50, gap = 7 }
+-- Forever's side tabs, used until the character window has shown them: 55 x 55 and 2 apart (the game's files, 23 Dec
+-- 2026; 56.8 from tab to tab on Holger's screenshots, 22 Dec). 44 x 50 and 7 until 362-alpha: as far from tab to tab,
+-- but the AllSet window's tabs moved 5 right once the character window had been open
+local FALLBACK = { w = 55, h = 55, gap = 2 }
 local seen                         -- { w, h, gap } read from Forever's last tabs, once the window has shown them
 local LOW = 36                     -- with no side tabs: this far above the window's bottom right
 local BG_TOP = 11                  -- the classic tab's art reaches this far above the tab: kept clear of the last one
 -- Forever's side tabs (Blizzard_SharedXML's LargeSideTabButtonTemplate and SidePanelTabButtonMixin, read 4 Dec 2026):
 -- the tab as wide as the common-sidetab atlas and 5 px less tall, each piece of art centred at its atlas size, the icon
--- 50 px (CharacterFrameModeSideTabTemplate's fillToInterior), its edge trimmed, 3 px left of the centre, 1 px right and
--- down while pressed
+-- 50 px (CharacterFrameModeSideTabTemplate's fillToInterior), its edge trimmed, 4 px left of the centre (Forever's own; 3
+-- until 362-alpha), 1 px right and down while pressed
 local ART = { Background = "common-sidetab", Mask = "common-sidetab-mask", SelectedTexture = "common-sidetab-selected",
               HighlightTexture = "common-sidetab-hover" }
-local ICON_SIZE, ICON_X, ICON_TRIM = 50, -3, 0.03125
+local ICON_SIZE, ICON_X, ICON_TRIM = 50, -4, 0.03125
 
 local tab
 local placedBelow, placedCount      -- the last side tab AllSet sits below, and how many there were
@@ -159,12 +160,12 @@ local function DressModern(b, model, art)
     if type(model.Icon) == "table" and model.Icon.GetSize then iw, ih = model.Icon:GetSize() end
     PR.DressSideTab(b, ICON, art, w, h, iw, ih)
 end
--- A side tab in Forever's art (the AllSet window's tabs too, WindowTabs.lua): w x h (44 x 50 by default), the art
--- centred at the atlases' own size (art: ART's keys, its atlases by default), the icon iw x ih (50) 3 left of the
+-- A side tab in Forever's art (the AllSet window's tabs too, WindowTabs.lua): w x h (55 x 55 by default), the art
+-- centred at the atlases' own size (art: ART's keys, its atlases by default), the icon iw x ih (50) 4 left of the
 -- centre, its edge trimmed, cut by the mask; lit with b.selected
 function PR.DressSideTab(b, iconFile, art, w, h, iw, ih)
     art = art or ART
-    b:SetSize(w and w > 0 and w or 44, h and h > 0 and h or 50)
+    b:SetSize(w and w > 0 and w or FALLBACK.w, h and h > 0 and h or FALLBACK.h)
     b.modern = true
     local function Art(layer, atlas)
         local t = b:CreateTexture(nil, layer)

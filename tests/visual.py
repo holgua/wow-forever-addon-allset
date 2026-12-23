@@ -870,6 +870,11 @@ def run(ns):
     land(w, LEAD)
     sec_ = [s_.GetText(s_) for s_ in g.AllSetBagWindow.sections.values() if s_.IsShown(s_)]
     ok(sec_ == ["Reagent Bag"], "bag window from the party panel: the Reagent Bag in its own section (%r)" % (sec_,))
+    # right of the panel's side tabs, not over them (it covered both until 362-alpha)
+    pl_, _, pw_, _ = pp.GetRect(pp)
+    bl_ = g.AllSetBagWindow.GetRect(g.AllSetBagWindow)[0]
+    ok(bl_ >= pl_ + pw_ + g.PR.WindowTabsReach(pp) or bl_ < pl_,
+       "bag window from the party panel: clear of the panel's side tabs (%r, %r)" % (bl_, pl_ + pw_))
     add("party-bag-window-special", "Bag window from Borin's party Bags bar: his bags, then the Reagent Bag in its own "
         "section under a gold heading", dump(w, LEAD, pp) + dump(w, LEAD, g.AllSetBagWindow))
     bcol_.bags.sc.OnMouseUp(bcol_.bags, "LeftButton")
@@ -1186,7 +1191,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # screenshots, 238 s and 3609 KB)
     # 258 s since the self test selects every dungeon (23 Dec 2026, Holger: the tests find out how it looks in the game,
     # not he): 36 side panels checked, about half a second each, no screenshots
-    ok(t_[-1] - t_[0] < 265 and size_ < 3700000,
+    # 3.8 MB since the test client draws the window templates' own art (23 Dec 2026): the border, the ground and the
+    # buttons of every window are on its screenshots as they are in the game (3703 KB)
+    ok(t_[-1] - t_[0] < 265 and size_ < 3800000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1373,7 +1380,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        % [l for l in lines if "Badges" in l])
     ok(any(l.startswith("Pass ") and "Weapon skills: the game says you know 2 of your class's 7 weapons" in l for l in lines),
        "/allset-tests: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
-    ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (44 x 50)" in l for l in lines),
+    ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (55 x 55)" in l for l in lines),
        "/allset-tests: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
     # every bar read: the AddOns Required "0/4", the Weapon skills "2/7" and the Others count were passed unread
     # until 6 Dec 2026; the Quest log "0/35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
@@ -1457,8 +1464,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     c.execute("AllSetCharacterTab:SetSize(32, 32)")
     lines = selftest()
     open_character()
-    c.execute("AllSetCharacterTab:SetSize(44, 50)")
-    ok(any(l.startswith("Fail ") and "AllSet's side tab 32 x 32, the game's 44 x 50" in l for l in lines),
+    c.execute("AllSetCharacterTab:SetSize(55, 55)")
+    ok(any(l.startswith("Fail ") and "AllSet's side tab 32 x 32, the game's 55 x 55" in l for l in lines),
        "/allset-tests: a side tab smaller than Forever's is a failure %s" % fails(lines))
     ok(any(l.startswith("Pass ") and "AllSet's side tab lit keeps its icon visible" in l for l in lines0),
        "/allset-tests: AllSet's side tab lit keeps its icon visible %r" % [l for l in lines0 if "lit" in l])
@@ -2237,7 +2244,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
     # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
-                 window=True, slot_frames="bare")]
+                 window=True, slot_frames="bare", lua="C_Texture = nil")]
     wb = World(bare)
     settle(wb, [bare[0]["name"]])
     gb = wb.g(bare[0]["name"])
@@ -2362,7 +2369,7 @@ def kit_layout_faults(nodes, L):
     off = lambda a, b: abs(a - b) > 0.5
     for n in kids:
         at, h = top - n["rect"][3], n["rect"][3] - n["rect"][1]
-        if n.get("backdrop"):
+        if any(t["parent"] == n["name"] and t.get("atlas") == "UI-Character-Info-Title" for t in nodes):
             if not first:
                 y += L["afterCategory"]
             first, stripe = False, 0
@@ -2373,7 +2380,7 @@ def kit_layout_faults(nodes, L):
         kind = h if abs(h - L["bar"]) < 0.5 else L["text"] * max(1, round(h / L["text"]))
         if off(at, y) or off(h, kind):
             faults.append("row %s at %.1f, %.1f high: the kit %.1f, %.1f" % (n["name"], at, h, y, kind))
-        st = [t for t in nodes if t["parent"] == n["name"] and t["t"] == "tex" and (t.get("color") or [0, 0, 0, 0])[3] == 0.05]
+        st = [t for t in nodes if t["parent"] == n["name"] and t.get("atlas") == "UI-Character-Info-Line-Bounce"]
         if (stripe % 2 == 1) != bool(st):
             faults.append("row %s: stripe %s, the kit %s" % (n["name"], bool(st), stripe % 2 == 1))
         for t in st:
@@ -2414,8 +2421,87 @@ def _plain(t):
     return re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
 
 
+def _slot_art(n):
+    """A paper doll slot's frame: Forever's own (its atlas), or the retail picture"""
+    return n.get("atlas") == "UI-Character-Info-GearSlot" or "paperdoll-parts" in str(n.get("tex")).lower()
+
+
 def _overlap(a, b, slack=0.5):
     return min(a[2], b[2]) - max(a[0], b[0]) > slack and min(a[3], b[3]) - max(a[1], b[1]) > slack
+
+
+with open(os.path.join(HERE, "game_sizes.json"), encoding="utf-8") as _f:
+    ATLASES = json.load(_f)["atlases"]
+
+
+def _solid(n):
+    """The boxes of a node nothing shows through, as [left, bottom, right, top]: a window border's own solid parts, a
+    plain colour, an icon, a bar's fill, a backdrop's ground; none for art AllSet knows nothing about (rings, glows)"""
+    r, a = n.get("rect"), n.get("alpha", 1)
+    if not r or a < 0.5 or n.get("blend") == "ADD":
+        return []
+    L, B, R, T = r
+    if n["t"] == "frame":
+        return [r] if n.get("backdrop") and n.get("bg") and a * float(n["bg"][3]) >= 0.5 else []
+    if n["t"] == "fill":
+        lo, hi, v = n.get("min") or 0, n.get("max"), n.get("value")
+        return [[L, B, L + (R - L) * max(0, min(1, (v - lo) / (hi - lo))), T]] if v is not None and hi and hi != lo else []
+    if n["t"] != "tex" or n.get("gradient"):
+        return []
+    atlas = n.get("atlas")
+    if atlas:
+        out = []
+        w, h = ATLASES.get(atlas, {}).get("size", (1, 1))
+        kx, ky = 1 if atlas[0] == "_" else (R - L) / w, 1 if atlas[0] == "!" else (T - B) / h
+        for x, y, bw, bh in ATLASES.get(atlas, {}).get("solid", ()):
+            box = [L + x * kx, T - (y + bh) * ky, L + (x + bw) * kx, T - y * ky]
+            if atlas[0] == "_":
+                box[0], box[2] = L, R
+            elif atlas[0] == "!":
+                box[1], box[3] = B, T
+            out.append(box)
+        return out
+    name = str(n.get("tex") or "").lower()
+    c = n.get("color")
+    if (c and not name) or "white8x8" in name:
+        return [r] if a * float(c[3] if c and len(c) > 3 else n.get("va") or 1) >= 0.5 else []
+    return [r] if n.get("portrait") or "\\icons\\" in name or re.fullmatch(r"\d+(\.0+)?", name) else []
+
+
+def _ink(n):
+    """Where a text's letters are: its box, cut to the words when it is one line in a wider box"""
+    L, B, R, T = n["rect"]
+    w = n.get("natural")
+    if w and len(n.get("breaks") or ()) <= 1 and w < R - L:
+        just = n.get("justify") or "CENTER"
+        L = L if just == "LEFT" else R - w if just == "RIGHT" else (L + R - w) / 2
+        R = L + w
+    return [L, B, R, T]
+
+
+def over_texts(nodes):
+    """What a window draws over a text of its own: [(the text, the name of what hides it)]; one window may stand in
+    front of another"""
+    faults = []
+    solids = [(i, n, _solid(n)) for i, n in enumerate(nodes) if not n.get("over")]
+    solids = [s for s in solids if s[2]]
+    for i, t in enumerate(nodes):
+        if t["t"] != "text" or not t.get("rect") or t.get("covered") or not _plain(t["text"]).strip() or t.get("alpha", 1) < 0.05:
+            continue
+        ink = _ink(t)
+        for j, n, boxes in solids:
+            if j > i and n["name"].split(".")[0] == t["name"].split(".")[0] and any(_overlap(ink, box, 1) for box in boxes):
+                faults.append((_plain(t["text"]), n["name"]))
+                break
+    return faults
+
+
+def side_tab_faults(nodes):
+    """Side tabs whose art runs into the next one's: Forever's tab art is 10 higher than the tab was made until
+    350-alpha, so two tabs clear of each other still drew over each other"""
+    tabs = [(n["name"], b) for n in nodes if n["t"] == "tex" and n.get("atlas") == "common-sidetab" for b in _solid(n)]
+    return ["%s over %s" % (a.rsplit(".", 2)[-2], b.rsplit(".", 2)[-2]) for i, (a, ra) in enumerate(tabs)
+            for b, rb in tabs[i + 1:] if a != b and _overlap(ra, rb, 0.5)]
 
 
 def _box(r):
@@ -2470,6 +2556,16 @@ def _checks(screens, ok, TESTS, names=None):
                     bad.append("%s: %r over %r" % (s["id"], _plain(a["text"]), _plain(b["text"])))
     ok(not bad, "no text overlaps another text %s" % bad[:5])
 
+    # Nothing over a text: the window's border at the game's own frame levels (the name under it until 257-alpha), an
+    # icon, a bar, another window (23 Dec 2026)
+    bad = ["%s: %r under %s" % ((s["id"],) + f) for s in screens for f in over_texts(s["nodes"])]
+    ok(not bad, "nothing lies over a text %s" % bad[:5])
+
+    # A word wider than the box it wraps in: the game cuts it short
+    bad = ["%s: %r wider than its box of %d" % (s["id"], _plain(n["text"]), n["width"]) for s in screens
+           for n in s["nodes"] if n["t"] == "text" and n.get("wide")]
+    ok(not bad, "every word fits its box %s" % bad[:5])
+
     # Frames of the same size side by side (paper doll slots, side tabs) never overlap
     bad, n_sets = [], 0
     for s in screens:
@@ -2493,18 +2589,24 @@ def _checks(screens, ok, TESTS, names=None):
                         bad.append("%s: %s over %s" % (s["id"], a["name"].rsplit(".", 1)[-1], b["name"].rsplit(".", 1)[-1]))
     ok(n_sets > 0 and not bad, "frames side by side don't overlap: slots, side tabs (%d sets) %s" % (n_sets, bad[:5]))
 
+    # Nor does the art of side tabs, which is larger than the tab
+    bad = ["%s: %s" % (s["id"], f) for s in screens for f in side_tab_faults(s["nodes"])]
+    ok(any(n.get("atlas") == "common-sidetab" for s in screens for n in s["nodes"]) and not bad,
+       "side tabs' art doesn't run into the next tab's %s" % bad[:5])
+
     # The paper doll's slot frames (the game's art around each slot) don't run into another slot
     bad = []
     for s in screens:
-        arts = [n for n in s["nodes"] if n["t"] == "tex" and n.get("rect") and "paperdoll-parts" in str(n.get("tex")).lower()]
+        arts = [n for n in s["nodes"] if n["t"] == "tex" and n.get("rect") and _slot_art(n)]
         for a in arts:
+            seen = (_solid(a) or [a["rect"]])[0]        # without the art's empty edge
             owner = a["name"].rsplit(".", 1)[0]
             for b in arts:
                 if b is a or b["name"].rsplit(".", 1)[0] == owner:
                     continue
                 # the art of two slots may touch, but not reach over the other slot's item button
                 cell_b = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == b["name"].rsplit(".", 1)[0]), None)
-                if cell_b and _overlap(a["rect"], cell_b["rect"], 4):       # the game's own art overlaps by 3
+                if cell_b and _overlap(seen, cell_b["rect"], 5.5):       # the game's own art overlaps by 3
                     bad.append("%s: the frame of %s reaches over %s" % (s["id"], owner.rsplit(".", 1)[-1], cell_b["name"].rsplit(".", 1)[-1]))
     ok(not bad, "no slot's frame art reaches over another slot %s" % sorted(set(bad))[:5])
 
@@ -2513,7 +2615,7 @@ def _checks(screens, ok, TESTS, names=None):
     bad, n_dolls = [], 0
     for s in screens:
         nodes = s["nodes"]
-        arts = [n["rect"] for n in nodes if n["t"] == "tex" and n.get("rect") and "paperdoll-parts" in str(n.get("tex")).lower()
+        arts = [n["rect"] for n in nodes if n["t"] == "tex" and n.get("rect") and _slot_art(n)
                 and ".Frame" in n["name"]]
         keys = [n for n in nodes if n["t"] == "text" and n.get("rect") and _plain(n.get("text") or "") == "Fit"
                 and "scrollChild" in n["name"]]

@@ -55,6 +55,7 @@ OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "cu
               "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "DungeonData.lua",
               "docs/dungeons/", "docs/climb/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
+              "tests/text_measure.lua", "tests/game_sizes.json",
               "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
               "CLAUDE.md", "README.md"]
 FREE = ["docs/CODEMAP.md", "docs/TESTING.md"]          # brought in step with the change, not counted

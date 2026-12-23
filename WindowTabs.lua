@@ -5,7 +5,7 @@
 -- party panel, PartyPanel.lua) and Dungeons (the gate, the Dungeons tab, DungeonPanel.lua). Each tab is its own frame
 -- of the game's window template; a click on a side tab opens the other in the window's place (its top left kept) and
 -- closes the one shown, and the new tab's content fades in (Motion.lua). The tab shown is lit (the game's selected art).
--- Forever's art (LargeSideTabButtonTemplate's atlases, CharacterTab.lua's PR.DressSideTab): 44 x 50, the icon filling
+-- Forever's art (LargeSideTabButtonTemplate's atlases, CharacterTab.lua's PR.DressSideTab): 55 x 55, the icon filling
 -- the tab under its mask; without the game's window template the classic 32 px tab. Esc, X, the minimap button's
 -- right-click and `/allset dungeons` close the window, whichever tab shows. Display only: reads no player state.
 local _, ns = ...
@@ -17,11 +17,11 @@ PR.WINDOW_TABS = {
     { id = "party", name = "Details", icon = MEDIA .. "AllSet" },
     { id = "dungeons", name = "Dungeons", icon = MEDIA .. "Dungeons" },
 }
-local TOP = 34                     -- the window's top to the first tab
-local X = 2                        -- the tabs' left edge this far right of the window's: their art, about 4 wider than the
-                                   -- tab on each side, then starts under the middle of the window's border (at -2 it
-                                   -- showed inside the window, about 2 past the border; Holger in game, 21 and 22 Dec
-                                   -- 2026, measured on his screenshots)
+local CENTER_X, CENTER_Y = 24, 61.5 -- the first tab's middle, right of and below the window's top right corner: Forever's
+                                   -- art, centred on it, then starts under the middle of the window's border (4 further
+                                   -- left it showed inside the window; Holger in game, 21 and 22 Dec 2026). The middle,
+                                   -- so the tabs stay put whatever size the character window measured
+local CLASSIC_X, CLASSIC_TOP = 2, 34 -- the classic tab's left edge and top
 local GAP_CLASSIC = 14             -- between two classic tabs (their art reaches 11 above each)
 
 local frames = { party = PR.partyPanel, dungeons = PR.dungeonPanel }
@@ -90,7 +90,10 @@ function PR.WindowTabButtons(win) return made[win] end
 -- How far the tabs reach right of a window's edge (0 with none), so a window docked on that side clears them
 function PR.WindowTabsReach(win)
     local reach = 0
-    for _, b in pairs(made[win] or {}) do reach = math.max(reach, X + (b:GetWidth() or 0)) end
+    for _, b in pairs(made[win] or {}) do
+        local w = b:GetWidth() or 0
+        reach = math.max(reach, b.modern and CENTER_X + w / 2 or CLASSIC_X + w)
+    end
     return reach
 end
 
@@ -104,16 +107,17 @@ end
 local function PlaceTabs(win)
     local m = PR.ForeverTabMetrics()
     for _, b in pairs(made[win] or {}) do
-        local h
+        local x, top, h
         if b.modern then
             b:SetSize(m.w, m.h)
-            h = m.h + m.gap
+            x, top, h = CENTER_X - m.w / 2, CENTER_Y - m.h / 2, m.h + m.gap
         else
-            h = b:GetHeight() + GAP_CLASSIC
+            x, top, h = CLASSIC_X, CLASSIC_TOP, b:GetHeight() + GAP_CLASSIC
         end
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", win, "TOPRIGHT", X, -(TOP + (b.index - 1) * h))
+        b:SetPoint("TOPLEFT", win, "TOPRIGHT", x, -(top + (b.index - 1) * h))
     end
+    win.tabsW = PR.WindowTabsReach(win)     -- the bag and talent windows and the hovers beside the window clear its tabs
 end
 
 function PR.PlaceWindowTabs()

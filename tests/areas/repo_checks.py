@@ -111,6 +111,24 @@ check("Lua table at" not in repr(lua_plain(lua51.LuaRuntime().eval("{ { { 1 } } 
       "lua_plain: nested Lua tables print as lists, never as an address")
 
 
+# The repository is public: no font and no picture of the game's in it, only numbers about them (tests/game_sizes.json;
+# scripts/true_pictures.py keeps the files themselves on the machine that draws). The four .tga are AllSet's own art, the
+# two fonts the website's (free ones, their licence beside them)
+_files = subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True, text=True).stdout.split("\n")
+_art = [f for f in _files if re.search(r"\.(ttf|otf|ttc|woff2?|blp|tga|dds|m2|mp3|ogg)$", f.lower())]
+check(all(re.fullmatch(r"Media/\w+\.tga|docs/site/fonts/(cinzel-700|inter)\.woff2", f) for f in _art),
+      "repository: no font, picture or sound file of the game's", _art)
+_sizes = json.load(open(os.path.join(REPO, "tests", "game_sizes.json"), encoding="utf-8"))
+
+
+def _numbers_only(v):
+    return all(map(_numbers_only, v.values() if isinstance(v, dict) else v)) if isinstance(v, (dict, list)) else \
+        v is None or isinstance(v, (int, float)) or len(v) < 200
+
+
+check(_numbers_only(_sizes) and os.path.getsize(os.path.join(REPO, "tests", "game_sizes.json")) < 100000,
+      "repository: tests/game_sizes.json holds numbers about the game's fonts and art, no file")
+
 # The runner (tests/run_tests.py): every file in tests/areas/ and every unit test file is run, in a fixed order, and a
 # file stopped by an error is one failed check that names it, after the checks it made before the error
 import tempfile  # noqa: E402
@@ -134,7 +152,7 @@ check_eq([_fit(["tests/areas/badges.py"]), _fit(["tests/version_tests.py", "test
          [["curseforge_tests", "repo_checks", "badges", "changelog"],
           ["version_tests", "curseforge_tests", "memory", "repo_checks", "changelog"],
           ["curseforge_tests", "repo_checks", "screens", "changelog"],
-          ["curseforge_tests", "repo_checks", "screens", "changelog"], _docs],
+          ["curseforge_tests", "repo_checks", "screens", "changelog", "true_widths"], _docs],
          "runner: a changed test file runs itself (a deleted one nothing), the visual tests' files and golden "
          "pictures run screens, each with the doc checks, in run order")
 check(all(_fit(["docs/TESTING.md", f]) is None for f in

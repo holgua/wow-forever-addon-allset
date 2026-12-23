@@ -282,6 +282,9 @@ check(("every", "Every change", "3 changes", False, "common-button-list-minus") 
       and ("change", "Eleven.", "e\nmore") in d,
       "changelog: opened, its sign turns to minus and the changes show as today's list: %r" % d)
 every = next(e for e in g.DEBUG_LIST(box).values() if e.kind == "every")
+check((every.button.StateIcon.w, every.button.StateIcon.h) == (13, 4),
+      "changelog: the open list's minus as large as the game's, a line and no block (until 362-alpha 14 x 14)",
+      (every.button.StateIcon.w, every.button.StateIcon.h))
 every.button.sc.OnClick(every.button)
 check(list(g.DEBUG_NODES(box).values()) == ["12"] + [h for h, _ in SUM] + ["Every change", "9"],
       "changelog: a second click closes it again")

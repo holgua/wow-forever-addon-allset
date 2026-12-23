@@ -56,23 +56,6 @@ local function NOOP() end
 SHARED = {}
 -- Calls to the four widget methods a redraw makes most (SetText, SetPoint, Show, SetTextColor), for the panel's
 -- performance budget (review PR 5)
--- The lines a text takes in a width of per characters, wrapped between words as the game does (a word longer than
--- the width takes lines of its own); reads the string in place, no garbage
-function WrapLines(text, i, j, per)
-    if j - i + 1 <= per then return 1 end
-    local lines, len, at = 1, 0, i
-    while at <= j do
-        local s = text:find(" ", at, true)
-        local e = (s and s <= j) and s - 1 or j
-        local word = e - at + 1
-        if len > 0 and len + 1 + word > per then lines = lines + 1; len = 0 end
-        if len > 0 then len = len + 1 end
-        len = len + word
-        while len > per do lines = lines + 1; len = len - per end
-        at = e + 2
-    end
-    return lines
-end
 WIDGET_CALLS = 0
 -- Where a frame sits on screen (left, right, top, bottom set by a test), what it holds, and its textures as the
 -- game hands them back
@@ -155,17 +138,10 @@ function SHARED.SetVerticalScroll(self, v)
 end
 function SHARED.GetVerticalScroll(self) return self.vscroll or 0 end
 function SHARED.SetJustifyH(self, j) self.justifyH = j end
--- A line of a font up to 10 is 11 high in the game (math.ceil(GetStringHeight()), the 12 Dec 2026 self test), a larger
--- one 12 here: the font string keeps its line height when its font is set
-local function SmallFont(font)
-    if type(font) == "table" then return (rawget(font, "fontSize") or 12) <= 10 end
-    return type(font) == "string" and font:find("Small", 1, true) ~= nil
-end
 -- As in the game, a font object brings its colour along (FontColor): a text coloured before its font is set takes the
 -- font's colour (in game, 15 Dec 2026: the hovers' small rows came out white)
 function SHARED.SetFontObject(self, font)
-    if RECORD then self.fontObject = font end
-    self.lineH = SmallFont(font) and 11 or nil
+    self.fontObject = font
     if rawget(self, "r") ~= nil then self.r, self.g, self.b = FontColor(font) end
 end
 function SHARED.SetDesaturated(self, v) self.desaturated = v end
@@ -311,55 +287,38 @@ local function Obj(kind, parent)
         local own = rawget(self, "level")
         if own then return own end
         local p = rawget(self, "parent")
+        if p and rawget(self, "parentLevel") then return p:GetFrameLevel() end      -- the template's useParentLevel
         return p and p.GetFrameLevel and p:GetFrameLevel() + 1 or 1
     end
     function o:SetFrameLevel(l) self.level = l end
     function o:SetParent(p) self.parent = p end
-    function o:GetFont() return "Fonts\\FRIZQT__.TTF", 10, "" end
     function o:SetShadowOffset(x, y) self.shadowX, self.shadowY = x, y end
-    function o:GetShadowOffset() return self.shadowX or 1, self.shadowY or -1 end
+    function o:GetShadowOffset()
+        if rawget(self, "shadowX") then return self.shadowX, self.shadowY end
+        if FONT_EDGE(rawget(self, "fontObject"), self) then return 1, -1 end
+        return 0, 0
+    end
     function o:SetShadowColor(r, g, b, a) self.shadowC = { r, g, b, a } end
-    function o:GetShadowColor() local c = self.shadowC or { 0, 0, 0, 1 }; return c[1], c[2], c[3], c[4] end
+    function o:GetShadowColor()
+        local c = FONT_EDGE(rawget(self, "fontObject"), self) or { 0, 0, 0 }
+        return c[1], c[2], c[3], c[4] or 1
+    end
     function o:SetFont(file, size, flags)
         self.font, self.fontSize, self.fontFlags = file, size, flags
-        self.lineH = size and size <= 10 and 11 or nil
     end
-    -- 11 per line for a font up to 10 (the game's line height, measured 12 Dec 2026), 12 for a larger one; about 5.5
-    -- wide per character: a line holds as much as the width set allows (30 characters without one);
-    -- colour codes left out, as the game draws none of them
+    -- its font's face and size, as the game answers: what SetFont set, else its font object's
+    function o:GetFont()
+        local face, size = FONT_FACE(rawget(self, "fontObject"), rawget(self, "font"), rawget(self, "fontSize"))
+        return FACE_FILE(face), size, rawget(self, "fontFlags") or ""
+    end
+    -- as high as the lines it takes at its width, as wide as its widest line: by the game's letters (text_measure.lua)
     function o:GetStringHeight()
-        local text, w = rawget(self, "text") or "", rawget(self, "w")
-        -- the pictures (tests/visual.lua) measure a font over 10 by its size: the same height here, so a window
-        -- that stacks wrapped 12 and 16 point texts by their heights draws them apart as the pictures do
-        local size = RECORD and TEXT_LINES and (rawget(self, "fontSize") or FONT_SIZE[rawget(self, "fontObject") or ""])
-        if RECORD and FONT_OF and not size and type(rawget(self, "fontObject")) == "string" then size = FONT_OF(self) end
-        if size and size > 10 then
-            local lines = TEXT_LINES(text, size, w ~= 0 and w or nil)
-            return lines * size + (lines - 1) * 2
-        end
-        if text:find("|", 1, true) then text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") end
-        local per = w and math.max(1, math.floor(w / 5)) or 30
-        local lh = rawget(self, "lineH") or 12
-        if not text:find("\n", 1, true) then return lh * WrapLines(text, 1, #text, per) end   -- no garbage
-        local lines, at = 0, 1
-        while at <= #text + 1 do
-            local nl = text:find("\n", at, true) or (#text + 1)
-            lines = lines + WrapLines(text, at, nl - 1, per)
-            at = nl + 1
-        end
-        return lh * lines
+        local face, size = FONT_FACE(rawget(self, "fontObject"), rawget(self, "font"), rawget(self, "fontSize"))
+        return TEXT_HEIGHT(TEXT_LINES(tostring(rawget(self, "text") or ""), size, rawget(self, "w"), face), size)
     end
-    -- the text on one line, colour codes left out: 5.5 per character, as above
     function o:GetStringWidth()
-        -- the pictures: a text in a font object AllSet made (the hovers' fonts, Hover.lua) as wide as they draw it
-        if RECORD and TEXT_SIZE and type(rawget(self, "fontObject")) == "table" then
-            local _, _, natural = TEXT_SIZE(self)
-            return natural
-        end
-        local t = rawget(self, "text") or ""
-        if type(t) == "string" and not t:find("|", 1, true) then return 5.5 * #t end      -- no garbage, as the game's
-        t = tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")     -- an icon: about two letters
-        return 5.5 * #t
+        local face, size = FONT_FACE(rawget(self, "fontObject"), rawget(self, "font"), rawget(self, "fontSize"))
+        return TEXT_WIDTH(tostring(rawget(self, "text") or ""), size, face)
     end
     function o:SetPoint(point, rel, relPoint, x, y)
         WIDGET_CALLS = WIDGET_CALLS + 1
@@ -371,7 +330,12 @@ local function Obj(kind, parent)
     function o:SetTextColor(r, g, b, a) WIDGET_CALLS = WIDGET_CALLS + 1; self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end      -- no table: keeps garbage counts about AllSet
     function o:SetColorTexture(r, g, b, a) self.r, self.g, self.b = r, g, b; if RECORD then self.ca = a end end
     function o:SetTexture(t) self.tex = t; self.atlasName = nil end
-    function o:SetAtlas(a) self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1 end
+    -- useSize: as large as the art (the game's sizes, tests/game_sizes.json)
+    function o:SetAtlas(a, useSize)
+        self.atlasName = a; self.tex = nil; self.tcL, self.tcR, self.tcT, self.tcB = 0, 1, 0, 1
+        local art = useSize and GAME_SIZES.atlases[a]
+        if art then self.w, self.h = art.size[1], art.size[2] end
+    end
     function o:SetVertexColor(r, g, b, a) self.vr, self.vg, self.vb = r, g, b; if a then self.va = a end end
     function o:SetAlpha(a) self.alpha = a end
     function o:AddMaskTexture(m) self.mask = m end
@@ -392,11 +356,15 @@ local function Obj(kind, parent)
     function o:SetUnit(u) self.modelUnit = u; self.setUnits = (rawget(self, "setUnits") or 0) + 1 end
     function o:CreateFontString(_, layer, font)
         local fs = Obj("FontString", self); self.children[#self.children + 1] = fs
-        if RECORD then fs.layer, fs.fontObject = layer, font end
-        if SmallFont(font) then fs.lineH = 11 end
+        fs.fontObject = font
+        if RECORD then fs.layer = layer end
         return fs
     end
-    function o:CreateTexture(_, layer) local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t; return t end
+    function o:CreateTexture(_, layer, _, sub)
+        local t = Obj("Texture", self); t.layer = layer; self.children[#self.children + 1] = t
+        if RECORD then t.sublevel = sub end
+        return t
+    end
     function o:CreateMaskTexture(_, layer)
         local m = Obj("MaskTexture", self); m.layer = layer; self.children[#self.children + 1] = m; return m
     end
@@ -413,7 +381,17 @@ function C_XMLUtil_GetTemplateInfo(t)
     return WINDOW_TEMPLATE and t == "ButtonFrameTemplate" and {} or nil
 end
 C_XMLUtil = { GetTemplateInfo = function(t) return C_XMLUtil_GetTemplateInfo(t) end }
-function ButtonFrameTemplate_HideButtonBar(f) f.buttonBarHidden = true end
+-- The window without its row of buttons, and with or without the portrait in its corner (SharedUIPanelTemplates.lua)
+function ButtonFrameTemplate_HideButtonBar(f)
+    f.buttonBarHidden = true
+    f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+end
+local function Portrait(f, on)
+    f.PortraitContainer.portrait:SetShown(on)
+    if RECORD then WINDOW_BORDER(f, on) end
+end
+function ButtonFrameTemplate_HidePortrait(f) Portrait(f, false) end
+function ButtonFrameTemplate_ShowPortrait(f) Portrait(f, true) end
 function CreateFrame(kind, name, parent, template)
     if kind == "GameTooltip" then return NEW_TOOLTIP(name, parent) end
     local o = Obj(kind, parent)
@@ -430,6 +408,8 @@ function CreateFrame(kind, name, parent, template)
         -- the levels the template sets its parts to, as the game drew them (the 251-alpha self test, 9 Dec 2026): the
         -- border 500, the portrait 400, the title bar and the close button 510, whatever the window's own level
         o.NineSlice.level, o.PortraitContainer.level, o.TitleContainer.level, o.CloseButton.level = 500, 400, 510, 510
+        o.Inset.parentLevel = true
+        if RECORD then WINDOW_ART(o) end
         -- the window's children (GetChildren): the border; the template's other parts are read by their keys
         o.frames = { o.NineSlice }
     end
@@ -444,6 +424,7 @@ function CreateFrame(kind, name, parent, template)
         function o:SetText(t) fs:SetText(t) end
         function o:GetText() return fs:GetText() end
     end
+    if RECORD and TEMPLATE_ART[template] then TEMPLATE_ART[template](o) end
     if template == "UIPanelScrollFrameTemplate" then
         local bar = Obj("Slider", o)
         o.ScrollBar, o.frames = bar, { bar }
@@ -460,6 +441,7 @@ function CreateFrame(kind, name, parent, template)
             if i == 1 then b:SetPoint("BOTTOM", bar, "TOP", 0, 0) else b:SetPoint("TOP", bar, "BOTTOM", 0, 0) end
             bar[key], bar.frames[i] = b, b
         end
+        if RECORD then SCROLL_ART(o) end
     end
     if template and GAME_TEMPLATES[template] then GAME_TEMPLATES[template](o) end
     if parent then parent.frames = rawget(parent, "frames") or {}; parent.frames[#parent.frames + 1] = o end
@@ -697,8 +679,7 @@ function GAME_TEMPLATES.StatisticsHeaderTemplate(b)
         self:RefreshStateIcon()
     end
     function b.RefreshStateIcon(self)
-        self.StateIcon:SetAtlas(self.treeNode:IsCollapsed() and "common-button-list-plus" or "common-button-list-minus")
-        self.StateIcon:SetSize(14, 14)
+        self.StateIcon:SetAtlas(self.treeNode:IsCollapsed() and "common-button-list-plus" or "common-button-list-minus", true)
     end
     b:SetScript("OnClick", function(self)
         self.treeNode:ToggleCollapsed(TreeDataProviderConstants.RetainChildCollapse, TreeDataProviderConstants.DoInvalidation)
@@ -751,6 +732,11 @@ UIParent.w, UIParent.h = SCREEN_W or 1600, SCREEN_H or 900     -- the game's UI 
 GameTooltipText = { name = "GameTooltipText" }
 GameTooltipTextSmall = { name = "GameTooltipTextSmall" }
 GameTooltipHeaderText = { name = "GameTooltipHeaderText" }
+-- The game's quest fonts, which the quest and boss windows take when the game has them (it does): dark, no black shadow.
+-- Missing here until 23 Dec 2026: every picture of the quest window showed the plain fonts in their place
+QuestTitleFont = { name = "QuestTitleFont", r = 0, g = 0, b = 0 }
+QuestFont = { name = "QuestFont", r = 0, g = 0, b = 0 }
+QuestFontNormalSmall = { name = "QuestFontNormalSmall", r = 0.30, g = 0.18, b = 0 }
 -- A colour (the game's ColorMixin): its parts and GetRGBA
 function CreateColor(r, g, b, a)
     return { r = r, g = g, b = b, a = a or 1, GetRGBA = function(c) return c.r, c.g, c.b, c.a end }
@@ -783,6 +769,10 @@ function FontColor(font)
     if name:find("Disable") then return 0.5, 0.5, 0.5 end
     if name:find("Normal") then return 1, 0.82, 0 end
     return 1, 1, 1
+end
+-- A tooltip line's face and size: the font set on it, else the game's (the first line larger)
+function TIP_FONT(T, i, font)
+    return FONT_FACE(font or (i == 1 and GameTooltipHeaderText or GameTooltipText))
 end
 TOOLTIP_METHODS = {}
 local TT = TOOLTIP_METHODS
@@ -839,10 +829,8 @@ function NEW_TOOLTIP(name, parent)
             SetAlpha = function(_, a) T.alphas[i] = a ~= 1 and a or nil end,
             GetAlpha = function() return T.alphas[i] or 1 end,
             GetStringWidth = function()
-                local t = L.GetText() or ""
-                local f = T.fonts[i]
-                local size = i == 1 and 14 or (f and (f.fontSize or (f == GameTooltipTextSmall and 10)) or 12)
-                return #tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW") * size * (RECORD and CHAR_W or 0.46)
+                local face, size = TIP_FONT(T, i, T.fonts[i])
+                return TEXT_WIDTH(tostring(L.GetText() or ""), size, face)
             end,
             GetRect = function() return TipLineRect(i .. "left") end,
             GetParent = function() return T end }
@@ -867,10 +855,8 @@ function NEW_TOOLTIP(name, parent)
             SetAlpha = function(_, a) T.ralphas[i] = a ~= 1 and a or nil end,
             GetAlpha = function() return T.ralphas[i] or 1 end,
             GetStringWidth = function()
-                local t = R.GetText() or ""
-                local f = T.rfonts[i]
-                local size = i == 1 and 14 or (f and (f.fontSize or (f == GameTooltipTextSmall and 10)) or 12)
-                return #tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW") * size * (RECORD and CHAR_W or 0.46)
+                local face, size = TIP_FONT(T, i, T.rfonts[i])
+                return TEXT_WIDTH(tostring(R.GetText() or ""), size, face)
             end,
             GetRect = function() return TipLineRect(i .. "right") end,
             GetParent = function() return T end }
@@ -2000,16 +1986,16 @@ if CHARACTER_SHEET ~= false then
             local t = CreateFrame("Frame", "CharacterFrameModeTab" .. i, modeTabs)
             t:EnableMouse(true)
             t.level = 7
-            t:SetSize(44, 50)
+            t:SetSize(55, 55)
             if i == 1 then t:SetPoint("TOPLEFT", modeTabs, "TOPLEFT", 0, 0)
             else t:SetPoint("TOPLEFT", modeTabs.Tabs[i - 1], "BOTTOMLEFT", 0, -2) end
-            t.left, t.right, t.top, t.bottom = 700, 744, 770 - (i - 1) * 52, 720 - (i - 1) * 52
+            t.left, t.right, t.top, t.bottom = 700, 755, 770 - (i - 1) * 57, 715 - (i - 1) * 57
             t.Background = t:CreateTexture(nil, "BACKGROUND"); t.Background:SetAtlas("common-sidetab")
             t.Background:SetPoint("CENTER", t, "CENTER", 0, 0)
             t.Icon = t:CreateTexture(nil, "ARTWORK"); t.Icon:SetAtlas("FakeForeverIcon" .. i)
-            t.Icon:SetSize(50, 50); t.Icon:SetPoint("CENTER", t, "CENTER", -3, 0)
+            t.Icon:SetSize(50, 50); t.Icon:SetPoint("CENTER", t, "CENTER", -4, 0)
             t.Mask = t:CreateMaskTexture(nil, "ARTWORK"); t.Mask:SetAtlas("common-sidetab-mask")
-            t.Mask:SetSize(44, 55); t.Mask:SetPoint("CENTER", t, "CENTER", 0, 0)
+            t.Mask:SetSize(55, 60); t.Mask:SetPoint("CENTER", t, "CENTER", 0, 0)
             t.Icon:AddMaskTexture(t.Mask)
             t.SelectedTexture = t:CreateTexture(nil, "OVERLAY"); t.SelectedTexture:SetAtlas("common-sidetab-selected")
             t.SelectedTexture:SetPoint("CENTER", t, "CENTER", 0, 0)
