@@ -1,5 +1,9 @@
 # AllSet
 
+## 372-alpha
+
+- **The hardest boss is on top.** The Dungeons tab's Bosses list goes by how hard each boss is to kill, not by level alone: a boss with more adds comes before one of his level with fewer, and a pull and boss that rates highest leads.
+
 ## 371-alpha
 
 - **Smoother movements.** The paper dolls no longer reach below the window while Equipment folds or opens, their slots no longer stutter while a column changes width, and changing words no longer twitch as they start.
