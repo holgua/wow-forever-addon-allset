@@ -179,7 +179,10 @@ def _details(names, d):
         f += ["later = %d" % b["later"]] if b.get("later") else []
         f += ["kind = " + _q(b["kind"])] if "kind" in b else []
         drops = ["{ %s }" % ", ".join(str(v) for v in drop if v is not None) for drop in b["drops"]]
-        f += ["drops = { %s } }," % ", ".join(drops) if drops else "drops = {} },"]
+        if drops:                                         # one by one: a long list goes on over the next lines
+            drops[0] = "drops = { " + drops[0]
+            drops[-1] += " } },"
+        f += drops or ["drops = {} },"]
         out.append(_wrap(f, "        { ", "          "))
     out += ["      },", "      quests = {"]
     for q in highest_first(d["quests"]):

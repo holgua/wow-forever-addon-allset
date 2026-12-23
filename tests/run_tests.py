@@ -49,7 +49,7 @@ COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets
         "network": 1.8, "motion_mutations": 3.1}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
-              "security_janitor_tests"]
+              "security_janitor_tests", "drops_tests"]
 
 
 def files():
@@ -113,6 +113,7 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "security_janitor.py": "security_janitor_tests",
                 "readiness_spec.py": ("power_pace", "site_tests", "climb"),
                 "dungeons.py": ("dungeon_data", "dungeon_panel", "climb"), "climb.py": "climb",
+                "drops.py": "drops_tests",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 # The website (docs/site/, scripts/site.py) and what it is built from besides Lua: the gallery cards, the logo, page.json
 SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/page.json")

@@ -209,6 +209,18 @@ if SHOWN:
     check(all(t in en for t in ("Edwin VanCleef", "Level 21 boss · The Deadmines", "2 adds", "Drop Chance: 20.70%"))
           and all(t in de for t in ("Edwin van Cleef", "Boss der Stufe 21 · Die Todesminen", "2 Adds", "Dropchance: 20.70%")),
           "climb: a boss's window has his level, his adds and each drop's chance from the central file", (en[:300], de[:300]))
+    # Every drop, not the best three (Holger, 23 Dec 2026); a boss whose chance isn't known has no line for it
+    place = [(d["id"], i, len(b["drops"])) for d in FACTS["dungeons"] for i, b in enumerate(d["bosses"])]
+    longest = max((p for p in place if dungeon(FACTS, p[0])["faction"] != "Horde"), key=lambda p: p[2])
+    raw = SHOWN["alliance en"]["dialogs"]["%s b%d" % longest[:2]]
+    check(longest[2] >= 20 and raw.count('<div class="tt">') == longest[2] and "%d drops" % longest[2] in raw,
+          "climb: the longest list of drops is there whole, with its number", (longest, raw.count('<div class="tt">')))
+    boss_at = {n: (d["id"], i) for d in FACTS["dungeons"] for i, b in enumerate(d["bosses"]) for n in dungeons._list(b["npc"])}
+    herod, mograine = (re.split(r'<div class="tt">', SHOWN["alliance en"]["dialogs"]["%s b%d" % boss_at[n]]) for n in (3975, 3976))
+    lines = [["Drop Chance" in x or "Dropped by" in x for x in b if "Scarlet Leggings" in x] for b in (herod, mograine)]
+    check_eq(lines, [[False], [True]], "climb: an item two bosses share names the boss it is known for, with its chance, only in his window")
+    empty = [k for v in SHOWN.values() for k, t in v["dialogs"].items() if re.search(r"(?:Drop Chance|Dropchance): %", t)]
+    check_eq(empty, [], "climb: no drop chance without its number, a quest's reward has none")
     q = window("alliance en", "deadmines", "q", 214)
     check(all(t in q for t in ("Red Silk Bandanas", "Level 17 quest, from level 14 · Alliance", "Scout Riell",
                                "Westfall, Sentinel Hill tower, 56.6 47.4", "Defias Blackguard, level 20 (the highest of 10)",

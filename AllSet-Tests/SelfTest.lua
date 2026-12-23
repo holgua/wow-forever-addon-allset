@@ -2803,14 +2803,15 @@ Step({ name = "Dungeons tab quest",
     after = function() if Windows.QuestPanelShows() then Windows.questPanel:Hide() end end })
 
 -- Every dungeon selected once (Holger, 23 Dec 2026: the self test finds out how it looks in the game, not he): its side panel
--- as its tile, no text over another or cut short in the game's own font, its quests named by this game; no screenshots
+-- as its tile, no text over another or cut short in the game's own font, its quests named by this game, every
+-- drop of its bosses a weapon or armor this game knows; no screenshots
 Step({ name = "Dungeons tab, every dungeon",
     prepare = function() Windows.ShowWindowTab("dungeons") end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
     timeout = function() Report(false, "Dungeons tab, every dungeon: didn't open") end,
     check = function()
         local tiles, first = Windows.DungeonPanelTiles(), Windows.DungeonPanelSelected()
-        local names, faults, unnamed, quests = {}, {}, {}, 0
+        local names, faults, unnamed, quests, strange, drops = {}, {}, {}, 0, {}, 0
         for name, t in pairs(tiles) do if t:IsShown() then names[#names + 1] = name end end
         table.sort(names)
         local function Named()
@@ -2826,6 +2827,15 @@ Step({ name = "Dungeons tab, every dungeon",
             end
             CheckFrame(name, Windows.dungeonPanel.side, function(ok, text) if not ok then faults[#faults + 1] = text end end)
             for _, line in ipairs(d.quests) do if line:IsShown() then quests = quests + 1 end end
+            for _, b in ipairs(d.model.bosses) do
+                for _, drop in ipairs(b.drops) do
+                    local _, _, _, slot, _, class = C_Item.GetItemInfoInstant(drop[1])
+                    drops = drops + 1
+                    if not (class == 2 or class == 4) or (slot or "") == "" then
+                        strange[#strange + 1] = b.name .. " " .. drop[1]
+                    end
+                end
+            end
         end
         for _, name in ipairs(names) do
             Queue({ name = "Dungeons tab, " .. name, limit = 5,
@@ -2839,6 +2849,8 @@ Step({ name = "Dungeons tab, every dungeon",
                    .. (faults[1] and (", but %d faults: %s"):format(#faults, List(faults)) or ""))
             Report(#unnamed == 0, ("Dungeons tab, every dungeon: the game names all %d quests"):format(quests)
                    .. (unnamed[1] and (", but not after 5 s in " .. table.concat(unnamed, ", ")) or ""))
+            Report(#strange == 0, ("Dungeons tab, every dungeon: the game knows all %d drops as weapons and armor"):format(drops)
+                   .. (strange[1] and (", but not %d: %s"):format(#strange, List(strange)) or ""))
             if first and tiles[first] then Click(tiles[first]) end
         end })
     end })

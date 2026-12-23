@@ -554,10 +554,11 @@ check(side().open == 1 and h1_ < line1.GetHeight(line1) and y2 < top(line2), "bo
 check(line1.clips, "boss motion: its drops are cut at its own edge while it opens")
 mid_ = line1.GetHeight(line1)
 play(w, LEAD, 2)
-check(mid_ < line1.GetHeight(line1) == h1_ + 3 * 17 + 5 and top(line2) == y2 + 3 * 17 + 5, "boss motion: lands with its three drops",
+check(mid_ < line1.GetHeight(line1) == h1_ + 4 * 17 + 5 and top(line2) == y2 + 4 * 17 + 5, "boss motion: lands with its four drops",
       (line1.GetHeight(line1), top(line2), y2))
 names_ = [n_ for n_, _ in drops(line1)]
-check_eq(drops(line1), [("Cruel Barb Legs Leather", "21%"), ("Cape of the Brotherhood Finger", "20%"), ("Blackened Defias Armor Shields", "20%")],
+check_eq(drops(line1), [("Cruel Barb Shields", "21%"), ("Cape of the Brotherhood Legs Leather", "20%"), ("Blackened Defias Armor Shields", "20%"),
+                          ("Corsair's Overshirt Chest Cloth", "19%")],
          "side panel: a boss's drops: the item, its slot in the game's words, its chance")
 check(line1.arrow.down[1].shown and line2.arrow.right[1].shown, "side panel: the open boss's arrow down, the others' right")
 r1 = line1.more.drops[1]
@@ -566,8 +567,8 @@ check_eq(g.GameTooltip.item, "id:%d" % r1.item, "side panel: a drop's hover is t
 r1.sc.OnLeave(r1)
 line2.click.sc.OnClick(line2.click, "LeftButton")
 play(w, LEAD, 2)
-check(side().open == 2 and line1.GetHeight(line1) == h1_ and not line1.more.shown and len(drops(line2)) == 3,
-      "side panel: another boss opened closes the first")
+check(side().open == 2 and line1.GetHeight(line1) == h1_ and not line1.more.shown and len(drops(line2)) == 6,
+      "side panel: another boss opened closes the first; Sneed's own drops are the Shredder's too", drops(line2))
 line2.click.sc.OnClick(line2.click, "LeftButton")
 play(w, LEAD, 2)
 check(side().open is None and top(line2) == y2, "side panel: a second click closes it")
@@ -631,6 +632,28 @@ check(not qp.IsShown(qp), "quest panel: another dungeon selected closes it")
 qp.sc.OnHide(qp)
 check(g.SHOWN.quest is None and g.SHOWN.rows is None and g.SHOWN.n == 5, "quest panel: closed, the watch asks only for the players", (g.SHOWN.quest, g.SHOWN.rows, g.SHOWN.n, g.SHOWN.id))
 w.clients[LEAD].execute("PR.Showing = SHOWING")
+play(w, LEAD, 1)
+# The longest list (Holger, 23 Dec 2026: every blue or better piece, not the best three): the boss with the most drops opens
+# with all of them, one under the other, and the panel scrolls to the last
+most = max(((len(list(b_.drops.values())), d_.name, i_) for d_ in PR.DungeonsFor("Alliance").values()
+            for i_, b_ in PR.DungeonDetails(d_.name).bosses.items()), key=lambda x: x[0])
+check(most[0] >= 20, "side panel: the longest list of drops has 20 or more", most)
+long_t = tile(g, most[1])
+long_t.sc.OnClick(long_t, "LeftButton")
+long_l = side().bosses[most[2]]
+closed_, full_ = long_l.GetHeight(long_l), lambda: side().frame.content
+was_ = full_().GetHeight(full_())
+long_l.click.sc.OnClick(long_l.click, "LeftButton")
+play(w, LEAD, 3)
+rows_ = [r_ for r_ in long_l.more.drops.values() if r_.shown]
+ys_ = [-list(r_.GetPoint(r_))[4] for r_ in rows_]
+check(len(drops(long_l)) == most[0] and not any("Loading" in n_ for n_, _ in drops(long_l)), "side panel: the longest list, every drop named", drops(long_l))
+check(all(b_ >= a_ + r_.GetHeight(r_) for a_, b_, r_ in zip(ys_, ys_[1:], rows_)) and ys_[-1] + rows_[-1].GetHeight(rows_[-1]) <= long_l.GetHeight(long_l) - closed_,
+      "side panel: the longest list, no drop over another or past its boss's end", ys_)
+check(full_().GetHeight(full_()) - was_ == long_l.GetHeight(long_l) - closed_, "side panel: the longest list, the panel scrolls as far as it needs",
+      (was_, full_().GetHeight(full_())))
+long_l.click.sc.OnClick(long_l.click, "LeftButton")
+wt.sc.OnClick(wt, "LeftButton")
 play(w, LEAD, 1)
 check_eq((len(side().chart.list), chart_faults()), (3, []), "side panel: two enemies, three bars")
 # A chart's scale

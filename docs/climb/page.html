@@ -2,7 +2,7 @@
 <!-- The Dungeon Climb page's look and code. Its facts and words are put in by scripts/climb.py (docs/climb/README.md). -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dungeon Climb, Lvl 13–60</title>
-<meta name="claude:search" content="A level 13 to 60 ladder for a five-player group in a fantasy game, for either faction (Alliance or Horde): each dungeon with the level range a typical group clears all of it, how many runs it takes, its bosses with their best drops and its quests with giver, place and rewards. Hover a range for how it was worked out; switch between the factions and between English and German.">
+<meta name="claude:search" content="A level 13 to 60 ladder for a five-player group in a fantasy game, for either faction (Alliance or Horde): each dungeon with the level range a typical group clears all of it, how many runs it takes, its bosses with their drops and its quests with giver, place and rewards. Hover a range for how it was worked out; switch between the factions and between English and German.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -51,7 +51,7 @@ header.horde{background:linear-gradient(160deg,#5c1a1a,#0f141f 70%)}
 .tt .whtt-sellprice{color:#fff}.tt .moneygold::after{content:"g";color:#ffd100;margin-left:1px}.tt .moneysilver::after{content:"s";color:#c7c7cf;margin-left:1px}.tt .moneycopper::after{content:"c";color:#c8794b;margin-left:1px}
 .rw>span{background:#1d2a44;border:1px solid #33466b;border-radius:4px;padding:2px 7px;font-size:13px}
 .miss{color:var(--dim);font-size:13px}
-.x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:22px;cursor:pointer}
+.x{position:sticky;top:8px;float:right;margin:8px 8px -52px 0;z-index:1;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:22px;cursor:pointer}
 .src{font-size:12px;color:var(--dim);margin-top:8px}
 :focus-visible{outline:3px solid #33ccff;outline-offset:2px}
 @media(max-width:520px){.rung{grid-template-columns:62px minmax(0,1fr);gap:9px}.lv{font-size:16px}}
@@ -126,9 +126,10 @@ function open(title, sub, blocks, source) {
   dlg.innerHTML = `<button class="x" aria-label="${say("close")}">×</button><div class="dh"><h2>${esc(title)}</h2><div class="m">${esc(sub.join(dot))}</div></div><div class="db">${blocks.join("")}<div class="src">${source}</div></div>`;
   dlg.showModal(); dlg.querySelector(".x").onclick = () => dlg.close();
 }
-// An item as the game's tooltip, with the chance this boss drops it; its name where there is no tooltip or a note goes with it
-const chance = c => c == null ? "" : c.toFixed(2);
-const item = (id, note, c) => D.tips[L][id] && !note ? `<div class="tt">${fill(D.tips[L][id], { chance: chance(c) })}</div>` : `<span>${esc(name("item", id) + (note ? ` (${note})` : ""))}</span>`;
+// An item as the game's tooltip, with the chance this boss drops it (when that isn't known, or
+// for a reward, without the lines of the boss Wowhead names); its name where there is no tooltip or a note goes with it
+const tip = (t, c) => c == null ? t.replace(/<div class="whtt-extra whtt-drop(?:pedby|chance)">.*?<\/div>/g, "") : fill(t, { chance: c.toFixed(2) });
+const item = (id, note, c) => D.tips[L][id] && !note ? `<div class="tt">${tip(D.tips[L][id], c)}</div>` : `<span>${esc(name("item", id) + (note ? ` (${note})` : ""))}</span>`;
 const items = x => `<div class="rw">${x.join("")}</div>`;
 function openBoss(d, b) {
   open(bossName(b), [(b.level == null ? say("bossLevelUnknown") : say("bossLevel", { n: bossLevel(b) })) + (b.kind ? ", " + say(b.kind) : ""), name("dungeon", d)], [
