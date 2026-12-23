@@ -57,7 +57,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 ### 3. Look and interaction
 
-- **Rendered pictures, about 3 variants side by side**, in the first round (Holger's project instructions); no text-only design. For a change to an existing screen, render it with the real panel: change the add-on on a scratch branch and draw it with `tests/visual.py`, or `python tests/visual_report.py`, and take before and after. A new window or a quick sketch may be HTML rendered with Playwright, made to look like the game's frames.
+- **Rendered pictures, about 3 variants side by side**, in the first round (Holger's project instructions); no text-only design. For a change to an existing screen, render it with the real panel: change the add-on on a scratch branch and draw it with `tests/visual.py`, or `python tests/visual_report.py`, and take before and after. A new window or a sketch is an interactive page built with the mock-up kit (`docs/mockup-kit/`), with a Guides option (Holger, 23 Dec 2026).
 - Then the picked variant in **every state**: own, another player, no AllSet, not known yet, offline, secret, low level, party and alone, longest name and value (wraps, never cut short).
 - Every word against the design rules (precision, no redundancy, no ellipsis, keys always in the same place, the game's own words, no fixing advice). Colours come from a grade; red means "fix this", never a verdict on the player; a colour never says something alone. A change to a weight, limit, colour edge or phrase of the readiness math starts on the double pyramid (`docs/readiness/pyramid.html`).
 - Interactions: hover (tooltips and where they sit), click, what opens, what updates while it is open. Badges take no mouse input.
@@ -72,7 +72,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 ### 5. Network, cache and performance
 
 - New or changed rows: size in bytes, how often they change, whether they follow a change unasked; messages per minute for 5 players (and for 40 while the raid budget tests still run), in and out of combat. Work it out from `Items.lua` and the budget tests; run a quick simulation with `tests/harness.py` when the numbers matter.
-- Protocol and cache changes: free until the first stable version, after it ask Holger first (project instructions). Say whether the protocol number moves.
+- Protocol and cache changes: ask Holger only for a change an AllSet already out can't read (a new protocol number, a message or item changed or dropped); new items and cache changes need no ask (Holger, 23 Dec 2026). Say whether the protocol number moves.
 - Which budget test (`budgets_check`, `budgets_reload`, `budgets_events`, `memory`, `memory_raid`) should move, and the reason if one does ("a reason, not a higher number").
 - Memory and work per frame for anything that runs often (OnUpdate, events in combat).
 
