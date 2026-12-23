@@ -1,5 +1,9 @@
 # AllSet
 
+## 371-alpha
+
+- **Smoother movements.** The paper dolls no longer reach below the window while Equipment folds or opens, their slots no longer stutter while a column changes width, and changing words no longer twitch as they start.
+
 ## 370-alpha
 
 - **Every boss tells a story now.** Click a boss of Scholomance, Stratholme or Shaper's Terrace in the Dungeons tab: the window tells who the boss is, how the fight goes and where to find it. These were the last three dungeons without texts.
