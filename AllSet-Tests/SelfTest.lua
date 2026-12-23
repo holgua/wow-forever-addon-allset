@@ -3628,8 +3628,51 @@ local function ScreenLines()
     if #unmet > 0 then Skip(("States no screenshot met: %s"):format(table.concat(unmet, "; "))) end
 end
 
+-- The saved settings that change what a window shows (Holger's run of 376-alpha, 23 Dec 2026: the party panel's four
+-- categories were folded from an earlier session, so five steps found nothing to check). The run sets each to its first
+-- state and puts it back when it ends, is stopped, or after a /reload in the middle (the values are saved first, in
+-- AllSetTests, as the names over players are). Window positions aren't here: a window takes its place when it opens.
+Tests.RUN_SETTINGS = { "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "rulesOff",
+                       "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton", "minimapHidden" }
+local function CopyOf(v)
+    if type(v) ~= "table" then return v end
+    local out = {}
+    for k, x in pairs(v) do out[k] = CopyOf(x) end
+    return out
+end
+-- Puts back what SettingsToFirst saved, if a run still owes it. Returns how many were put back
+function Tests.RestoreSettings()
+    local before = type(AllSetTests) == "table" and AllSetTests.settingsBefore
+    if type(before) ~= "table" then return 0 end
+    local n = 0
+    for _, key in ipairs(Tests.RUN_SETTINGS) do
+        if Session.SetSetting(key, CopyOf(before[key])) then n = n + 1 end
+    end
+    AllSetTests.settingsBefore = nil
+    return n
+end
+-- Saves the settings (an earlier run's save wins: it holds the player's own), sets each to its first state
+function Tests.SettingsToFirst()
+    if type(AllSetTests) ~= "table" then AllSetTests = {} end
+    if type(AllSetTests.settingsBefore) ~= "table" then
+        local before = {}
+        for _, key in ipairs(Tests.RUN_SETTINGS) do before[key] = CopyOf(Session.Setting(key)) end
+        AllSetTests.settingsBefore = before
+    end
+    for _, key in ipairs(Tests.RUN_SETTINGS) do Session.SetSetting(key, nil) end
+end
+-- At load: a run that ended in a /reload or a logout put nothing back yet
+local settingsWaiter = CreateFrame("Frame")
+settingsWaiter:RegisterEvent("ADDON_LOADED")
+settingsWaiter:SetScript("OnEvent", function(self, _, name)
+    if name ~= ADDON then return end
+    self:UnregisterEvent("ADDON_LOADED")
+    Tests.RestoreSettings()
+end)
+
 local function Finish(stopped)
     if not run then return end
+    if run.settingsSet then Tests.RestoreSettings() end
     -- the simulated party lives on after the run, and leaves 10 s after the last AllSet window closes
     if run.simulated then Tests.SimulationHold(false) end
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
@@ -3732,6 +3775,8 @@ function Tests.SelfTest()
     run.shots = 0
     run.header = Header()
     -- the game's names over players and on nameplates off for the screenshots, put back when the run ends
+    Tests.SettingsToFirst()
+    run.settingsSet = true
     local hidden, why = Tests.HideWorldNames()
     if hidden then run.namesHidden = true
     else Skip(("Names over players: left on, %s"):format(why or "the game has no setting for them")) end
@@ -3922,6 +3967,7 @@ function Tests.Purge()
     if run then return Tests.Reply("self test still running", { { "run", { RESULTS_LINE } } }) end
     local saved = type(AllSetTests) == "table" and AllSetTests or {}
     local _, left = Tests.RestoreWorldNames()
+    Tests.RestoreSettings()
     local runs, times = RunsOf(saved), saved.shotTimes or {}
     local owed = left > 0 and AllSetTests.namesBefore or nil
     if #runs == 0 and #times == 0 then
