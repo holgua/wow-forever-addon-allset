@@ -31,6 +31,28 @@ TESTS_DIR = (os.environ.get("ALLSET_TESTS_DIR")
 BOSSES_DIR = next((d for d in [os.path.join(os.path.dirname(os.path.abspath(ADDON_DIR)), "AllSet_Bosses")]
                    if ADDON_DIR != REPO and os.path.isdir(d)), os.path.join(REPO, "AllSet_Bosses"))
 MOCK = open(os.path.join(HERE, "mock.lua")).read()
+
+
+def _game_sizes():
+    """tests/game_sizes.json (the game's letter widths, fonts and art sizes) as Lua, with text_measure.lua, which
+    measures by them: what every client runs before mock.lua"""
+    with open(os.path.join(HERE, "game_sizes.json"), encoding="utf-8") as f:
+        sizes = json.load(f)
+
+    def lua(v):
+        if isinstance(v, dict):
+            return "{%s}" % ",".join("[%s]=%s" % (k if isinstance(k, int) else json.dumps(k), lua(x)) for k, x in v.items())
+        if isinstance(v, list):
+            return "{%s}" % ",".join(map(lua, v))
+        return "nil" if v is None else json.dumps(v)
+    for face in sizes["faces"].values():
+        face["widths"] = {int(c): w for c, w in face["widths"].items()}
+        face["pairs"] = {int(p.split(",")[0]) * 65536 + int(p.split(",")[1]): k for p, k in face["pairs"].items()}
+    with open(os.path.join(HERE, "text_measure.lua"), encoding="utf-8") as f:
+        return "GAME_SIZES = %s\n%s" % (lua(sizes), f.read())
+
+
+GAME_SIZES = _game_sizes()
 _BYTECODE = {}
 def bytecode():
     """Every add-on file compiled once per process (string.dump): each client loads the bytecode instead of parsing"""
@@ -483,6 +505,10 @@ class World:
         if m.get("saved_window"):           # the window state an earlier session left (a reload): detailsPos
             db["window"] = lua.table_from(m["saved_window"])
         g.AllSetDB = lua.table_from(db)
+        lua.execute(GAME_SIZES)
+        # how many screen pixels a unit is (1.862 on Holger's screen, 1.406 on a 1080p one at UI scale 1): the game
+        # rounds a font's height up to whole ones (text_measure.lua). ALLSET_PIXELS sets it for a whole run
+        g.PIXELS = m.get("pixels") or float(os.environ.get("ALLSET_PIXELS") or 0) or None
         if m.get("record"):                 # the visual tests: every anchor kept, frames placed on screen
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         if COVERAGE:
