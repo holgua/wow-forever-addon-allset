@@ -2831,7 +2831,9 @@ Step({ name = "Dungeons tab, every dungeon",
                 for _, drop in ipairs(b.drops) do
                     local _, _, _, slot, _, class = C_Item.GetItemInfoInstant(drop[1])
                     drops = drops + 1
-                    if not (class == 2 or class == 4) or (slot or "") == "" then strange[#strange + 1] = b.name .. " " .. drop[1] end
+                    if not (class == 2 or class == 4) or (slot or "") == "" then
+                        strange[#strange + 1] = b.name .. " " .. drop[1]
+                    end
                 end
             end
         end
