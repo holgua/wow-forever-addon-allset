@@ -25,8 +25,8 @@ Tooltips.lua
 Hover.lua
 Motion.lua
 AddOns.lua
-GameData.lua
 DungeonData.lua
+GameData.lua
 Talents.lua
 Bags.lua
 Equipment.lua

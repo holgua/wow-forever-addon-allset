@@ -1,0 +1,329 @@
+"""The dungeons, one central file for the add-on and the Dungeon Climb page (Holger, 23 Dec 2026: "mostly IDs and numbers
+and data structures").
+
+docs/dungeons/dungeons.json holds every fact once, as IDs and numbers: no names, no sentences, no translations.
+docs/dungeons/names.json has one English name per ID. This writes DungeonData.lua from both, the only place the add-on has
+its dungeons; tests/areas/dungeon_data.py fails when the file isn't what they give. What follows from the facts is never
+typed: the highest boss and its weight, the number of quests, the quest filter's list (here), the start levels
+(DungeonRating.lua). docs/dungeons/README.md has every field.
+
+  python scripts/dungeons.py                 writes DungeonData.lua
+  python scripts/dungeons.py check           fails on a fault in the two files, or when DungeonData.lua isn't what they give
+  python scripts/dungeons.py show deadmines  a dungeon with the names beside its IDs
+  python scripts/dungeons.py changes [ref]   what changed since a git ref (origin/main), by name: for the pull request
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FACTS = "docs/dungeons/dungeons.json"
+NAMES = "docs/dungeons/names.json"
+LUA = os.path.join(REPO, "DungeonData.lua")
+SIDES = ("Alliance", "Horde")
+COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
+BOSS, ADD = 1.875, 0.5          # a boss weighs 1.25 x 1.5, each of its adds 0.5 (Holger, 20 Dec 2026)
+WIDTH = 120
+HEAD = """-- Layer: shared
+-- AllSet: the dungeons, for the dungeon panel and the quest filter. Written by scripts/dungeons.py from
+-- docs/dungeons/dungeons.json (IDs and numbers) and docs/dungeons/names.json. Never edit by hand: change those, then run
+-- the script.
+-- PR.DUNGEON_BANDS: the dungeon panel's level columns.
+-- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
+-- ("Alliance", "Horde" or "both"), zone, last (the last level that still gives experience; no start: DungeonRating.lua
+-- works each out once at load, with the function that scores a party), runs (how many runs its quests take), quests (the
+-- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
+-- the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest
+-- boss (boss, bossLevel and bossParts). Rares and optional bosses don't count.
+-- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
+-- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
+-- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
+local _, ns = ...
+local PR = ns.PR
+
+"""
+
+
+def _read(path, ref=None):
+    if ref:
+        run = subprocess.run(["git", "show", "%s:%s" % (ref, path)], cwd=REPO, capture_output=True, text=True, encoding="utf-8")
+        return json.loads(run.stdout) if run.returncode == 0 else None
+    return json.load(open(os.path.join(REPO, path), encoding="utf-8"))
+
+
+def load():
+    """The facts and the names"""
+    return _read(FACTS), _read(NAMES)
+
+
+def _list(v):
+    return v if isinstance(v, list) else [v]
+
+
+def who(names, entry):
+    """A boss's or a pull's name: its group's, or its NPCs' ("Weaver and Dreamscythe", "a pack of four Ghouls")"""
+    if "group" in entry:
+        return names["group"][entry["group"]]
+    name = " and ".join(names["npc"][str(i)] for i in _list(entry["npc"]))
+    return "a pack of %s %ss" % (COUNTS[entry["count"]], name) if "count" in entry else name
+
+
+def _top(level):
+    return max(v or 0 for v in _list(level))
+
+
+def highest_boss(dungeon):
+    """The highest boss, the one with the most adds among equals, the later one among those; no rares, no optional ones"""
+    best = None
+    for b in dungeon["bosses"]:
+        rank = (_top(b["level"]), b["adds"] or 0)
+        if "kind" not in b and (best is None or rank >= best[0]):
+            best = (rank, b)
+    return best[1]
+
+
+def quests_of(dungeon, side):
+    """The dungeon's quests a player of that faction can do"""
+    if dungeon["faction"] not in ("both", side):
+        return []
+    return [q for q in dungeon["quests"] if q.get("faction", side) == side]
+
+
+def filter_quests(facts, key):
+    """The quest filter's quest IDs of one of the game's dungeons"""
+    ids = {q["id"] for d in facts["dungeons"] if d["instance"] == key for q in d["quests"] if q.get("filter", True)}
+    return sorted(ids.union(next(i for i in facts["instances"] if i["key"] == key).get("otherQuests", [])))
+
+
+# ----- The Lua -----
+
+def _q(v):
+    return json.dumps(v, ensure_ascii=False)
+
+
+def _wrap(parts, first, rest):
+    """The parts joined with ", ", broken into lines of at most WIDTH"""
+    lines, line = [], first
+    for i, p in enumerate(parts):
+        p += "," if i < len(parts) - 1 else ""
+        if len(line) + len(p) + 1 > WIDTH:
+            lines.append(line.rstrip())
+            line = rest
+        line += p + " "
+    return "\n".join(lines + [line.rstrip()])
+
+
+def _parts(parts):
+    return "{ %s }" % ", ".join("{ %s, %s }" % (lv, ("%.3f" % w).rstrip("0").rstrip(".")) for lv, w in parts)
+
+
+def _runs(r):
+    return "-".join(str(v) for v in dict.fromkeys(r))
+
+
+def _range(names, d):
+    home = "Horde" if d["faction"] == "Horde" else "Alliance"
+    out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
+           "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"],
+           "runs = " + _q(_runs(d["runs"][home])), "quests = %d" % len(quests_of(d, home))]
+    if d["faction"] == "both":
+        if d["runs"]["Horde"] != d["runs"]["Alliance"]:
+            out.append("hordeRuns = " + _q(_runs(d["runs"]["Horde"])))
+        if len(quests_of(d, "Horde")) != len(quests_of(d, "Alliance")):
+            out.append("hordeQuests = %d" % len(quests_of(d, "Horde")))
+    if d.get("new"):
+        out.append("new = true")
+    boss = highest_boss(d)
+    level = _top(boss["level"])
+    parts = [[level, BOSS]] + ([[level, ADD * boss["adds"]]] if boss["adds"] else [])
+    fights = ["pull = " + _q(who(names, d["pull"])), "pullParts = " + _parts(d["pull"]["parts"]),
+              "boss = " + _q(who(names, boss)), "bossLevel = %d" % level, "bossParts = %s }," % _parts(parts)]
+    return _wrap(out + [""], "    { ", "      ").rstrip() + "\n" + _wrap(fights, "      ", "      ")
+
+
+def lua(facts=None, names=None):
+    """DungeonData.lua as the two files give it"""
+    if facts is None:
+        facts, names = load()
+    out = [HEAD + "PR.DUNGEON_BANDS = { %s }\n" % ", ".join("{ %d, %d }" % tuple(b) for b in facts["bands"]),
+           "PR.DUNGEON_RANGES = {"]
+    out += [_range(names, d) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
+    for i in facts["instances"]:
+        ids = [str(q) for q in filter_quests(facts, i["key"])]
+        ids[0], ids[-1] = "quests = { " + ids[0], ids[-1] + " } },"
+        if len(ids) == 1:
+            ids = ["quests = { %s } }," % filter_quests(facts, i["key"])[0]]
+        out.append(_wrap(["key = " + _q(i["key"]), "name = " + _q(names["instance"][i["key"]]),
+                          "map = %s" % (i.get("map") or "nil")] + ids, "    { ", "        "))
+    return "\n".join(out + ["}", ""])
+
+
+# ----- What must hold -----
+
+def used_ids(facts):
+    """Every ID and key the facts use, by the names' groups. A dungeon's otherQuests need no name: the game gives it"""
+    used = {k: set() for k in ("dungeon", "instance", "zone", "npc", "group", "item", "quest", "object")}
+    used["instance"].update(i["key"] for i in facts["instances"])
+    for d in facts["dungeons"]:
+        used["dungeon"].add(d["id"])
+        used["zone"].add(d["zone"])
+        for b in d["bosses"] + [d["pull"]]:
+            used["npc"].update(_list(b["npc"]))
+            used["group"].update([b["group"]] if "group" in b else [])
+            used["item"].update(i for i, _ in b.get("drops", []))
+        for q in d["quests"]:
+            used["quest"].add(q["id"])
+            used["zone"].add(q["zone"])
+            used["item"].update(q["rewards"])
+            for kind, i in (q["giver"].items() if isinstance(q["giver"], dict) else [("npc", q["giver"])]):
+                used[kind].add(i)
+    return {k: {str(i) for i in v} for k, v in used.items()}
+
+
+def _strings(v):
+    if isinstance(v, dict):
+        return [s for x in v.values() for s in _strings(x)]
+    return [s for x in v for s in _strings(x)] if isinstance(v, list) else [v] if isinstance(v, str) else []
+
+
+def _is_id(v):
+    return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+
+def faults(facts=None, names=None):
+    """What is wrong in the two files, one line each"""
+    if facts is None:
+        facts, names = load()
+    out = ["%s: %r is a text, not an ID or a number" % (FACTS, s) for s in _strings(facts)
+           if s not in SIDES and not re.fullmatch(r"[a-z]+(-[a-z]+)*", s)]
+    used = used_ids(facts)
+    for kind in used:
+        have = set(names.get(kind, {}))
+        out += ["%s: %s %s has no name" % (NAMES, kind, i) for i in sorted(used[kind] - have)]
+        out += ["%s: %s %s (%s) isn't used any more" % (NAMES, kind, i, names[kind][i]) for i in sorted(have - used[kind])]
+    out += ["%s: no kind of ID: %s" % (NAMES, k) for k in names if k not in used]
+    keys = [i["key"] for i in facts["instances"]]
+    for what, ids in (("instance", keys), ("dungeon", [d["id"] for d in facts["dungeons"]])):
+        out += ["%s: %s %s is there twice" % (FACTS, what, i) for i in sorted({i for i in ids if ids.count(i) > 1})]
+    out += ["%s: instance %s has no quests" % (FACTS, k) for k in keys if not filter_quests(facts, k)]
+    quests = {}
+    for d in facts["dungeons"]:
+        def bad(text):
+            out.append("%s: %s: %s" % (FACTS, d["id"], text))
+        if d["instance"] not in keys:
+            bad("no instance " + str(d["instance"]))
+        if d["faction"] not in SIDES + ("both",):
+            bad("faction " + str(d["faction"]))
+        if set(d["runs"]) != (set(SIDES) if d["faction"] == "both" else {d["faction"]}):
+            bad("runs for " + ", ".join(d["runs"]))
+        if not any("kind" not in b and b["level"] for b in d["bosses"]):
+            bad("no boss that counts")
+        for b in d["bosses"]:
+            if b.get("kind") not in (None, "rare", "optional"):
+                bad("a boss of kind " + str(b["kind"]))
+            if not all(_is_id(i) for i in _list(b["npc"])) or not all(_is_id(i) for i, _ in b["drops"]):
+                bad("boss %s: an ID that isn't one" % b["npc"])
+            if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
+                bad("boss %s: a drop chance outside 0 to 100" % b["npc"])
+        for q in d["quests"]:
+            if not all(_is_id(i) for i in [q["id"], q["zone"]] + q["rewards"]):
+                bad("quest %s: an ID that isn't one" % q["id"])
+            if d["faction"] != "both" and "faction" in q:
+                bad("quest %s: a faction in a dungeon of one" % q["id"])
+            if q.get("faction") not in (None,) + SIDES:
+                bad("quest %s: faction %s" % (q["id"], q["faction"]))
+            if q["level"] and not 1 <= q["from"] <= q["level"] <= 60 + 3:
+                bad("quest %s: level %s, from %s" % (q["id"], q["level"], q["from"]))
+            same = {k: v for k, v in q.items() if k != "filter"}
+            if quests.setdefault(q["id"], same) != same:
+                bad("quest %s: not the same as in the other dungeon" % q["id"])
+    return out
+
+
+# ----- For a reader -----
+
+def readable(facts, names):
+    """Every fact as "where: value" with names for the IDs: {("The Deadmines", "Edwin VanCleef", "level"): "21"}"""
+    def n(kind, i):
+        return "%s (%s)" % (names[kind].get(str(i), "no name"), i)
+    out = {}
+    for i in facts["instances"]:
+        name = "Quest filter: " + names["instance"].get(i["key"], i["key"])
+        out[(name, "", "map")] = str(i.get("map"))
+        for q in i.get("otherQuests", []):
+            out[(name, "quest %d" % q, "")] = "listed"
+    for d in facts["dungeons"]:
+        name = names["dungeon"].get(d["id"], d["id"])
+        for k in ("faction", "lastLevel", "new", "runs"):
+            out[(name, "", k)] = str(d.get(k, False))
+        out[(name, "", "zone")] = n("zone", d["zone"])
+        out[(name, "hardest pull", "")] = "%s, %s" % (who(names, d["pull"]), d["pull"]["parts"])
+        for b in d["bosses"]:
+            boss = " and ".join(n("npc", i) for i in _list(b["npc"]))
+            for k in ("level", "adds", "more", "kind"):
+                if k in b:
+                    out[(name, boss, k)] = str(b[k])
+            for i, c in b["drops"]:
+                out[(name, boss, "drops " + n("item", i))] = "%s%%" % c if c else "chance not known"
+        for q in d["quests"]:
+            for k, v in q.items():
+                if k == "giver":
+                    kind, i = next(iter(v.items())) if isinstance(v, dict) else ("npc", v)
+                    v = n(kind, i)
+                elif k == "zone":
+                    v = n("zone", v)
+                elif k == "rewards":
+                    v = ", ".join(n("item", i) for i in v) or "none"
+                if k != "id":
+                    out[(name, "quest " + n("quest", q["id"]), k)] = str(v)
+    return out
+
+
+def _line(key, text):
+    return "%s: %s" % (", ".join(k for k in key if k), text)
+
+
+def changes(ref):
+    """What changed since a git ref, by name; None when the ref has no central file"""
+    facts, names = _read(FACTS, ref), _read(NAMES, ref)
+    if facts is None or names is None:
+        return None
+    old, new = readable(facts, names), readable(*load())
+    return ([_line(k, "%s → %s" % (old[k], new[k])) for k in new if k in old and old[k] != new[k]]
+            + [_line(k, "new, " + new[k]) for k in new if k not in old] + [_line(k, "gone, was " + old[k]) for k in old if k not in new])
+
+
+def main(args):
+    if args == ["check"]:
+        wrong = faults()
+        if not wrong and (open(LUA, encoding="utf-8").read() if os.path.exists(LUA) else "") != lua():
+            wrong = ["DungeonData.lua isn't what docs/dungeons/ gives: run python scripts/dungeons.py"]
+        print("\n".join(wrong) or "The dungeons are in order, and DungeonData.lua is what docs/dungeons/ gives")
+        return 1 if wrong else 0
+    if len(args) == 2 and args[0] == "show":
+        facts, names = load()
+        found = [_line(k[1:], v) for k, v in readable(facts, names).items() if k[0] == names["dungeon"].get(args[1])]
+        print("\n".join(found) or "No dungeon %s. There are: %s" % (args[1], ", ".join(names["dungeon"])))
+        return 0 if found else 1
+    if args[:1] == ["changes"] and len(args) <= 2:
+        ref = args[1] if len(args) == 2 else "origin/main"
+        found = changes(ref)
+        print("%s has no central dungeon file yet" % ref if found is None else "\n".join(found) or "Nothing changed")
+        return 0
+    if args:
+        print(__doc__)
+        return 2
+    wrong = faults()
+    if wrong:
+        print("\n".join(wrong))
+        return 1
+    with open(LUA, "w", encoding="utf-8") as f:
+        f.write(lua())
+    print("wrote DungeonData.lua")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
