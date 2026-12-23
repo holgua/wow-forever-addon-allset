@@ -2547,5 +2547,621 @@
    "https://www.icy-veins.com/wow-classic/blackrock-depths-upper-city-dungeon-guide",
    "https://warcraft.wiki.gg/wiki/Emperor_Dagran_Thaurissan"
   ]
+ },
+ "14354": {
+  "pronoun": "him",
+  "story": "An imp and a thief. When the elf Azj'Tordin fled from Prince Tortheldrin, Pusillin stole his book of incantations and the key to the city. Now he dares you to catch him.",
+  "fight": "Four smaller imps come to his side at the end. They are weak, so strike them all at once. Pusillin throws fire, which you can interrupt. The magic around him may send a spell back at whoever cast it, so casters should watch their own health.",
+  "place": "Near the main entrance. Speak to him, and he runs. Follow him and speak to him again until he has nowhere left to go. He carries the Crescent Key.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14354",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://warcraft.wiki.gg/wiki/Pusillin",
+   "https://warcraft.wiki.gg/wiki/Pusillin_and_the_Elder_Azj'Tordin"
+  ]
+ },
+ "14327": {
+  "pronoun": "her",
+  "story": "A blood elf who hungers for magic. The foul power of Dire Maul drew her here, and she has woven a web from the sinews of her victims to drink it all in.",
+  "fight": "Her imp Pimgib fights beside her. Kill him first. Interrupt her Void Bolt whenever you can, for nothing she does hurts more. She sets you alight and lays curses on you that slow your spells. Lift them.",
+  "place": "Up the ramp, just past the corridor where you chase Pusillin.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14327",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://warcraft.wiki.gg/wiki/Lethtendris"
+  ]
+ },
+ "13280": {
+  "pronoun": "it",
+  "story": "This water elemental once rested quietly in its pool. The satyr Zevrim Thornhoof spilled the blood of his victims above it for years, until it was full of rage and all but his slave.",
+  "fight": "Clear the edge of the pool before you begin. Hydrospawn calls smaller water elementals that hit hard. Kill them quickly. Step away when a geyser rises under you, or it throws you back.",
+  "place": "In the pool on the lower level, down the ramp from Lethtendris.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/13280",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://warcraft.wiki.gg/wiki/Hydrospawn"
+  ]
+ },
+ "11490": {
+  "pronoun": "him",
+  "story": "This satyr promised the Burning Legion that he would enslave the ancients of Dire Maul. His own strength wasn't enough, so he takes it from the living, on his altar.",
+  "fight": "He drags one of you to his altar and drinks their life. Heal that player at once. His shadow magic brings pain to all who are near him, so stand far back if you can, and dispel it.",
+  "place": "Take the tunnel across from Hydrospawn's pool and the ramp up. He stands by his altar.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11490",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://warcraft.wiki.gg/wiki/Zevrim_Thornhoof",
+   "https://warcraft.wiki.gg/wiki/Old_Ironbark"
+  ]
+ },
+ "11492": {
+  "pronoun": "him",
+  "story": "One of the first satyrs to learn from Xavius. He had little luck corrupting the forests of Feralas until he bent the power of the Shrine of Eldretharr to his will.",
+  "fight": "He changes between satyr, treant and dire wolf, and forgets your tank each time. Give them a moment to win him back. The wolf bites hardest. With about a third of his health left, the wall behind him breaks and a swarm of imps pours in. Strike them down together, then finish him.",
+  "place": "Behind the great door in the last hall. Kill Zevrim Thornhoof and speak to Old Ironbark, who breaks it open. Clear the ramp behind it first.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11492",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-east-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Alzzin_the_Wildshaper"
+  ]
+ },
+ "16097": {
+  "pronoun": "her",
+  "story": "A priestess of the moon who once rode with the Veiled Blade. After they failed to kill Lord Valthalak, she came here to learn about her people. Alzzin's creatures ambushed her, and her ghost has not left since.",
+  "fight": "She calls a hippogryph to her side. Your tank should catch it, and the rest of you kill it first. Then turn to her and interrupt her healing, or she will undo all your work. Her arrows and falling stars can strike several of you.",
+  "place": "Where Alzzin the Wildshaper died. Light the Brazier of Beckoning there, and she appears.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/16097",
+   "https://www.icy-veins.com/wow-forever/dire-maul-east-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-east/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-east-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Isalien"
+  ]
+ },
+ "11467": {
+  "pronoun": "her",
+  "story": "The ghost of a night elf of the Shen'dralar, who lived on in these ruins under Prince Tortheldrin. He had most of his people put to death.",
+  "fight": "She fights like a rogue and hits hard. Keep her facing your tank, for she stabs whoever turns their back. She stuns your tank for a moment, so hold your blows until they have her again. If she blinds your healer, dispel it.",
+  "place": "At the foot of the ramps in the Court of the Highborne, near Magister Kalendris. She is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11467",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Tsu'zee"
+  ]
+ },
+ "11489": {
+  "pronoun": "him",
+  "story": "An ancient who guarded this city with all his heart, even when the world broke apart. In the ten thousand years since, the corruption in the ruins has crept into him too.",
+  "fight": "Kill every treant in the garden before you touch him, or they all come when he calls. He tramples those who stand close and throws them to the ground. All who can fight from afar should do so. His roots hold you where you are.",
+  "place": "In the Capital Gardens, the first great courtyard past the entrance.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11489",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Tendris_Warpwood"
+  ]
+ },
+ "11487": {
+  "pronoun": "him",
+  "story": "When Prince Tortheldrin ordered the death of his own people, Kalendris carried it out without a second thought. One of the doomed gave him a wound he did not survive. His spirit still serves the prince.",
+  "fight": "His magic is all shadow. Interrupt it and dispel the pain he lays on you. He takes over the mind of one of you for a while. Hold that player with a spell, don't kill them, and heal them after. If it is your tank, the rest should wait.",
+  "place": "By the ramps in the Court of the Highborne.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11487",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Magister_Kalendris"
+  ]
+ },
+ "11488": {
+  "pronoun": "her",
+  "story": "The prince's best hunter. He told her to kill her friends, and she refused. So he killed her and her bear Ferra, and bound their spirits to their bodies to guard his halls forever.",
+  "fight": "Stay close to her, for her worst shots need distance. Your tank should hold her and Ferra together. Kill Illyanna first, then the bear. Look out for the burning traps at her feet, and step out of her rain of arrows.",
+  "place": "Above the Capital Gardens. Take the ramps up through the Court of the Highborne.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11488",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Illyanna_Ravenoak"
+  ]
+ },
+ "11496": {
+  "pronoun": "him",
+  "story": "The Highborne lost their magic when the Well of Eternity was destroyed. So they locked this demon behind a wall of force and fed on him for thousands of years.",
+  "fight": "Eyes appear around the room and slow whoever they stare at. One of you should shoot them down as they come. He moves you about the room by magic. If it was your tank, wait until they hold him again. At half his health he goes wild, so save your best defenses for that.",
+  "place": "In his prison, through the tunnel behind Tendris Warpwood. Five pylons hold the wall around him. Kill the elementals at each of them, and it falls.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11496",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Immol'thar"
+  ]
+ },
+ "11486": {
+  "pronoun": "him",
+  "story": "The last ruler of Eldre'Thalas. He caught a demon to feed his people's hunger for magic. When its power ran low, he had most of them killed and kept the rest for himself.",
+  "fight": "He strikes hard and fast, so watch your tank. Fight him with your tank's back to a wall. A burst of arcane magic throws them back and makes him forget them. Hold your blows until they have him again. Stay clear of his whirling blade.",
+  "place": "In the Athenaeum, the great library. He leaves you in peace until Immol'thar is dead, then he attacks.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11486",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Prince_Tortheldrin"
+  ]
+ },
+ "14506": {
+  "pronoun": "him",
+  "story": "A dreadlord who rules the demon world Xoroth. The dreadsteeds that warlocks dream of stand in his stables. Try to take one, and he comes for it himself.",
+  "fight": "Save your strength, for wave after wave of demons comes first. Hold the biggest with spells. When his horse is badly hurt, he steps in. Kill him before the horse. He puts you to sleep, and his shadows smother your tank's healing.",
+  "place": "In Immol'thar's prison, once Immol'thar is dead. Only a warlock on the quest for a dreadsteed can call him.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14506",
+   "https://www.icy-veins.com/wow-forever/dire-maul-west-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-west/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-west-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Lord_Hel'nurath",
+   "https://warcraft.wiki.gg/wiki/Lord_Hel'nurath_(tactics)",
+   "https://warcraft.wiki.gg/wiki/Dreadsteed_of_Xoroth_(quest)"
+  ]
+ },
+ "14326": {
+  "pronoun": "him",
+  "story": "No ogre beats him at arm wrestling. He is sure that King Gordok gave him his enchanted gauntlets. In truth the king had thrown them away.",
+  "fight": "Lure him to the entrance, away from the others. Your tank should stand with their back to a wall, for he throws them back. All others stay far away. He interrupts spells. When he is badly hurt, he strikes much faster and calls for help.",
+  "place": "In the first courtyard. He carries the Gordok Inner Door Key. For the greatest tribute, leave him alive and find another way through that door.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14326",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Guard_Mol'dar"
+  ]
+ },
+ "14322": {
+  "title": "The Drunk",
+  "pronoun": "him",
+  "story": "He is on guard, and mostly he is asleep with a mug in his hand. Spill his drink and he wakes up in a rage.",
+  "fight": "He spits his drink at you, and you miss nearly every blow until it wears off. Spread out and stay far from him if you can. He stomps and whirls his weapon, so those close to him need healing. He grows wilder as he weakens.",
+  "place": "At the start of the second courtyard. Wait until he falls asleep, and you can slip past him.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14322",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Stomper_Kreeg"
+  ]
+ },
+ "14321": {
+  "pronoun": "him",
+  "story": "Cho'Rush once told him that he would meet his mate while on duty. He has hardly stopped walking his rounds since.",
+  "fight": "Lure him away from the other ogres and put your tank's back to a wall, for he throws them back. He charges and interrupts spells. When he is badly hurt, he strikes much faster. Your healer must be ready.",
+  "place": "He walks around the chest in the middle of the second courtyard. The Gordok Courtyard Key is in it. You can take it behind his back.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14321",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Guard_Fengus"
+  ]
+ },
+ "14323": {
+  "pronoun": "him",
+  "story": "He would like to be king, but he is lazy and careful. So he tinkers with traps and broken magic and hopes that one of them will do the work for him.",
+  "fight": "He fights like the other guards. Put your tank's back to a wall, stay far from him if you can, and be ready when he strikes faster near the end. Or freeze him: a Thorium Widget and Frost Oil mend the broken trap on his path, and he walks right into it.",
+  "place": "In the hall behind the courtyards, on the walk below the ramps.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14323",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Guard_Slip'kik",
+   "https://warcraft.wiki.gg/wiki/Knot_Thimblejack"
+  ]
+ },
+ "14325": {
+  "pronoun": "him",
+  "story": "The captain of the king's guards has a short temper. An old rumor says that he once loved a gnoll. Nobody who repeats it lives long.",
+  "fight": "Clear the hall first, for his shout sends you all running. His blows halve the healing your tank receives. At half his health he calls two reavers. Hold them with spells or kill them. Near the end he strikes back at everyone who hits him with a weapon, so step away until it passes.",
+  "place": "He blocks the way to the king. Wear a Gordok Ogre Suit and speak to him, and he storms off to look for Fengus.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/14325",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/Captain_Kromcrush"
+  ]
+ },
+ "11501": {
+  "pronoun": "him",
+  "story": "His name was Ulrok. He talked a dozen strong ogres into challenging the old king all at once. When most of them lay dead, he killed the tired king and took the crown.",
+  "fight": "Cho'Rush the Observer heals him. Interrupt him and kill him first. If you came for the tribute, leave him alive and strike only at the king. Gordok stomps and stuns all who are near, and his blows weaken the healing your tank receives. Cho'Rush may send you running in fear.",
+  "place": "On his throne in the last hall. Kill him, and the ogres call you their king.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/11501",
+   "https://www.icy-veins.com/wow-forever/dire-maul-north-guide",
+   "https://www.warcrafttavern.com/forever/guides/dire-maul-north/",
+   "https://www.icy-veins.com/wow-classic/dire-maul-north-dungeon-guide",
+   "https://warcraft.wiki.gg/wiki/King_Gordok",
+   "https://warcraft.wiki.gg/wiki/Cho'Rush_the_Observer"
+  ]
+ },
+ "10263": {
+  "pronoun": "him",
+  "story": "The warlocks of the Scarshield Legion open portals to call imps to their side. Now and then something far bigger steps through.",
+  "fight": "He hits hard, and he burns and slows all who stand near him. Your tank holds him, your healer keeps them on their feet, and the rest of you bring him down.",
+  "place": "He can come out of any portal a Scarshield Warlock opens in Hordemar City, near the start.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10263",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Burning_Felguard",
+   "https://warcraft.wiki.gg/wiki/Scarshield_Warlock"
+  ]
+ },
+ "9219": {
+  "pronoun": "him",
+  "fight": "He hits harder than the ogres around him. Hold the others with spells and kill him first, or wait until he walks alone.",
+  "place": "On the way to Highlord Omokk, in the hall and on the bridge. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9219",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Spirestone_Butcher"
+  ]
+ },
+ "9218": {
+  "pronoun": "him",
+  "fight": "Hold the ogre mages around him with spells and strike him down first. He hits hard and has no tricks.",
+  "place": "On the hill beside Highlord Omokk. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9218",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Spirestone_Battle_Lord"
+  ]
+ },
+ "9217": {
+  "pronoun": "him",
+  "fight": "This ogre mage turns one of you into a sheep. Dispel it. Interrupt his spells, and dispel the bloodlust he gives his friends.",
+  "place": "On the hill beside Highlord Omokk. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9217",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Spirestone_Lord_Magus"
+  ]
+ },
+ "9196": {
+  "pronoun": "him",
+  "story": "All who challenge him for the rule over the Spirestone ogres die before they land a blow. The true master, Urok Doomhowl, sees to that. Omokk is his puppet, held by dark magic.",
+  "fight": "Two ogres stand by him. Hold them with spells or kill them first. His blow throws your tank back, so fight him against a wall. When he is badly hurt he flies into a rage and hits harder.",
+  "place": "In Mok'Doom, the ogres' camp. He is the first great enemy on your way. Take his head with you if you want to call Urok Doomhowl.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9196",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Highlord_Omokk",
+   "https://warcraft.wiki.gg/wiki/Urok_Doomhowl"
+  ]
+ },
+ "9236": {
+  "pronoun": "her",
+  "story": "The trolls speak of her beauty and fear her temper. She gave a blacksmith in Everlook the scar on his face and called it a love tap.",
+  "fight": "Two shadow priests stand by her and heal her. Hold or kill them first. She turns all who are near her into frogs, so spread out and stay back if you can. Lift her curse, which makes every wound worse.",
+  "place": "In Tazz'Alor, the trolls' hall, after the ogres.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9236",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Shadow_Hunter_Vosh'gajin",
+   "https://warcraft.wiki.gg/wiki/Kilram"
+  ]
+ },
+ "9237": {
+  "pronoun": "him",
+  "story": "In the Second War he led small bands deep into the land of the high elves. He joined this Horde because it is weak. A victory that no one expects is the one he likes best.",
+  "fight": "He fights alone, but few hit harder. Let your tank take hold of him before you strike. Turn him away from the others, for his axe cuts wide, and keep a wall behind your tank. Never stand in front of him.",
+  "place": "At the far end of the trolls' hall, down the ramp from Shadow Hunter Vosh'gajin.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9237",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/War_Master_Voone"
+  ]
+ },
+ "9596": {
+  "title": "Firebrand Legion Champion",
+  "pronoun": "him",
+  "story": "A champion of the Firebrand Legion, the orcs of Rend Blackhand who fight with fire.",
+  "fight": "Hold the orcs around him with spells, and kill him first. He whirls his axe, so only your tank should stand close when he does. His blows weaken the healing your tank receives.",
+  "place": "In the orcs' camp below, before the spiders' tunnels. He may be sitting or asleep among the tents, so look closely. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9596",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Bannok_Grimaxe",
+   "https://warcraft.wiki.gg/wiki/Firebrand_Legion"
+  ]
+ },
+ "10596": {
+  "pronoun": "her",
+  "story": "The Dark Iron dwarves broke into her lair centuries ago and set her free. Her brood has grown ever since, and even Rend Blackhand's orcs don't like to walk through these tunnels.",
+  "fight": "Turn her away from the others, for she turns all who stand before her to crystal. Her poison stuns you again and again. Cure it at once, or use the venom sacs that her small spiders drop. When she dies, more spiders crawl out of her.",
+  "place": "At the top of the spiders' tunnels.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10596",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Mother_Smolderweb"
+  ]
+ },
+ "9736": {
+  "title": "Bloodaxe Legion",
+  "pronoun": "him",
+  "story": "After the First War he hunted the refugees of Stormwind like animals. He hates these narrow halls and waits for the day when he can hunt under the open sky again.",
+  "fight": "Clear the orcs around him, then lure him into the hall behind you. He shoots, throws nets and hurls a bomb that stuns everyone around it. Spread out. He may drink a potion when he is hurt.",
+  "place": "In the orcs' quarters up the ramp past Urok's tribute pile, away from the way to Halycon.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9736",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Quartermaster_Zigris"
+  ]
+ },
+ "10220": {
+  "pronoun": "her",
+  "story": "The great mother of the worgs that the orcs ride to war. Some say that she is a demon's hound and that a pit lord gave her to Rend Blackhand.",
+  "fight": "Her pups fall quickly. Kill them first while your tank holds her. Her bite bleeds. Keep something back, for her mate Gizrul comes from behind as soon as she dies.",
+  "place": "In her lair, among the worgs of the Bloodaxe Legion.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10220",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Halycon",
+   "https://warcraft.wiki.gg/wiki/Gizrul_the_Slavener"
+  ]
+ },
+ "9718": {
+  "title": "Bloodaxe Champion",
+  "pronoun": "him",
+  "story": "A champion of the Bloodaxe Legion, the orcs who keep the great worgs.",
+  "fight": "Two strong guards lie beside him. Hold them with spells and kill him first. He strikes faster as the fight goes on, and his shield interrupts spells.",
+  "place": "In the room before the bridge to Overlord Wyrmthalak, up the stairs from Halycon's lair. He sleeps in a corner. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9718",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Ghok_Bashguud",
+   "https://warcraft.wiki.gg/wiki/Halycon"
+  ]
+ },
+ "16080": {
+  "pronoun": "him",
+  "story": "A tauren druid of the Veiled Blade. On the run from Lord Valthalak's ghostly assassins he fell deep into the Spire. The trolls found him and tortured him, and then the assassins came.",
+  "fight": "He heals himself. Interrupt it, and dispel what keeps healing him, or you will never be done. Step out of his hurricane. As a cat or a bear he only hits harder. As a faerie dragon he throws spells back, so stop casting until it passes.",
+  "place": "In War Master Voone's room, once Voone is dead. Light the Brazier of Beckoning there, and he appears.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/16080",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Mor_Grayhoof"
+  ]
+ },
+ "10376": {
+  "pronoun": "it",
+  "fight": "It bites and has no tricks. When it dies, a handful of small spiders crawl out. Strike them down together.",
+  "place": "In the spiders' tunnels, just past Mother Smolderweb. It is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10376",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://www.icy-veins.com/wow-classic/lower-blackrock-spire-guide",
+   "https://warcraft.wiki.gg/wiki/Crystal_Fang"
+  ]
+ },
+ "10584": {
+  "pronoun": "him",
+  "story": "The true master of the Spirestone ogres. He rules through Omokk and kills all who get in the way. The ogre Warosh dared to challenge him, and Urok cursed him to live as a trogg.",
+  "fight": "Clear the ramp first. Five waves of ogres come before him, and a new one starts when the first ogre of the last one falls. The pike can strike one ogre dead about every 30 seconds. Then comes Urok. His roar sends you running.",
+  "place": "At the tribute pile on the ramp above the spiders' tunnels. Set Omokk's Head on a Roughshod Pike there, and his ogres come.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10584",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Urok_Doomhowl",
+   "https://warcraft.wiki.gg/wiki/Warosh"
+  ]
+ },
+ "10268": {
+  "pronoun": "him",
+  "story": "Halycon's mate. Few in the Spire have ever seen him, for he leaves his den only when she calls. Their young are among the biggest worgs the orcs ever bred.",
+  "fight": "He comes only moments after Halycon dies, so your healer must have mana left. He flies into a rage and hits your tank very hard. His bite festers and makes every blow worse. Cure it, and save your tank's best defenses for him.",
+  "place": "In Halycon's lair. He runs in from behind you when she is dead.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/10268",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Gizrul_the_Slavener",
+   "https://warcraft.wiki.gg/wiki/Halycon"
+  ]
+ },
+ "9568": {
+  "pronoun": "him",
+  "story": "A black dragonspawn who drives the lower Spire on for the war against the dwarves. He despises his orcs, trolls and ogres. He would spend them all to keep his master Nefarian safe.",
+  "fight": "Hold him with your tank's back to the wall behind him, and never stand in front of him. He cuts wide and throws you back. At half his health two of his guards run up from the entrance of the room. Hold them with spells until he is dead.",
+  "place": "At the end of the lower Spire, past Halycon's lair and over the bridge.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/9568",
+   "https://www.icy-veins.com/wow-forever/lower-blackrock-spire-guide",
+   "https://www.warcrafttavern.com/forever/guides/lower-blackrock-spire/",
+   "https://warcraft.wiki.gg/wiki/Overlord_Wyrmthalak"
+  ]
+ },
+ "269104": {
+  "pronoun": "it",
+  "fight": "Dispel the moonfire it burns you with. When it flies into a rage it strikes faster, so watch your tank's health.",
+  "place": "In the far southeastern corner of Bonesnout's Thicket. It is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/269104",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://talentsforever.com/dungeons/blackmaw-hold",
+   "https://warcraft.wiki.gg/wiki/Moontouched_Wanderer"
+  ]
+ },
+ "269111": {
+  "pronoun": "him",
+  "fight": "He throws lightning. Interrupt it. He does the same to your spells.",
+  "place": "Near the ramp between Elder Shaman Bloodmane and the Blackmaw Behemoth. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/269111",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://talentsforever.com/dungeons/blackmaw-hold",
+   "https://warcraft.wiki.gg/wiki/Gortek_the_Apprentice"
+  ]
+ },
+ "247206": {
+  "pronoun": "him",
+  "story": "The Legashi satyrs have overrun the home of the Blackmaw furbolgs and corrupted many of them. Impaan is one of these satyrs.",
+  "fight": "Clear the peak around him first. When he calls for his imps, three appear, and hardly anything hurts him while they live. Kill them at once, every time. His shadow bolts strike your tank, so interrupt what you can.",
+  "place": "On the Defiled Peak. From the entrance go east and follow the winding path up.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247206",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Impaan_the_Imprisoner",
+   "https://warcraft.wiki.gg/wiki/Legashi"
+  ]
+ },
+ "247195": {
+  "pronoun": "him",
+  "story": "The fel magic of the satyrs has made this great bear sick. He rots alive, and maggots crawl in his flesh.",
+  "fight": "Clear his cave first, for his roar sends you running in fear. Maggots keep crawling out of him. They are weak, but your tank must catch them before they reach your healer. Keep something ready against fear.",
+  "place": "In the Festering Grotto, the cave east of the entrance. He is in its northeastern part.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247195",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Withermaw",
+   "https://seramate.com/forever/news/2026/12/04/forever-blackmaw-hold-dungeon-guide-5f1674ce"
+  ]
+ },
+ "247198": {
+  "pronoun": "him",
+  "story": "A giant boar, long dead. Four Legashi satyrs hide in his thicket and feed him with their rituals, so that no weapon can hurt him.",
+  "fight": "Find the four Legashi Ritualists in the thicket and kill them all first. Each one that lives takes a quarter off every blow you land. He tramples those around him, and his stomp stuns them. Fight from afar if you can.",
+  "place": "In Bonesnout's Thicket, down the path southeast of the Festering Grotto.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247198",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Bonesnout_the_Unbroken",
+   "https://warcraft.wiki.gg/wiki/Legashi_Ritualist"
+  ]
+ },
+ "247207": {
+  "pronoun": "them",
+  "story": "The satyrs' corruption has turned many Blackmaw furbolgs into mindless beasts. The Behemoth is the biggest of them. Little Clawbert, a shaman, heals him and gets poor thanks for it.",
+  "fight": "Kill Clawbert first, for he can heal the Behemoth to full health. The Behemoth grabs him and spins with him like a club. Stay clear. When Clawbert falls, the Behemoth eats him, is healed and gains his lightning. Interrupt his roars. The first weakens your blows, the later one stuns you all.",
+  "place": "Deep in the hold. Go north from Elder Shaman Bloodmane, down the ramp and to the right.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247207",
+   "https://nether.wowhead.com/forever/tooltip/npc/247996",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Blackmaw_Behemoth",
+   "https://warcraft.wiki.gg/wiki/Clawbert",
+   "https://warcraft.wiki.gg/wiki/Blackmaw_tribe"
+  ]
+ },
+ "247231": {
+  "pronoun": "it",
+  "story": "Three Profane Totems stand around this spirit of the earth, and nothing can hurt it while they do. Elder Bramblesnap, who seeks a cure for her people, knows how to cleanse them.",
+  "fight": "Bramblesnap cleanses the totems one by one, and only then can you break them. Ghostly bears, spiders and wolves come to stop her. Your tank holds them, and the rest of you break the totems. Then the spirit attacks with fire, but it is weak.",
+  "place": "In a side passage of the hold. Cross the bridge from Bonesnout's Thicket, go left and over the hollow tree, then south. Speak to Elder Bramblesnap to begin.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247231",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Unbound_Spirit",
+   "https://warcraft.wiki.gg/wiki/Elder_Bramblesnap"
+  ]
+ },
+ "247209": {
+  "pronoun": "him",
+  "story": "A shaman of the Blackmaw furbolgs. The satyrs have turned many of his tribe, and in this chamber his devotees gather around him.",
+  "fight": "Kill the devotees around him first. He calls two spirit wolves. Your tank should catch both, and they stay when he is dead. Spread out, for his lightning leaps from one of you to the next. Interrupt it.",
+  "place": "In a wide chamber near the bottom of the hold. After the hollow tree, go east and down with the wall on your right.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247209",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Elder_Shaman_Bloodmane",
+   "https://warcraft.wiki.gg/wiki/Blackmaw_tribe"
+  ]
+ },
+ "247234": {
+  "pronoun": "him",
+  "story": "The leader of the Legashi satyrs and the bane of the Blackmaw. His corruption eats all that it touches, and he has brought the tribe close to its end. Gatekeeper Rageroar wants his head.",
+  "fight": "He marks one of you and forces them to walk to him, where they burst and leave a burning pool. Everyone else keeps away from them. Your tank should lead him off the pools. He also sends you running in fear, so dispel it. Interrupt his volleys of shadow.",
+  "place": "In a cave below the Behemoth's room. Jump into the sparkling hole behind the Behemoth.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247234",
+   "https://www.icy-veins.com/wow-forever/blackmaw-hold-guide",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://www.destructoid.com/blackmaw-hold-route-in-wow-forever-and-how-not-to-miss-a-boss/",
+   "https://warcraft.wiki.gg/wiki/Varrox_Bleakhoof",
+   "https://warcraft.wiki.gg/wiki/Blackmaw_Reclamation"
+  ]
+ },
+ "250034": {
+  "pronoun": "her",
+  "fight": "She creeps up on you unseen. Her web holds you in place for 10 seconds, and her poison lasts. Cure it.",
+  "place": "In the Festering Grotto. She hides, so look closely. She is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/250034",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://talentsforever.com/dungeons/blackmaw-hold",
+   "https://warcraft.wiki.gg/wiki/Tunnelweb_Matriarch"
+  ]
+ },
+ "247412": {
+  "pronoun": "him",
+  "fight": "He throws bolts of shadow and curses you. Interrupt the bolts and lift the curse.",
+  "place": "On the Defiled Peak, once Impaan the Imprisoner is dead. He is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247412",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://talentsforever.com/dungeons/blackmaw-hold",
+   "https://warcraft.wiki.gg/wiki/Mopes"
+  ]
+ },
+ "269151": {
+  "pronoun": "her",
+  "fight": "She wears a blindfold, and most of her blows miss. There is nothing to fear.",
+  "place": "Somewhere inside the hold. She is rarely here.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/269151",
+   "https://www.warcrafttavern.com/forever/guides/blackmaw-hold/",
+   "https://talentsforever.com/dungeons/blackmaw-hold",
+   "https://warcraft.wiki.gg/wiki/Sabella_No-Eyes"
+  ]
  }
 }
