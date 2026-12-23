@@ -3,7 +3,8 @@ and data structures").
 
 docs/dungeons/dungeons.json holds every fact once, as IDs and numbers: no names, no sentences, no translations.
 docs/dungeons/names.json has one English name per ID. This writes DungeonData.lua from both, the only place the add-on has
-its dungeons; tests/areas/dungeon_data.py fails when the file isn't what they give. What follows from the facts is never
+its dungeons; tests/areas/dungeon_data.py fails when the file isn't what they give. scripts/climb.py writes the Dungeon
+Climb page from the same two. What follows from the facts is never
 typed: the highest boss and its weight, the number of quests, the quest filter's list (here), the start levels
 (DungeonRating.lua). docs/dungeons/README.md has every field.
 
@@ -228,7 +229,8 @@ def used_ids(facts):
         for q in d["quests"]:
             used["quest"].add(q["id"])
             used["zone"].add(q["zone"])
-            used["item"].update(q["rewards"])
+            used["item"].update(q["rewards"] or [])
+            used["npc"].update([q["target"]["npc"]] if "target" in q else [])
             for kind, i in (q["giver"].items() if isinstance(q["giver"], dict) else [("npc", q["giver"])]):
                 used[kind].add(i)
     return {k: {str(i) for i in v} for k, v in used.items()}
@@ -281,8 +283,13 @@ def faults(facts=None, names=None):
                 bad("boss %s: an ID that isn't one" % b["npc"])
             if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
                 bad("boss %s: a drop chance outside 0 to 100" % b["npc"])
+        e = d["enemies"]
+        if not 1 <= e["levels"][0] <= e["levels"][1] <= 60 + 3 or e["kinds"] < 1 or e["kills"] < 1:
+            bad("enemies %s" % e)
+        if ("xpShare" in e) != (d["lastLevel"] < 60) or not all(v is None or 0 <= v <= 100 for v in e.get("xpShare", [])):
+            bad("xpShare %s with last level %d" % (e.get("xpShare"), d["lastLevel"]))
         for q in d["quests"]:
-            if not all(_is_id(i) for i in [q["id"], q["zone"]] + q["rewards"]):
+            if not all(_is_id(i) for i in [q["id"], q["zone"]] + (q["rewards"] or [])):
                 bad("quest %s: an ID that isn't one" % q["id"])
             if d["faction"] != "both" and "faction" in q:
                 bad("quest %s: a faction in a dungeon of one" % q["id"])
@@ -290,7 +297,9 @@ def faults(facts=None, names=None):
                 bad("quest %s: faction %s" % (q["id"], q["faction"]))
             if q["level"] and not 1 <= q["from"] <= q["level"] <= 60 + 3:
                 bad("quest %s: level %s, from %s" % (q["id"], q["level"], q["from"]))
-            same = {k: v for k, v in q.items() if k != "filter"}
+            if "target" in q and not (_is_id(q["target"]["npc"]) and q["target"]["level"] and q["target"]["of"] >= 1):
+                bad("quest %s: target %s" % (q["id"], q["target"]))
+            same = {k: v for k, v in q.items() if k not in ("filter", "target")}
             if quests.setdefault(q["id"], same) != same:
                 bad("quest %s: not the same as in the other dungeon" % q["id"])
     return out
@@ -313,6 +322,8 @@ def readable(facts, names):
         for k in ("faction", "lastLevel", "new", "runs"):
             out[(name, "", k)] = str(d.get(k, False))
         out[(name, "", "zone")] = n("zone", d["zone"])
+        for k, v in d.get("enemies", {}).items():         # not in the file before 23 Dec 2026
+            out[(name, "enemies", k)] = str(v)
         out[(name, "hardest pull", "")] = "%s, %s" % (who(names, d["pull"]), d["pull"]["parts"])
         for b in d["bosses"]:
             boss = " and ".join(n("npc", i) for i in _list(b["npc"]))
@@ -329,7 +340,9 @@ def readable(facts, names):
                 elif k == "zone":
                     v = n("zone", v)
                 elif k == "rewards":
-                    v = ", ".join(n("item", i) for i in v) or "none"
+                    v = "not known" if v is None else ", ".join(n("item", i) for i in v) or "none"
+                elif k == "target":
+                    v = "%s, level %s, of %s" % (n("npc", v["npc"]), v["level"], v["of"])
                 if k != "id":
                     out[(name, "quest " + n("quest", q["id"]), k)] = str(v)
     return out

@@ -223,7 +223,7 @@ local function Block()
     return r
 end
 -- A block at the next place, h high
-local function Put(r, key, h)
+local function SetBlock(r, key, h)
     n = n + 1
     stack[n] = r
     Motion.To(s, key, "h", h, "layout", ApplyBlockH, r)
@@ -582,11 +582,11 @@ function s.Draw(d, players, members, still)
     if other then DrawBanner(d.name) end
     DrawRow(facts.range, "levels", "Suggested level range", m.levels, WHITE, WHITE)
     DrawRow(facts.zone, "zone", "Zone", m.zone, WHITE, WHITE)
-    Put(facts, "facts", 6 + 2 * ROW_H)
-    Put(chart, "chart", DrawChart(m.bars, m.at))
+    SetBlock(facts, "facts", 6 + 2 * ROW_H)
+    SetBlock(chart, "chart", DrawChart(m.bars, m.at))
     -- alone its own row, "Readiness"; in a party a heading and a row for each
     local solo = #m.players == 1
-    Put(heads.party, "head:party", solo and HEAD_GAP or FULL_HEAD)
+    SetBlock(heads.party, "head:party", solo and HEAD_GAP or FULL_HEAD)
     heads.party.text:SetShown(not solo)
     heads.party.rule:SetShown(not solo)
     for i, p in ipairs(m.players) do
@@ -595,9 +595,9 @@ function s.Draw(d, players, members, still)
         r:Show()
     end
     for i = #m.players + 1, #party.rows do party.rows[i]:Hide() end
-    Put(party, "party", #m.players * ROW_H)
+    SetBlock(party, "party", #m.players * ROW_H)
     heads.bosses.count:SetText(tostring(#m.bosses))                  -- snap: static data
-    Put(heads.bosses, "head:bosses", FULL_HEAD)
+    SetBlock(heads.bosses, "head:bosses", FULL_HEAD)
     for i, b in ipairs(m.bosses) do
         local r, key = bosses[i] or NewLine("boss"), "boss:" .. i
         bosses[i] = r
@@ -609,13 +609,13 @@ function s.Draw(d, players, members, still)
         f.PointArrow(r.arrow, open)
         if open then h = h + DrawDrops(r, key, b.drops, items) end
         Motion.To(s, key, "more", open and 1 or 0, "fade", ApplyMore, r.more)
-        Put(r, key, h)
+        SetBlock(r, key, h)
     end
     for i = #m.bosses + 1, #bosses do bosses[i]:Hide() end
     heads.quests.count:SetText(tostring(#m.quests))                  -- snap: static data
-    Put(heads.quests, "head:quests", FULL_HEAD)
+    SetBlock(heads.quests, "head:quests", FULL_HEAD)
     none.text:SetText(m.none)                                        -- snap: static data
-    Put(none, "none", m.quests[1] and 0 or ROW_H)
+    SetBlock(none, "none", m.quests[1] and 0 or ROW_H)
     local shows = PR.QuestPanelShows(f)
     for i, q in ipairs(m.quests) do
         local r, key = quests[i] or NewLine("quest"), "quest:" .. i
@@ -626,7 +626,7 @@ function s.Draw(d, players, members, still)
                            q.xp and ((BreakUpLargeNumbers and BreakUpLargeNumbers(q.xp) or tostring(q.xp)) .. " XP")
                            or "XP unknown", title and WHITE or MUTED)
         r.on:SetShown(shows == q.id)
-        Put(r, key, h)
+        SetBlock(r, key, h)
     end
     for i = #m.quests + 1, #quests do quests[i]:Hide() end
     drawing = false

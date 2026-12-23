@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<!-- The Dungeon Climb page's look and code. Its facts and words are put in by scripts/climb.py (docs/climb/README.md). -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dungeon Climb, Lvl 13–60</title>
+<meta name="claude:search" content="A level 13 to 60 ladder for a five-player group in a fantasy game, for either faction (Alliance or Horde): each dungeon with the level range a typical group clears all of it, how many runs it takes, its bosses with their best drops and its quests with giver, place and rewards. Hover a range for how it was worked out; switch between the factions and between English and German.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f141f;--ink:#e9e6df;--dim:#9aa3b5;--a:#3f7fe0;--gold:#ffd100;--b:#d4a62a;--line:#243049}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,Arial,sans-serif;overflow-x:clip}
+header{padding:22px max(4vw,14px) 14px;background:linear-gradient(160deg,#1b3566,#0f141f 70%)}
+h1{font:700 clamp(26px,5vw,42px)/1.05 Cinzel,Georgia,serif;margin:0 0 8px;color:var(--gold)}
+p{max-width:72ch;margin:0 0 8px}.dim{color:var(--dim);font-size:13px}
+main{padding:0 max(4vw,14px) 40px;max-width:900px}
+.rung{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line);scroll-margin-top:10px}
+.lv{font:700 22px/1.05 Cinzel,serif;color:var(--gold);text-align:right;white-space:nowrap}
+.lv small{display:block;font:600 11px Inter,sans-serif;color:var(--dim);margin-top:3px}
+.dg{background:#16233d;border-left:4px solid var(--a);border-radius:6px;padding:8px 10px;margin-bottom:8px}
+.dg b{font-size:16px}.dg .z{color:var(--dim);font-size:13px}
+.none{font-size:13px;color:var(--dim)}
+.dql{margin:4px 0 10px}
+.dql h3,.gq h3{font:600 13px Inter,sans-serif;color:#9cc1ff;margin:8px 0 2px}
+.qb{display:grid;grid-template-columns:58px minmax(0,1fr);width:100%;text-align:left;background:none;border:0;color:var(--ink);font:inherit;font-size:14px;padding:6px 0;min-height:36px;cursor:pointer;border-bottom:1px solid #1b2538}
+.qb:hover .t{color:var(--gold)}.qb > span:last-child::after{content:" ›";color:var(--gold)}
+.qb .l{color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}.qb .l small{font-size:10px;color:var(--dim)}.qb i{font-style:normal;color:var(--dim)}
+.qb .bo{font-size:11px;color:var(--b);margin-left:4px}
+dialog{border:1px solid #3a4c70;border-radius:12px;background:#121a2a;color:var(--ink);padding:0;width:min(560px,94vw);max-height:88vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dh{padding:16px 56px 10px 18px;background:linear-gradient(160deg,#1b3566,#121a2a)}
+.dh h2{font:700 20px/1.15 Cinzel,serif;color:var(--gold);margin:0 0 4px}
+.dh .m{font-size:13px;color:var(--dim)}
+.db{padding:6px 18px 16px}
+.blk{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #22304a}
+.blk .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 14px Inter;color:#0f141f}
+.blk b{display:block;font-size:12px;color:var(--dim);font-weight:600;margin-bottom:1px}
+.ic.g{background:#ffd100}.ic.w{background:#7fb0ff}.ic.r{background:#7ad27f}
+.bo2{display:grid;grid-template-columns:58px minmax(0,1fr);font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}.bo2 .l{color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}.bo2 i{font-style:normal;color:var(--dim)}.bo2 small{display:block;color:var(--dim);font-size:12px;margin-top:1px}.lang{display:flex;justify-content:flex-end;gap:0;margin:0 0 10px}.lang button{font:600 13px Inter,sans-serif;color:var(--dim);background:#141b2a;border:1px solid var(--line);padding:6px 12px;cursor:pointer;min-height:32px}.lang button:first-child{border-radius:6px 0 0 6px}.lang button:last-child{border-radius:0 6px 6px 0;border-left:0}.lang button[aria-pressed="true"]{color:#0f141f;background:var(--gold);border-color:var(--gold)}
+#foot a,.src a{color:#ffd100}
+.top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 10px}.top .lang{margin:0}
+header.horde{background:linear-gradient(160deg,#5c1a1a,#0f141f 70%)}
+.bl h3{color:#e8a0a0!important}
+.cols{display:grid;grid-template-columns:minmax(0,1fr);column-gap:28px}
+@media (min-width:760px){.cols{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}}
+.bb > span:last-child::after{content:none}.bb .ar{color:var(--gold)}.bb small{display:block;color:var(--dim);font-size:12px;margin-top:1px}
+.dr .tt table{border-collapse:collapse;width:100%}.dr .tt td,.dr .tt th{padding:0;vertical-align:top}.dr .tt th{text-align:right;font-weight:400}
+.rw{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.rw .tt{flex:1 1 220px;max-width:300px;background:rgba(8,10,22,.96);border:1px solid #5e6680;border-radius:5px;box-shadow:0 0 0 1px #000 inset;padding:7px 9px;font:13px/1.35 Inter,"Helvetica Neue",Arial,sans-serif;color:#fff}
+.tt table{border-collapse:collapse;width:100%}.tt td,.tt th{padding:0;vertical-align:top;text-align:left;font-weight:400}.tt th{text-align:right}
+.tt b{font-size:14px;font-weight:600;display:inline;margin:0}.tt .q0{color:#9d9d9d}.tt .q1{color:#fff}.tt .q2{color:#1eff00}.tt .q3{color:#0070dd}.tt .q4{color:#a335ee}.tt .q5{color:#ff8000}.tt .q{color:#ffd100;display:inline;grid-template-columns:none;font-size:inherit;padding:0}
+.tt .whtt-sellprice{color:#fff}.tt .moneygold::after{content:"g";color:#ffd100;margin-left:1px}.tt .moneysilver::after{content:"s";color:#c7c7cf;margin-left:1px}.tt .moneycopper::after{content:"c";color:#c8794b;margin-left:1px}
+.rw>span{background:#1d2a44;border:1px solid #33466b;border-radius:4px;padding:2px 7px;font-size:13px}
+.miss{color:var(--dim);font-size:13px}
+.x{position:absolute;right:8px;top:8px;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:22px;cursor:pointer}
+.src{font-size:12px;color:var(--dim);margin-top:8px}
+:focus-visible{outline:3px solid #33ccff;outline-offset:2px}
+@media(max-width:520px){.rung{grid-template-columns:62px minmax(0,1fr);gap:9px}.lv{font-size:16px}}
+.lvr{position:relative;cursor:help;border-bottom:1px dotted #f5c54288}.lvh{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:50;width:300px;text-align:left;white-space:normal;background:rgba(8,10,22,.97);border:1px solid #5e6680;border-radius:5px;box-shadow:0 0 0 1px #000 inset,0 6px 18px #0009;padding:8px 10px;font:13px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;color:#fff}.lvh b{display:block;font-size:14px;font-weight:600;margin-bottom:4px}.lvh p{margin:0 0 6px}.lvh p:last-child{margin:8px 0 0;color:#a8adb8;font-size:12px}.lvr:hover .lvh,.lvr:focus .lvh{display:block}.xpv{color:#fff;font-weight:600;margin-bottom:6px}.lv{padding-top:9px}.lv .lvr{display:inline-block;line-height:22px;vertical-align:top}.lv small{margin-top:0;line-height:19px;font-size:12px}</style></head><body>
+<header>
+<div class="top"><div class="lang fac" role="group" aria-label="Faction / Fraktion"><button data-f="alliance" aria-pressed="true">Alliance</button><button data-f="horde" aria-pressed="false">Horde</button></div><div class="lang" role="group" aria-label="Language / Sprache"><button data-l="en" aria-pressed="true">English</button><button data-l="de" aria-pressed="false">Deutsch</button></div></div>
+<h1>Alliance Dungeon Climb, Lvl 13–60</h1>
+<p id="intro"></p>
+</header>
+<main>
+<div id="ladder"></div>
+<p class="dim" id="foot" style="margin-top:18px"></p>
+</main>
+<script>
+{
+// Everything the page says and shows, written by scripts/climb.py: { ladders, dungeons, sources, names, texts, tips }
+const D = "@CLIMB@";
+const SOURCES = { qz: ["Questie's WoW Forever data", "https://github.com/Questie/QuestieDB"], wk: ["Warcraft Wiki", "https://warcraft.wiki.gg/"], iv: ["Icy Veins", "https://www.icy-veins.com/wow-forever/dungeons-overview"], wt: ["Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/dungeons/"] };
+const saved = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let L = saved("climbLang") || (/^de\b/i.test(navigator.language || "") ? "de" : "en");
+let F = (() => { const q = new URLSearchParams(location.search).get("faction"); return q === "horde" || q === "alliance" ? q : saved("climbFaction") || "alliance"; })();
+const SIDE = { alliance: "Alliance", horde: "Horde" };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fill = (t, v) => t.replace(/\{(\w+)\}/g, (_, k) => v[k]);
+// A sentence of the page in the language shown, its values filled in; one of a pair (one, many) by v.n
+const say = (key, v = {}) => { const t = D.texts[L].page[key]; return fill(typeof t === "string" ? t : String(v.n) === "1" ? t.one : t.many, v); };
+const num = x => x.toLocaleString(L === "de" ? "de-DE" : "en-US");
+// The name of an ID; English where German has none
+const name = (kind, id) => (D.names.de[kind][id] != null && L === "de" ? D.names.de : D.names.en)[kind][id];
+const text = (kind, id) => D.texts[L][kind][id] || {};
+const list = v => Array.isArray(v) ? v : [v];
+const bossName = b => b.group ? name("group", b.group) : list(b.npc).map(i => name("npc", i)).reduce((a, c) => say("pair", { a, b: c }));
+const bossText = b => D.texts[L].boss[b.group || list(b.npc)[0]] || "";
+const bossLevel = b => b.level == null ? "?" : list(b.level).join("–");
+const adds = b => b.adds == null ? say("addsUnknown") : b.more ? say("addsMore", { n: b.adds }) : b.adds ? say("adds", { n: b.adds }) : say("addsNone");
+const questText = (q, d) => D.texts[L].quest[q.id + "@" + d] || text("quest", q.id);
+const giver = (q, d) => { const [kind, id] = typeof q.giver === "object" ? Object.entries(q.giver)[0] : ["npc", q.giver], n = name(kind, id); return fill(questText(q, d).giver || "{giver}", { giver: n }); };
+const place = (q, d) => fill(questText(q, d).place || say("place", { zone: "{zone}", at: "{at}" }), { zone: name("zone", q.zone), at: q.at ? q.at.map(x => x.toFixed(1)).join(" ") : "" });
+const side = (q, d) => q.faction || (D.dungeons[d].faction === "both" ? "Both" : D.dungeons[d].faction);
+const quests = d => D.dungeons[d].quests.filter(q => ["Both", SIDE[F]].includes(side(q, d))).sort((a, b) => (a.level || 0) - (b.level || 0));
+
+function statics() {
+  document.documentElement.lang = L;
+  document.title = document.querySelector("header h1").textContent = say("title" + SIDE[F]);
+  document.querySelector("header").classList.toggle("horde", F === "horde");
+  document.querySelectorAll(".fac button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === F));
+  document.getElementById("intro").textContent = say("intro");
+  document.getElementById("foot").innerHTML = say("foot");
+  document.querySelectorAll(".lang button[data-l]").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === L));
+}
+function draw() {
+  document.getElementById("ladder").innerHTML = D.ladders[SIDE[F]].map(r => {
+    const d = D.dungeons[r.id], t = text("dungeon", r.id), dn = name("dungeon", r.id), qs = quests(r.id), range = r.start === r.last ? `${r.start}` : `${r.start}–${r.last}`;
+    const runs = [...new Set(d.runs[SIDE[F]])].join("–");
+    const line = say("ladderLine", { zone: name("zone", d.zone) + (t.part ? ", " + t.part : ""), quests: say("quests", { n: qs.length }), bosses: say("bosses", { n: d.bosses.length }), start: r.start, end: r.last, runs: say("doRuns", { n: runs }) });
+    const bosses = `<div class="dql bl"><h3>${esc(say("bossesFor", { dungeon: dn }))} (${d.bosses.length})</h3>` + d.bosses.map((b, i) => `<button class="qb bo2 bb" data-d="${r.id}" data-b="${i}"><span class="l">${bossLevel(b)}</span><span><span class="t">${esc(bossName(b))}</span>${b.kind ? ` <span class="bo">${esc(say(b.kind))}</span>` : ""} <i>${adds(b)}</i><span class="ar"> ›</span>${bossText(b) ? `<small>${esc(bossText(b))}</small>` : ""}</span></button>`).join("") + "</div>";
+    const list = `<div class="dql"><h3>${esc(say("questsFor", { dungeon: dn }))} (${qs.length})</h3>` + (qs.length ? qs.map((q, i) => `<button class="qb" data-d="${r.id}" data-q="${i}"><span class="l">${q.level || "?"}</span><span><span class="t">${esc(name("quest", q.id))}</span> <i>${esc(giver(q, r.id))}</i>${side(q, r.id) === "Both" ? `<span class="bo">${say("bothSides")}</span>` : ""}</span></button>`).join("")
+      : `<div class="none">${esc(t["noQuests" + SIDE[F]] || say("noQuests" + SIDE[F]))}</div>`) + "</div>";
+    const hover = `<span class="lvr" tabindex="0">${range}<div class="lvh"><b>${say("levels", { n: range })}</b>${r.hover[L].map(x => `<p>${esc(x)}</p>`).join("")}</div></span>`;
+    return `<section class="rung" id="d-${r.id}"><div class="lv">${hover}<small>${say("runs", { n: runs })}</small></div><div><div class="dg"><b>${esc(dn)}${d.new ? " ★" : ""}</b><div class="z">${esc(line)}</div></div><div class="cols">${bosses}${list}</div></div></section>`;
+  }).join("");
+}
+
+const dlg = document.createElement("dialog"); document.body.appendChild(dlg);
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+const block = (c, ic, label, body) => `<div class="blk"><div class="ic ${c}">${ic}</div><div><b>${label}</b>${body}</div></div>`;
+const miss = t => `<div class="miss">${t}</div>`;
+const dot = " · ";
+function open(title, sub, blocks, source) {
+  dlg.innerHTML = `<button class="x" aria-label="${say("close")}">×</button><div class="dh"><h2>${esc(title)}</h2><div class="m">${esc(sub.join(dot))}</div></div><div class="db">${blocks.join("")}<div class="src">${source}</div></div>`;
+  dlg.showModal(); dlg.querySelector(".x").onclick = () => dlg.close();
+}
+// An item as the game's tooltip, with the chance this boss drops it; its name where there is no tooltip or a note goes with it
+const chance = c => c == null ? "" : c.toFixed(2);
+const item = (id, note, c) => D.tips[L][id] && !note ? `<div class="tt">${fill(D.tips[L][id], { chance: chance(c) })}</div>` : `<span>${esc(name("item", id) + (note ? ` (${note})` : ""))}</span>`;
+const items = x => `<div class="rw">${x.join("")}</div>`;
+function openBoss(d, b) {
+  open(bossName(b), [(b.level == null ? say("bossLevelUnknown") : say("bossLevel", { n: bossLevel(b) })) + (b.kind ? ", " + say(b.kind) : ""), name("dungeon", d)], [
+    block("w", "⚔", say("fightsWith"), adds(b).replace(/^./, c => c.toUpperCase()) + (bossText(b) ? miss(esc(bossText(b))) : "")),
+    block("r", "★", say("drops", { n: b.drops.length || 1 }), b.drops.length ? items(b.drops.map(([i, c]) => item(i, "", c))) : miss(say("noDrops")))], say("lootSource"));
+}
+function openQuest(d, q) {
+  const t = questText(q, d), more = t.moreRewards || [], notes = t.rewardNotes || {}, [source, url] = SOURCES[D.sources[q.id] || "qz"];
+  const gives = (q.rewards || []).map(i => item(i, notes[i])).concat(more.map(x => `<span>${esc(x)}</span>`));
+  open(name("quest", q.id), [(q.level ? say("questLevel", { n: q.level }) : say("questLevelUnknown")) + ", " + say("questFrom", { n: q.from }), say("side" + side(q, d)), name("dungeon", d)], [
+    block("g", "!", say("getFrom"), esc(giver(q, d)) + miss(esc(place(q, d)))),
+    block("w", "⌖", say("what"), esc(t.task) + (q.target ? miss(esc(say("target", { npc: name("npc", q.target.npc), level: q.target.level, n: q.target.of }))) : "")),
+    block("r", "★", say("rewards"), (q.xp ? `<div class="xpv">${say("xp", { n: num(q.xp) })}</div>` : miss(say("xpUnknown"))) + (gives.length ? items(gives) : miss(say(q.rewards ? "noReward" : "unknown"))))],
+  say(["qz", "wk"].includes(D.sources[q.id] || "qz") ? "sourceXp" : "source", { source, url }));
+}
+document.addEventListener("click", e => {
+  const f = e.target.closest(".fac button"), l = e.target.closest(".lang button[data-l]"), b = e.target.closest(".qb");
+  if (f) save("climbFaction", F = f.dataset.f);
+  if (l) save("climbLang", L = l.dataset.l);
+  if (f || l) { statics(); draw(); } else if (b) {
+    const d = b.dataset.d;
+    if (b.dataset.b) openBoss(d, D.dungeons[d].bosses[b.dataset.b]); else openQuest(d, quests(d)[b.dataset.q]);
+  }
+});
+statics();
+draw();
+}
+</script>
+</body></html>

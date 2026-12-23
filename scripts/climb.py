@@ -1,0 +1,268 @@
+"""The Dungeon Climb page (https://claude.ai/artifact/MW2pCG9gwPRowtgmJQu5po), written from the central dungeon file and
+the add-on's own math (Holger, 23 Dec 2026: "build it").
+
+Every fact on the page comes from docs/dungeons/ (scripts/dungeons.py), every start level and percentage from
+DungeonRating.lua, run here as the game runs it. docs/climb/ has what is the page's own: its look and code (page.html), its
+sentences by ID (texts.en.json, texts.de.json), the German names, the item tooltips and where each quest was found. The page
+itself is never committed: it is built, the same bytes from the same files, so nothing can differ from them.
+tests/areas/climb.py builds it and checks the words against the facts; the code janitor compares the public copy every night.
+
+  python scripts/climb.py            builds _climb/index.html
+  python scripts/climb.py check      fails when a sentence, a name or a tooltip is missing, unused or doesn't fit
+  python scripts/climb.py sha256     the checksum of the page these files give, to compare with the published one
+
+Needs lupa (pip install lupa), as the tests do.
+"""
+import hashlib
+import json
+import os
+import re
+import sys
+
+import dungeons
+
+REPO = dungeons.REPO
+DIR = os.path.join(REPO, "docs", "climb")
+OUT = os.path.join(REPO, "_climb", "index.html")
+LANGS = ("en", "de")
+SIDES = dungeons.SIDES
+TOP = 60                                        # the highest level: no experience any more
+KILLS = (0.8, 1.25)                             # how far the kills of a run may be off, down and up
+PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
+SPLIT_AT = '"@CLIMB@"'
+ENEMIES = {"split": "hoverEnemiesSplit", "sightings": "hoverEnemiesSightings", "wiki": "hoverEnemiesWiki"}
+
+
+def load():
+    """The page's own files: { texts, names (German), tips, sources }"""
+    def read(name):
+        return json.load(open(os.path.join(DIR, name), encoding="utf-8"))
+    return {"texts": {k: read("texts.%s.json" % k) for k in LANGS}, "names": read("names.de.json"),
+            "tips": {k: read("tooltips.%s.json" % k) for k in LANGS}, "sources": read("sources.json")}
+
+
+# ----- The add-on's math -----
+
+def ratings(facts, names):
+    """What DungeonRating.lua says, per dungeon id: { start, last, pull, boss (both fights at the start, percent of what
+    five typical players can take) }, the order of each faction's dungeons, and the percent up to which a party is ready"""
+    from lupa.lua51 import LuaRuntime             # the game's Lua
+    lua = LuaRuntime()
+    files = [open(os.path.join(REPO, f), encoding="utf-8").read()
+             for f in ("ReadinessSpec.lua", "Readiness.lua", "DungeonRating.lua")]
+    pr = lua.eval("""function(files)
+        local ns = { PR = {} }
+        for _, text in ipairs(files) do assert(loadstring(text))("AllSet", ns) end
+        return ns.PR
+    end""")(lua.table(files[0], dungeons.lua(facts, names), *files[1:]))
+    ratio = lua.eval("""function(PR, parts, level, roles)
+        local party = {}
+        for i, role in ipairs(roles) do party[i] = { role = role, level = level } end
+        return PR.DungeonRatio(parts, party)
+    end""")
+    roles, ids = lua.table(*PARTY), {names["dungeon"][d["id"]]: d["id"] for d in facts["dungeons"]}
+
+    def percent(parts, level):
+        return int(100 * ratio(pr, parts, level, roles) + 0.5)
+    out = {ids[r.name]: {"start": r.start, "last": r.last, "pull": percent(r.pullParts, r.start),
+                         "boss": percent(r.bossParts, r.start)} for r in pr.DUNGEON_RANGES.values()}
+    order = {side: [ids[r.name] for r in pr.DungeonsFor(side).values()] for side in SIDES}
+    return out, order, int(100 * pr.DUNGEON_MODEL.REF_RATIO.green + 0.5)
+
+
+# ----- The words -----
+
+def number(n, lang):
+    return "{:,}".format(n).replace(",", "." if lang == "de" else ",")
+
+
+def say(texts, key, **values):
+    """A sentence of the page with its values; one of a pair (one, many) by n. The page's own say() does the same"""
+    text = texts["page"][key]
+    if isinstance(text, dict):
+        text = text["one" if str(values["n"]) == "1" else "many"]
+    return re.sub(r"\{(\w+)\}", lambda m: str(values[m[1]]), text)
+
+
+def names_in(names, own, lang):
+    """The names of every ID in a language, by kind; English where German has none"""
+    if lang == "en":
+        return names
+    return {kind: dict(ids, **own["names"].get(kind, {})) for kind, ids in names.items()}
+
+
+def fighter(names, texts, dungeon, entry):
+    """A pull's or a boss's name in a sentence"""
+    if "count" in entry and "pull" in texts["dungeon"].get(dungeon["id"], {}):
+        return texts["dungeon"][dungeon["id"]]["pull"]
+    if "group" in entry or "count" in entry:
+        return dungeons.who(names, entry)
+    who = [names["npc"][str(i)] for i in dungeons._list(entry["npc"])]
+    return who[0] if len(who) == 1 else say(texts, "pair", a=who[0], b=who[1])
+
+
+def hover(facts, names, own, rating, limit, dungeon, side, lang):
+    """The sentences behind a dungeon's level range: its fights, its last level, its runs, its enemies"""
+    texts, names, r = own["texts"][lang], names_in(names, own, lang), rating[dungeon["id"]]
+    boss, pull, enemies = dungeons.highest_boss(dungeon), dungeon["pull"], dungeon["enemies"]
+    own_levels = len({level for level, _ in pull["parts"]}) > 1
+    out = [say(texts, "hoverFightsAdds" if own_levels else "hoverFights", start=r["start"], limit=limit,
+               pull=fighter(names, texts, dungeon, pull), pullShare=r["pull"],
+               boss=fighter(names, texts, dungeon, boss), bossLevel=dungeons._top(boss["level"]), bossShare=r["boss"])]
+
+    share, after = enemies.get("xpShare", (None, None))
+    out.append(say(texts, "hoverEndTop" if r["last"] == TOP else "hoverEnd" if share is not None else "hoverEndNext",
+                   end=r["last"], next=r["last"] + 1, share=share, shareNext=after))
+
+    # The levels that count, and how many of them another dungeon of this faction covers too
+    others = [rating[d["id"]] for d in facts["dungeons"] if d["faction"] in ("both", side) and d is not dungeon]
+    levels = range(r["start"], min(r["last"], TOP - 1) + 1)
+    shared = sum(any(o["start"] <= level <= o["last"] for o in others) for level in levels)
+    fewest, most = (round(enemies["kills"] * k) for k in KILLS)
+    out.append(say(texts, "hoverRuns", n="–".join(str(n) for n in dict.fromkeys(dungeon["runs"][side])))
+               + say(texts, "hoverRunsWhy", n=len(levels), shared=shared)
+               + say(texts, "hoverRunsHow", kills=enemies["kills"], fewest=fewest, most=most,
+                     xp=number(sum(q["xp"] or 0 for q in dungeons.quests_of(dungeon, side)), lang)))
+
+    source = next((ENEMIES[k] for k, ids in own["sources"]["enemies"].items() if dungeon["id"] in ids), "hoverEnemies")
+    out.append(say(texts, source) + say(texts, "hoverEnemiesLevels", kinds=enemies["kinds"], lowest=enemies["levels"][0],
+                                        highest=enemies["levels"][1]))
+    return out
+
+
+# ----- The page -----
+
+def data(facts=None, names=None, own=None):
+    """Everything page.html draws: IDs and numbers, the names and the sentences they need"""
+    if facts is None:
+        facts, names = dungeons.load()
+    own = own or load()
+    rating, order, limit = ratings(facts, names)
+    by_id = {d["id"]: d for d in facts["dungeons"]}
+    ladders = {side: [{"id": i, "start": rating[i]["start"], "last": rating[i]["last"],
+                       "hover": {k: hover(facts, names, own, rating, limit, by_id[i], side, k) for k in LANGS}}
+                      for i in order[side]] for side in SIDES}
+    kinds = ("dungeon", "zone", "npc", "group", "object", "quest")
+    noted = {i for q in own["texts"]["en"]["quest"].values() for i in q.get("rewardNotes", {})}
+    english = dict({k: names[k] for k in kinds}, item={i: n for i, n in names["item"].items()      # the others: a tooltip
+                                                       if i in noted or i not in own["tips"]["en"]})
+    keep = ("faction", "zone", "new", "runs", "bosses", "quests")
+    return {"ladders": ladders,
+            "dungeons": {d["id"]: {k: d[k] for k in keep if k in d} for d in facts["dungeons"]},
+            "sources": {str(q): k for k, ids in own["sources"]["quests"].items() for q in ids},
+            "names": {"en": english, "de": {k: own["names"].get(k, {}) for k in english}},
+            "texts": {k: dict(own["texts"][k], page={n: t for n, t in own["texts"][k]["page"].items()
+                                                     if not n.startswith("hover")}) for k in LANGS},
+            "tips": own["tips"]}
+
+
+def html(*args):
+    """The page"""
+    text = json.dumps(data(*args), ensure_ascii=False, separators=(",", ":"))
+    text = text.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    before, after = open(os.path.join(DIR, "page.html"), encoding="utf-8").read().split(SPLIT_AT)
+    return before + text + after
+
+
+def sha256():
+    return hashlib.sha256(html().encode("utf-8")).hexdigest()
+
+
+# ----- What must hold -----
+
+def _holes(text):
+    """The values a text takes: {start}, {n} ... of a sentence, a pair or a list"""
+    return sorted(set(re.findall(r"\{(\w+)\}", json.dumps(text))))
+
+
+def faults(facts=None, names=None, own=None):
+    """What is wrong between the facts and the page's words, one line each"""
+    if facts is None:
+        facts, names = dungeons.load()
+    own = own or load()
+    out, texts, tips = [], own["texts"], own["tips"]
+    wanted = {"dungeon": {d["id"] for d in facts["dungeons"]}, "boss": set(), "quest": set()}
+    drops, rewards, tasks = {}, set(), {}
+    for d in facts["dungeons"]:
+        for b in d["bosses"]:
+            wanted["boss"].add(str(b.get("group") or dungeons._list(b["npc"])[0]))
+            for i, c in b["drops"]:
+                drops.setdefault(str(i), set()).add(c is None)
+        for q in d["quests"]:
+            wanted["quest"].update([str(q["id"]), "%d@%s" % (q["id"], d["id"])])
+            tasks[(d["id"], q["id"])] = q
+            rewards.update(str(i) for i in q["rewards"] or [])
+
+    # The sentences: the same in both languages, each with its values, for IDs the facts have
+    a, b = (texts[k] for k in LANGS)
+    for part in ("page", "dungeon", "boss", "quest"):
+        for i in sorted(set(a[part]) ^ set(b[part])):
+            out.append("texts: %s %s is in one language only" % (part, i))
+        for i in sorted(set(a[part]) & set(b[part])):
+            if _holes(a[part][i]) != _holes(b[part][i]) and not (part == "quest" and "giver" in a[part][i]):
+                out.append("texts: %s %s takes other values in German than in English" % (part, i))
+            if isinstance(a[part][i], dict) and set(a[part][i]) != set(b[part][i]):
+                out.append("texts: %s %s has other parts in German than in English" % (part, i))
+            if part != "page" and i not in wanted[part]:
+                out.append("texts: %s %s isn't in the central file any more" % (part, i))
+    for lang in LANGS:
+        for (where, i), q in tasks.items():
+            text = texts[lang]["quest"].get("%d@%s" % (i, where)) or texts[lang]["quest"].get(str(i)) or {}
+            name = "texts.%s: quest %d (%s)" % (lang, i, names["quest"].get(str(i)))
+            if not text.get("task"):
+                out.append(name + " has no sentence: what to do")
+            if "{at}" in text.get("place", "{at}") and "at" not in q:
+                out.append(name + " has no coordinates: it needs a sentence for its place")
+            if not text.get("place", "{zone}").startswith("{zone}"):
+                out.append(name + ": its place doesn't start with {zone}")
+            notes = set(text.get("rewardNotes", {})) - {str(r) for r in q["rewards"] or []}
+            if notes:
+                out.append(name + ": a note for %s, which it doesn't give" % ", ".join(sorted(notes)))
+
+    # The names and the tooltips: only for IDs the facts have
+    for kind, ids in own["names"].items():
+        out += ["names.de: %s %s isn't in names.json" % (kind, i) for i in sorted(set(ids) - set(names.get(kind, {})))]
+    for lang in LANGS:
+        out += ["tooltips.%s: item %s isn't a drop or a reward any more" % (lang, i)
+                for i in sorted(set(tips[lang]) - set(drops) - rewards)]
+        out += ["tooltips.%s: item %s (%s), a drop, has none" % (lang, i, names["item"].get(i))
+                for i in sorted(set(drops) - set(tips[lang]))]
+        for i, text in tips[lang].items():
+            if ("{chance}" in text) == (True in drops.get(i, {True})):
+                out.append("tooltips.%s: item %s (%s): its line for the drop chance doesn't fit the central file"
+                           % (lang, i, names["item"].get(i)))
+            if re.search(r"(Drop Chance|Dropchance): \d", text):
+                out.append("tooltips.%s: item %s has its drop chance typed" % (lang, i))
+
+    # Where a quest or the enemies were found
+    listed = [i for ids in own["sources"]["quests"].values() for i in ids]
+    out += ["sources: quest %d isn't in the central file once" % i
+            for i in sorted(set(listed)) if listed.count(i) > 1 or str(i) not in wanted["quest"]]
+    out += ["sources: no way of counting enemies: %s" % k for k in own["sources"]["enemies"] if k not in ENEMIES]
+    out += ["sources: no dungeon %s" % i for ids in own["sources"]["enemies"].values() for i in ids
+            if i not in wanted["dungeon"]]
+    return out
+
+
+def main(args):
+    if args not in ([], ["check"], ["sha256"]):
+        print(__doc__)
+        return 2
+    wrong = faults()
+    if wrong:
+        print("\n".join(wrong))
+        return 1
+    if args == ["check"]:
+        print("The Dungeon Climb page has every sentence, name and tooltip its facts need")
+    elif args == ["sha256"]:
+        print(sha256())
+    else:
+        os.makedirs(os.path.dirname(OUT), exist_ok=True)
+        with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+            f.write(html())
+        print("built %s\nsha256 %s" % (os.path.relpath(OUT, REPO), sha256()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

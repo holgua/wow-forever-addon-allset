@@ -53,7 +53,7 @@ MAX_CHANGED_LINES = 400
 # guard's lists, the scripts that run releases and CI (nothing here measures them), the changelog, and the janitor
 OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "curseforge/", "CHANGELOG.md",
               "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "DungeonData.lua",
-              "docs/dungeons/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
+              "docs/dungeons/", "docs/climb/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
               "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
               "CLAUDE.md", "README.md"]
