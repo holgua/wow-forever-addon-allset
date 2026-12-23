@@ -34,12 +34,21 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua`,
 | `bosses` | below |
 | `quests` | below |
 
-A boss: `npc` (a list for a pair or a group; `group` when the group has a name of its own), `level` (`[lowest, highest]` for a group, `null` not known), `adds` (`null` not known; `more`: at least that many), `later` (how many more join during the fight, left out for none), `kind` (`rare` or `optional`: doesn't count for the levels), `drops` each `[item ID, chance in percent]` (`null` not known).
+A boss: `npc` (a list for a pair or a group; `group` when the group has a name of its own), `level` (`[lowest, highest]` for a group, `null` not known), `adds` (`null` not known; `more`: at least that many), `later` (how many more join during the fight, left out for none), `kind` (`rare` or `optional`: doesn't count for the levels), `drops` each `[item ID, chance in percent]` (`null` not known): every blue or better weapon and armor piece he drops (Holger, 23 Dec 2026), purple before blue, then by chance, not known last; no recipes, reagents or quest items.
 
 A quest: `id`, `faction` (left out when everyone who can enter can do it), `level`, `from` (the level it can be taken at), `giver` (an NPC ID, or `{"item": ID}` or `{"object": ID}`), `zone` and `at` (where the giver is: zone ID, map coordinates), `xp`, `rewards` (item IDs; `[]` none, `null` not known), `target` (what it sends you to kill: `npc`, its `level`, the highest `of` so many; the one inside this dungeon), `filter: false` when the quest filter doesn't count it as this dungeon's.
 
 Never typed, because it follows: the order in the dungeon's side panel (highest level first), the highest boss and its weight, how many quests, the quest filter's list (`scripts/dungeons.py`), the start levels and percentages (`DungeonRating.lua`).
 
+## What the bosses drop
+
+`python scripts/drops.py` asks wago.tools (every weapon and armor piece of the live client), Wowhead's Forever tooltips (who drops it, how often) and Questie's WoW Forever data (who else drops it), and prints every difference to `dungeons.json` by name: "The Deadmines: Edwin VanCleef drops Cruel Barb (5191): 21% → 25%". It changes nothing and runs in no test: it needs the network, about 20 minutes, and keeps no answer in the repository.
+
+- A tooltip names one boss only. An item several bosses share comes from Questie for the others, without a chance; only items that bind when picked up, because Questie lists world drops for whoever had one.
+- Who fights beside a boss or after him and has drops of his own (Sneed, High Inquisitor Whitemane, Princess Moira Bronzebeard ...) counts for that boss: `ONE_FIGHT` in the script.
+- A chance counts as changed from one percentage point on: they move by hundredths every day.
+- At its end it lists the drops no source confirms. They stay: a tooltip that names another boss is no proof against one.
+
 ## Where it comes from
 
-The Dungeon Climb's research (project files, `dungeon-quest-filter/ladder/`), its names matched to IDs in Questie's public WoW Forever data (github.com/Questie/QuestieDB) on 23 Dec 2026: every boss with a known drop checked against who drops it, every quest against its giver and faction. Three drops came from the Warcraft Wiki or their drop source: Obsidian Bauble (18316), The Blackrock Slicer (13285) and Nacreous Shell Necklace (22403, Classic's Diana's Pearl Necklace; to check in game).
+The Dungeon Climb's research (project files, `dungeon-quest-filter/ladder/`), its names matched to IDs in Questie's public WoW Forever data (github.com/Questie/QuestieDB) on 23 Dec 2026: every boss with a known drop checked against who drops it, every quest against its giver and faction. On the same day the lists became whole with `scripts/drops.py`. Three drops came from the Warcraft Wiki or their drop source: Obsidian Bauble (18316), The Blackrock Slicer (13285) and Nacreous Shell Necklace (22403, Classic's Diana's Pearl Necklace; to check in game).

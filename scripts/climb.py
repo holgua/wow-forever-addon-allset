@@ -228,7 +228,7 @@ def faults(facts=None, names=None, own=None):
         out += ["tooltips.%s: item %s (%s), a drop, has none" % (lang, i, names["item"].get(i))
                 for i in sorted(set(drops) - set(tips[lang]))]
         for i, text in tips[lang].items():
-            if ("{chance}" in text) == (True in drops.get(i, {True})):
+            if ("{chance}" in text) != (False in drops.get(i, set())):      # known for one boss at least
                 out.append("tooltips.%s: item %s (%s): its line for the drop chance doesn't fit the central file"
                            % (lang, i, names["item"].get(i)))
             if re.search(r"(Drop Chance|Dropchance): \d", text):
