@@ -269,7 +269,8 @@ PR.SHORT_TEXT = { [BELOW_TALENTS] = "Not yet", [NO_VISIT] = "No visit", [PR.MEAS
 -- "Checking..." is 51 to 55 wide and the System and Talents cells 50 (a bar's 62 and 76 fit it): there, narrow, it is
 -- "Soon..." too, so no waiting word ever wraps (Holger, 23 Dec 2026: "|cffdcdc..." showed on its second line)
 PR.SHORT_NARROW = { [ROW_STATUS.pending] = "Soon..." }
--- The short words for text, nil for words that fit (narrow: the cell is one of the 50 wide); "7, new spells" (an AllSet that doesn't send how many) is "7, new";
+-- The short words for text, nil for words that fit (narrow: the cell is one of the 50 wide); "7, new spells" (an
+-- AllSet that doesn't send how many) is "7, new";
 -- "2 unspent" is "2" (Holger, 9 Dec 2026: "2 unspent" wrapped badly in the party panel); "12, 5 new" is "5 new", the
 -- part to act on (Holger's pick A, 11 Dec 2026, design review finding 5: "12, 5" / "new" on two lines)
 function PR.ShortText(text, narrow)
