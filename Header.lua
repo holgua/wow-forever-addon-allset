@@ -274,19 +274,6 @@ local SIZES = {
 
 local Text = PR.WrapText
 local function H(fs) return math.ceil(fs:GetStringHeight() or 12) end
--- A party column's header lit (Holger, 20 Dec 2026, focus A): "point" under the pointer (a light ground, a gold edge),
--- "focus" while its column is in focus (a faint gold ground, a fainter edge), nil unlit
-local LIGHT = { point = { 1, 1, 1, 0.07, 0.35 }, focus = { 1, 0.82, 0, 0.06, 0.25 } }
-function PR.HeaderLight(h, state)
-    local l = LIGHT[state]
-    h.lightState = state
-    h.lit:SetShown(l ~= nil)
-    if l then h.lit:SetColorTexture(l[1], l[2], l[3], l[4]) end
-    for _, t in ipairs(h.edges) do
-        t:SetShown(l ~= nil)
-        if l then t:SetColorTexture(1, 0.82, 0, l[5]) end
-    end
-end
 local function W(fs) return math.ceil(fs:GetStringWidth() or 0) end
 
 -- A name that doesn't fit its width on one line wraps between words, as everything does, and a word that alone is wider
@@ -397,26 +384,12 @@ function PR.NewHeader(parent, size, hover, portrait)
     if one then
         h.hover = hover("Header")
         h.hover.tip = TIPS.header
-        -- the focus light (the party panel, Holger, 20 Dec 2026): a light ground and a thin gold edge over the whole
-        -- header, under the pointer and while the column is in focus (PR.HeaderLight)
-        h.lit = h.hover:CreateTexture(nil, "BACKGROUND")
-        h.lit:SetAllPoints()
-        h.edges = {}
-        for k, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" },
-                               { "TOPRIGHT", "BOTTOMRIGHT" } }) do
-            local t = h.hover:CreateTexture(nil, "BORDER")
-            t:SetPoint(pts[1], h.hover, pts[1], 0, 0)
-            t:SetPoint(pts[2], h.hover, pts[2], 0, 0)
-            if k <= 2 then t:SetHeight(1) else t:SetWidth(1) end
-            h.edges[k] = t
-        end
         -- your own column in a group: a gold pip before your name
         h.pip = fr:CreateTexture(nil, "ARTWORK")
         h.pip:SetSize(S.pip, S.pip)
         h.pip:SetColorTexture(1, 0.82, 0.25, 1)
         if h.pip.SetRotation then h.pip:SetRotation(math.pi / 4) end
         h.pip:Hide()
-        PR.HeaderLight(h, nil)
     else
         h.mailHover = hover("Mail")
         h.mailHover.tip = TIPS.mail
@@ -573,7 +546,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         y = m.titleY + m.titleH + S.top
     else
         -- without a portrait the name keeps room for the envelope on both sides while it shows, so it stays centred
-        -- (only then since 20 Dec 2026: a squeezed party column, 100 wide, wrapped every name for an envelope it hadn't),
+        -- (only then since 20 Dec 2026: a narrow party column, 100 wide, wrapped every name for an envelope it hadn't),
         -- and for your gold pip in a group
         local room = math.max(m.mail and (S.mail + 3) or 0, m.me and S.pip and (S.pip + S.pipGap) or 0)
         local nameW = P == 0 and math.max(40, lineW - 2 * room) or lineW

@@ -164,13 +164,8 @@ def quest_world():
     return p
 
 
-def settled_party(w, leader=LEAD, wait=70, focus="none"):
-    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds. focus: the party
-    panel's partyFocus for every client; "none" (every column its party-size width, the layout these checks were written
-    for) unless a check is about the focus (its own section below)"""
-    for n_ in w.clients:
-        if focus is not None:
-            w.g(n_).PR.SetSetting("partyFocus", focus)
+def settled_party(w, leader=LEAD, wait=70):
+    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds"""
     for n_ in w.clients:
         w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
     w.check(leader)
@@ -228,8 +223,9 @@ check([c["guid"] for c in s] == [A, B, C, D, E] == list(P.FrameOrder().values())
 check([c["name"] for c in s] == [LEAD, BORIN, CIRA, DAX, ELI], "party panel: each column's name in its header")
 check(s[0]["level"] == "21" and s[0]["zone"] == "Westfall" and s[0]["content"],
       "party panel: the header's Level 21 line and its zone line: %r %r" % (s[0]["level"], s[0]["zone"]))
-check(s[3]["state"] == "No AllSet" and not s[3]["content"] and s[3]["addons"] is None and s[3]["bags"] is None,
-      "party panel: a player without AllSet says it once in the header, the column below is empty: %r" % s[3]["state"])
+check(s[3]["state"] == "No AllSet" and not s[3]["content"] and s[3]["status"] is None and s[3]["otherNone"] is None
+      and not any(s[3]["quests"].values()) and not any(s[3]["words"].values()),
+      "party panel: a player without AllSet says it once in the header, no value below: %r" % s[3]["state"])
 check(s[4]["state"].startswith("Offline") and s[4]["zone"] is None and not s[4]["content"],
       "party panel: an offline player says it once in the header, no zone, the column empty: %r" % s[4]["state"])
 check(all(c["content"] and c["addons"] is not None and c["bags"] is not None for c in s[:3]),
@@ -1131,7 +1127,6 @@ for n_ in cw.clients:
     cw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 cw.run(1); cw.suspend(BORIN)
 cg = cw.g(LEAD)
-cg.PR.SetSetting("partyFocus", "none")
 cg.PR.ShowPartyPanel(); play(cw, LEAD, 3)
 bcol = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.guid(BORIN))
 check(bcol.content and bcol.bags.shown and not bcol.bags.bar.shown and bcol.bags.text.GetText(bcol.bags.text) == "Checking...",
@@ -1216,10 +1211,8 @@ def keyed_session(motion):
     next(b for b in pf.bands.values() if b.id == "consumables").toggle.sc.OnClick(
         next(b for b in pf.bands.values() if b.id == "consumables").toggle, "LeftButton")
     play(kw, LEAD, 5)
-    # Borin's header clicked (the focus, 20 Dec 2026): his column widens, the others narrow to lamps and stubs
-    bh_ = next(c for c in pf.columns.values() if c.guid == kw.guid(BORIN)).hd.hover
-    bh_.sc.OnMouseUp(bh_, "LeftButton")
-    play(kw, LEAD, 5)
+    # Cira goes offline while two categories are folded: her column narrows to its skeleton, its folded rows outlines
+    kw.members[2]["online"] = False; roster_update(kw); play(kw, LEAD, 5)
     return picture(kw, LEAD), seen, kw
 
 
@@ -1447,8 +1440,8 @@ hd.fill.Hide(hd.fill)
 check(hd.Drawn().xp == 0, "self test: a hidden fill is drawn as 0, whatever share it holds (%r)" % hd.Drawn().xp)
 hd.fill.Show(hd.fill)
 
-# Dax leaves: his column empties in its place (fades out, takes no mouse), then is released and the columns right of it
-# glide left as the window narrows; he joins again: his column fades in from nothing as the others make room
+# Dax leaves: his column empties in its place (fades out, takes no mouse), then is released and the others
+# glide to their new widths and places; he joins again: his column fades in from nothing as the others make room
 MD = mw.members[3]["guid"]
 dax = mw.members[3]
 dc_ = mcol(MD)
@@ -1465,8 +1458,10 @@ alphas = frames(1, lambda: mg.rawget(dc_.frame, "alpha") if mg.rawget(dc_.frame,
 check(dc_.guid is None and toward([v for v in alphas if v is not None], alphas[-1]) and min(alphas) < 0.5,
       "motion: it fades out, then is released (%d frames)" % len(alphas))
 xs = frames(1.2, lambda: ec_.drawX, lambda: M.Channel(MF, ec_.kc["x"], "x") is None and MP.MotionIdle())
-check(ec_.x < ex0 and toward([ex0] + xs, ec_.x) and MF.w < w0,
-      "motion: then Eli's column glides left into its place and the window narrows (%.0f -> %.0f)" % (ex0, ec_.x))
+check(ec_.x != ex0 and toward([ex0] + xs, ec_.x) and ec_.geo.w == 115 and mcol(mw.guid(BORIN)).geo.w == 219
+      and MF.w - w0 == ec_.x - ex0,
+      "motion: then the others widen to a party of four's 219 and Eli's narrow column glides beside them, the window's "
+      "edge with it (%.0f -> %.0f, the window %.0f -> %.0f) %r" % (ex0, ec_.x, w0, MF.w, xs[::10]))
 mw.members.insert(3, dax); roster_update(mw)
 frames(3, lambda: None, lambda: mcol(MD) is not None)
 dn = mcol(MD)
@@ -2154,16 +2149,54 @@ check(os_[ow.guid(TO)]["words"]["ready"].startswith("Unknown") and os_[ow.guid(M
       "older AllSet: Tobin's quests (key z) say Unknown, the others' show: %r" % os_[ow.guid(TO)]["words"])
 
 # ---------------------------------------------------------------------------------------------------------------------
-# The single-player features (Holger, 20 Dec 2026, refine/single-player-panel/task.md): alone one column 284 wide with
-# your portrait; in a party you in focus by default (284, the others 115, lamps and stubs); a click on a header focuses
-# that player, saved across a reload; a click on the focused one focuses no one; a focused player who goes offline,
-# leaves or loses AllSet takes the focus with them, until the next click; an offline column 115 with its skeleton
+# One width per party size (Holger, 23 Dec 2026, refine/remove-focus-mode/brief.md): 284, 284, 284, 219, 175 for 1 to 5
+# players; a player who is offline or has no AllSet narrow (115), with a skeleton; a header takes no click; a column
+# glides to its new width when its player goes offline, installs AllSet or the party's size changes
 # ---------------------------------------------------------------------------------------------------------------------
-zw = settled_party(World(quest_world()), focus=None)
+zp_ = quest_world()
+zp_[3].update(addon=True)                      # Dax has a client, asleep until he "installs" AllSet
+zw = World(zp_)
+zw.suspend(DAX)
+for n_ in zw.clients:
+    zw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 zg = zw.g(LEAD)
+zg.SlashCmdList.ALLSET("")
+zw.run(90)                                     # (never quiet: his messages wait for him)
 ZP, ZF = zg.PR, zg.AllSetPartyPanel
 ZA, ZB, ZC, ZD, ZE = (zw.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
 ZP.ShowPartyPanel(); play(zw, LEAD, 4)
+SKELETON = """function(guid)
+    local f = AllSetPartyPanel
+    for _, col in ipairs(f.columns) do
+        if col.guid == guid then
+            local cells, slots, mouse = 0, 0, 0
+            local function Cell(c)
+                if c.skel and c.skel:IsVisible() then cells = cells + 1 end
+                if c:IsShown() and c:IsMouseEnabled() then mouse = mouse + 1 end
+            end
+            for _, c in ipairs(col.fixedCells) do Cell(c) end
+            for _, c in ipairs(col.equip) do Cell(c) end
+            for _, c in pairs(col.doll.slots) do
+                if c.dashes[1]:IsShown() then slots = slots + 1 end
+                if c:IsShown() and c:IsMouseEnabled() then mouse = mouse + 1 end
+            end
+            local lamps = {}
+            for cat, list in pairs(col.outlines) do
+                lamps[cat] = 0
+                for _, s in ipairs(list) do if s:IsShown() then lamps[cat] = lamps[cat] + 1 end end
+            end
+            return { cells = cells, slots = slots, mouse = mouse, others = col.otherSkel:IsShown(),
+                     quests = col.questSkel:IsShown(), questsH = col.questSkel:GetHeight(), lamps = lamps,
+                     crest = col.doll.crest:IsShown(), figure = col.doll.figure:IsShown() }
+        end
+    end
+end"""
+
+
+def skeleton(guid):
+    d_ = dict(zw.clients[LEAD].eval(SKELETON)(guid).items())
+    d_["lamps"] = dict(d_["lamps"].items())
+    return d_
 
 
 def zcol(guid):
@@ -2174,101 +2207,113 @@ def zwidths():
     return {c.guid: c.geo.w for c in ZF.columns.values() if c.guid and c.geo}
 
 
-def zclick(guid):
-    hv = zcol(guid).hd.hover
+def glide(guids, seconds=1):
+    """Every frame's headers of these players' columns, while the columns glide"""
+    out = []
+    for _ in range(int(seconds * 60)):
+        play(zw, LEAD, 1 / 60, step=1 / 60)
+        for g_ in guids:
+            c_ = zcol(g_)
+            out.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips,
+                        c_.hd.oneLine, c_.hd.height, c_.hd.phrase.shown and c_.hd.phrase.GetWidth(c_.hd.phrase) or 0))
+    play(zw, LEAD, 2)
+    return out
+
+
+check(ZP.State(ZD) == "missing" and zwidths() == {ZA: 175, ZB: 175, ZC: 175, ZD: 115, ZE: 115} and not ZF.portraitShown,
+      "widths: a party of five, 175 each, Dax without AllSet and Eli offline 115, no portrait %r" % zwidths())
+check(zcol(ZA).hd.pip.shown and not zcol(ZB).hd.pip.shown, "widths: your gold pip before your name in a party")
+# a header takes no click: nothing changes, nothing is saved, nothing lights
+before_ = (zwidths(), len(saved_keys_ := sorted(dict(zg.AllSetDB.window.items()))))
+for g_ in (ZA, ZB, ZD, ZE):
+    hv = zcol(g_).hd.hover
     hv.sc.OnEnter(hv)
-    hv.sc.OnMouseDown(hv, "LeftButton")
+    if hv.sc.OnMouseDown:
+        hv.sc.OnMouseDown(hv, "LeftButton")
     hv.sc.OnMouseUp(hv, "LeftButton")
     hv.sc.OnLeave(hv)
-    zg.HIDE_TIPS()
-
-
-check(ZP.Setting("partyFocus") == "me" and zwidths() == {ZA: 284, ZB: 115, ZC: 115, ZD: 115, ZE: 115}
-      and ZF.focused == ZA and not ZF.portraitShown,
-      "focus: a party opens with you in focus, your column 284 and the others 115, no portrait %r" % zwidths())
-check(zcol(ZA).hd.pip.shown and not zcol(ZB).hd.pip.shown, "focus: your gold pip before your name in a party")
-check(zcol(ZB).hd.hover.click is not None and zcol(ZD).hd.hover.click is None and zcol(ZE).hd.hover.click is None,
-      "focus: a player without AllSet or offline takes no focus click")
-# the narrow columns' quests: one stub per quest, a line high, each on the focused column's row of that quest
-stubs_ = [(sec, q.quest, q.dy) for sec, l in zcol(ZB).lines.items() for q in l.values()
-          if q.shown and q.quest and q.stub.shown and not q.text.shown]
-rows_ = {(sec, q.quest): q.dy for sec, l in zcol(ZA).lines.items() for q in l.values() if q.shown and q.quest}
-check(stubs_ and all(rows_.get((s_, q_), d_) == d_ for s_, q_, d_ in stubs_)
-      and all(q.GetHeight(q) == 12 for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest),
-      "focus: a narrow column's quests are stubs one line high, each on the focused column's row %r" % stubs_[:4])
-# pointing at a stub lights its quest in every column
-st_ = next(q for l in zcol(ZB).lines.values() for q in l.values() if q.shown and q.quest and q.stub.shown)
-st_.sc.OnEnter(st_); play(zw, LEAD, 1)
-lit_ = [c.guid for c in ZF.columns.values() if c.guid
-        and any(q.pointLight.shown and q.quest == st_.quest for l in c.lines.values() for q in l.values())]
-check(ZB in lit_ and len(lit_) >= 2, "focus: pointing at a stub lights its quest in every column showing it %r" % lit_)
-st_.sc.OnLeave(st_); play(zw, LEAD, 1)
-# the offline column: 115, a dotted outline in every cell's place, Others' and the quests', no 3D figure
-ze_ = zcol(ZE)
-check(not ze_.geo.figure and ze_.otherSkel.shown and ze_.questSkel.shown
-      and any(c.skel and c.skel.shown for c in ze_.fixedCells.values())
-      and not zg.rawget(ze_, "figureShown"),
-      "focus: an offline column shows its skeleton, no 3D figure")
-# a click on Borin's header: he is in focus, saved; his column glides to 284
-boxes_, heads_ = [], []
-zclick(ZB)
+zg.HIDE_TIPS(); play(zw, LEAD, 2)
+check((zwidths(), len(dict(zg.AllSetDB.window.items()))) == before_ and all(zcol(g_).hd.hover.click is None for g_ in zwidths()),
+      "widths: a click on a header changes nothing and saves nothing %r" % (saved_keys_,))
+# the skeleton of no AllSet is the offline one's: a dotted outline in every cell's place, Others' and the quests', 19
+# dashed slots, the class medallion greyed, no 3D figure, nothing that takes the mouse
+sd_, se_ = skeleton(ZD), skeleton(ZE)
+check(sd_ == se_ and sd_["cells"] == 13 and sd_["slots"] == 19 and sd_["others"] and sd_["quests"] and sd_["mouse"] == 0
+      and sd_["crest"] and not sd_["figure"] and sd_["lamps"] == {},
+      "skeleton: no AllSet draws the offline column's: %r / %r" % (sd_, se_))
+hd_ = zcol(ZD).hd.Drawn()
+check(hd_.name == DAX and hd_.level == "18" and hd_.zone == "Westfall" and hd_.state == "No AllSet" and hd_.invite
+      and hd_.xp is None,
+      "skeleton: the header of no AllSet keeps name, level, zone and the whisper invite's click, no experience bar")
+# folded: seven, five and two dotted outlines on the categories' lines, the quests' one outline a lamp high
+ZP.SetSetting("partyFolded", zw.clients[LEAD].eval("{ basics = true, consumables = true, quests = true, equipment = true }"))
+ZF.Refresh(); play(zw, LEAD, 2)
+for g_, n_ in ((ZD, "no AllSet"), (ZE, "offline")):
+    sk_ = skeleton(g_)
+    check(sk_["lamps"] == {"basics": 7, "consumables": 5, "equipment": 2} and sk_["quests"] and sk_["questsH"] == 16
+          and sk_["mouse"] == 0, "skeleton: %s, folded: 7, 5, 1 and 2 dotted outlines %r" % (n_, sk_))
+    b_ = [(round(s_.dx), round(s_.w), s_.h) for s_ in zcol(g_).outlines.basics.values()]
+    check(b_[0][0] == 0 and b_[-1][0] + b_[-1][1] == 100 and all(h_ == 16 for _, _, h_ in b_)
+          and all(y_[0] - (x_[0] + x_[1]) == 3 for x_, y_ in zip(b_, b_[1:])),
+          "skeleton: %s, folded: the outlines share the column's 100 units, 3 apart, 16 high %r" % (n_, b_))
+check(skeleton(ZB)["lamps"] == {} and not skeleton(ZB)["quests"], "skeleton: a player with AllSet has none")
+ZP.SetSetting("partyFolded", None); ZF.Refresh(); play(zw, LEAD, 2)
+check(skeleton(ZD)["lamps"] == {"basics": 0, "consumables": 0, "equipment": 0} and skeleton(ZD)["cells"] == 13
+      and skeleton(ZD)["questsH"] > 16, "skeleton: open again: the cells' outlines back, the folded ones hidden")
+# checked again (/allset, somebody joins): the header says "Checking...", the column stays narrow with its skeleton, so
+# nothing jumps for the seconds the check takes
+zg.SlashCmdList.ALLSET("")
+sizes_, states_ = set(), set()
 for _ in range(60):
-    play(zw, LEAD, 1 / 60, step=1 / 60)
-    boxes_.append(zcol(ZB).drawBox)
-    for g_ in (ZA, ZB):             # Borin widens, you narrow: each header as drawn this frame
-        c_ = zcol(g_)
-        heads_.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips,
-                       c_.hd.oneLine, c_.hd.height, c_.hd.zone.GetWidth(c_.hd.zone)))
-play(zw, LEAD, 2)
+    play(zw, LEAD, 0.1, step=0.1)
+    sizes_.add((zcol(ZD).geo.w, zcol(ZD).drawBox, zcol(ZA).drawX, zcol(ZE).drawX, skeleton(ZD)["cells"]))
+    states_.add(ZP.State(ZD))
+check(states_ == {"checking", "missing"} and len(sizes_) == 1 and zwidths()[ZD] == 115,
+      "widths: checked again, a player without AllSet stays narrow and no column moves %r %r" % (states_, sizes_))
+# Dax installs AllSet: his column glides from 100 to 160, his skeleton gives way to his rows
+zw.resume(DAX)
+zw.fire(DAX, "PLAYER_ENTERING_WORLD", True, False)
+heads_ = glide((ZD,), 6)
+boxes_ = [h[1] for h in heads_]
+check(ZP.State(ZD) == "installed" and zwidths()[ZD] == 175 and zcol(ZD).drawBox == 160,
+      "widths: Dax installs AllSet: his column as wide as the others %r" % zwidths())
+check(len(set(boxes_)) > 3 and all(b >= a - 1e-9 for a, b in zip(boxes_, boxes_[1:])) and boxes_[0] == 100,
+      "widths: his column's box glides from 100 to 160, never back %r" % sorted(set(boxes_))[::4])
+sd_ = skeleton(ZD)
+check(sd_["cells"] == 0 and not sd_["others"] and not sd_["quests"] and zcol(ZD).bags.shown and sd_["mouse"] > 0,
+      "widths: his rows in place of the skeleton %r" % sd_)
+# Borin goes offline: his column narrows to the skeleton, the others keep the party size's width
+zw.members[1]["online"] = False; roster_update(zw)
+heads_ += glide((ZB,), 2)
+check(zwidths() == {ZA: 175, ZB: 115, ZC: 175, ZD: 175, ZE: 115} and skeleton(ZB)["cells"] == 13,
+      "widths: Borin goes offline: his column 115 with its skeleton, the others keep 175 %r" % zwidths())
 # Fix C (Holger, 22 Dec 2026): the header is laid out for the final width and clipped to the box as drawn; its centre
 # is the box's centre every frame, so no text jumps and none sticks out; at rest the header is where it always was
 check(all(h[5] and h[3] == h[1] and h[4] == math.floor((h[1] - h[2]) / 2 + 0.5) for h in heads_)
-      and len({h[3] for h in heads_ if h[0] == ZB}) > 3,
-      "focus: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::24]])
-# one line each while it moves (no width of its own: no dots), the final wrap once landed; the header's height never changes
-check(any(h[6] for h in heads_) and not any(zcol(g_).hd.oneLine for g_ in (ZA, ZB))
-      and all(h[6] for h in heads_[:-2] if h[1] != h[2]) and len({h[7] for h in heads_ if h[0] == ZB}) == 1,
-      "focus: every header is one line a text while its column glides, the final wrap once it landed, one height")
-check(all(h[8] == 0 for h in heads_ if h[6]) and all(zcol(g_).hd.zone.GetWidth(zcol(g_).hd.zone) > 0 for g_ in (ZA, ZB)),
-      "focus: while a column glides its lines have no width of their own (no dots), once landed they have")
-check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZA, ZB)),
-      "focus: at rest the header fills its clip frame, not shifted")
-check(ZP.Setting("partyFocus") == ZB and zg.AllSetDB.window.partyFocus == ZB
-      and zwidths() == {ZA: 115, ZB: 284, ZC: 115, ZD: 115, ZE: 115},
-      "focus: a click on Borin's header focuses him, saved %r" % zwidths())
-check(len(set(boxes_)) > 3 and all(b >= a - 1e-9 for a, b in zip(boxes_, boxes_[1:])) and zcol(ZB).drawBox == 269,
-      "focus: his column's box glides from 100 to 269, never back, and lands %r" % boxes_[::10])
-check(zcol(ZB).hd.lightState == "focus" and zcol(ZA).hd.lightState is None,
-      "focus: the focused header lit, the others not")
-# saved across a reload: the file read again, the panel opens with Borin in focus
-ZP.LoadSettings()
-ZP.HidePartyPanel(); ZP.ShowPartyPanel(); play(zw, LEAD, 3)
-check(ZF.focused == ZB and zwidths()[ZB] == 284, "focus: after a reload Borin is still in focus")
-# a click on the focused header: no one in focus, every column its party size
-zclick(ZB); play(zw, LEAD, 3)
-check(ZP.Setting("partyFocus") == "none" and zwidths() == {ZA: 175, ZB: 175, ZC: 175, ZD: 175, ZE: 115},
-      "focus: a click on the focused header focuses no one, every column its party size %r" % zwidths())
-# Borin in focus goes offline: the focus goes with him, and stays gone when he comes back
-zclick(ZB); play(zw, LEAD, 3)
-zw.members[1]["online"] = False; roster_update(zw); play(zw, LEAD, 3)
-check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 115 and zwidths()[ZA] == 175,
-      "focus: the focused player goes offline: no one in focus, his column 115 %r" % zwidths())
+      and all(len({h[3] for h in heads_ if h[0] == g_}) > 3 for g_ in (ZB, ZD)),
+      "header: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::60]])
+# one line each while it moves (no width of its own: no dots), the final wrap once landed
+check(any(h[6] for h in heads_) and all(h[6] for h in heads_ if h[1] != h[2])
+      and not any(zcol(g_).hd.oneLine for g_ in (ZB, ZD)),
+      "header: one line a text while its column glides, the final wrap once it landed")
+check(all(h[8] == 0 for h in heads_ if h[6]) and zcol(ZD).hd.phrase.GetWidth(zcol(ZD).hd.phrase) > 0,
+      "header: while a column glides its lines have no width of their own (no dots), once landed they have")
+check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZB, ZD)),
+      "header: at rest the header fills its clip frame, not shifted")
 zw.members[1]["online"] = True; roster_update(zw); play(zw, LEAD, 6)
-check(ZP.Setting("partyFocus") == "none" and zwidths()[ZB] == 175,
-      "focus: he comes back online: still no one in focus until a click %r" % zwidths())
-# Cira in focus leaves the group: the focus goes with her
-zclick(ZC); play(zw, LEAD, 3)
-check(ZP.Setting("partyFocus") == ZC, "focus: a click on Cira's header focuses her")
-cira_ = zw.members.pop(2); roster_update(zw); play(zw, LEAD, 4)
-check(ZP.Setting("partyFocus") == "none" and all(v in (190, 115) for v in zwidths().values()),
-      "focus: the focused player leaves the group: no one in focus %r" % zwidths())
-zw.members.insert(2, cira_); roster_update(zw); play(zw, LEAD, 6)
+check(zwidths()[ZB] == 175, "widths: he comes back online: 175 again %r" % zwidths())
+# players leave: the others take their new party size's width, the paper doll's slots with them
+for left_n, want_ in ((4, 219), (3, 284), (2, 284)):
+    zw.members.pop(); roster_update(zw); play(zw, LEAD, 4)
+    check(set(zwidths().values()) == {want_} and len(zwidths()) == left_n
+          and zcol(ZA).drawSlot == {219: 28, 284: 37}[want_],
+          "widths: %d players: every column %d %r" % (left_n, want_, zwidths()))
 
-# Alone: one column 284 wide, slots 37, your portrait in the window's corner, no pip, no focus click
-sw_ = settled_party(World([dict(party()[0])]), focus=None)
+# Alone: one column 284 wide, slots 37, your portrait in the window's corner, no pip
+sw_ = settled_party(World([dict(party()[0])]))
 sg_ = sw_.g(LEAD)
 sg_.PR.ShowPartyPanel(); play(sw_, LEAD, 3)
 scol_ = next(c for c in sg_.AllSetPartyPanel.columns.values() if c.guid)
 check(scol_.geo.w == 284 and scol_.geo.slot == 37 and sg_.AllSetPartyPanel.portraitShown
       and not scol_.hd.pip.shown and scol_.hd.hover.click is None,
-      "alone: one column 284 wide, slots 37, your portrait in the corner, no pip, no focus click")
+      "alone: one column 284 wide, slots 37, your portrait in the corner, no pip, no click on the header")
