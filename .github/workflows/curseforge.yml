@@ -46,6 +46,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: refs/tags/${{ inputs.version }}   # fails here when the version has no tag
           fetch-depth: 0                          # the packager reads tags and history for the version
 
@@ -57,6 +58,13 @@ jobs:
         run: |
           pip install lupa==2.8
           python tests/run_tests.py
+
+      # In this checkout only, never committed (Holger, 23 Dec 2026). main's script, so a version from before it is
+      # cleaned too
+      - name: Take the maintainer's name out of the comments
+        run: |
+          git show origin/main:scripts/zip_names.py > "$RUNNER_TEMP/zip_names.py"
+          python "$RUNNER_TEMP/zip_names.py" .
 
       - name: Package and upload to CurseForge
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2

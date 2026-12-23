@@ -39,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0   # the tags, for the next version, and the history the packager reads
       # Before the release notes below change CHANGELOG.md, Changelog.lua and changes/
       - name: Which tests this change needs
@@ -66,6 +67,9 @@ jobs:
           git -c user.name=allset-ci -c user.email=allset-ci@localhost commit -q --allow-empty -m "Release $next (not pushed)"
           git tag "$next"
           echo "version=$next" >> "$GITHUB_OUTPUT"
+      - name: Take the maintainer's name out of the comments, as the release does
+        if: github.event_name == 'pull_request' && steps.plan.outputs.tests != 'none'
+        run: python scripts/zip_names.py
       # On a pull request only: on a push the packager sees the tag above on main's commit and stops, and the
       # Release workflow builds and tests main's zip itself
       - name: Build the zip as the release does, without uploading
@@ -116,6 +120,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0   # the tags, for the next version
       # On a pull request only when luacheck has something new to read (a Lua file, .luacheckrc, the release notes)
       - name: Whether this change needs the lint
@@ -145,8 +150,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Code changes come with test changes
         env:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-        run: python scripts/tests_changed.py origin/${{ github.base_ref }}
+          BASE: ${{ github.base_ref }}
+        run: python scripts/tests_changed.py "origin/$BASE"
