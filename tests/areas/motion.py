@@ -885,6 +885,19 @@ P.SetSetting("motion", False)
 M.Text(g.OWNER, "wait2", g.TEXTFS("wait2"), "Loading...", "text")
 check(not M.WaitRuns(), "motion W: with motion off the word stands still (no timer)")
 P.SetSetting("motion", True)
+# a word wider than its box wraps, and a wrap inside a dot's colour code draws the code as letters (23 Dec 2026): it
+# keeps its dots still, while a box wide enough for it, or no width of its own, lights them
+narrow = g.TEXTFS("wait3")
+narrow.SetWidth(narrow, 30)
+M.Text(g.OWNER, "wait3", narrow, "Checking...", "text")
+settle_all()
+check(not M.WaitRuns() and narrow.text == "Checking...", "motion W: a word wider than its box keeps its dots still %r" % narrow.text)
+wide = g.TEXTFS("wait4")
+wide.SetWidth(wide, 120)
+M.Text(g.OWNER, "wait4", wide, "Checking...", "text")
+settle_all()
+check(M.WaitRuns(), "motion W: a word in a box that holds it lights its dots")
+M.Unwait(g.OWNER)
 check(M.IsWaiting("Checking...") and M.IsWaiting("Loading...") and not M.IsWaiting("...") and not M.IsWaiting("41 fps"),
       "motion W: a waiting word ends in three dots")
 

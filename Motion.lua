@@ -845,6 +845,10 @@ end
 -- shown again calls it with the same text)
 function Motion.Wait(owner, fs, word)
     if not (fs and Motion.IsWaiting(word) and Motion.Moves(owner)) then return end
+    -- a word wider than its box wraps, and a wrap inside a colour code draws the code as letters ("|cffdcdc..."):
+    -- it keeps its dots still (a box of no width of its own never wraps)
+    local boxW = fs.GetWidth and fs:GetWidth() or 0
+    if boxW > 0 and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() > boxW then return end
     local w = waits[fs]
     if w and w.owner == owner and w.word == word then return end
     waits[fs] = { owner = owner, word = word }
