@@ -7,6 +7,7 @@ stand-in for a browser, shows every dungeon, boss and quest of both factions in 
 Run alone: python tests/run_tests.py climb   (the harness: tests/harness.py; needs node)
 """
 import copy
+import html as html_lib
 import io
 import json
 import re
@@ -75,6 +76,11 @@ MISTAKES = [
         {"5191": o["tips"]["en"]["5191"].replace("{chance}", "20.70")}), "item 5191 has its drop chance typed"),
     ("a chance no longer known, its line left", lambda f, n, o: boss_of(f)["drops"][0].__setitem__(1, None),
      "its line for the drop chance doesn't fit"),
+    ("a boss's new text without its German one", lambda f, n, o: o["bosses"]["de"].pop("639"), "boss 639 (Edwin VanCleef) has no German fight"),
+    ("a title the German text leaves out", lambda f, n, o: o["bosses"]["de"]["639"].pop("title"), "(Edwin VanCleef) has no German title"),
+    ("a boss's text that went, its German one left", lambda f, n, o: o["bosses"]["en"].pop("639"), "its story has no English one"),
+    ("a German text that isn't whole", lambda f, n, o: o["bosses"]["de"]["639"].update(place="Er wartet"), "its place isn't a text of whole"),
+    ("an English pronoun in the German texts", lambda f, n, o: o["bosses"]["de"]["639"].update(pronoun="him"), "pronoun him, not one of"),
     ("a quest found in two places", lambda f, n, o: o["sources"]["quests"]["wt"].append(214), "quest 214 isn't in the central file once"),
     ("a dungeon nobody knows", lambda f, n, o: o["sources"]["enemies"]["wiki"].append("mines"), "no dungeon mines"),
 ]
@@ -172,11 +178,17 @@ for (const f of ["alliance", "horde"]) for (const l of ["en", "de"]) {
 }
 console.log(JSON.stringify(out));
 """
-with tempfile.TemporaryDirectory() as tmp:
-    script, runner = os.path.join(tmp, "page.js"), os.path.join(tmp, "browser.js")
-    open(script, "w", encoding="utf-8").write(PAGE.split("<script>\n")[1].split("</script>")[0])
-    open(runner, "w", encoding="utf-8").write(BROWSER)
-    run = subprocess.run(["node", runner, script], capture_output=True, text=True, encoding="utf-8")
+
+
+def browse(page):
+    with tempfile.TemporaryDirectory() as tmp:
+        script, runner = os.path.join(tmp, "page.js"), os.path.join(tmp, "browser.js")
+        open(script, "w", encoding="utf-8").write(page.split("<script>\n")[1].split("</script>")[0])
+        open(runner, "w", encoding="utf-8").write(BROWSER)
+        return subprocess.run(["node", runner, script], capture_output=True, text=True, encoding="utf-8")
+
+
+run = browse(PAGE)
 check(run.returncode == 0, "climb: the page's script runs without an error in every view", run.stderr[-800:])
 SHOWN = json.loads(run.stdout) if run.returncode == 0 else {}
 check_eq(sorted(SHOWN), ["alliance de", "alliance en", "horde de", "horde en"], "climb: both factions in both languages")
@@ -206,9 +218,32 @@ if SHOWN:
 
     vc = [b["npc"] for b in dungeon(FACTS, "deadmines")["bosses"]].index(639)
     en, de = window("alliance en", "deadmines", "b", vc), window("alliance de", "deadmines", "b", vc)
-    check(all(t in en for t in ("Edwin VanCleef", "Level 21 boss · The Deadmines", "2 adds", "Drop Chance: 20.70%"))
-          and all(t in de for t in ("Edwin van Cleef", "Boss der Stufe 21 · Die Todesminen", "2 Adds", "Dropchance: 20.70%")),
-          "climb: a boss's window has his level, his adds and each drop's chance from the central file", (en[:300], de[:300]))
+    check(all(t in en for t in ("Edwin VanCleef", "Defias Kingpin · Level 21 boss · The Deadmines", "Drop Chance: 20.70%"))
+          and all(t in de for t in ("Edwin van Cleef", "Herrscher der Defias · Boss der Stufe 21 · Die Todesminen", "Dropchance: 20.70%")),
+          "climb: a boss's window has his title, his level and each drop's chance from the central file", (en[:300], de[:300]))
+    # A boss's texts, the add-on's own, only in the window a click on him opens (Holger, 23 Dec 2026), never in the ladder
+    plain = re.compile(r"<[^>]*>")
+    for view, heads in (("alliance en", ("Story", "The fight", "Where to find %s")),
+                        ("horde de", ("Geschichte", "Der Kampf", "Wo Ihr %s findet"))):
+        lang, side, wrong, ladder = view[-2:], view.split()[0].capitalize(), [], html_lib.unescape(plain.sub("", SHOWN[view]["page"]))
+        for d in FACTS["dungeons"]:
+            for i, b in enumerate(d["bosses"] if d["faction"] in ("both", side) else []):
+                t, shown = OWN["bosses"][lang].get(dungeons.text_key(b), {}), SHOWN[view]["dialogs"]["%s b%d" % (d["id"], i)]
+                shown = html_lib.unescape(plain.sub("|", shown))
+                want = ["|%s|%s|" % (head.replace("%s", t["pronoun"]), t[f])
+                        for head, f in zip(heads, dungeons.TEXT_FIELDS) if f in t]
+                at = [shown.find(x) for x in want]
+                if -1 in at or at != sorted(at) or "title" in t and "|%s · " % t["title"] not in shown \
+                        or ("fight" in t) == ("|%s|" % OWN["texts"][lang]["page"]["fightsWith"] in shown):
+                    wrong.append((d["id"], dungeons.text_key(b), at))
+                wrong += [(d["id"], f, "in the ladder") for f in dungeons.TEXT_FIELDS if f in t and t[f] in ladder]
+        check_eq(wrong, [], "climb, %s: a boss's window has his title, story, fight and place in this order, the ladder none" % view)
+    own = copy.deepcopy(OWN)
+    for k in climb.LANGS:
+        own["bosses"][k].pop("639")
+    bare = re.sub(r"\s+", " ", plain.sub(" ", json.loads(browse(climb.html(FACTS, NAMES, own)).stdout)["alliance en"]["dialogs"]["deadmines b%d" % vc]))
+    check("Fights with 2 adds two Defias Blackguards, two more join" in bare and "Story" not in bare and "undefined" not in bare,
+          "climb: a boss without texts keeps the count of his adds and the sentence about them", bare[:300])
     # Every drop, not the best three (Holger, 23 Dec 2026); a boss whose chance isn't known has no line for it
     place = [(d["id"], i, len(b["drops"])) for d in FACTS["dungeons"] for i, b in enumerate(d["bosses"])]
     longest = max((p for p in place if dungeon(FACTS, p[0])["faction"] != "Horde"), key=lambda p: p[2])

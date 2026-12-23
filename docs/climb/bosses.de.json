@@ -1,0 +1,1608 @@
+{
+ "261306": {
+  "pronoun": "ihn",
+  "story": "Im Leben war Faldrim ein mächtiger Than der Anvilmar. Seither zehrt ein uralter Groll an seinem Geist und lässt ihn keinen Frieden finden. Einer seiner eigenen Diener, ein Geist wie er, fleht darum, dass ihn jemand zur Ruhe bettet.",
+  "fight": "Ruhelose Geister teilen sich das Grabmal mit ihm. Beseitigt sie, bevor Ihr ihn herausfordert. Faldrim greift den Verstand mit Schatten an, einem Zauber, den Ihr unterbrechen könnt. Sein Fluch lässt die Haut Eures Tanks zu Stein werden, und jeder Hieb und jeder Zauber fällt ihm schwerer. Hebt ihn auf, wenn Ihr könnt.",
+  "place": "Er umkreist das große Grabmal in Anvilmars Rast, gleich hinter der ersten Kammer."
+ },
+ "261316": {
+  "pronoun": "ihn",
+  "story": "Die Dunkeleisenzwerge kamen, um die Gräber von Ironforge zu plündern, und ihre Beschwörer brachten das Feuer mit. Magmatus, eine lebende Flamme, kämpft auf ihrer Seite.",
+  "fight": "Ein Beschwörer der Dunkeleisenzwerge steht bei ihm. Tötet zuerst den Zwerg, während Euer Tank Magmatus von Euch anderen fortzieht. Feuer bricht aus ihm hervor und verbrennt alle, die nahe stehen. Auch setzt er einen von Euch in Brand, und darum muss sich Euer Heiler sofort kümmern.",
+  "place": "Verlasst Anvilmars Rast durch den südöstlichen Gang und kämpft Euch durch die Plünderer der Dunkeleisenzwerge. Er lodert in der natürlichen Höhle dahinter."
+ },
+ "261311": {
+  "pronoun": "ihn",
+  "fight": "Räumt die Halle, bevor Ihr ihn weckt, und bekämpft ihn dann so, dass Euer Tank eine Wand im Rücken hat. Seine Hiebe schleudern jeden in seiner Nähe fort, und wer schlecht landet, holt Euch weitere Feinde auf den Hals. Er stürmt an und betäubt, und mit jedem Treffer zerschmettert er die Rüstung Eures Tanks ein wenig mehr.",
+  "place": "Der Golem schreitet durch die Halle vor der letzten Kammer, hinter den Zwergen und ihren Pulverfässern."
+ },
+ "261319": {
+  "pronoun": "ihn",
+  "story": "Durgen befehligt die Dunkeleisenzwerge, die in das alte Ironforge eingebrochen sind. Sie plündern die Gräber der Thane, direkt unter dem Thron von König Magni. Der König will seinen Kopf.",
+  "fight": "Räumt zuerst jeden Zwerg vom Rand des Raumes. Zwei Niedere Steingolems kämpfen an Durgens Seite. Bringt sie zu Fall, bevor Ihr Euch ihm zuwendet. Sein Ruf jagt Euch in Panik davon, und wen Ihr am Leben gelassen habt, der wartet schon. Die Wunden, die er schlägt, bluten lange, also haltet Euren Tank bei Gesundheit.",
+  "place": "Er hält das Reliquiar der Könige, die runde Kammer der Gewölbe am Ende. Die Brücke im Norden führt dorthin."
+ },
+ "11517": {
+  "title": "Ragefire-Häuptling",
+  "pronoun": "ihn",
+  "story": "Die Troggs des Ragefireabgrunds waren vor dem Kult hier, und Flintauge ist ihr Häuptling. Die Searing Blade haben die Seinen aus den tieferen Höhlen vertrieben, und das hat er nicht vergeben.",
+  "fight": "Weitere Troggs drängen sich um ihren Häuptling, und zu viele auf einmal begraben Euch unter sich. Lockt sie in kleinen Gruppen fort und tötet sie zuerst. Flintauge spaltet, wer vor ihm steht, also sollte Euer Tank ihn von Euch anderen wegdrehen.",
+  "place": "Nehmt den Pfad, der bald nach dem Eingang rechts abzweigt. Er sitzt in der kleinen Höhle an dessen Ende."
+ },
+ "11520": {
+  "pronoun": "ihn",
+  "story": "Eine Teufelswache, die sich als Herr der Searing Blade ausgibt. Das lockt junge Helden der Horde zu ihm, und er tötet sie. Die wahren Anführer des Kults sitzen tiefer im Abgrund.",
+  "fight": "Bekämpft ihn in der Mitte seiner Plattform. Sein Aufwärtshaken schleudert Euren Tank durch die Luft, und am Rand wartet nur Lava. Feuer bricht aus ihm hervor und verbrennt alle, die nahe stehen, also haltet Abstand, wenn Ihr nicht mit der Klinge kämpft.",
+  "place": "Er steht auf der Plattform in der Mitte der großen Lavahöhle."
+ },
+ "11518": {
+  "pronoun": "ihn",
+  "story": "Jergosh ist ein Orc, der dem Stolz seines Volkes den Rücken gekehrt hat. Zusammen mit Bazzalan führt er die Searing Blade und dient dem Schattenrat direkt unter Orgrimmar.",
+  "fight": "Zwei Kultisten kämpfen neben ihm. Wenn einer von Euch sie eine Weile aus dem Kampf nehmen kann, dann tut es. Jergosh setzt Euren Tank in Brand, und das ist der Zauber, den Ihr unterbrechen müsst. Sein Fluch schwächt den Arm, der ihn schlägt.",
+  "place": "Hinter der Lavahöhle, unter den Orcs der Searing Blade. Er steht ganz hinten in der letzten Höhle, auf der unteren Ebene."
+ },
+ "11519": {
+  "pronoun": "ihn",
+  "story": "Ein Satyr, der sich mit Jergosh die Herrschaft über die Searing Blade teilt. Er will Orgrimmar von unten her verderben.",
+  "fight": "Zwei Kultisten bewachen ihn. Nehmt sie aus dem Kampf, wenn Ihr könnt, und bringt Bazzalan zuerst zu Fall. Er schlägt härter zu als Jergosh und vergiftet seine Klinge. Reinigt Euren Tank, sobald das Gift wirkt.",
+  "place": "Über Jergosh, ganz am Ende des Abgrunds. Eine Rampe führt zu ihm hinauf."
+ },
+ "250483": {
+  "pronoun": "ihn",
+  "story": "Die Seuche, die Lordaeron entvölkerte, hat auch seine Spinnen nicht verschont. Welkzahn trägt ein so übles Gift in sich, dass die Verlassenen es für ihre neue Seuche haben wollen.",
+  "fight": "Er zieht mit seiner Brut umher. Räumt die Gasse auf seinem Weg und tötet dann zuerst die kleinen Spinnen. Sein Gift entzieht Eurem Tank das Leben und nährt ihn damit. Entfernt es, wenn Ihr könnt.",
+  "place": "Er streift durch die Königsgasse, gleich hinter dem Eingang."
+ },
+ "250660": {
+  "pronoun": "ihn",
+  "story": "Captain Truman von der Allianz verlangt den Kopf seines alten Herrn, des Barons. Was hier noch umgeht, ist eine Monstrosität, und ihr Kopf wurde schon mehr als einmal wieder angenäht.",
+  "fight": "Haltet Euren Tank nahe an voller Gesundheit und mit einer Wand im Rücken. Der große Hieb des Barons wirft Euren Tank zurück und betäubt ihn, und dann wendet er sich einem anderen zu. Lenkt ihn rasch wieder auf den Tank. Er trampelt alle nieder, die nahe stehen, und spaltet, wer vor ihm steht.",
+  "place": "Am Ende der Königsgasse, zwischen Skelettsoldaten. Er bewacht das Loch in der Mauer, durch das es weitergeht."
+ },
+ "256035": {
+  "pronoun": "ihn",
+  "fight": "Fünf Wellen von Toten kommen vor Viktor, und dazwischen bleibt kaum Zeit zum Rasten. Beginnt mit vollem Mana und spart, was Ihr könnt. Der Ghul selbst schlägt hart zu, und sein Gift entzieht Eurem Tank das Leben. Entfernt es, wenn Ihr könnt.",
+  "place": "Er kommt nur, wenn man ihn ruft. Entzündet den Kamin im verfallenen Haus am Friedhof, im Südwesten bei der Warte Lordamere. Ihr könnt ihn auch kalt lassen und weiterziehen."
+ },
+ "250631": {
+  "pronoun": "ihn",
+  "fight": "Zuerst erheben sich drei Wellen von Toten. Lasst Euren Tank sie sammeln und beginnt mit vollem Mana. Danach entzieht das Gespenst Eurem Tank das Leben, und das müsst Ihr jedes Mal unterbrechen. Sein Frost hält alle in der Nähe fest und verlangsamt jeden, der es schlägt.",
+  "place": "In der Marktstraße, hinter dem Friedhof. Nähert Euch der Statue, deren Augen rot glühen, und er erwacht."
+ },
+ "256097": {
+  "pronoun": "ihn",
+  "fight": "Beseitigt zuerst die Ghule um ihn herum. Bjorks Hieb stößt Euren Tank zurück, also wählt eine Stelle, an der hinter Euch keine Feinde stehen. Hin und wieder macht ihn ein grüner Schild immun gegen Zauber. Er hält nur drei Sekunden, und Klingen dringen hindurch.",
+  "place": "Hinter der Marktstraße, im Nordwesten der Ruinen, nördlich des letzten Friedhofs."
+ },
+ "250657": {
+  "pronoun": "ihn",
+  "story": "Ein Nekromant hat sich unter der Geißel erhoben, und ein unheiliger Nebel verbirgt die Toten, die er ruft. Die Verlassenen wissen, dass sie ihn nicht einfach aussitzen können. Sie wollen ihn aus ihrem Land vertrieben sehen.",
+  "fight": "Tötet die Toten um ihn herum, um zu ihm zu gelangen. Wenn er eine Flammensäule herabruft, unterbrecht oder betäubt ihn. Fällt sie trotzdem, dann verlasst das Feuer sofort. Flammen umgeben ihn und verbrennen alle, die im Nahkampf stehen, also muss Euer Heiler auch auf sie achten.",
+  "place": "Auf dem Friedhof im Herzen der Ruinen. Ihr seht ihn schon von Weitem, doch der Weg zu ihm führt außen herum."
+ },
+ "255699": {
+  "pronoun": "ihn",
+  "story": "Der Geist eines Hauptmanns von Lordaeron wandert noch immer durch seine gefallene Stadt. Der Allianz hegt er keinen Groll, darum können nur Helden der Horde gegen ihn kämpfen.",
+  "fight": "Der Hauptmann kennt keine Tricks. Die Toten auf seinem Weg sind die größere Gefahr, also räumt sie fort, bevor Ihr zuschlagt.",
+  "place": "Man sieht ihn selten. Wenn alle anderen Bosse tot sind, zieht er manchmal eine lange Runde durch den Westen der Ruinen."
+ },
+ "3671": {
+  "title": "Giftzahnlord",
+  "pronoun": "sie",
+  "story": "Anacondra war die Erste der Druiden, die Naralex in diese Höhlen folgten, um das Leben ins Brachland zurückzubringen. Als der Albtraum ihn ergriff, war sie unter den Ersten, die zerbrachen.",
+  "fight": "Lockt sie von den Druiden und Tieren in der Nähe fort. Sie versetzt einen von Euch in Schlaf, schleudert Blitze und heilt ihre Wunden. Unterbrecht zuerst den Schlaf, dann die Heilung. Wer sie schlägt, den stechen Dornen.",
+  "place": "Auf den oberen Simsen der ersten großen Höhle. Haltet nach einem Ring aus Fackeln Ausschau. Sie ist nicht immer am selben."
+ },
+ "3653": {
+  "pronoun": "ihn",
+  "story": "Der Albtraum hat fast jedes Tier in diesen Höhlen entstellt. Der Geist der alten Schildkröte blieb standhaft, und in Frieden schwimmt Kresh in seinem Bach.",
+  "fight": "Er greift erst an, wenn Ihr es tut. An seinem Panzer gleiten Klingen ab, darum helfen Euch Zauber mehr, ebenso alles, was Rüstung schwächt. Sein Biss ist kräftig. Haltet Euren Tank bei Gesundheit und lasst Euch Zeit.",
+  "place": "Er schwimmt in der Mitte der Höhlen den Bach hinauf und hinab."
+ },
+ "3669": {
+  "title": "Giftzahnlord",
+  "pronoun": "ihn",
+  "story": "Einst konnte Kobrahn die Gestalt jedes Tieres annehmen. Seit der Albtraum ihn geholt hat, wird er nur noch zu einem, zur Schlange.",
+  "fight": "Drei Deviatpythons bewachen ihn, und sie sterben schnell. Tötet sie zuerst. Kobrahn kann Euren Heiler in Schlaf versetzen, also spart Euch das Unterbrechen dafür auf. Später im Kampf wird er zur Schlange. Dann sind seine Bisse weit stärker und dazu giftig.",
+  "place": "Nehmt den gewundenen Pfad auf der Westseite. Er wartet an dessen Ende, in der Fangzahngrube."
+ },
+ "3670": {
+  "title": "Giftzahnlord",
+  "pronoun": "ihn",
+  "story": "Pythas war seit Kindertagen Naralex' Freund und schwor, ihn zu beschützen. Er war ein ebenso guter Krieger wie Druide. Heute beschützt er nur noch den Albtraum.",
+  "fight": "Ein Druide des Giftzahns und ein Deviatschlurfer stehen bei ihm. Betäubt sie und tötet sie zuerst. Pythas versetzt Euch in Schlaf und heilt sich selbst. Unterbrecht beides. Sein Donnerknall verlangsamt jeden in seiner Nähe, also bleibt zurück, wenn Ihr könnt.",
+  "place": "Folgt dem Bach nach Osten und geht weiter durch die Höhlen dahinter."
+ },
+ "3674": {
+  "pronoun": "ihn",
+  "story": "Eine Donnerechse, die vor der Hitze des Brachlands in diese kühlen Höhlen geflohen ist. Hier fand sie die Verderbnis und machte sie stärker.",
+  "fight": "Tötet zuerst die beiden Druiden an seinem Pferch, einen nach dem anderen. Skums Blitz springt von einem von Euch zum nächsten, also steht weit auseinander. Naturzauber richten bei ihm nichts aus.",
+  "place": "Im Gewundenen Abgrund. Geht nach Lord Pythas in derselben Richtung weiter."
+ },
+ "5912": {
+  "pronoun": "ihn",
+  "story": "Nur wenige bekommen dieses Wesen je zu Gesicht. Es ist mit dem Smaragdgrünen Traum verbunden, dem Ort, an dem Naralex gefangen liegt.",
+  "fight": "Der Drache selbst ist keine große Gefahr. Die Druiden um ihn herum sind es, denn sie versetzen Euch in Schlaf. Tötet sie zuerst und unterbrecht ihre Zauber.",
+  "place": "Man sieht ihn selten. Wenn er da ist, flattert er gleich hinter Skum umher."
+ },
+ "3673": {
+  "title": "Giftzahnlord",
+  "pronoun": "ihn",
+  "story": "Der beste Schüler, den Naralex je hatte, und der ehrgeizigste. Als sein Geist versagte, scharte er die anderen um sich und machte sie zu den Druiden des Giftzahns.",
+  "fight": "Tötet zuerst jeden Druiden, der bei ihm steht. Er versetzt Euch in Schlaf, schleudert Blitze und heilt sich selbst. Unterbrecht ihn wieder und wieder, und der Kampf gehört Euch.",
+  "place": "Hinter Skum. Er und Verdan teilen sich dieselbe Höhle."
+ },
+ "5775": {
+  "pronoun": "ihn",
+  "story": "Verdan wuchs aus den Blättern und Ranken der Höhlen, um sie zu beschützen. Nun beschützt er den Albtraum.",
+  "fight": "Er schlägt sehr hart zu. Seine Ranken werfen jeden im Umkreis von zehn Metern zu Boden und halten ihn zehn Sekunden lang fest, und nichts kann sie unterbrechen. Nur wer im Nahkampf steht, sollte in seiner Nähe sein. Heilt Euren Tank, bevor die Ranken kommen.",
+  "place": "In der Höhle von Lord Serpentis, nahe dem Wasserfall. Hinter ihm könnt Ihr ins Wasser hinabspringen und zum Anfang zurückkehren."
+ },
+ "3655": {
+  "pronoun": "ihn",
+  "story": "Ein goblinischer Dieb. Ein Kranführer in Ratchet hat eine Lieferung verlegt, und Zausel machte sich mit einer Flasche Portwein davon, 99 Jahre alt.",
+  "fight": "Er verbirgt sich in den Schatten, also seht unterwegs genau hin. Seine Rauchbombe betäubt jeden in seiner Nähe für einige Sekunden.",
+  "place": "Nicht im Dungeon, sondern in der Höhle davor. Er schleicht durch ihre engen Tunnel, nicht immer an derselben Stelle."
+ },
+ "3654": {
+  "pronoun": "ihn",
+  "story": "In seinem endlosen Schlaf träumt Naralex von dem, was er am meisten fürchtet. Es hat die Gestalt eines riesigen Murlocs angenommen und steigt aus dem Wasser, wenn jemand ihn zu wecken versucht.",
+  "fight": "Zwei Wellen von Tieren kommen vor ihm. Haltet sie vom Jünger fern. Mutanus betäubt alle, die nahe stehen, jagt einen von Euch in die Flucht und versetzt einen anderen in Schlaf. Ein Schlag weckt den Schläfer. Bleibt ihm fern, wenn Ihr nicht mit der Klinge kämpft, und Euer Heiler am weitesten von allen.",
+  "place": "Tötet die vier Giftzahnlords und sprecht dann mit dem Jünger von Naralex nahe dem Eingang. Beschützt ihn auf seinem Weg zum schlafenden Naralex. Wenn er sein Ritual beginnt, kommt Mutanus."
+ },
+ "3914": {
+  "title": "Der Zellenbewahrer",
+  "pronoun": "ihn",
+  "story": "Erzmagier Arugal rief die Worgen in diese Welt, und sie fielen über die Bewohner der Burg her. Rethilgore wacht über die Zellen, in denen die Gefangenen sitzen.",
+  "fight": "Oft kämpfen zwei Kahle Worgs und ein Worgen an seiner Seite. Tötet sie zuerst. Rethilgore lässt sein Opfer am Fleck festwurzeln und entzieht ihm das Leben, um sich selbst zu heilen. Unterbrecht das jedes Mal.",
+  "place": "Im Kerker, gleich hinter dem Eingang. Wenn er tot ist, befreit den Gefangenen Eurer Fraktion, der Euch die Tür zum Hof öffnet."
+ },
+ "3886": {
+  "pronoun": "ihn",
+  "story": "Als die Worgen die Burg einnahmen, schlachtete Klingenklaue die Menschen ab, die er hier fand. Ihre Küche hat er zu seiner eigenen gemacht.",
+  "fight": "Lockt die Verhexten Bediensteten aus dem Raum und tötet sie zuerst, denn zum Kämpfen ist wenig Platz. Klingenklaue entzieht jedem, den er bekämpft, das Leben, und Euer Heiler muss das ausgleichen.",
+  "place": "In der Küche, die vom Hof abgeht. Wenn Ihr stattdessen vom Hof die Treppe hinaufgeht, kommt Ihr nicht an ihm vorbei."
+ },
+ "3887": {
+  "pronoun": "ihn",
+  "story": "Diese Burg gehörte ihm, bis Arugals Worgen sie einnahmen. Baron Silverlaine ist tot, doch seine Ehre hat er sich selbst so bewahrt.",
+  "fight": "Räumt zuerst die Geister und Worgen aus dem Speisesaal. Der Baron legt einen Schleier aus Schatten über Euren Tank, und fünfzehn Sekunden lang wirkt Heilung nur noch zu einem Viertel. Unterbrecht das oder hebt den Fluch auf. Könnt Ihr keines von beidem, dann heilt umso kräftiger.",
+  "place": "Im Speisesaal, hinter der Küche."
+ },
+ "644": {
+  "title": "Der Großknecht",
+  "pronoun": "ihn",
+  "story": "Van Cleef bezahlt seinen Großknecht gut. Unter den Augen des Ogers graben und schleppen die Defias für das große Werk, das im Herzen dieser Minen wartet.",
+  "fight": "Zwei Wachmänner der Defias stehen neben ihm Wache. Lockt sie fort und streckt sie zuerst nieder. Dann hütet Euch vor seinem Schmettern: Es betäubt für drei Sekunden, wen er gerade bekämpft, und Euer Heiler muss darauf gefasst sein.",
+  "place": "Er versperrt die erste Tür der Mine. Niemand kommt tiefer hinein, bis er fällt."
+ },
+ "3586": {
+  "pronoun": "ihn",
+  "fight": "Minenarbeiter der Defias schwärmen um ihn herum. Lasst sie in Ruhe und bringt zuerst Johnson zu Fall. Seine Hiebe durchdringen die Rüstung Eures Tanks, und Euer Heiler muss das ausgleichen.",
+  "place": "Hinter Rhahk'Zors Tür gabelt sich der Tunnel. An manchen Tagen gräbt Johnson im linken Seitentunnel. An den meisten ist er nirgends zu finden."
+ },
+ "642": {
+  "title": "Holzfällermeister",
+  "pronoun": "ihn",
+  "story": "Jede Planke von van Cleefs Schiff lief unter Sneeds Sägen hindurch. Der Goblin arbeitet vom Sitz seines Schredders aus, und freiwillig wird er ihn nicht verlassen.",
+  "fight": "Räumt die Goblin-Holzschnitzer aus dem Sägewerk, bevor Ihr die Maschine anrührt, denn sie jagt einen von Euch in Panik davon. Wenn der Schredder zerbricht, klettert Sneed heraus und kämpft weiter. Er schlägt Eurem Tank die Waffen aus der Hand, und der muss ihn von Neuem auf sich lenken.",
+  "place": "Das Sägewerk liegt hinter den ersten Tunneln. Die Tür dahinter öffnet sich erst, wenn Sneed tot ist."
+ },
+ "1763": {
+  "title": "Der Schmelzer",
+  "pronoun": "ihn",
+  "story": "Booty Bay hat Gilnid verstoßen, und van Cleef gab ihm eine Gießerei. Nun schmilzt der Goblin die Beschläge und Kanonen für das Schiff der Defias und baut obendrein Maschinen.",
+  "fight": "Ein Goblin-Handwerker und ein Goblin-Ingenieur arbeiten an seiner Seite, und weitere füllen den Raum. Nehmt Euch zuerst den Ingenieur vor, sonst mischen sich seine Maschinen in den Kampf ein. Gilnid schleudert geschmolzenes Metall, das Euren Tank verbrennt und jeden Schritt und jeden Hieb verlangsamt.",
+  "place": "Hinter dem Sägewerk führt eine Rampe in die Gießerei hinab. Ihr findet ihn zwischen den Schmelzöfen."
+ },
+ "646": {
+  "title": "Der Erste Maat",
+  "pronoun": "ihn",
+  "story": "Ein Tauren unter Piraten: Mr. Smite sorgt auf dem Schiff der Defias für Ordnung. Ohne seine Erlaubnis kommt niemand an Bord.",
+  "fight": "Zwei Lumpen der Defias lauern ungesehen an seiner Seite. Tötet sie, bevor er ein Drittel seiner Gesundheit verloren hat. Dann, und noch einmal, wenn nur ein Drittel übrig ist, stampft er auf das Deck, betäubt alle in seiner Nähe und wechselt die Waffen. Hebt Euch die stärkste Verteidigung Eures Tanks für das auf, was dann folgt.",
+  "place": "Ladet die Kanone mit Schießpulver der Defias und sprengt das große Tor auf. Dahinter liegt eine verborgene Bucht und darin das Schiff. Mr. Smite bewacht den Weg an Bord."
+ },
+ "647": {
+  "pronoun": "ihn",
+  "story": "Van Cleef baute das Schiff, und er heuerte Greenskin an, damit er es führt. Der Goblin schreitet über sein Deck und wartet auf den Tag, an dem es gegen Sturmwind in See sticht.",
+  "fight": "Ein Wellenformer, ein Pirat und ein Gefährte der Defias begleiten ihn. Bringt zuerst den Wellenformer zu Fall, bevor sein Frost Euch auf dem Deck festhält. Greenskins Spalten streckt jeden nieder, der vor ihm steht, also lasst nur Euren Tank dort stehen. Seine Harpune ist vergiftet.",
+  "place": "Er patrouilliert auf dem Oberdeck des Schiffes."
+ },
+ "645": {
+  "title": "Der Smutje",
+  "pronoun": "ihn",
+  "story": "Auch Piraten müssen essen, und hier kocht ein Murloc. Fragt besser nicht, was im Topf ist.",
+  "fight": "Sein Essen heilt ihn, also unterbrecht ihn jedes Mal beim Kochen. Die Säure, die er wirft, brennt auf jedem weiter, den sie trifft. Lockt ihn vom Schiff fort, dann kommt ihm niemand zu Hilfe.",
+  "place": "Sucht ihn auf dem Unterdeck, im Heck des Schiffes. Die meisten Gruppen nehmen ihn sich zuletzt vor, auf dem Weg hinaus."
+ },
+ "639": {
+  "title": "Herrscher der Defias",
+  "pronoun": "ihn",
+  "story": "Edwin van Cleef führte die Steinmetze an, die Sturmwind aus der Asche wieder aufbauten. Man hat sie nie bezahlt. Ihr Protest endete in Aufruhr und Verbannung, und aus den Steinmetzen wurde die Bruderschaft der Defias. Tief in diesen Minen baut van Cleef das Schiff, das der Stadt seine Antwort bringen soll.",
+  "fight": "Zwei Lumpen der Defias springen aus den Schatten, wenn Ihr zuschlagt. Tötet sie schnell, denn bei halber Gesundheit ruft van Cleef zwei weitere. Seine Klingen treffen oft zweimal, ehe Ihr antworten könnt. Der Kampf ist lang, also lasst Euren Heiler mit Mana haushalten.",
+  "place": "Er wartet in der Kapitänskajüte ganz oben auf dem Schiff. Captain Greenskin steht zwischen Euch und ihrer Tür."
+ },
+ "4278": {
+  "pronoun": "ihn",
+  "story": "Springvale war ein Paladin in den Diensten von Baron Silverlaine. Er ist tot, doch das Licht antwortet ihm noch immer.",
+  "fight": "Räumt den Raum Stück für Stück, bevor Ihr Euch ihm stellt. Ein Verhexter Bediensteter und ein Klagender Gardist kommen ihm zu Hilfe. Tötet zuerst den Gardisten, denn sein Schrei bringt Euren Heiler zum Schweigen. Unterbrecht Springvales Heilung. Gegen Ende schützt er sich zehn Sekunden lang mit einem Schild. Wartet ab, bis er schwindet.",
+  "place": "In einem Raum voller Geister hinter dem Speisesaal. Auch die Treppe vom Hof führt dorthin."
+ },
+ "4279": {
+  "pronoun": "ihn",
+  "story": "Odo kann nicht sehen. Umso besser hört und riecht der Worgen Euch.",
+  "fight": "Zwei Fledermäuse fliegen an seiner Seite. Sie reißen Eurem Tank die Waffe aus der Hand und verletzen jeden, der vor ihnen steht. Tötet sie abseits der anderen. Odos Heulen macht ihn jedes Mal stärker, also unterbrecht es und beendet den Kampf schnell.",
+  "place": "In einem kleinen Raum, nach Kommandant Springvale."
+ },
+ "3872": {
+  "pronoun": "ihn",
+  "story": "Er fiel, als Arugal die Burg an sich riss. Sein Geist geht noch immer auf den Mauern um, die er einst verteidigte.",
+  "fight": "Räumt zuerst seinen Weg, damit sich niemand sonst einmischt. Dreht ihn von der Gruppe weg, denn er spaltet jeden, der vor ihm steht. Auch schneidet er Euch in die Beine, und danach könnt Ihr nicht mehr schnell laufen.",
+  "place": "Er ist selten hier. Sucht ihn auf dem Wehrgang über dem Hof, nach Odo."
+ },
+ "4274": {
+  "pronoun": "ihn",
+  "story": "Von all seinen Bestien liebt Arugal diesen riesigen Worg am meisten. Fenrus gehorcht keinem anderen und wird sich niemals zähmen lassen.",
+  "fight": "Sein Geifer ist giftig. Er zehrt an Eurem Tank und entzieht ihm Mana, also entfernt das Gift. In diesem Kampf schickt Arugal vier Leerwandler gegen Euch, und sie überleben Fenrus. Euer Tank muss sie sofort sammeln, und Euer Heiler muss noch Mana für sie haben.",
+  "place": "Er bewacht den Zugang zu Arugals Turm. Niemand steigt höher, bis er fällt."
+ },
+ "3927": {
+  "pronoun": "ihn",
+  "story": "Der Herr des Rudels und der Letzte, der zwischen Arugal und seinen Feinden steht.",
+  "fight": "Tötet zuerst seine vier Worgs. Nandos selbst greift ein, wenn der letzte von ihnen stirbt. Er ruft immer wieder neue. Lasst Euren Tank sie aufnehmen und streckt jeden nieder, sobald er kommt.",
+  "place": "Hinter Fenrus, vor der Tür zu Arugals Gemach. Sie bleibt verschlossen, solange er lebt."
+ },
+ "4275": {
+  "pronoun": "ihn",
+  "story": "Arugal rief die Worgen in die Welt, damit sie gegen die Geißel kämpfen. Stattdessen fielen sie über die Bewohner der Burg her, und Arugal machte sich zu ihrem Herrn.",
+  "fight": "Tötet zuerst die drei Worgen in seinem Gemach. Wenn Arugal einen Schattenblitz sammelt, tretet hinter eine Wand, denn nichts kann ihn unterbrechen. Er verschwindet und taucht anderswo wieder auf, und Euer Tank muss ihm nacheilen. Sein Fluch verwandelt einen von Euch für zehn Sekunden in einen Worgen. Haltet ihn fest, aber tötet ihn nicht.",
+  "place": "Im Gemach an der Spitze des Turms, hinter Wolfmeister Nandos."
+ },
+ "4887": {
+  "pronoun": "ihn",
+  "story": "Einst eine friedliche Schildkröte. Der Twilight-Hammer quälte sie, bis sie wahnsinnig wurde, und ließ sie hier zurück, um Fremde fernzuhalten.",
+  "fight": "An seinem Panzer gleiten Klingen ab, darum helfen Euch Zauber mehr, ebenso alles, was Rüstung schwächt. Er trampelt jeden nieder, der ihm nahe kommt. Bleibt ihm fern, wenn Ihr nicht im Nahkampf stehen müsst.",
+  "place": "Auf der Insel in der Mitte des zweiten großen Beckens."
+ },
+ "4831": {
+  "pronoun": "sie",
+  "story": "Diese Naga erforscht die Magie der Barrieren, und der Twilight-Hammer will ihren Schutz. Der Kult hat ihr eine eigene Höhle überlassen und schickt ihr Opfer, um sie bei Laune zu halten.",
+  "fight": "Zwei Naga bewachen sie. Haltet eine mit einem Zauber fest und tötet zuerst die andere. Ihr Blitz trifft jeden, der vor ihr steht, also sollte Euer Tank sie von Euch wegdrehen. Ihr Frost hält alle fest, die ihr nahe sind.",
+  "place": "In einer Höhle unter Wasser nahe Ghamoo-ras Insel. Dort leben viele Naga."
+ },
+ "6243": {
+  "pronoun": "ihn",
+  "story": "Der Murloc hört die Alten Götter flüstern. Als er kam, tötete er viele Kultisten, bis sie ihn in Ruhe ließen. Nun hütet er seinen eigenen Schrein.",
+  "fight": "Zuerst kommen seine Murlocs. Lockt sie auf dem Weg zurück, den Ihr gekommen seid, immer nur einen oder zwei, denn sie holen Hilfe, wenn sie dem Tod nahe sind. Gelihast hat nur sein Netz. Es hält einen von Euch zehn Sekunden lang fest, und sobald er allein ist, ist er leichte Beute.",
+  "place": "In der Höhle der Murlocs, hinter den Tunneln der Naga und Satyrn. Ihr könnt an ihm vorbeiziehen, doch der Stein hinter ihm gewährt einen Segen."
+ },
+ "12902": {
+  "pronoun": "ihn",
+  "story": "Ein Schamane unter den Anführern des Twilight-Hammers. Er erforscht die Wassergeister, die hier in den Kristallen gebunden sind, und hofft, ihre Macht für den Kult zu nutzen.",
+  "fight": "Räumt zuerst die Naga und Satyrn aus dem Tunnel. Blitze umzucken ihn und schlagen auf jeden zurück, der ihn trifft. Bannt sie, wenn Ihr könnt. Wenn nicht, schlagt mit Bedacht zu, bis sie verbraucht sind.",
+  "place": "Er geht durch den Tunnel hinter Gelihasts Höhle."
+ },
+ "4830": {
+  "pronoun": "ihn",
+  "story": "Eine gewaltige alte Bestie der Tiefe. Die Kultisten haben sie gejagt und nie zur Strecke gebracht.",
+  "fight": "Das Wasser ist die Gefahr. Nehmt Tränke der Wasseratmung mit oder einen Hexenmeister, und taucht rechtzeitig auf, wenn Ihr beides nicht habt. Er stiehlt allen in seiner Nähe das Leben, um sich zu heilen, also tötet ihn schnell.",
+  "place": "Tief unter Wasser, unter dem Tempel des Twilight-Hammers. Ihr müsst ihn nicht bekämpfen, um weiterzukommen."
+ },
+ "4832": {
+  "pronoun": "ihn",
+  "story": "Der Orc befehligt den Twilight-Hammer in diesen Ruinen. Er glaubt, dass Aku'mai die Rückkehr der Alten Götter ankündigt. Er verfüttert seine eigenen Anhänger an sie und hofft, dafür ewig zu leben.",
+  "fight": "Beseitigt zuerst die Kultisten um ihn herum. Nutzt die Mauer am Eingang, damit ihre Zauberwirker zu Euch kommen müssen. Kelris versetzt alle in seiner Nähe in Schlaf, und jeder Schaden weckt sie. Schläft Euer Tank, muss ein anderer kurz standhalten. Seine Gedankenschläge treffen hart.",
+  "place": "Im Tempel des Twilight-Hammers. Er bewacht den Weg zu Aku'mai."
+ },
+ "12876": {
+  "pronoun": "ihn",
+  "story": "Etwas hat diesen Geist des Wassers verdorben. Niemand weiß, wer es getan hat.",
+  "fight": "Sein Frost verlangsamt Euch und hält alle fest, die ihm nahe sind. Darüber hinaus ist er ein einfacher Gegner. Räumt zuerst das Wasser um Euch herum und behaltet Euren Atem im Auge.",
+  "place": "Unter Wasser, unterhalb der Ruinen. Nur die Horde kann ihn rufen. Einer von Euch, der die richtige Quest hat, muss den Tiefenstein berühren, und er erscheint."
+ },
+ "4829": {
+  "pronoun": "sie",
+  "story": "Eine Hydra mit drei Köpfen und einem Funken der Macht der Alten Götter. Der Twilight-Hammer betet sie an und füttert sie. Noch ist sie schwach, doch wenn niemand sie aufhält, wird sie es nicht bleiben.",
+  "fight": "Sie speit Giftwolken, die dort liegen bleiben, wo sie niedergehen. Verlasst sie sofort, Ihr alle. Wenn die Wut sie packt, schlägt sie fünf Sekunden lang viel schneller zu. Hebt Euch dafür Eure stärkste Heilung und die beste Verteidigung Eures Tanks auf.",
+  "place": "Wenn Kelris tot ist, entzündet die vier Kohlenbecken hinter ihm, eines nach dem anderen. Jedes ruft Kreaturen gegen Euch herbei. Wenn alle vier brennen, öffnet sich die Tür zu Aku'mai."
+ },
+ "1696": {
+  "pronoun": "ihn",
+  "story": "Ein Orc vom Blackrockklan und ein Henker. Im Rotkammgebirge folterte und tötete er Soldaten der Allianz, bis man ihn fasste.",
+  "fight": "Tötet zuerst die Gefangenen um ihn herum. Targorr schlägt schnell zu, oft mehrmals auf einmal. Wenn er dem Tod nahe ist, gerät er in Raserei, und Euer Heiler muss darauf gefasst sein.",
+  "place": "In einer der Zellen des ersten Gangs. Es ist nicht immer dieselbe."
+ },
+ "1663": {
+  "pronoun": "ihn",
+  "story": "Ein Grabräuber. Er grub die Toten auf dem Friedhof von Rabenflucht aus und verkaufte sie an den Nekromanten Morbent Fel.",
+  "fight": "Räumt seinen Raum und die Zellen in der Nähe, bevor Ihr beginnt. Sein Ruf jagt Euch in Panik davon, und jedem Gefangenen, den Ihr am Leben gelassen habt, lauft Ihr dabei vielleicht in die Arme. Sammelt Euch wieder um Euren Tank, sobald es vorbei ist.",
+  "place": "Im letzten Raum des linken Gangs."
+ },
+ "1720": {
+  "pronoun": "ihn",
+  "fight": "Der Zwerg kennt keine Tricks. Die Gefangenen um ihn herum sind die größere Gefahr, also tötet sie zuerst.",
+  "place": "Er ist selten hier. Seht in die Zellen des linken Gangs, auf dem Weg zu Dextren Ward."
+ },
+ "1666": {
+  "pronoun": "ihn",
+  "story": "Der Dunkeleisenzwerg, der die Brücke am Thandolübergang zum Einsturz brachte. Er ist einer der wenigen hier, die nie den Defias dienten.",
+  "fight": "Tötet zuerst die Gefangenen um ihn herum. Er kämpft mit großer Vorsicht hinter seinem Schild und blockt viele Hiebe. Er rammt ihn Eurem Tank entgegen und betäubt ihn für zwei Sekunden, also muss Euer Heiler bereit sein.",
+  "place": "In einer der Zellen des rechten Gangs."
+ },
+ "1717": {
+  "pronoun": "ihn",
+  "story": "Niemand kann sicher sagen, warum ein Oger in einem Gefängnis von Sturmwind sitzt. Manche glauben, man habe ihn im Dämmerwald gefasst, andere, er arbeite für die Defias.",
+  "fight": "Tötet zuerst die beiden Gefangenen an seiner Seite. Sein Blitz springt von einem von Euch zum nächsten, also steht auseinander und unterbrecht ihn. Er peitscht sich und seine Freunde in einen Blutrausch. Bannt ihn, wenn Ihr könnt.",
+  "place": "Am Ende des rechten Gangs. Er bewacht die letzten Zellen."
+ },
+ "1716": {
+  "pronoun": "ihn",
+  "story": "Er war van Cleefs rechte Hand, bis der Aufruhr der Steinmetze ihn hierher brachte. Jede Woche kam ein Fremder, um ihn zu sehen. Nun haben sich die Gefangenen erhoben, und Thredd führt sie an.",
+  "fight": "Beseitigt zuerst alle Gefangenen in seiner Nähe. Er schlägt hart und schnell mit zwei Klingen zu. Seine Rauchbombe betäubt jeden in seiner Nähe für vier Sekunden, und solange Euer Tank betäubt ist, geht er auf einen anderen los. Haltet Euch weit zurück und die Gesundheit Eures Tanks hoch.",
+  "place": "In einer der letzten Zellen des rechten Gangs, hinter Hamhock."
+ },
+ "260322": {
+  "pronoun": "ihn",
+  "fight": "Lockt ihn auf trockenen Boden, fort von den anderen Tieren. Der Staub, den er aufwirbelt, verletzt jeden in seiner Nähe und lässt Euren Tank danebenschlagen, also bleibt zurück, wenn Ihr nicht mit der Klinge kämpft. Er zerfetzt Eurem Tank die Beine und entzieht ihm das Leben, um seine eigenen Wunden zu heilen.",
+  "place": "Der große Krokilisk streift durch den Verlorenen Marsch, den Hang vom Eingang hinunter."
+ },
+ "260808": {
+  "pronoun": "ihn",
+  "story": "Etwas Uraltes regt sich unter der Grabung, und sein Makel ist in die Gewässer des Hochlands gesickert. Die Kreaturen, die an ihnen leben, sind verbittert. Rethiel der Sumpfhüter will den Wurzelkern einer von ihnen sehen.",
+  "fight": "Ölschleime triefen überall um ihn herum. Lockt ihn von ihnen fort. Seine Wurzeln halten jeden in seiner Nähe fest, und er heilt seine eigenen Wunden. Unterbrecht das jedes Mal.",
+  "place": "Nördlich der Vergessenen Ausgrabungsstätte, hinter dem Pirscherdickicht. Nur die Allianz hat einen Grund, ihn aufzusuchen."
+ },
+ "260325": {
+  "pronoun": "ihn",
+  "fight": "Raptoren liegen im hohen Gras verborgen. Räumt sie zuerst fort, denn Schemenzahns Gebrüll treibt Euch ihnen geradewegs in die Fänge. Zwei Dickichtjäger kämpfen neben ihm. Tötet sie, bevor Ihr Euch ihm zuwendet. Sein Biss lässt Euren Tank bluten, und wenn er dem Tod nahe ist, gerät er in Raserei.",
+  "place": "Jenseits des Marsches, im Pirscherdickicht. Der Raptor zieht den Pfad durch das hohe Gras entlang."
+ },
+ "260326": {
+  "pronoun": "ihn",
+  "story": "Ein Wächter aus Stein und Metall, den die Titanen zurückließen. Im Lauf der Zeitalter ist er verstummt, doch seine Tafel antwortet noch immer auf eine Berührung.",
+  "fight": "Haltet ihn in der Mitte seiner Plattform, sonst stößt er Euren Tank über den Rand. Dreht ihn von der Gruppe weg, denn sein Arm fegt durch jeden, der vor ihm steht. Wenn er aufstampft, sind alle betäubt, die nahe stehen, und sein Donner verlangsamt sie. Bleibt zurück, wenn Ihr nicht im Nahkampf stehen müsst.",
+  "place": "Südlich der Vergessenen Ausgrabungsstätte, an der Stätte des Wächters. Er regt sich erst, wenn einer von Euch die Archivtafel zu seiner Rechten berührt."
+ },
+ "7079": {
+  "pronoun": "sie",
+  "story": "In den Quellen, die Gnomeregan speisten, lebte ein Wasserelementar. Als Thermapluggs Gift ins Wasser lief, konnte es nicht entkommen. Nun irrt es voller Schmerz und Zorn durch die Hallen.",
+  "fight": "Schafft zuerst Platz und lockt sie dorthin, denn sie wandert weit umher, und andere würden sich ihr anschließen. Ihre Hiebe sind giftig, und keine Rüstung mildert sie. Euer Heiler muss das ausgleichen. Frost richtet bei ihr nichts aus.",
+  "place": "Auf der unteren Ebene der Halle der Zahnräder. Sie bleibt nie lange an einer Stelle."
+ },
+ "7361": {
+  "pronoun": "ihn",
+  "story": "Das Gas, das so viele Gnome tötete, ließ diesen Trogg wachsen und immer weiter wachsen. Er sucht die Orte auf, an denen es am dichtesten ist, und sein Tier Mümmler erschnüffelt sie für ihn.",
+  "fight": "Wellen von Troggs kommen vor ihm, und sie sind die größere Gefahr. Haltet Euch aus den Tunneln heraus, aus denen sie strömen. Wenn Grubbis erscheint, lasst Euren Tank ihn und Mümmler zugleich halten. Tötet Mümmler zuerst.",
+  "place": "In den Höhlen an der oberen Ebene der Halle der Zahnräder, nahe dem Eingang. Sprecht mit Sprengmeisterin Emi Shortfuse und beschützt sie, während sie die Tunnel verschließt. Grubbis kommt am Ende."
+ },
+ "6235": {
+  "pronoun": "ihn",
+  "story": "Thermaplugg baute diesen Panzer, um mit Blitzen zu töten, und er tötete die meisten, die ihn zu steuern versuchten. Nur Lieutenant Tom „Sizzlepants“ Crankle überlebte, und die Lepragnome nennen ihn dafür einen Helden.",
+  "fight": "Blitze springen von einem von Euch zum nächsten, also steht weit auseinander. Eine stärkere Ladung bricht vor der Maschine hervor. Euer Tank sollte sie von der Gruppe wegdrehen. Nichts davon lässt sich unterbrechen. Ihre Schocks treffen Euren Tank hart, also haltet seine Gesundheit hoch.",
+  "place": "Auf der Plattform hoch in der Mitte der Startrampe. Er trägt den Werkstattschlüssel, der die Hintertür von Gnomeregan öffnet."
+ },
+ "247126": {
+  "pronoun": "ihn",
+  "story": "Ein Nekromant von seltenem Talent. Direkt unter den Füßen der Kirin Tor erhebt er eine Armee der Toten. Selbst die Verlassenen wollen ihn beseitigt sehen.",
+  "fight": "Weitere Nekromanten und ihre Toten sind in der Nähe. Tötet sie, bevor Ihr Euch ihm stellt. Solange er lebt, erweckt er Skelette, also gebt Eurem Tank Zeit, sie zu sammeln, und schlagt dann auf Atrexis selbst ein. Er schlägt Eurem Tank die Waffe aus der Hand, und eine Raserei lässt ihn viel schneller zuschlagen. Bannt sie, wenn Ihr könnt.",
+  "place": "In der Schattenseite. Überquert die Brücke in der Kanalisation, wendet Euch nach rechts und folgt den großen Rohren."
+ },
+ "245999": {
+  "pronoun": "sie",
+  "story": "Die Kirin Tor errichten ihre Stadt neu aus den Ruinen, doch ihre Magie ist ihnen entglitten. Nun zieht sie auf eigene Faust durch die Straßen.",
+  "fight": "Sie sendet einen Strahl arkaner Macht aus, der über den ganzen Platz streicht, und wenige überleben seine Berührung. Bleibt dicht hinter der Anomalie und bewegt Euch mit ihr, dann findet der Strahl Euch nicht. Unterbrecht die Geschosse, die sie auf Euren Tank schleudert.",
+  "place": "Auf Krasus' Landeplatz. Haltet Euch von der Violetten Festung aus rechts."
+ },
+ "246016": {
+  "pronoun": "es",
+  "story": "Reines Mana, das einen eigenen Willen angenommen hat. Zaubermeister Andromath aus Sturmwind will es beseitigt sehen, bevor es die Allianz ihre Freunde in Dalaran kostet.",
+  "fight": "Tötet zuerst die beiden Manaphantome an seiner Seite und unterbrecht sie, denn sie verbrennen Euer Mana. Kleine Manalinge kommen immer wieder nach, also lasst Euren Tank sie sammeln. Das Mysterium bringt jeden in seiner Nähe zum Schweigen, also zaubert aus der Ferne. Es verwandelt einen von Euch in ein Tier. Bannt das.",
+  "place": "In den Gärten im Nordosten der Stadt, bei der Statue von Antonidas."
+ },
+ "247032": {
+  "pronoun": "ihn",
+  "story": "Noch ein Nekromant der Kirin Tor, verborgen unter der Stadt. Er zeigt sich nur denen, die ihn rufen.",
+  "fight": "Er erweckt wieder und wieder Skelette. Euer Tank muss sie sammeln. Sein Schatten trifft Euch alle auf einmal, und nichts kann ihn unterbrechen, also braucht Euer Heiler Mana in Reserve. Sein Fluch verletzt Euren Tank für jeden Hieb, den er landet. Hebt ihn auf.",
+  "place": "Einer von Euch braucht den Foliant von Dalaran. Er beginnt als Schwarzer Foliant in Arugals Gemach in der Burg Shadowfang und wird an der Leylinie in Ambermill erweckt. Benutzt ihn am Beschwörungskreis in einem Nebenraum der Schattenseite."
+ },
+ "246008": {
+  "pronoun": "ihn",
+  "story": "Manawyrme nähren sich von verirrter Magie, und Dalaran ist davon überflutet. Dieser hier hat noch immer Hunger.",
+  "fight": "Räumt zuerst die ganze Halle, sonst mischt sich alles darin in den Kampf ein. Der Manaschlinger entzieht Euch allen wieder und wieder Mana und nagt am Leben Eures Tanks. Bringt ihn zu Fall, bevor Euer Heiler keines mehr hat.",
+  "place": "In der Violetten Festung. Wendet Euch nach links, wenn Ihr aus der Kanalisation heraufkommt."
+ },
+ "246017": {
+  "pronoun": "sie",
+  "story": "Ein arkaner Golem, der nicht mehr so arbeitet, wie seine Schöpfer es wollten.",
+  "fight": "Wütende Folianten fliegen aus den Häusern ringsum. Zerstört sie zuerst. Wenn der Golem versagt, bricht wieder und wieder arkane Macht aus ihm hervor. Betäubt ihn, bevor das geschieht, oder bringt Euch in Sicherheit. Dreht ihn von der Gruppe weg, denn sein Arm fegt durch jeden, der vor ihm steht.",
+  "place": "Am Handelsmarkt der Magier, zwischen den Werkstätten im Norden der Stadt."
+ },
+ "246003": {
+  "pronoun": "ihn",
+  "story": "Eines der Urtume, ein großer wandelnder Baum. Teufelsmagie hat es durch und durch verfaulen lassen. Die Magier haben es im Herzen ihrer Stadt hinter eine Barriere gesperrt.",
+  "fight": "Seine Ranken hinterlassen Giftlachen, wo sie zuschlagen. Verlasst sie sofort. Auch lässt es Euch am Fleck festwurzeln, und wer in einer Lache festwurzelt, lebt nicht mehr lange. Spart für diesen Augenblick auf, was Euch befreien kann.",
+  "place": "Auf dem Runenweberplatz, in der Mitte der Stadt. Sprecht mit dem Magier in der Nähe, damit er die Barriere senkt."
+ },
+ "246020": {
+  "pronoun": "ihn",
+  "story": "Ein donnerndes Krachen drang aus den Salons über der Violetten Zitadelle, und seither spielt die Magie der Stadt verrückt. Die Magier wissen nicht, was dort oben ist. Es ist der Schemen eines ihrer eigenen Erzmagier.",
+  "fight": "Verteilt Euch und haltet Euch von ihm fern, denn seine Magie bricht rings um ihn hervor. Er schleudert eine Kugel, die hinausfliegt und zurückkehrt. Steht ihr nicht im Weg. Wenn sein Mana verbraucht ist, verwandelt er Euch alle in Tiere und saugt es wieder ein. Dann geht der Kampf weiter wie zuvor.",
+  "place": "Im Purpursalon, hoch oben in der Violetten Zitadelle. Sprecht an der Zitadelle mit Erzmagierin Modera, und sie öffnet ein Portal."
+ },
+ "6229": {
+  "pronoun": "ihn",
+  "story": "Oglethorpe Obnoticus baute einst einen Roboter, den niemand schlagen konnte. Thermaplugg stahl die Pläne, baute ihn weit größer und ließ ihn auf die Stadt los. Der Rat gab Oglethorpe die Schuld und verbannte ihn.",
+  "fight": "Seine Fäuste stoßen jeden in seiner Nähe zurück und brechen Zauber ab. Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat und kein Abgrund in der Nähe ist. Wer nicht im Nahkampf steht, sollte weit entfernt bleiben. Dreht ihn von der Gruppe weg, denn sein Arm fegt durch alle, die vor ihm stehen.",
+  "place": "Er stapft über die obere Ebene der Ingenieurslabore."
+ },
+ "6228": {
+  "pronoun": "ihn",
+  "story": "Was will ein Dunkeleisenzwerg in Gnomeregan? Höchstwahrscheinlich spricht er für seinen Imperator an Thermapluggs Hof.",
+  "fight": "Weitere Dunkeleisenzwerge streifen durch diese Hallen, also stellt Euch ihm nur, wenn keiner in der Nähe ist. Er ruft Brennende Diener. Tötet jeden, sobald er kommt. Unterbrecht seine Feuerbälle. Flammen schützen ihn, verbrennen jeden, der ihn schlägt, und verschlingen alles andere Feuer.",
+  "place": "Er ist selten hier. Sucht ihn in den Tunneln, die zum Tüftlerhof führen."
+ },
+ "7800": {
+  "pronoun": "ihn",
+  "story": "Sicco Thermaplugg war Hochtüftler Mekkatorques engster Freund, und er beneidete ihn. Er überredete ihn, die Stadt mit Gift zu fluten, um die Troggs aufzuhalten. Es tötete die meisten Gnome. Thermaplugg verlor den Verstand und nennt sich nun ihr König.",
+  "fight": "Haltet ihn in der Mitte des Raumes. Maschinen an den Wänden schicken Bomben los, die auf Euch zulaufen und explodieren. Lasst einen von Euch, der aus der Ferne kämpft, sie zerstören und die Knöpfe an den Säulen drücken, um die Maschinen abzuschalten. Er wirft Euren Tank zurück und wendet sich dann einem anderen zu, also lenkt ihn sofort wieder auf den Tank.",
+  "place": "Im Tüftlerhof, ganz am Ende von Gnomeregan."
+ },
+ "3983": {
+  "pronoun": "ihn",
+  "story": "James Vishas ist der oberste Befrager des Scharlachroten Kreuzzugs. Er foltert gefangene Untote, und er genießt es. Einem von ihnen nahm er den Ehering ab und schenkte ihn seiner eigenen Frau.",
+  "fight": "Weitere Kreuzzügler füllen den Raum. Lockt sie fort und tötet sie zuerst. Vishas selbst hat wenig zu bieten. Er setzt Euren Tank in Brand, und darum muss sich Euer Heiler kümmern.",
+  "place": "In der Folterkammer, dem ersten großen Raum dieses Flügels."
+ },
+ "6489": {
+  "pronoun": "ihn",
+  "fight": "Eine Giftwolke umgibt ihn. Haltet Euch heraus, wenn Ihr nicht im Nahkampf stehen müsst. Sein Fluch schwächt die Arme derer, die ihn schlagen. Hebt ihn auf, wenn Ihr könnt.",
+  "place": "Er ist selten hier. Sucht ihn zwischen den Gräbern auf dem offenen Friedhof."
+ },
+ "6488": {
+  "pronoun": "ihn",
+  "story": "Einst ein Held des Scharlachroten Kreuzzugs. Die Geißel tötete ihn und erweckte ihn wieder. Das Licht antwortet ihm nicht mehr, doch sein Schwertarm ist so stark wie eh und je.",
+  "fight": "Er spaltet jeden, der vor ihm steht. Dreht ihn von der Gruppe weg und schlagt von hinten zu. Wenn er dem Tod nahe ist, trifft er noch härter.",
+  "place": "Er ist selten hier. Sucht ihn zwischen den Gräbern auf dem offenen Friedhof."
+ },
+ "6490": {
+  "pronoun": "ihn",
+  "story": "Ein ruheloser Geist. Seinen Roben nach kam er aus dem fernen Süden, und seinen Zaubern nach war er im Leben ein Hexenmeister.",
+  "fight": "Räumt zuerst die Gräber um ihn herum, denn er jagt Euch vor Furcht davon. Er entzieht zweien von Euch zugleich das Leben, um sich zu heilen. Unterbrecht das. Sein anderer Fluch richtet erst nach einer Minute Schaden an, also hebt ihn auf, solange noch Zeit ist.",
+  "place": "Er ist selten hier. Sucht ihn zwischen den Gräbern auf dem offenen Friedhof."
+ },
+ "4543": {
+  "pronoun": "ihn",
+  "story": "Thalnos war ein Magier des Kreuzzugs, der Rekruten folterte und das Läuterung nannte. Dann holte ihn die Seuche, und er erhob sich als Skelett. Nun befehligt er die Toten auf dem Friedhof.",
+  "fight": "Steht weit von ihm entfernt, wenn Ihr nicht im Nahkampf seid, denn rings um ihn bricht Feuer hervor. Wenn er eine Flammensäule herabruft, verlasst sie sofort. Unterbrecht seine Schattenblitze.",
+  "place": "In der Krypta am hinteren Ende des Friedhofs, auf ihrer untersten Ebene."
+ },
+ "6168": {
+  "pronoun": "ihn",
+  "story": "Ein Geomant, der die Zukunft aus Steinen und Kristallen liest. Er hat einen großen Hort davon angehäuft, und sein Stamm hält ihn in hohen Ehren.",
+  "fight": "Die Stacheleber um ihn herum sind die Gefahr, also räumt sie zuerst fort. Ein Seher der Totenköpfe und ein Steinrumpler kämpfen an seiner Seite. Tötet zuerst den Seher, dann den Rumpler. Roogug selbst schleudert nur Blitze.",
+  "place": "Nehmt an der ersten Gabelung den linken Weg, überquert die große Ranke und geht weiter bis zum Ende. Ihr könnt auch an ihm vorbeiziehen."
+ },
+ "4424": {
+  "title": "Prophet der Totenköpfe",
+  "pronoun": "ihn",
+  "story": "Der größte Schamane des Stammes der Totenköpfe und ein Prophet des Ebergottes Agamaggan. Wenn er ruft, kommen die Geister toter Eber zu ihm.",
+  "fight": "Er ruft wieder und wieder den Geist eines Ebers. Tötet jeden, sobald er kommt, und haltet ihn von Eurem Heiler fern. Er heilt sich und seine Freunde. Unterbrecht das.",
+  "place": "Geht an der ersten Gabelung geradeaus."
+ },
+ "4428": {
+  "title": "Captain der Totenköpfe",
+  "pronoun": "ihn",
+  "story": "Ein Todessprecher predigt, dass Agamaggan wiederauferstehen wird, und bestraft jeden, der daran zweifelt. Jargba beugt den Verstand der Zweifler, bis sie glauben.",
+  "fight": "Ein Akolyth der Totenköpfe und ein Bodenrüttler von Razorfen bewachen ihn. Tötet zuerst den Akolythen und unterbrecht ihn, denn er verbrennt Euer Mana. Der Bodenrüttler betäubt alle, die nahe bei ihm stehen. Jargba bemächtigt sich des Verstandes von einem von Euch. Bannt das oder haltet Euren Freund mit einem Zauber fest, aber tötet ihn nicht.",
+  "place": "Hinter Aggem Dornfluch, auf dem Weg zu Oberanführer Rammhauer."
+ },
+ "4420": {
+  "pronoun": "ihn",
+  "story": "Der alte Befehlshaber der Stacheleberkrieger. Sein Fell trägt die Narben von Kriegen mit Zentauren, Harpyien, Orcs und Tauren, und das Alter hat ihn nicht langsamer gemacht.",
+  "fight": "Zwei Speerbälge von Razorfen kämpfen mit ihm. Haltet sie mit einem Zauber fest oder tötet sie zuerst. Wenn einer zu wirbeln beginnt, bringt Euch in Sicherheit, denn sein Speer trifft jeden ringsum. Rammhauer schlägt hart auf Euren Tank ein, und sein Donner verlangsamt alle, die nahe sind.",
+  "place": "Nach Todessprecher Jargba, vor der ersten Holzbrücke."
+ },
+ "4842": {
+  "pronoun": "sie",
+  "fight": "Räumt zuerst ihr Plateau. Sie ruft einen Steinrumpler, der für sie kämpft. Er stirbt schnell, also lasst Euren Tank ihn halten und bringt ihn zu Fall. Zerbrecht sofort ihre Totems, denn sie verlangsamen jeden Eurer Schritte. Unterbrecht ihren Blitz.",
+  "place": "Sie ist selten hier. Sucht auf den Plateaus hinter der ersten Holzbrücke, nach Oberanführer Rammhauer."
+ },
+ "4422": {
+  "pronoun": "ihn",
+  "story": "Eber sind den Stachelebern heilig, und keiner ist größer als Agathelos. Der Stamm der Totenköpfe füttert ihn mit Fledermauskot, um ihn in den Wahnsinn zu treiben, und hält ihn als Waffe eingesperrt.",
+  "fight": "Er stürmt auf jeden los, der weit von ihm entfernt steht, also bleibt nahe bei ihm, auch wenn Ihr zaubert. Sein Toben betäubt alle ringsum. Kurz vor seinem Ende gerät er in Raserei und schlägt furchtbar hart zu. Haltet die Gesundheit Eures Tanks hoch.",
+  "place": "In einem kurzen Tunnel hinter einem magischen Zauberschutz. Tötet den Seher der Totenköpfe und die beiden Zauberschutzwächter, die ihn aufrechterhalten, und er fällt."
+ },
+ "4425": {
+  "pronoun": "ihn",
+  "story": "Diese bleiche Fledermaus lebt in den dunkelsten Tiefen des Krals. Das Licht hat sie höchstwahrscheinlich nie gesehen.",
+  "fight": "Tötet zuerst die anderen Fledermäuse in der Nähe. Sein Kreischen verletzt jeden, der ihm nahe ist, und hindert ihn zehn Sekunden lang am Zaubern, also muss Euer Heiler weit entfernt bleiben. Hin und wieder betäubt er Euren Tank und wendet sich dann vielleicht einem anderen zu.",
+  "place": "Er ist selten hier. Sucht ihn am Ende der Höhle hinter Agathelos."
+ },
+ "4421": {
+  "title": "Die Greisin",
+  "pronoun": "sie",
+  "story": "Charlga eroberte den Kral und vertrieb die Tauren aus dem südlichen Brachland. Ihrem Volk erzählt sie, Blut werde Agamaggan ins Leben zurückholen. Dass sie mit der Geißel Geschäfte macht, erzählt sie ihm nicht.",
+  "fight": "Lockt sie aus ihrer Hütte und bekämpft sie auf der Rampe. Ihr Blitz springt von einem von Euch zum nächsten, also steht auseinander und unterbrecht ihn. Hin und wieder kann ihr zwei Sekunden lang nichts etwas anhaben. Manchmal ist sie mit einem Blinzeln zurück in ihrer Hütte, und Euer Tank muss ihr nacheilen.",
+  "place": "In der Hütte oben an der Rampe, ganz am Ende des Krals."
+ },
+ "3974": {
+  "pronoun": "ihn",
+  "story": "Loksey richtet die Hunde ab, mit denen der Kreuzzug seine Feinde aufspürt. Als dieser einen Gesandten für die Argentumdämmerung brauchte, schickte er an seiner Stelle seinen Bruder Leopold.",
+  "fight": "Drei Hunde kämpfen an seiner Seite. Haltet einen oder zwei von ihnen mit einem Zauber fest, wenn Ihr könnt, und tötet sie alle, bevor Ihr Euch ihm zuwendet. Er peitscht sie und sich selbst in einen Blutrausch. Bannt ihn, sonst braucht Euer Tank alles, was er an Verteidigung hat.",
+  "place": "In einem kleinen Hof im Süden. Wendet Euch nach rechts, wenn Ihr den ersten offenen Hof erreicht."
+ },
+ "6487": {
+  "pronoun": "ihn",
+  "story": "Der Hüter der Bibliothek und einer der mächtigsten Magier des Kreuzzugs. Einst diente er der Silbernen Hand. Bei Hearthglen kämpfte er gegen die Geißel, und ein Blizzard von ihm brach ihren Ansturm.",
+  "fight": "Er ruft etwas von rechtschaffenem Feuer und sammelt dabei eine Explosion, die Euch alle töten kann. Lauft an die Ränder des Raumes, auch Euer Tank, oder versteckt Euch hinter einer Wand. Er bringt jeden in seiner Nähe zum Schweigen und verwandelt einen von Euch in ein Tier. Bannt beides. Solange ihn eine Blase schützt, haltet Eure Hiebe zurück.",
+  "place": "Im runden Raum am Ende der Bibliothek. In der Truhe hinter ihm liegt der scharlachrote Schlüssel, der die Waffenkammer und die Kathedrale öffnet."
+ },
+ "3975": {
+  "title": "Der Scharlachrote Held",
+  "pronoun": "ihn",
+  "story": "Lange bevor er ein Held war, war er ein Raufbold in Southshore. Die Prügeleien machten ihn zum Meister der Waffen, und er stieg zu einem der Anführer des Scharlachroten Kreuzzugs auf.",
+  "fight": "Bekämpft ihn in der Mitte des Raumes und dreht ihn von der Gruppe weg, denn er spaltet. Dann wirbelt er zehn Sekunden lang mit seiner Axt. Alle müssen sich von ihm entfernen, auch Euer Tank, und kein Zauber kann ihm etwas anhaben. Wenn Ihr aus der Ferne kämpft, bleibt auf den Stufen. Wenn er stirbt, stürmen etwa zwanzig Rekruten herein. Sammelt Euch um Euren Tank.",
+  "place": "In der großen runden Halle am Ende der Waffenkammer. Der scharlachrote Schlüssel aus der Bibliothek öffnet diesen Flügel."
+ },
+ "6910": {
+  "pronoun": "ihn",
+  "story": "Ein Trogg mit einer Liebe zu den Schätzen der Titanen. Manche würden ihn einen Gelehrten seiner Art nennen. Die meisten würden ihn einen Dieb nennen.",
+  "fight": "Zwei Felskauer der Steingrufttroggs stehen bei ihm. Haltet sie mit einem Zauber fest oder tötet sie zuerst. Sein Blitz springt von einem von Euch zum nächsten. Unterbrecht ihn und steht auseinander.",
+  "place": "In der Halle der Bewahrer. Er trägt den Schaft von Tsol, eine Hälfte des Stabes, der Ironaya weckt."
+ },
+ "7228": {
+  "pronoun": "sie",
+  "story": "Die Titanen trugen Ironaya auf, Uldaman zu erbauen und seine Geheimnisse zu hüten. Seit Zeitaltern schläft sie, während das Gewölbe um sie herum verfiel.",
+  "fight": "Räumt den Raum, bevor Ihr sie weckt. Bekämpft sie so, dass Euer Tank eine Wand im Rücken hat, und dreht sie von der Gruppe weg, denn ihr Arm fegt durch alle, die vor ihr stehen. Sie stößt Euren Tank fort und wendet sich dann einem anderen zu. Haltet Euch von ihrem Stampfen fern. Gifte und Wunden, die langsam wirken, richten bei ihr nichts aus.",
+  "place": "In der Kartenkammer, hinter Revelosh. Verbindet den Schaft von Tsol, den er trägt, mit dem Gni'kiv-Medaillon aus der Truhe in Baelogs Raum. Setzt den Stab in das Modell der Stadt ein."
+ },
+ "7023": {
+  "pronoun": "sie",
+  "story": "Ein steinerner Bewahrer, geschaffen, um Uldaman zu bewachen, während seine Herren schliefen. Eine unbekannte Macht hat ihn ergriffen und den größten Teil seines Körpers in schwarzes Glas verwandelt.",
+  "fight": "Wenn ein Drittel ihrer Kraft verloren ist, und noch einmal, wenn nur ein Drittel übrig ist, brechen zwei Splitter aus ihrem Körper. Euer Tank muss sie sammeln. Tötet sie und wendet Euch dann wieder der Schildwache zu. Gifte und Wunden, die langsam wirken, richten bei ihr nichts aus, und ihr Glas wirft manche Zauber zurück.",
+  "place": "In der Echomokhöhle, gleich beim Hintereingang von Uldaman."
+ },
+ "7355": {
+  "pronoun": "ihn",
+  "story": "Ein Gruftunhold, vor langer Zeit im Krieg der Spinne geblendet. Er braucht keine Augen. Seine Netze verraten ihm jeden Schritt.",
+  "fight": "Dreht ihn von der Gruppe weg. Sein Netz hält jeden, der vor ihm steht, zehn Sekunden lang fest. Sein Gift und sein Fluch schwächen Euch für lange Zeit, also entfernt sie, wenn Ihr könnt.",
+  "place": "Im Bittstellerraum. Räumt den Raum und schlagt dann den Gong. Zweimal ruft er niedere Kreaturen, und zwischen den Wellen dürft Ihr rasten. Der dritte Schlag ruft Tuten'kash."
+ },
+ "7357": {
+  "pronoun": "ihn",
+  "story": "Mordresh war ein orcischer Schamane, aus Orgrimmar gesandt, um herauszufinden, was sich in diesen Dornen regt. Die Geißel tötete ihn, erweckte ihn und setzte seine Knochen in Brand. Nun predigt er den Toten.",
+  "fight": "Eine Schar Skelette lauscht ihm. Lockt sie fort und zerstört sie zuerst. Sie zerbrechen leicht, doch es sind viele. Unterbrecht seine Feuerbälle. Auch rings um ihn bricht Feuer hervor, also bleibt zurück, wenn Ihr nicht im Nahkampf steht.",
+  "place": "Auf dem Knochenhaufen, einem Hügel aus Schädeln und Gebeinen."
+ },
+ "8567": {
+  "pronoun": "ihn",
+  "story": "Tartek der Wutentbrannte erschlug mehr als tausend Stacheleber, bevor er fiel. Aus dem, was von ihm übrig war, schuf die Geißel Nimmersatt, der sich mit verwesenden Toten vollstopft.",
+  "fight": "Wartet, bis er allein umhergeht, und schlagt dann zu. Krankheit umgibt ihn und schadet jedem, der ihm nahe ist, also bleibt ihm fern, wenn Ihr könnt. Wenn nur noch ein Drittel seiner Gesundheit übrig ist, wird er hungrig und schlägt weit härter zu. Euer Heiler muss darauf gefasst sein.",
+  "place": "Er wandert über die unteren Pfade der Wendel der Dornen."
+ },
+ "7354": {
+  "pronoun": "ihn",
+  "story": "Ein lebender Stacheleber unter den Toten. Niemand weiß, ob er einen Handel mit der Geißel geschlossen hat oder nur ihre Marionette ist.",
+  "fight": "Er bemächtigt sich für zehn Sekunden des Verstandes von einem von Euch. Haltet Euren Freund mit einem Zauber fest und tut ihm nichts zuleide. Trifft es Euren Tank oder Heiler, muss ein anderer einspringen. Unterbrecht seine Heilung und auch seine Schattenblitze.",
+  "place": "Er ist selten hier. Sucht ihn auf der Wendel der Dornen, beim Aufstieg zu Amnennar."
+ },
+ "7356": {
+  "pronoun": "ihn",
+  "story": "Ein Stacheleber vom Stamm der Totenköpfe, der starb und sich wieder erhob. Er kommt, wenn Belnistrasz versucht, das Götzenbild zu ersticken, durch das die Geißel hier wirkt.",
+  "fight": "Wellen von Stachelebern kommen vor ihm. Haltet sie von Belnistrasz fern, denn Euer Heiler kann ihn nicht heilen, und rastet zwischen den Wellen. Plaguemaw kommt zuletzt. Sein Gestank schwächt alle, die ihm nahe sind, und hindert sie am Zaubern. Seine Berührung entzieht Mana. Heilt diese Krankheit.",
+  "place": "Sprecht in den Mörderpferchen mit Belnistrasz, nehmt seine Quest an und beschützt ihn auf dem Weg zum Götzenbild. Wenn sein Ritual fast vollendet ist, erscheint Plaguemaw."
+ },
+ "7358": {
+  "pronoun": "ihn",
+  "story": "Ein Lich, der am Berg Hyjal kämpfte. Der Lichkönig befahl ihm, zurückzubleiben und Kalimdor für die Geißel zu gewinnen. So versprach er den Stachelebern Macht über den Tod und nahm sich ihre Stadt.",
+  "fight": "Euer Tank sollte mit dem Rücken zum Zelt stehen, sonst wirft Amnennar ihn von der Plattform. Unterbrecht seine Frostblitze. Sein Frost hält jeden in seiner Nähe fest, also haltet Abstand und bannt ihn. Zweimal ruft er Gespenster aus Eis. Tötet sie, sobald sie kommen.",
+  "place": "An der Spitze der Wendel der Dornen, neben einem Kohlenbecken mit kalten Flammen."
+ },
+ "258905": {
+  "pronoun": "ihn",
+  "story": "Ein Terrortroll, seit langer Zeit tot. Ein Schwur ohne Ende bindet ihn noch immer an diese Ruinen.",
+  "fight": "Er steht einen Augenblick still, dann schmettert er auf den Boden und betäubt jeden in seiner Nähe für drei Sekunden. Bringt Euch rechtzeitig in Sicherheit. Seine fauligen Hiebe verlangsamen Euren Tank, also bannt das. Wenn nur noch ein Drittel seiner Gesundheit übrig ist, schlägt er schneller zu und heilt sich, bis er stirbt. Hebt Euch Eure stärksten Angriffe dafür auf.",
+  "place": "Auf dem Hügel hinter der Höhle am Eingang. Der Weg in die Stadt führt an ihm vorbei."
+ },
+ "260468": {
+  "pronoun": "ihn",
+  "story": "Einer der Saltseer-Piraten. Er nennt sich einen Pyromanten, doch lieber schlägt er Euch den Schädel ein.",
+  "fight": "Er zertrümmert Eurem Tank den Kopf und betäubt ihn für zwei Sekunden. Andere Tricks hat er nicht.",
+  "place": "Er ist selten hier. Sucht ihn unter den Piraten, auf dem Weg zu Captain Dreadrise."
+ },
+ "258924": {
+  "pronoun": "ihn",
+  "story": "Naga der Salzschuppen sind in großer Zahl in die Ruinen gekommen, um nach etwas zu suchen. Var'Taka führt sie an, und niemand will erfahren, was geschieht, wenn er es findet.",
+  "fight": "Zwei Priesterinnen der Salzschuppen heilen ihn und einander. Tötet sie zuerst und unterbrecht ihre Zauber. Er spaltet, also sollte nur Euer Tank vor ihm stehen. Seine Harpune zerrt einen von Euch vor seine Füße. Lauft sofort wieder hinaus.",
+  "place": "In den Archiven der Tiefe, auf der Plattform der Naga. Berührt die leuchtende Perle hinter ihm. Sie ist eine von zweien, die die Barriere um Unsterbliches Mark aufrechterhalten."
+ },
+ "260042": {
+  "pronoun": "ihn",
+  "story": "Der Captain der Saltseer-Piraten. Er und seine Mannschaft sind wegen der magischen Schätze der Ruinen gekommen. Es heißt, sein Schiff segle von selbst.",
+  "fight": "Tötet die Piraten in der Nähe, bevor er Euch über den Weg läuft. Er schließt einen von Euch in eine Wasserblase ein. Ihr alle müsst sie zerschlagen, bevor Euer Freund ertrinkt. Unterbrecht die Wassersalve, die er auf alle schleudert. Kristalle in der Nähe explodieren, wenn sie getroffen werden, also haltet Euch von ihnen fern.",
+  "place": "Unter den Piraten im Norden, nahe dem gestrandeten Schiff. Berührt die leuchtende Perle unter seinem Rumpf. Sie ist eine von zweien, die die Barriere um Unsterbliches Mark aufrechterhalten."
+ },
+ "263886": {
+  "pronoun": "ihn",
+  "story": "Trolle der verlorenen Stadt treiben im dunklen Wasser, vor langer Zeit geopfert und noch immer nicht tot. Sie stehen zwischen Euch und etwas weit Älterem.",
+  "fight": "Euer Atem ist die Gefahr. Bringt Tränke der Wasseratmung mit oder einen Hexenmeister oder Schamanen. Wird die Luft knapp, schwimmt geradewegs nach oben, denn dort könnt Ihr atmen. Die Kreatur kühlt das Wasser ab und verlangsamt Euch alle. Unterbrecht die Geschosse, die sie auf Euren Tank schleudert.",
+  "place": "Am Grund des Beckens unter den Archiven der Tiefe. Erschlagt jede Unvergängliche Opfergabe in der runden Kammer, und er erscheint. Ihr könnt auch an ihm vorbeiziehen."
+ },
+ "264172": {
+  "pronoun": "ihn",
+  "fight": "Fünf oder mehr Murlocs schwärmen um ihn herum, und ihre Bisse hinterlassen tiefe Wunden. Sie können Euren Tank in wenigen Augenblicken zu Fall bringen. Trefft sie alle auf einmal und gebt dann Umbra den Rest. Achtet darauf, dass sonst nichts in der Nähe ist.",
+  "place": "Er ist selten hier. Sucht ihn an der Treppe, die zu Var'Taka führt."
+ },
+ "260202": {
+  "pronoun": "es",
+  "story": "Die alten Gurubashi wirkten dunkle Magie mit Blut, durch Götzenbilder aus Echtsilber. Unsterbliches Mark trägt noch immer ein solches Götzenbild.",
+  "fight": "Wellen von Unsterblichen kommen ohne Ende. Tötet die Wächter zuerst, denn sie betäuben Euch. Mit jedem, der fällt, schneiden Eure Hiebe tiefer in das Mark, also erschlagt einige und werft dann alles gegen das Mark selbst. Seine Blutblitze treffen Euch alle wieder und wieder.",
+  "place": "Am Altar im Westen. Die Barriere öffnet sich, sobald Ihr beide leuchtenden Perlen berührt habt, eine bei Var'Taka und eine bei Captain Dreadrise."
+ },
+ "260243": {
+  "pronoun": "ihn",
+  "story": "Min'loth war der Hexendoktor, der über I'lalai herrschte. Er wagte es, seine Magie gegen die Diener Neptulons zu erheben, und in ihrem Zorn versenkten sie seine Stadt. Nun ist sie aus dem Meer aufgestiegen und er mit ihr.",
+  "fight": "Unterbrecht seine Wassermagie, denn sie trifft Euch alle. Wenn er besiegt scheint, verwandelt er sich in eine große Schlange, unversehrt und geheilt, und der Kampf beginnt von Neuem. Dann speit er Gift auf alle. Entfernt es. Auch jagt er einen von Euch vor Furcht davon. Euer Heiler muss Mana für die Schlange aufsparen.",
+  "place": "Weit im Westen, hinter Unsterbliches Mark."
+ },
+ "264177": {
+  "pronoun": "ihn",
+  "fight": "Der Kiemengoblin wirft Dynamit. Tretet von dort weg, wo es landet, und verteilt Euch. Tötet zuerst, was in seiner Nähe ist, dann macht er Euch wenig Mühe.",
+  "place": "Er ist selten hier. Sucht ihn auf dem Weg zu den Archiven der Tiefe, nahe dem Becken des Urtümlichen Elementars."
+ },
+ "4542": {
+  "pronoun": "ihn",
+  "story": "Fairbanks war der engste Berater des alten Hochlords Mograine. Er sah, wie Renault seinen eigenen Vater ermordete, und erzählte es jedem, der es hören wollte. Der Kreuzzug tötete ihn dafür und versteckte die Leiche. Sie findet keine Ruhe.",
+  "fight": "Er ist weit leichter zu besiegen als die beiden am Altar. Unterbrecht seine Heilung. Vielleicht versetzt er einige von Euch in Schlaf oder jagt Euch davon. Sein Fluch lässt Klingen tiefer beißen. Hebt ihn auf, wenn Ihr könnt.",
+  "place": "In einer geheimen Kammer. Geht in den kleinen Raum rechts vom Altar und zieht an der Fackel an der Wand."
+ },
+ "3976": {
+  "pronoun": "ihn",
+  "story": "Renault Mograine tötete seinen Vater mit dem Aschenbringer, dem eigenen Schwert des alten Mannes. Zum Dank machte der Kreuzzug ihn zum Kommandanten des Klosters. Hochinquisitor Whitemane steht an seiner Seite.",
+  "fight": "Räumt zuerst die ganze Kathedrale, sonst kommt ihm jeder zu Hilfe, der darin übrig ist. Er betäubt Euren Tank, und zehn Sekunden lang kann ihn kein Hieb verletzen. Wenn er fällt, greift Whitemane ein. Gegen Ende versetzt sie Euch alle in Schlaf, erweckt ihn und heilt sie beide. Tötet zuerst sie, dann ihn. Euer Heiler braucht Mana für das alles.",
+  "place": "Am Altar der Kathedrale. Der scharlachrote Schlüssel aus der Bibliothek öffnet diesen Flügel."
+ },
+ "258966": {
+  "pronoun": "ihn",
+  "story": "Ein ogrischer Sklaventreiber, der dem Twilight-Hammer dient. Er hält Gnolle aus dem Rotkammgebirge in Ketten und treibt sie durch die Minen.",
+  "fight": "Beseitigt die Gefangenen um ihn herum, bevor Ihr zuschlagt. Wer übrig ist, den ruft er an seine Seite, also streckt sie nieder, sobald sie kommen. Er reißt Euren Tank für zwei Sekunden von den Füßen. Spät im Kampf packt ihn und seine Gefangenen ein Blutrausch, und sie schlagen schneller zu.",
+  "place": "In den Minen, vom Eingang aus nach rechts unten. Er geht umher, also wartet, bis er zu Euch kommt."
+ },
+ "264773": {
+  "pronoun": "ihn",
+  "story": "Einer der Oger von Krol'dok. Er hält die Brücken und schickt seine Rohlinge gegen alle, die sie überqueren wollen.",
+  "fight": "Der Kampf beginnt mit den beiden Zenturios an der ersten Brücke. Während Ihr sie überquert, kommen Rohlinge paarweise auf Euch zu. Tötet jedes Paar, bevor Ihr weitergeht, und lasst Euren Heiler mit Mana haushalten. Zwei Schamanen stehen bei Toof und treiben ihn in einen Blutrausch, also tötet sie vor ihm. Sein schwerer Hieb halbiert die Heilung, die Euer Tank erhält.",
+  "place": "Am hinteren Ende der Brücken."
+ },
+ "262716": {
+  "pronoun": "ihn",
+  "fight": "Ein Oger ohne Tricks. Er spaltet, also sollte nur Euer Tank vor ihm stehen.",
+  "place": "Er ist selten hier. Sucht ihn in dem Haus links von dem des Oberanführers Mugg."
+ },
+ "258972": {
+  "pronoun": "ihn",
+  "story": "Ein Orc, der die Streitkräfte des Twilight-Hammers in der Feste befehligt. Hinter dem großen Tor drillt er ihre Grunzer.",
+  "fight": "Räumt zuerst die Grunzer fort, während er anderswo umhergeht. Er lässt seine Klinge wirbeln und hinterlässt bei allen in seiner Nähe tiefe Wunden, also sollte nur nahe stehen, wer muss. Vielleicht stürmt er auf jemanden los, der weit entfernt steht. Wenn nur noch ein Drittel seiner Gesundheit übrig ist, gerät er in Raserei. Euer Heiler sollte darauf gefasst sein.",
+  "place": "Im Hof hinter dem großen Tor, am Eingang zur Stadt der Oger. Der Weg wird frei, wenn er fällt."
+ },
+ "259281": {
+  "pronoun": "sie",
+  "story": "Eine Orcfrau, die in der Feste Wölfe abrichtet. Fletschfang und Terrorheuler weichen ihr nie von der Seite.",
+  "fight": "Tötet zuerst die Wölfe, und Terrorheuler vor Fletschfang, denn sein Heulen jagt Euch alle davon. Beseitigt die Peons in der Nähe, sonst lauft Ihr ihnen womöglich in die Arme. Auf ihren Befehl fallen beide Wölfe zehn Sekunden lang über einen von Euch her. Betäubt sie, bis es vorbei ist. Allein ist sie keine große Gefahr.",
+  "place": "Im Wolfspferch neben der Straße, hinter Twilight-Kommandant Zarmok."
+ },
+ "258964": {
+  "title": "Der Verderber",
+  "pronoun": "ihn",
+  "story": "Ein Ogermagier, der sich dem Twilight-Hammer verschrieben hat. Was er über dessen Schattenmagie weiß, steht im Twilightfolianten, und den trägt er bei sich.",
+  "fight": "Zwei Hexenmeister und ein gnollischer Fluchwirker stehen bei ihm. Haltet sie mit Zaubern fest oder tötet sie zuerst. Er bemächtigt sich eines von Euch und hetzt ihn auf die anderen. Bringt diesen Freund auf die halbe Gesundheit herunter, und er ist frei, doch gebt acht, dass Ihr ihn nicht tötet. Seine Schattenblitze treffen Euch alle.",
+  "place": "In einem Beschwörungskreis nahe dem oberen Ende der Hauptstraße."
+ },
+ "258968": {
+  "pronoun": "ihn",
+  "story": "Der Herr der Oger von Krol'dok. Sein Klan hat sich auf die Seite des Twilight-Hammers geschlagen, und nun regt sich fremde Magie in seinen Hallen.",
+  "fight": "Zwei Zenturios bewachen ihn. Haltet sie mit Zaubern fest oder tötet sie zuerst. Steht weit auseinander, denn er springt auf einen von Euch und zermalmt jeden in der Nähe. Je länger er eine Waffe schwingt, desto schneller schlägt er zu, bis er eine neue ergreift. Die beiden großen Schlägel am Ende schmerzen am meisten, also behaltet etwas zurück, um Euren Tank zu schützen.",
+  "place": "Im großen Haus am Ende der gewundenen Straße."
+ },
+ "7206": {
+  "pronoun": "ihn",
+  "story": "Die Titanen schufen steinerne Bewahrer, damit sie Uldaman dienen, während seine Wächter schlafen. Einer von ihnen hat sich gegen seine Pflicht gewandt. Dieser hier erfüllt sie noch immer.",
+  "fight": "Er wandert durch seine Halle, also räumt zuerst den Weg um ihn herum. Er ruft Sandstürme herbei, die Euch verlangsamen und Euch die Stimme nehmen. Verlasst sie und lasst Euren Heiler weit hinten stehen. Gifte und Wunden, die langsam wirken, richten bei ihm nichts aus.",
+  "place": "In der Tempelhalle, abseits der Tunnel hinter der Kartenkammer."
+ },
+ "7291": {
+  "pronoun": "ihn",
+  "story": "Ein Senator der Schattenschmiede. Als die Zwerge von Ironforge in Uldaman zu graben begannen, schickten ihn die Dunkeleisenzwerge, damit er dessen Waffen für ihren Imperator holt.",
+  "fight": "Beseitigt zuerst die anderen Zwerge. Sie fliehen, wenn sie verwundet sind, und holen ihn herbei. Zwei Geologen kämpfen neben ihm und rufen Feuer herab. Haltet sie mit einem Zauber fest oder tötet sie zuerst. Steht von ihm entfernt, denn rings um ihn brechen Flammen hervor. Er lässt Euren Tank heftiger brennen, also bannt das sofort.",
+  "place": "In Grabung drei, unter den Dunkeleisenzwergen."
+ },
+ "4854": {
+  "title": "Häuptling der Steingrufttroggs",
+  "pronoun": "ihn",
+  "story": "Der stärkste Trogg ist gewöhnlich der Häuptling. Grimlok ist obendrein ein schlauer. Er hat einen Basilisken gezähmt, und jeder Trogg, der seinen Platz will, muss sich zuerst dessen Blick stellen.",
+  "fight": "Ein Geomant, ein Muskelprotz und sein Basilisk kämpfen neben ihm. Haltet sie mit Zaubern fest und tötet Grimlok zuerst, bevor er Euch alle schrumpfen lässt und Euch die Kraft raubt. Der Basilisk versetzt einen von Euch in Schlaf. Bannt das. Könnt Ihr nicht alle drei festhalten, dann tötet den Basilisken vor den anderen. Steht auseinander, denn sein Blitz springt über.",
+  "place": "Im Steingewölbe, unter den Troggs."
+ },
+ "2748": {
+  "title": "Alter Steinbehüter",
+  "pronoun": "ihn",
+  "story": "Die Titanen gaben Archaedas Macht über Erde und Stein. Er bewacht die Scheiben, die ihr Wissen bergen, und die Irdenen, die in seiner Halle um ihn herum schlafen.",
+  "fight": "Die Statuen in seiner Halle erwachen eine nach der anderen zum Leben. Tötet die kleinen schnell. Er betäubt jeden in seiner Nähe, also bleibt zurück, wenn Ihr könnt. Wenn nur noch ein Fünftel seiner Gesundheit übrig ist, erwachen vier starke Wächter auf einmal. Bekämpft sie nicht. Werft alles gegen ihn, denn sie fallen mit ihm.",
+  "place": "In Khaz'goroths Sitz, der tiefsten Halle, hinter der Halle der Handwerker. Drei von Euch müssen beieinanderstehen, um ihre Türen zu öffnen. Er erwacht, wenn Ihr den Altar berührt."
+ },
+ "10081": {
+  "pronoun": "ihn",
+  "fight": "Seine Waffen tragen ein starkes Gift. Reinigt Euren Tank, dann gibt es sonst wenig zu fürchten. Kümmert Euch zuerst um die Trolle um ihn herum.",
+  "place": "Er ist selten hier. Sucht ihn zwischen dem Friedhof von Hexendoktor Zum'rah und der großen Treppe."
+ },
+ "7604": {
+  "pronoun": "ihn",
+  "story": "Die Sandfury-Trolle fingen Bly und seinen Trupp und wollten sie opfern. Ihr habt sie befreit, und sie kämpften auf der Treppe an Eurer Seite. Bittet ihn um das, weswegen Ihr kamt, und er zeigt Euch seinen Dank mit dem Schwert.",
+  "fight": "Sprecht zuerst mit Weegli Lunte, damit er die Tür zu Häuptling Ukorz Sandskalp aufsprengt und davonläuft. Dann stellt Euch Bly. Tötet zuerst Murta Bauchgrimm, denn von dort kommt die Heilung, und danach Oro Hohlauge. Haltet die Krähe derweil mit einem Zauber fest oder betäubt sie oft. Bly kommt zuletzt an die Reihe.",
+  "place": "An der großen Treppe, nach der Schlacht. Der Henker ganz oben trägt den Schlüssel zu den Käfigen."
+ },
+ "10080": {
+  "pronoun": "ihn",
+  "fight": "Ein Krieger, der mit schlichten, harten Hieben kämpft. Er schlägt nach denen, die zaubern, und bricht ihre Zauber ab, also steht von ihm entfernt.",
+  "place": "Er ist selten hier. Sucht ihn südlich von Gahz'rillas Becken."
+ },
+ "10082": {
+  "pronoun": "ihn",
+  "fight": "Er wirft ein Netz über Euren Tank, läuft davon und schießt aus der Ferne. Seine Frostpfeile verlangsamen Euch. Beseitigt zuerst die Trolle um ihn herum und lockt ihn dann um eine Ecke, sodass er nahe herankommen muss.",
+  "place": "Er ist selten hier. Sucht ihn schon früh, dort, wo der Weg zu Theka dem Märtyrer abzweigt."
+ },
+ "7272": {
+  "pronoun": "ihn",
+  "story": "Er gab sein Leben für Zul'Farrak, im alten Krieg gegen die Qiraji. Es heißt, wer ihn tötete, wurde dazu verflucht, auf ewig als Skarabäus zu seinen Füßen zu kriechen. Noch im Tod wacht er über seine Stadt.",
+  "fight": "Die Skarabäen sind die Gefahr. Führt ihn von ihnen fort und wirkt keine Magie, die alles um Euch herum trifft. Wenn nur noch ein Drittel seiner Gesundheit übrig ist, können ihn Klingen und Schattenmagie eine Weile nicht verletzen. Nehmt andere Zauber oder wartet ab. Heilt die Seuche, mit der er Euch ansteckt.",
+  "place": "Im Hof voller Skarabäen, auf der Ostseite der Stadt."
+ },
+ "7271": {
+  "pronoun": "ihn",
+  "story": "Über viele der toten Sandfury wacht kein Geist. Das macht sich Zum'rah zunutze. Er ruft sie aus ihren Gräbern, und sie müssen ihm ohne Ende dienen.",
+  "fight": "Öffnet die Gräber um ihn herum und tötet, was herausklettert, bevor Ihr Euch ihm stellt, sonst kommt es alles während des Kampfes. Unterbrecht seine Schattenblitze und seine Heilung. Zerbrecht den Zauberschutz, den er aufstellt, denn aus ihm erheben sich Skelette. Wendet Euch jedem Zombie zu, sobald er kommt.",
+  "place": "Auf dem Friedhof auf der Ostseite der Stadt. Er wirkt friedlich, bis Ihr auf ihn zugeht."
+ },
+ "7795": {
+  "pronoun": "sie",
+  "story": "Nur wenige der Sandfury haben die Wüste je verlassen. Velratha hat die Welt gesehen und alles heimgebracht, was sie stehlen konnte, um die heiligen Wasser zu meistern. Die Tiara der Tiefen stand ihr nicht zu.",
+  "fight": "Unterbrecht ihre Schattenblitze und ihre Heilung. Zerbrecht sofort den Zauberschutz, den sie aufstellt, denn aus ihm erheben sich Skelette. Beseitigt die Trolle in der Nähe, bevor Ihr beginnt.",
+  "place": "Am Becken von Gahz'rilla, um eine Ecke. Man läuft ihr leicht zu früh in die Arme."
+ },
+ "7273": {
+  "pronoun": "sie",
+  "story": "Seit Zeitaltern beten die Sandtrolle diese große Hydra an. Manche nennen sie eine Halbgöttin. Sie wecken sie nur, wenn sie genug haben, um sie zu füttern.",
+  "fight": "Räumt zuerst den Rand des Beckens. Sie schmettert auf den Boden und schleudert Euch in die Luft. Kämpft mit einer Wand im Rücken oder im Wasser, wo Ihr weich landet. Auch friert sie einen von Euch in Eis ein. Bannt das.",
+  "place": "Schlagt den Gong am Becken mit dem Schlaghammer von Zul'Farrak. Er wird im Hinterland gefertigt. Qiaga die Bewahrerin hütet den Hochheiligen Schlaghammer, und der Altar auf der Spitze von Jintha'Alor verleiht ihm seine Macht. Einer von Euch muss ihn haben."
+ },
+ "7275": {
+  "pronoun": "ihn",
+  "story": "Ein Priester, der gemeinsam mit dem untoten Troll Nekrum dem Ausweider Opfer für Gahz'rilla sammelt. Wenn ihre Gefangenen ausbrechen, führen die beiden den ganzen Stamm die Treppe hinauf, um sie zurückzuholen.",
+  "fight": "Tötet zuerst die Trolle auf der Treppe. Dann erschlagt Nekrum und unterbrecht Sezz'ziz, wann immer er zu heilen versucht. Sein Schrei jagt alle in seiner Nähe davon, also sollte Euer Heiler weit hinten stehen.",
+  "place": "An der großen Treppe. Befreit Sergeant Blys Trupp aus den Käfigen ganz oben und haltet den Trollen stand. Er und Nekrum kommen zuletzt."
+ },
+ "8127": {
+  "title": "Vorarbeiter von Sul",
+  "pronoun": "ihn",
+  "story": "Antu'sul liebt seine Basilisken wie Kinder. Wer einem von ihnen etwas antut, ob Troll oder nicht, wird an die anderen verfüttert.",
+  "fight": "Räumt zuerst den Pfad vor seiner Höhle. Lasst dann Euren Tank allein vorausgehen, denn Antu'sul stürmt heraus, sobald jemand näher kommt. Den ganzen Kampf über schwärmen kleine Basilisken um ihn herum. Sammelt sie und trefft sie alle auf einmal. Unterbrecht seine Heilung und zerbrecht die Totems, die ihn heilen und Euch festhalten.",
+  "place": "In einer Höhle im Süden. Der Weg dorthin führt durch die eingestürzte Mauer im Hof von Theka dem Märtyrer."
+ },
+ "7267": {
+  "pronoun": "ihn",
+  "story": "Der Häuptling der Sandfury wuchs mit Geschichten aus den Tagen auf, in denen die Trolle allein über dieses Land herrschten. Mit Ruuzlu an seiner Seite will er diese Tage in Blut zurückbringen.",
+  "fight": "Er und Ruuzlu spalten beide. Dreht sie von den anderen weg und lasst niemanden außer Eurem Tank vor ihnen stehen. Tötet zuerst Ruuzlu, dann den Häuptling.",
+  "place": "Hinter der Tür an der großen Treppe. Weegli Lunte aus Sergeant Blys Trupp sprengt sie auf, wenn Ihr nach der Schlacht mit ihm sprecht."
+ },
+ "12236": {
+  "pronoun": "ihn",
+  "story": "Dieser Satyr kam nach Maraudon, als er von der Verderbnis darin hörte, und bot Prinzessin Theradras seine Dienste an. Noxxion und Schlingwurzler sind sein Werk.",
+  "fight": "Verborgene Satyrn lauern in seiner Halle, also geht langsam vor. Zwei von ihnen bewachen ihn. Tötet zuerst ihn, dann die Wachen. Bleibt dicht um ihn herum beisammen, denn er schießt auf jeden, der weit entfernt steht. Mit einem Blinzeln ist er fort und schießt von dort, also lauft ihm nach. Sein Rauch betäubt jeden in seiner Nähe für einen Augenblick.",
+  "place": "In der tückischen Grotte, auf der Seite der violetten Kristalle."
+ },
+ "13282": {
+  "pronoun": "ihn",
+  "story": "Die Fäulnis von Maraudon, der jemand einen Körper gab. Lord Schlangenzunge schuf Noxxion für Prinzessin Theradras, und was in diesen Höhlen noch wächst, verwelkt, wo er vorüberzieht.",
+  "fight": "Führt ihn aus dem Wasser und lasst Euren Tank mit dem Rücken zu einer Wand stehen. Er vergiftet Euch alle, also entfernt das Gift. Auch zerfällt er in kleinere Brut. Euer Tank muss sie sammeln, bevor sie Euren Heiler erreicht. Tötet sie alle, und er kehrt zurück.",
+  "place": "In der Faulsporenhöhle, auf der Seite der orangefarbenen Kristalle."
+ },
+ "12258": {
+  "pronoun": "ihn",
+  "story": "Ein Peitscher, den Lord Schlangenzunge schuf, damit er Noxxion Gesellschaft leistet. Er streift durch die Höhlen und zerreißt jede Pflanze, die noch gesund ist.",
+  "fight": "Er spaltet und fügt Eurem Tank eine tiefe, blutende Wunde zu. Greift ihn von hinten an und heilt jeden, der nahe bei ihm kämpft.",
+  "place": "Am Ende der Faulsporenhöhle, auf der Seite der orangefarbenen Kristalle."
+ },
+ "12237": {
+  "pronoun": "ihn",
+  "fight": "Er stampft auf den Boden, wirft alle in seiner Nähe zurück und betäubt sie. Steht weit entfernt, wenn Ihr nicht im Nahkampf stehen müsst, Euer Heiler vor allen anderen. Euer Tank sollte eine Wand im Rücken behalten.",
+  "place": "Er ist selten hier. Sucht ihn oben an den Giftfällen, auf dem Weg zu Celebras dem Verfluchten. Er sieht den Kreaturen um ihn herum sehr ähnlich."
+ },
+ "12225": {
+  "pronoun": "ihn",
+  "story": "Ein Hüter des Hains und Enkel des Cenarius. Er kam, um den Geist seines Onkels Zaetar zu befreien, den Prinzessin Theradras hier festhält. Die Verderbnis der Höhlen war stärker, und nun irrt er im Wahnsinn umher. Sein Tod wird ihn befreien.",
+  "fight": "Immer wieder kommen ihm Treants zu Hilfe. Überlasst sie Eurem Tank und schlagt auf Celebras ein, denn er ruft nur neue. Seine Wurzeln halten einen von Euch fest. Bannt sie. Unterbrecht seine Gelassenheit, die Euch verwundet und verlangsamt, statt zu heilen.",
+  "place": "An den Giftfällen, wo sich die violette und die orangefarbene Seite treffen."
+ },
+ "13601": {
+  "pronoun": "ihn",
+  "story": "Er kam mit fünf anderen, um nach Kristallen zu graben. Die Satyrn töteten die übrigen. Allein im Dunkeln hat er den Verstand verloren und hält sich für den Herrscher dieser Höhlen.",
+  "fight": "Dreht ihn von den anderen weg, denn er speit Feuer aus seinem Drachengewehr. Alle übrigen sollten dicht hinter ihm stehen, damit er niemanden hat, auf den er schießen kann. Heilt durch seine Bomben hindurch. Er verscheucht Tiere, also läuft der Begleiter eines Jägers vielleicht davon und bringt Ärger mit zurück.",
+  "place": "Unterhalb der Fälle des irdenen Gesangs, in der Höhle, an der Ihr vorbeikommt, bevor Ihr Prinzessin Theradras erreicht."
+ },
+ "12203": {
+  "pronoun": "ihn",
+  "story": "Dieser Bergriese ließ in Maraudon Gärten aus Kristall wachsen, lange bevor Prinzessin Theradras kam. Sie beugte ihn ihrem Willen, und seither dient er ihr.",
+  "fight": "Euer Tank sollte mit dem Rücken zu einer Wand stehen, denn Erdrutsch stößt ihn fort. Kleine Felssplitter brechen von ihm ab. Haltet sie von Eurem Heiler fern, aber vergeudet keine Zeit mit ihnen. Sie zerfallen, wenn er fällt. Steht weit hinten, wenn Ihr nicht mit der Klinge kämpft.",
+  "place": "Oben an der Wendelrampe nahe den Fällen des irdenen Gesangs. Wendet Euch dort nach rechts, wo der Weg zu Prinzessin Theradras nach links führt."
+ },
+ "13596": {
+  "pronoun": "ihn",
+  "story": "Ein weißer Krokilisk aus den Legenden. Hemet Nesingwary sagte einst, niemand könne ihn finden. Viele Jäger brachen auf, um ihm das Gegenteil zu beweisen, und keiner kehrte zurück.",
+  "fight": "Beseitigt zuerst die Hydren im Wasser und lockt ihn aus der Tiefe. Er beißt härter zu als alles andere hier und heilt sich damit. Euer Tank sollte sich dagegen wappnen, und Euer Heiler sollte an nichts anderes denken. Streckt ihn schnell nieder.",
+  "place": "Im Wasser unter der Plattform von Prinzessin Theradras. Springt hinab, sobald sie tot ist."
+ },
+ "12201": {
+  "pronoun": "sie",
+  "story": "Die Tochter von Therazane der Steinmutter. Sie entzog dem grünen Land über ihr das Leben, bis nur noch Desolace übrig war. Zaetar, der Sohn des Cenarius, liebte sie, und ihre Kinder waren die Zentauren. Sie ermordeten ihn, und seither hält Theradras seinen Körper und seinen Geist hier fest.",
+  "fight": "Bleibt ihr fern, wenn Ihr nicht im Nahkampf stehen müsst. Staub wirbelt um sie, verwundet Euch und wirft Euch wieder und wieder zurück. Tretet beiseite, bevor es beginnt. Ihr Blick jagt Euch alle vor Furcht davon, also beseitigt zuerst die Kreaturen in der Nähe. Wen sie nicht erreichen kann, den bewirft sie mit Felsbrocken.",
+  "place": "An Zaetars Grab, auf der Insel oben am letzten Wasserfall."
+ },
+ "255997": {
+  "pronoun": "sie",
+  "story": "Die Naga der Strashaz haben die Insel Alcaz gestürmt und sich in das Gefängnis vorgekämpft. Sie führt sie an und gibt die Befehle.",
+  "fight": "Zwei Verzauberinnen stehen bei ihr. Haltet sie fest oder tötet sie zuerst. Sie alle schleudern Frost auf jeden von Euch. Unterbrecht davon, so viel Ihr könnt, und wechselt Euch ab. Verlasst ihren Blizzard sofort. Hält ihr Frost jemanden darin fest, dann bannt ihn und heilt diesen Freund zuerst.",
+  "place": "Geradeaus vom Eingang, am Ende des Hauptkorridors."
+ },
+ "255391": {
+  "pronoun": "ihn",
+  "story": "Der Zwerg, der über die Zellen des Gefängnisses von Alcaz wacht. Den ganzen Tag geht er von einer zur nächsten, und jede Wache darin kommt, wenn er ruft.",
+  "fight": "Stellt Euch ihm nie, solange die Wachen um ihn herum noch stehen. Er ruft sie alle, und das überlebt niemand. Während er durch eine Zelle geht, lockt die Wachen einer anderen hinaus in den Korridor und tötet sie dort. Allein hat er nur einen schweren Hieb, der die Heilung halbiert, die Euer Tank erhält.",
+  "place": "Links vom Eingang, in der runden Halle mit den drei Zellen. Sein Schlüsselbund öffnet die verschlossenen Türen des Gefängnisses."
+ },
+ "256236": {
+  "pronoun": "ihn",
+  "story": "Der Folterknecht des Gefängnisses. Er trägt den Schlüssel zu den Fesseln derer, die er verhört, und er genießt seine Arbeit.",
+  "fight": "Tötet zuerst die anderen um ihn herum, immer nur ein paar auf einmal. Unterbrecht ihn, wenn er Euch das Leben entzieht. Die Wunden, die er Eurem Tank zufügt, bluten weiter, also heilt beständig. Wollt Ihr dem Gefangenen Mason Connery helfen, dann lasst den Verhörer am Leben, bis Ihr Zarla Ober besiegt und in ihrer Halle mit Mason gesprochen habt.",
+  "place": "Hinter der verschlossenen Tür rechts vom Eingang. Aufseher Wrex trägt die Schlüssel."
+ },
+ "257016": {
+  "pronoun": "sie",
+  "story": "Eine Mörderin in den Diensten des Gefängnisses. Hinter ihr sitzt Kommandant Folkar von den Kor'kron in Ketten. Seine Männer kamen her, um den König von Sturmwind nach Orgrimmar zu bringen.",
+  "fight": "Zwei Kapläne heilen sie. Haltet sie fest oder tötet sie zuerst. Sie springt hinter einen von Euch und hinterlässt eine Wunde, die blutet, bis dieser Freund fast vollständig geheilt ist. Euer Heiler muss sich sofort darum kümmern. Entfernt das Gift, das sie Eurem Tank verabreicht.",
+  "place": "Die Treppe hinunter und durch die Tür zu den Hochsicherheitszellen, im großen Raum zur Rechten. Die Tür öffnet sich mit dem Schlüsselbund von Aufseher Wrex."
+ },
+ "zarla-blazeroar": {
+  "pronoun": "sie",
+  "story": "Die Magier von Dalaran spürten eine mächtige Zauberin auf der Insel Alcaz am Werk und sahen sie in einer alten Drachenschrift schreiben. Zarla Ober ist kein Mensch. Sie ist Blazeroar, ein Drache des schwarzen Drachenschwarms.",
+  "fight": "Als Zarla schleudert sie Feuer auf Euren Tank, das nichts unterbrechen kann. Tretet aus den Flammen am Boden. Wenn nur noch ein Drittel ihrer Gesundheit übrig ist, wird sie zum Drachen und ist wieder unversehrt. Dreht sie von den anderen weg, denn ihr Atem brennt. Ihre Hitze verwundet Euch alle, bis sie stirbt, und sie jagt Euch vor Furcht davon. Spart Eure stärksten Zauber und Tränke für den Drachen auf.",
+  "place": "In der größten Halle der Hochsicherheitszellen, neben Katerina der Aufräumerin."
+ },
+ "8580": {
+  "title": "Wächter des Götzen",
+  "pronoun": "ihn",
+  "story": "Ein Terrortroll, der schwor, das Götzenbild in den Tiefen des Tempels zu bewachen. Er wurde vor langer Zeit verbannt, und die Schlangenstatuen rufen ihn zurück.",
+  "fight": "Er schleudert Euren Tank durch die Luft und vergisst ihn vielleicht für einen Augenblick. Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat, und schlagt nicht zu früh zu hart zu. Er betäubt alle in seiner Nähe, also sollten Euer Heiler und jeder, der aus der Ferne kämpft, so weit hinten stehen, wie sie können.",
+  "place": "Im seichten Wasser der Grube der Weigerung, am Grund des Tempels. Berührt die sechs Schlangenstatuen darüber in dieser Reihenfolge: Süden, Norden, Südwesten, Südosten, Nordwesten, Nordosten."
+ },
+ "troll-minibosses": {
+  "pronoun": "sie",
+  "story": "Sechs tote Trolle der Atal'ai: Schlitzer, Loro, Hukku, Zolo, Mijan und Zul'Lor. Solange noch einer von ihnen steht, hält eine Barriere jeden von Jammal'an dem Propheten fern.",
+  "fight": "Bekämpft sie einen nach dem anderen. Keiner von ihnen ist stark, und sie lassen sich betäuben und unterbrechen. Zerbrecht die Totems von Zolo und Mijan, denn das eine bringt Skelette und das andere heilt. Hukku ruft einen Dämon. Schlitzer schlägt mit zwei Waffen schnell zu.",
+  "place": "Auf den sechs Balkonen rund um die große Grube. Folgt dem runden Gang darüber. Die Masken an den Wänden zeigen Euch die Treppen, die zu ihnen hinabführen."
+ },
+ "8443": {
+  "pronoun": "ihn",
+  "story": "Die Atal'ai wollen Hakkar zurückholen, den Blutgott. Sie nähren diese Gestalt von ihm mit Blut, und seit Kurzem mit dem Blut grüner Drachen.",
+  "fight": "Trolle der Hakkari und ihre Kreaturen kommen ohne Ende. Unter ihnen sind vier Blutbewahrer. Nehmt das Blut, das sie tragen, und löscht die vier Flammen in den Ecken. Rastet vor der letzten, denn danach erscheint der Avatar. Er treibt einen von Euch in den Wahnsinn und hetzt ihn auf die anderen. Betäubt ihn, bis es vorbei ist. Hebt den Fluch des Avatars auf, der Eure Zauber verlangsamt.",
+  "place": "Im Sanktum des gefallenen Gottes, westlich der großen Grube. Einer von Euch muss das Ei von Hakkar oder Yeh'kinyas Rolle haben. Yeh'kinya in Tanaris schickt Euch auf den Weg dorthin."
+ },
+ "5708": {
+  "pronoun": "sie",
+  "fight": "Die Windnatter speit Säure, die noch lange weiterbrennt. Heilt, wen es trifft, und streckt sie nieder.",
+  "place": "Im runden Gang auf der untersten Ebene des Tempels. Sie ist nicht immer da."
+ },
+ "5720": {
+  "pronoun": "sie",
+  "story": "Zwei junge Drachen des grünen Drachenschwarms. Ysera sandte sie mit Eranikus, damit sie über den Tempel wachen. Der Albtraum darin ergriff sie, und nun bekämpfen sie jeden, der näher kommt.",
+  "fight": "Wartet, bis sie auseinanderfliegen, und lockt sie einzeln in einen Gang. Dreht sie von den anderen weg, denn ihr Atem ist Säure. Ihre Flügel werfen Euch zurück, und das Loch in der Mitte der Halle ist tief. Euer Tank sollte mit dem Rücken zu einer Wand stehen.",
+  "place": "In der Halle rund um die große Grube. Sie erscheinen, wenn Jammal'an der Prophet tot ist."
+ },
+ "5722": {
+  "pronoun": "sie",
+  "story": "Zwei weitere der Drachen, die Ysera zum Tempel sandte und an den Albtraum verlor. Morphaz verschluckte einst einen Lehrling von Erzmagier Xylem mitsamt einem kostbaren Splitter.",
+  "fight": "Diese beiden kämpfen immer gemeinsam. Führt sie in den Gang und dreht beide von den anderen weg, denn ihr Atem ist Säure. Euer Tank sollte mit dem Rücken zu einer Wand stehen, sonst werfen ihn ihre Flügel zurück. Euer Heiler hat hier mehr zu tun als beim ersten Paar.",
+  "place": "Im südlichen Gang, vor Eranikus' Schemen. Sie erscheinen, wenn Wirker und Traumsense tot sind."
+ },
+ "5710": {
+  "pronoun": "ihn",
+  "story": "Der Prophet der Atal'ai. In seinen Visionen erfuhr er, wie sich der Blutgott mit dem Blut der grünen Drachen erwecken lässt, und er glaubt, dass Hakkar sein Volk unsterblich machen wird.",
+  "fight": "Räumt zuerst die Halle vor ihm. Tötet dann Ogom den Elenden, der weit schwächer ist. Steht auseinander, denn Jammal'an ruft Feuer auf Euch herab. Unterbrecht seine Heilung. Seine Verhexung verwandelt einen von Euch in einen mächtigen Berserker, der die anderen angreift. Haltet Euch von ihm fern, bis sie endet.",
+  "place": "Im Unterschlupf des Auserwählten, den Ihr durch den südöstlichen Gang von der großen Grube aus erreicht. Der Weg wird frei, wenn alle sechs Trollwächter tot sind."
+ },
+ "5709": {
+  "pronoun": "ihn",
+  "story": "Eranikus war der Gefährte Yseras. Sie sandte ihn, damit Hakkar sich niemals erhebt. Die Dunkelheit des Tempels war stärker, und was von ihm übrig ist, ist ein Schemen zwischen Traum und Erwachen.",
+  "fight": "Tötet zuerst jeden Drachen und jeden Drachkin im Tempel, sonst kommen sie ihm alle zu Hilfe. Dreht ihn von den anderen weg, denn sein Atem ist Säure. Sein Stampfen betäubt alle, die nahe sind. Er versetzt Euren Tank in tiefen Schlaf, und nichts kann diesen wecken. Bis er erwacht, muss ein anderer Eranikus halten.",
+  "place": "In der Kammer am Ende des südlichen Gangs, hinter Hazzas und Morphaz."
+ },
+ "9025": {
+  "pronoun": "ihn",
+  "story": "Roccor konnte die Ränke der anderen Elementare im Geschmolzenen Kern nicht ertragen. Er erzürnte Ragnaros mit Absicht und wurde verstoßen, und nun wandert er allein durch diese Hallen.",
+  "fight": "Räumt zuerst den Weg um ihn herum. Er lässt den Boden beben, betäubt alle in seiner Nähe und bricht ihre Zauber ab. Euer Heiler und jeder, der aus der Ferne kämpft, sollten weit hinten stehen. Bannt die Flammen, die er auf Euch legt.",
+  "place": "Er wandert durch den runden Gang hinter dem Ring des Gesetzes."
+ },
+ "9018": {
+  "title": "Twilight-Hammer-Befrager",
+  "pronoun": "sie",
+  "story": "Einst eine Edelfrau, dient sie nun dem Twilight-Hammer. Die Schreie ihrer Gefangenen erfüllen den Gefängnisblock Tag und Nacht, und sie nennt es Musik.",
+  "fight": "Räumt den Gang und führt sie dorthin zurück, denn ihr Schrei jagt Euch davon, und weitere Wachen sind nahe. Sie verbrennt das Mana Eures Heilers. Unterbrecht das jedes Mal. Bannt den Schatten, der an Euch zehrt.",
+  "place": "Im südlichsten Raum des Gefängnisblocks. Sie trägt den Schlüssel zu den Zellen."
+ },
+ "9319": {
+  "pronoun": "ihn",
+  "story": "Ein Waisenkind, das unter Hunden aufwuchs und niemandem sonst vertraut. Wenn seine Arbeit getan ist, nimmt er sie mit in den Grimmigen Säufer und teilt sein Bier mit ihnen.",
+  "fight": "Zwei Rudel Hunde liegen in seinem Raum. Er geht von einem zum anderen. Tötet das Rudel, das er gerade verlassen hat, dann das andere, und stellt Euch ihm zuletzt. Er schlägt nach denen, die zaubern, und bricht ihre Zauber ab. Wenn er fast tot ist, läuft er davon.",
+  "place": "Unter dem Ring des Gesetzes, im Raum der Hunde."
+ },
+ "9024": {
+  "pronoun": "ihn",
+  "story": "Ein Tauren, der einst zum Irdenen Ring gehörte. Dort weiß niemand, warum er sich dem Twilight-Hammer anschloss. Nun kniet er vor dem Denkmal des Architekten Franclorn Forgewright und sucht etwas, von dem nur er weiß.",
+  "fight": "Tötet zuerst die Wachen, die vorbeikommen. Er stellt Totems auf, die Euch verbrennen. Zerbrecht jedes sofort. Bannt seine Flammen und vergeudet kein Feuer an ihm, solange sein Zauberschutz hält.",
+  "place": "Im Schrein von Thaurissan, auf den Knien vor dem Denkmal."
+ },
+ "9543": {
+  "pronoun": "ihn",
+  "story": "Ein Goblin mit vielen Plänen und noch mehr Schulden. Baron Revilgaz hat einen Preis auf seinen Kopf ausgesetzt, und sogar seine eigenen Schwestern würden ihn gern verdienen. Also versteckt er sich an der Bar.",
+  "fight": "Schwierig sind die Zecher um ihn herum. Tötet zuerst seine Freunde. Er ist ein Feigling und läuft davon, wenn er schwer verwundet ist. Verlangsamt oder betäubt ihn, bevor er entkommt.",
+  "place": "An der Bar des Grimmigen Säufers. Sprecht ihn an, und der Kampf beginnt. Ihr könnt ihn auch in Frieden lassen."
+ },
+ "ring-of-law": {
+  "pronoun": "sie",
+  "story": "Die Dunkeleisenzwerge kennen nur eine Strafe, und das ist der Tod. Oberrichter Grimmstein schickt seine Gefangenen in den Ring, damit sie um ihr Leben kämpfen.",
+  "fight": "Zuerst kommen Tiere, dann einer von sechs Champions. Gorosh wirbelt umher und verwundet Euren Tank schwer. Grizzle und Ok'thor treffen alles um sich herum, also haltet Euch zurück. Bannt Ok'thors Schafszauber. Entfernt das Gift von Hedrum und den Fluch von Anub'shiah. Ausweider schleudert Schatten auf Euch alle, und einige Sekunden lang kann ihm kein Zauber etwas anhaben.",
+  "place": "Im Ring des Gesetzes. Die Tore schließen sich, wenn einer von Euch in die Mitte tritt. Wer kommt, könnt Ihr nicht wählen."
+ },
+ "9056": {
+  "title": "Chefarchitekt",
+  "pronoun": "ihn",
+  "story": "Er wurde Chefarchitekt nach dem großen Franclorn Forgewright und besitzt dessen Hammer, Ironfel. Der tote Meister verachtet ihn, und sein Geist will den Hammer zurück.",
+  "fight": "Beseitigt zuerst die Wachen in seiner Nähe. Er schlägt mit heiliger Macht zu, und sie verletzt Euren Tank schwer. Wenn er verwundet ist, ruft er das Licht an, um sich zu heilen. Unterbrecht das jedes Mal.",
+  "place": "Er geht in der Halle des Handwerks die gewundene Rampe auf und ab. Für Ironfel gibt Euch der Geist von Franclorn Forgewright den Schlüssel zur Schattenschmiede, doch sehen können ihn nur die Toten."
+ },
+ "9016": {
+  "pronoun": "ihn",
+  "story": "Ragnaros selbst erhob diesen geschmolzenen Riesen aus dem Feuer, damit er eine versiegelte Tür bewacht. Nur die Höchsten der Dunkeleisenzwerge wissen, was dahinter liegt.",
+  "fight": "Tötet zuerst die Zwerge vor ihm. Er bespritzt Euren Tank mit Magma, also dreht ihn zu einer Wand, weg von den anderen. Je schwerer er verletzt ist, desto mehr Brut bricht aus seinem Körper. Euer Tank muss sie sammeln, und Ihr solltet sie schnell töten.",
+  "place": "Am westlichen Ende der Dunkeleisenstraße, vor dem großen Tor."
+ },
+ "9476": {
+  "pronoun": "ihn",
+  "story": "Die Dunkeleisenzwerge bewahren ihren Schatz im Schwarzen Gewölbe auf. Er ist dessen letzte Wache, und er kommt nur für Diebe.",
+  "fight": "Mit ihm erwachen steinerne Wächter zum Leben. Tötet sie zuerst. Hieb um Hieb zermürbt er die Rüstung Eures Tanks, und wenn er verwundet ist, trinkt er einen Trank. Sonst gibt es nichts zu fürchten.",
+  "place": "Im Schwarzen Gewölbe. Er erscheint, wenn Ihr alle zwölf Reliktkästen geöffnet habt. Die Schlüssel dazu findet Ihr überall in den Blackrocktiefen. Der Tresor, den er bewacht, öffnet sich, wenn er tot ist."
+ },
+ "9017": {
+  "pronoun": "ihn",
+  "story": "Baron Geddon lehrte ihn, sein Feuer zu nutzen. Als der Schüler zu stark wurde, ließ Geddon ihn aus dem Geschmolzenen Kern fortschicken, damit er den Schwarzen Amboss bewacht, weit weg von ihm.",
+  "fight": "Sein mächtiger Hieb kann Euch in die Lava werfen, und von dort führt kein Weg zurück. Euer Tank sollte mit dem Rücken zu einer Wand stehen und niemand mit dem Rücken zu einer Lücke. Tretet aus seinen Flammen. Hebt seinen Fluch auf, denn er lässt das Feuer stärker brennen. Alles, was vor Feuer schützt, hilft.",
+  "place": "Auf der Plattform über der Lava, wo der Schwarze Amboss steht."
+ },
+ "9537": {
+  "pronoun": "ihn",
+  "story": "In zehn Jahren hat er die Schenke nur ein einziges Mal verlassen, um das Rezept für Donnerbräu-Lagerbier zu stehlen. Nun braut er es selbst, wenn er nüchtern genug ist.",
+  "fight": "Er kommt mit Freunden. Haltet sie mit Zaubern fest oder tötet sie zuerst. Er speit Feuer, also dreht ihn von den anderen weg. In seiner trunkenen Wut schlägt er eine Weile schnell und hart auf Euren Tank ein. Trefft nicht aus Versehen die Zecher in der Schenke.",
+  "place": "Zerschlagt die drei Fässer im Lagerraum links hinter dem Eingang zum Grimmigen Säufer, und er kommt angerannt."
+ },
+ "9499": {
+  "pronoun": "ihn",
+  "story": "Ein Lepragnom aus Gnomeregan, der hier unten ein neues Leben fand. Einst war er ein Hexenmeister. Nun schenkt er im Grimmigen Säufer das Bier aus und ist stolz darauf, dass kein Krug je leer ist.",
+  "fight": "Schlagt ihn oder greift ihm in die Taschen, und jeder Zecher in der Schenke wendet sich gegen Euch. Die wenigsten Gruppen haben das nötig. Er schleudert Schatten und setzt Euch in Brand. Bannt die Flammen.",
+  "place": "Hinter der Bar des Grimmigen Säufers. Er trägt den Schlüssel zur Hintertür."
+ },
+ "9502": {
+  "pronoun": "ihn",
+  "story": "Früher gab es im Grimmigen Säufer fast jede Nacht eine Schlägerei. Dann stellte Plugger Spazzring einen Golem auf, der für Frieden sorgt, und die Zecher lernten, sich zu benehmen.",
+  "fight": "Euer Tank sollte mit dem Rücken zu einer Wand stehen, denn der mächtige Hieb des Golems wirft ihn zurück. Sein Feuer trifft Euch alle, also haltet jeden bei Gesundheit. Sein Donnerknall verlangsamt, wer nahe steht. Verteilt Euch.",
+  "place": "An der Hintertür des Grimmigen Säufers. Kauft sechs Dunkeleisenbierbecher bei Plugger Spazzring und gebt sie dem Gefreiten Rocknot. Er bricht die Tür auf, und der Golem erwacht."
+ },
+ "the-seven": {
+  "pronoun": "sie",
+  "story": "Sieben mächtige Dunkeleisenzwerge standen bei Zaubererthan Thaurissan, als er Ragnaros in die Welt rief. Die Beschwörung tötete sie, und ihr Volk wurde versklavt. Ihre Geister dienen dem Feuerlord noch immer.",
+  "fight": "Sie kommen einer nach dem anderen, und keiner wartet lange auf den vor ihm. Tötet jeden schnell. Euer Tank muss für den nächsten bereit sein. Bös'rel heilt, also unterbrecht ihn. Wut'rel kämpft mit Frost, und seinen Blizzard solltet Ihr verlassen. Un'rel kommt zuletzt und ruft Dämonen an seine Seite.",
+  "place": "Im Beschwörer-Grabmal. Fordert Un'rel heraus, und sie beginnen. Wenn alle tot sind, erscheint ihre Truhe und die Tür öffnet sich."
+ },
+ "9041": {
+  "pronoun": "ihn",
+  "story": "Ein Magier, der dem Imperator viele Jahre treu diente und dafür das Gewölbe bewachen durfte. Sein Freund Grebmar gab ihm den Hund Verek, und wenige Diebe kommen ein zweites Mal.",
+  "fight": "Tötet zuerst Stilgiss, dann Verek. Unterbrecht seine Frostblitze. Sein Frost hält alle fest, die ihm nahe sind, also bannt ihn. Frostzauber richten bei ihm wenig aus.",
+  "place": "Am Schwarzen Gewölbe, vor dem Raum mit den Reliktkästen."
+ },
+ "16059": {
+  "pronoun": "ihn",
+  "story": "Einst gehörte er wie Anthion Harmon zur Verschleierten Klinge. Er ging mit einem Stück von Lord Valthalaks Amulett davon und wurde Gladiator. Er kennt keine Ehre und kämpft niemals fair.",
+  "fight": "Vier Gladiatoren stehen ihm bei, und der Zufall entscheidet, welche es sind. Haltet einige mit Zaubern fest und tötet sie einen nach dem anderen, bevor Ihr Euch ihm zuwendet. Sein schwerer Hieb halbiert die Heilung, die Euer Tank erhält. Er stürmt an, entwaffnet Euch und jagt Euch Furcht ein.",
+  "place": "Im Ring des Gesetzes. Pflanzt das Banner der Provokation in den Ring, und er kommt anstelle des Champions."
+ },
+ "14354": {
+  "pronoun": "ihn",
+  "story": "Ein Wichtel und ein Dieb. Als der Elf Azj'Tordin vor Prinz Tortheldrin floh, stahl Pusillin sein Buch der Beschwörungen und den Schlüssel zur Stadt. Nun fordert er Euch heraus, ihn zu fangen.",
+  "fight": "Am Ende kommen vier kleinere Wichtel an seine Seite. Sie sind schwach, also trefft sie alle auf einmal. Pusillin wirft Feuer, das Ihr unterbrechen könnt. Die Magie um ihn herum wirft einen Zauber vielleicht auf den zurück, der ihn gewirkt hat, also sollten Zauberwirker auf ihre eigene Gesundheit achten.",
+  "place": "Nahe dem Haupteingang. Sprecht ihn an, und er läuft davon. Folgt ihm und sprecht ihn wieder an, bis er nirgends mehr hinkann. Er trägt den Mondsichelschlüssel."
+ },
+ "14327": {
+  "pronoun": "sie",
+  "story": "Eine Blutelfe, die nach Magie hungert. Die üble Macht des Düsterbruchs zog sie hierher, und aus den Sehnen ihrer Opfer hat sie ein Netz gewoben, um sie ganz in sich aufzusaugen.",
+  "fight": "Ihr Wichtel Pimgib kämpft neben ihr. Tötet ihn zuerst. Unterbrecht ihren Leereblitz, wann immer Ihr könnt, denn nichts, was sie tut, schmerzt mehr. Sie setzt Euch in Brand und belegt Euch mit Flüchen, die Eure Zauber verlangsamen. Hebt sie auf.",
+  "place": "Die Rampe hinauf, gleich hinter dem Korridor, in dem Ihr Pusillin jagt."
+ },
+ "13280": {
+  "pronoun": "sie",
+  "story": "Dieser Wasserelementar ruhte einst still in seinem Becken. Jahrelang vergoss der Satyr Zevrim Dornhuf darüber das Blut seiner Opfer, bis er voller Zorn war und fast sein Sklave.",
+  "fight": "Räumt den Rand des Beckens, bevor Ihr beginnt. Hydrobrut ruft kleinere Wasserelementare, die hart zuschlagen. Tötet sie schnell. Tretet beiseite, wenn unter Euch ein Geysir aufsteigt, sonst wirft er Euch zurück.",
+  "place": "Im Becken auf der unteren Ebene, von Lethtendris aus die Rampe hinunter."
+ },
+ "11490": {
+  "pronoun": "ihn",
+  "story": "Dieser Satyr versprach der Brennenden Legion, die Urtume des Düsterbruchs zu versklaven. Seine eigene Kraft reichte nicht, also nimmt er sie sich von den Lebenden, auf seinem Altar.",
+  "fight": "Er zerrt einen von Euch auf seinen Altar und trinkt sein Leben. Heilt diesen Spieler sofort. Seine Schattenmagie bringt allen Schmerz, die ihm nahe sind, also steht weit hinten, wenn Ihr könnt, und bannt sie.",
+  "place": "Nehmt den Tunnel gegenüber dem Becken der Hydrobrut und dann die Rampe hinauf. Er steht an seinem Altar."
+ },
+ "11492": {
+  "pronoun": "ihn",
+  "story": "Einer der ersten Satyrn, die von Xavius lernten. Die Wälder von Feralas zu verderben, wollte ihm kaum gelingen, bis er sich die Macht des Schreins von Eldretharr gefügig machte.",
+  "fight": "Er wechselt zwischen Satyr, Treant und Terrorwolf und vergisst jedes Mal Euren Tank. Gebt diesem einen Augenblick, um ihn wieder auf sich zu lenken. Der Wolf beißt am härtesten. Wenn noch etwa ein Drittel seiner Gesundheit übrig ist, bricht die Wand hinter ihm und ein Schwarm Wichtel strömt herein. Streckt sie gemeinsam nieder und gebt ihm dann den Rest.",
+  "place": "Hinter dem großen Tor in der letzten Halle. Tötet Zevrim Dornhuf und sprecht mit Eisenborke dem Großen, der es aufbricht. Räumt zuerst die Rampe dahinter."
+ },
+ "16097": {
+  "pronoun": "sie",
+  "story": "Eine Priesterin des Mondes, die einst mit der Verschleierten Klinge ritt. Nachdem es ihnen misslungen war, Lord Valthalak zu töten, kam sie her, um mehr über ihr Volk zu erfahren. Alzzins Kreaturen überfielen sie, und seither hat ihr Geist diesen Ort nicht verlassen.",
+  "fight": "Sie ruft einen Hippogryphen an ihre Seite. Euer Tank sollte ihn abfangen, und Ihr anderen tötet ihn zuerst. Wendet Euch dann ihr zu und unterbrecht ihre Heilung, sonst macht sie all Eure Mühe zunichte. Ihre Pfeile und Sternschnuppen können mehrere von Euch treffen.",
+  "place": "Wo Alzzin der Wildformer starb. Entzündet dort das Räuchergefäß der Beschwörung, und sie erscheint."
+ },
+ "9033": {
+  "pronoun": "ihn",
+  "story": "Der General der Dunkeleisenzwerge kennt jede Schlacht, die sein Volk je geschlagen hat. Er schrieb nieder, was sie falsch machten, und der Imperator hat ihm das nie verziehen. Er würde noch immer für ihn sterben.",
+  "fight": "Lockt ihn von der Spitze der Rampe aus fort, weg von der Garnison. Wenn noch etwa ein Drittel seiner Gesundheit übrig ist, eilen ihm Soldaten und Sanitäter zu Hilfe. Sie fallen schnell, also trefft sie alle auf einmal. Behaltet die Treppe hinter Euch im Auge. Hieb um Hieb zermürbt er die Rüstung Eures Tanks.",
+  "place": "In der Westgarnison, die Treppe links vor der Manufaktur hinunter."
+ },
+ "8983": {
+  "pronoun": "ihn",
+  "story": "Der Herr der Golems will ewig leben. Er baut Konstrukte nach seinem eigenen Ebenbild, und manche sagen, sein Geist könne in sie übergehen, wenn er stirbt.",
+  "fight": "Räumt zuerst die Manufaktur, sonst kommt ihm jeder Golem darin zu Hilfe. Zwei von ihnen bewachen ihn. Tötet sie vor ihm. Steht auseinander, denn sein Blitz springt von einem von Euch zum nächsten. Bannt den Blitzschild um ihn.",
+  "place": "In seiner Werkstatt am hinteren Ende der Manufaktur."
+ },
+ "9156": {
+  "pronoun": "ihn",
+  "story": "Ein Flammenschürer, den Ragnaros als seinen Gesandten zu den Dunkeleisenzwergen schickte. Anfangs sah er auf die Zwerge herab, bis er erkannte, wie sehr sie das Zerstören lieben.",
+  "fight": "An den Rändern des Raumes erheben sich brennende Geister und schweben auf ihn zu. Jeder, der ihn erreicht, macht ihn stärker. Euer Tank hält ihn, und alle anderen töten die Geister auf ihrem Weg. Sie sind schwach. Kommen zu viele durch, dann werft alles gegen ihn.",
+  "place": "In der Kammer der Verzauberung."
+ },
+ "8923": {
+  "pronoun": "ihn",
+  "fight": "Dieser Golem wirft Zauber auf jene zurück, die sie wirken. Achtet auf seinen leuchtenden Schild und hört auf zu zaubern, solange er besteht.",
+  "place": "Er ist selten hier. Sucht ihn in der Formgießerei."
+ },
+ "9938": {
+  "pronoun": "ihn",
+  "story": "Der Imperator fürchtet Mörder. Darum bewacht dieser geschmolzene Riese den Weg zu seinem Thron, und die Statuen in der Halle speien Feuer, wenn er kämpft.",
+  "fight": "Gebt auf die Statuen acht. Steht zwischen ihnen, nie vor einer, und haltet Magmus dort, wo Euch keine Flamme erreicht. Er stampft auf und betäubt alle in seiner Nähe für lange Zeit, also sollte Euer Heiler weit hinten stehen.",
+  "place": "Am Ende der Eisenhalle. Nehmt im Lyzeum zwei Flammenbewahrern der Schattenschmiede die Fackeln ab und entzündet dort beide Kohlenbecken, dann öffnen sich die Türen der Halle."
+ },
+ "9019": {
+  "pronoun": "ihn",
+  "story": "Der Herrscher der Dunkeleisenzwerge und Diener von Ragnaros. Er raubte Prinzessin Moira, die Tochter von König Magni Bronzebeard, um im kommenden Krieg eine Geisel zu haben. Dass er sich in sie verlieben würde, hatte er nicht erwartet.",
+  "fight": "Räumt zuerst die ganze Halle, sonst kommt ihm jeder darin zu Hilfe. Er betäubt Euren Tank und schlägt manchmal mehrmals auf einmal zu, also haltet ihn bei Gesundheit. Wenn er zu lebendem Feuer wird, lauft vor ihm davon, bis es vorbei ist. Moira heilt ihn. Unterbrecht sie. Tötet zuerst ihn, wenn Ihr geschickt wurdet, um sie zu retten, denn dann hört sie auf.",
+  "place": "Auf seinem Thron im Kaiserlichen Sitz, hinter Magmus."
+ },
+ "10263": {
+  "pronoun": "sie",
+  "story": "Die Hexenmeister der Schmetterschilde öffnen Portale, um Wichtel an ihre Seite zu rufen. Hin und wieder tritt etwas weit Größeres hindurch.",
+  "fight": "Sie schlägt hart zu, und sie verbrennt und verlangsamt alle, die nahe bei ihr stehen. Euer Tank hält sie, Euer Heiler hält ihn auf den Beinen, und Ihr anderen bringt sie zu Fall.",
+  "place": "Sie kann aus jedem Portal kommen, das ein Hexenmeister der Schmetterschilde in Hordemar öffnet, nahe dem Anfang."
+ },
+ "9219": {
+  "pronoun": "ihn",
+  "fight": "Er schlägt härter zu als die Oger um ihn herum. Haltet die anderen mit Zaubern fest und tötet ihn zuerst, oder wartet, bis er allein umhergeht.",
+  "place": "Auf dem Weg zu Hochlord Omokk, in der Halle und auf der Brücke. Er ist selten hier."
+ },
+ "9218": {
+  "pronoun": "ihn",
+  "fight": "Haltet die Ogermagier um ihn herum mit Zaubern fest und streckt ihn zuerst nieder. Er schlägt hart zu und kennt keine Tricks.",
+  "place": "Auf dem Hügel neben Hochlord Omokk. Er ist selten hier."
+ },
+ "9217": {
+  "pronoun": "ihn",
+  "fight": "Dieser Ogermagier verwandelt einen von Euch in ein Schaf. Bannt das. Unterbrecht seine Zauber und bannt den Blutrausch, den er seinen Freunden schenkt.",
+  "place": "Auf dem Hügel neben Hochlord Omokk. Er ist selten hier."
+ },
+ "9236": {
+  "pronoun": "sie",
+  "story": "Die Trolle sprechen von ihrer Schönheit und fürchten ihren Zorn. Einem Schmied in Everlook verpasste sie die Narbe in seinem Gesicht und nannte es eine Liebkosung.",
+  "fight": "Zwei Schattenpriester stehen bei ihr und heilen sie. Haltet sie fest oder tötet sie zuerst. Sie verwandelt alle in ihrer Nähe in Frösche, also verteilt Euch und bleibt zurück, wenn Ihr könnt. Hebt ihren Fluch auf, der jede Wunde schlimmer macht.",
+  "place": "In Tazz'Alor, der Halle der Trolle, nach den Ogern."
+ },
+ "9196": {
+  "pronoun": "ihn",
+  "story": "Wer ihm die Herrschaft über die Felsspitzoger streitig macht, stirbt, bevor er einen Hieb landet. Dafür sorgt der wahre Herr, Urok Schreckensbote. Omokk ist seine Marionette, von dunkler Magie gelenkt.",
+  "fight": "Zwei Oger stehen bei ihm. Haltet sie mit Zaubern fest oder tötet sie zuerst. Sein Hieb wirft Euren Tank zurück, also bekämpft ihn an einer Wand. Wenn er schwer verwundet ist, gerät er in Raserei und schlägt härter zu.",
+  "place": "In Mok'Doom, dem Lager der Oger. Er ist der erste große Feind auf Eurem Weg. Nehmt seinen Kopf mit, wenn Ihr Urok Schreckensbote rufen wollt."
+ },
+ "9237": {
+  "pronoun": "ihn",
+  "story": "Im Zweiten Krieg führte er kleine Trupps tief in das Land der Hochelfen. Dieser Horde schloss er sich an, weil sie schwach ist. Ein Sieg, mit dem niemand rechnet, ist ihm der liebste.",
+  "fight": "Er kämpft allein, doch wenige schlagen härter zu. Lasst Euren Tank ihn an sich binden, bevor Ihr zuschlagt. Dreht ihn von den anderen weg, denn seine Axt holt weit aus, und behaltet eine Wand hinter Eurem Tank. Steht sonst niemals vor ihm.",
+  "place": "Am hinteren Ende der Halle der Trolle, von Schattenjägerin Vosh'gajin aus die Rampe hinunter."
+ },
+ "9596": {
+  "title": "Champion der Feuerbrandlegion",
+  "pronoun": "ihn",
+  "story": "Ein Champion der Feuerbrandlegion, jener Orcs von Rend Blackhand, die mit Feuer kämpfen.",
+  "fight": "Haltet die Orcs um ihn herum mit Zaubern fest und tötet ihn zuerst. Er wirbelt mit seiner Axt, und dann sollte nur Euer Tank nahe stehen. Seine Hiebe schwächen die Heilung, die Euer Tank erhält.",
+  "place": "Unten im Lager der Orcs, vor den Tunneln der Spinnen. Vielleicht sitzt oder schläft er zwischen den Zelten, also seht genau hin. Er ist selten hier."
+ },
+ "10596": {
+  "pronoun": "sie",
+  "story": "Vor Jahrhunderten brachen die Dunkeleisenzwerge in ihren Bau ein und ließen sie frei. Seither wächst ihre Brut unaufhörlich, und sogar Rend Blackhands Orcs gehen nicht gern durch diese Tunnel.",
+  "fight": "Dreht sie von den anderen weg, denn sie verwandelt alle, die vor ihr stehen, in Kristall. Ihr Gift betäubt Euch wieder und wieder. Entfernt es sofort oder nutzt die Giftbeutel, die ihre kleinen Spinnen fallen lassen. Wenn sie stirbt, kriechen weitere Spinnen aus ihr heraus.",
+  "place": "Am oberen Ende der Tunnel der Spinnen."
+ },
+ "9736": {
+  "title": "Blutaxtlegion",
+  "pronoun": "ihn",
+  "story": "Nach dem Ersten Krieg jagte er die Flüchtlinge aus Sturmwind wie Tiere. Er hasst diese engen Hallen und wartet auf den Tag, an dem er wieder unter freiem Himmel jagen kann.",
+  "fight": "Beseitigt die Orcs um ihn herum und lockt ihn dann in den Gang hinter Euch. Er schießt, wirft Netze und schleudert eine Bombe, die ringsum jeden betäubt. Verteilt Euch. Vielleicht trinkt er einen Trank, wenn er verwundet ist.",
+  "place": "In den Quartieren der Orcs, die Rampe hinauf an Uroks Tributhaufen vorbei, abseits des Weges zu Halycon."
+ },
+ "10220": {
+  "pronoun": "sie",
+  "story": "Die große Mutter der Worgs, auf denen die Orcs in den Krieg reiten. Manche sagen, sie sei ein Dämonenhund und ein Grubenlord habe sie Rend Blackhand geschenkt.",
+  "fight": "Ihre Welpen fallen schnell. Tötet sie zuerst, während Euer Tank die Mutter hält. Ihr Biss lässt Euch bluten. Behaltet etwas zurück, denn ihr Gefährte Gizrul kommt von hinten, sobald sie stirbt.",
+  "place": "In ihrem Bau, unter den Worgs der Blutaxtlegion."
+ },
+ "9718": {
+  "title": "Champion der Blutäxte",
+  "pronoun": "ihn",
+  "story": "Ein Champion der Blutaxtlegion, jener Orcs, die die großen Worgs halten.",
+  "fight": "Zwei starke Wachen liegen neben ihm. Haltet sie mit Zaubern fest und tötet ihn zuerst. Je länger der Kampf dauert, desto schneller schlägt er zu, und sein Schild unterbricht Zauber.",
+  "place": "In dem Raum vor der Brücke zu Oberanführer Wyrmthalak, von Halycons Bau aus die Treppe hinauf. Er schläft in einer Ecke. Er ist selten hier."
+ },
+ "16080": {
+  "pronoun": "ihn",
+  "story": "Ein Taurendruide der Verschleierten Klinge. Auf der Flucht vor Lord Valthalaks geisterhaften Assassinen stürzte er tief in die Blackrockspitze hinab. Die Trolle fanden und folterten ihn, und dann kamen die Assassinen.",
+  "fight": "Er heilt sich selbst. Unterbrecht das und bannt, was ihn weiter heilt, sonst nimmt es nie ein Ende. Verlasst seinen Hurrikan. Als Katze oder Bär schlägt er nur härter zu. Als Feendrache wirft er Zauber zurück, also hört auf zu zaubern, bis es vorbei ist.",
+  "place": "In Kriegsmeister Voones Raum, sobald Voone tot ist. Entzündet dort das Räuchergefäß der Beschwörung, und er erscheint."
+ },
+ "10376": {
+  "pronoun": "ihn",
+  "fight": "Er beißt und kennt keine Tricks. Wenn er stirbt, kriecht eine Handvoll kleiner Spinnen heraus. Streckt sie gemeinsam nieder.",
+  "place": "In den Tunneln der Spinnen, gleich hinter Mutter Glimmernetz. Er ist selten hier."
+ },
+ "10584": {
+  "pronoun": "ihn",
+  "story": "Der wahre Herr der Felsspitzoger. Er herrscht durch Omokk und tötet jeden, der ihm in die Quere kommt. Der Oger Warosh wagte es, ihn herauszufordern, und Urok verfluchte ihn dazu, als Trogg zu leben.",
+  "fight": "Räumt zuerst die Rampe. Fünf Wellen von Ogern kommen vor ihm, und eine neue beginnt, wenn der erste Oger der letzten fällt. Etwa alle 30 Sekunden kann die Pike einen Oger auf der Stelle töten. Dann kommt Urok. Sein Gebrüll jagt Euch davon.",
+  "place": "Am Tributhaufen auf der Rampe über den Tunneln der Spinnen. Steckt dort Omokks Kopf auf eine Beschlagene Pike, und seine Oger kommen."
+ },
+ "10268": {
+  "pronoun": "ihn",
+  "story": "Halycons Gefährte. Wenige in der Blackrockspitze haben ihn je gesehen, denn er verlässt seinen Bau nur, wenn sie ruft. Ihre Jungen gehören zu den größten Worgs, die die Orcs je gezüchtet haben.",
+  "fight": "Er kommt nur Augenblicke nach Halycons Tod, also muss Euer Heiler noch Mana haben. Er gerät in Raserei und schlägt sehr hart auf Euren Tank ein. Sein Biss eitert und macht jeden Hieb schlimmer. Heilt diese Krankheit und spart die beste Verteidigung Eures Tanks für ihn auf.",
+  "place": "In Halycons Bau. Er stürmt von hinten auf Euch zu, wenn sie tot ist."
+ },
+ "9568": {
+  "pronoun": "ihn",
+  "story": "Einer aus der schwarzen Drachenbrut, der die untere Blackrockspitze für den Krieg gegen die Zwerge antreibt. Er verachtet seine Orcs, Trolle und Oger. Er würde sie alle opfern, um seinen Herrn Nefarian zu schützen.",
+  "fight": "Haltet ihn so, dass Euer Tank mit dem Rücken zur Wand hinter ihm steht, und steht sonst niemals vor ihm. Er holt weit aus und wirft Euch zurück. Bei halber Gesundheit laufen zwei seiner Wachen vom Eingang des Raumes herbei. Haltet sie mit Zaubern fest, bis er tot ist.",
+  "place": "Am Ende der unteren Blackrockspitze, an Halycons Bau vorbei und über die Brücke."
+ },
+ "11467": {
+  "pronoun": "sie",
+  "story": "Der Geist einer Nachtelfe der Shen'dralar, die unter Prinz Tortheldrin in diesen Ruinen weiterlebten. Die meisten seines Volkes ließ er hinrichten.",
+  "fight": "Sie kämpft wie eine Schurkin und schlägt hart zu. Haltet sie Eurem Tank zugewandt, denn wer ihr den Rücken kehrt, den ersticht sie. Sie betäubt Euren Tank für einen Augenblick, also haltet Eure Hiebe zurück, bis er sie wieder hat. Blendet sie Euren Heiler, dann bannt es.",
+  "place": "Am Fuß der Rampen im Hof der Hochgeborenen, nahe Magister Kalendris. Sie ist selten hier."
+ },
+ "11489": {
+  "pronoun": "ihn",
+  "story": "Ein Urtum, das diese Stadt von ganzem Herzen bewachte, selbst als die Welt zerbrach. In den zehntausend Jahren seither hat sich die Verderbnis der Ruinen auch in ihn geschlichen.",
+  "fight": "Tötet jeden Treant im Garten, bevor Ihr ihn anrührt, sonst kommen sie alle, wenn er ruft. Er trampelt auf alle ein, die nahe stehen, und wirft sie zu Boden. Wer aus der Ferne kämpfen kann, sollte es tun. Seine Wurzeln halten Euch, wo Ihr seid.",
+  "place": "In den Gärten der Hauptstadt, dem ersten großen Hof hinter dem Eingang."
+ },
+ "11487": {
+  "pronoun": "ihn",
+  "story": "Als Prinz Tortheldrin den Tod seines eigenen Volkes befahl, führte Kalendris den Befehl aus, ohne zu zögern. Einer der Todgeweihten schlug ihm eine Wunde, die er nicht überlebte. Sein Geist dient dem Prinzen noch immer.",
+  "fight": "Seine Magie ist ganz aus Schatten. Unterbrecht sie und bannt den Schmerz, den er Euch auferlegt. Eine Weile bemächtigt er sich des Verstandes von einem von Euch. Haltet diesen Spieler mit einem Zauber fest, tötet ihn nicht und heilt ihn danach. Trifft es Euren Tank, sollten die übrigen warten.",
+  "place": "An den Rampen im Hof der Hochgeborenen."
+ },
+ "11488": {
+  "pronoun": "sie",
+  "story": "Die beste Jägerin des Prinzen. Er befahl ihr, ihre Freunde zu töten, und sie weigerte sich. Also tötete er sie und ihre Bärin Ferra und band ihre Geister an ihre Körper, damit sie auf ewig seine Hallen bewachen.",
+  "fight": "Bleibt nahe bei ihr, denn ihre schlimmsten Schüsse brauchen Abstand. Euer Tank sollte sie und Ferra zusammenhalten. Tötet zuerst Illyanna, dann die Bärin. Achtet auf die brennenden Fallen zu ihren Füßen und verlasst ihren Pfeilhagel.",
+  "place": "Über den Gärten der Hauptstadt. Nehmt die Rampen hinauf durch den Hof der Hochgeborenen."
+ },
+ "11496": {
+  "pronoun": "ihn",
+  "story": "Die Hochgeborenen verloren ihre Magie, als der Brunnen der Ewigkeit zerstört wurde. Also sperrten sie diesen Dämon hinter eine Wand aus reiner Kraft und zehrten jahrtausendelang von ihm.",
+  "fight": "Überall im Raum erscheinen Augen und verlangsamen jeden, den sie anstarren. Einer von Euch sollte sie abschießen, sobald sie kommen. Durch Magie versetzt er Euch im Raum umher. Traf es Euren Tank, dann wartet, bis dieser ihn wieder hält. Bei halber Gesundheit beginnt er zu toben, also spart Eure beste Verteidigung dafür auf.",
+  "place": "In seinem Gefängnis, durch den Tunnel hinter Tendris Wucherborke. Fünf Pylonen halten die Wand um ihn aufrecht. Tötet die Elementare an jedem von ihnen, und sie fällt."
+ },
+ "11486": {
+  "pronoun": "ihn",
+  "story": "Der letzte Herrscher von Eldre'Thalas. Er fing einen Dämon, um den Hunger seines Volkes nach Magie zu stillen. Als dessen Macht zur Neige ging, ließ er die meisten von ihnen töten und behielt den Rest für sich.",
+  "fight": "Er schlägt hart und schnell zu, also habt ein Auge auf Euren Tank. Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat. Ein Stoß arkaner Magie wirft diesen zurück und lässt den Prinzen ihn vergessen. Haltet Eure Hiebe zurück, bis er ihn wieder hat. Haltet Euch von seiner wirbelnden Klinge fern.",
+  "place": "Im Athenaeum, der großen Bibliothek. Er lässt Euch in Frieden, bis Immol'thar tot ist, dann greift er an."
+ },
+ "14506": {
+  "pronoun": "ihn",
+  "story": "Ein Schreckenslord, der über die Dämonenwelt Xoroth herrscht. Die Schreckensrösser, von denen Hexenmeister träumen, stehen in seinen Ställen. Versucht, eines zu nehmen, und er kommt selbst, um es zu holen.",
+  "fight": "Spart Eure Kräfte, denn zuerst kommt Welle um Welle von Dämonen. Haltet die größten mit Zaubern fest. Wenn sein Ross schwer verwundet ist, greift er ein. Tötet ihn vor dem Ross. Er versetzt Euch in Schlaf, und seine Schatten ersticken die Heilung Eures Tanks.",
+  "place": "In Immol'thars Gefängnis, sobald Immol'thar tot ist. Nur ein Hexenmeister auf der Quest nach einem Schreckensross kann ihn rufen."
+ },
+ "269104": {
+  "pronoun": "ihn",
+  "fight": "Bannt das Mondfeuer, mit dem er Euch verbrennt. Wenn er in Raserei gerät, schlägt er schneller zu, also habt ein Auge auf die Gesundheit Eures Tanks.",
+  "place": "In der hintersten südöstlichen Ecke von Knochenschnauzes Dickicht. Er ist selten hier."
+ },
+ "269111": {
+  "pronoun": "ihn",
+  "fight": "Er schleudert Blitze. Unterbrecht sie. Dasselbe tut er mit Euren Zaubern.",
+  "place": "Nahe der Rampe zwischen dem Schamanenältesten Bloodmane und dem Behemoth des Schwarzschlunds. Er ist selten hier."
+ },
+ "269151": {
+  "pronoun": "sie",
+  "fight": "Sie trägt eine Augenbinde, und die meisten ihrer Hiebe gehen daneben. Es gibt nichts zu fürchten.",
+  "place": "Irgendwo in der Feste. Sie ist selten hier."
+ },
+ "247206": {
+  "pronoun": "ihn",
+  "story": "Die Satyrn der Legashi haben die Heimat der Furbolgs vom Schwarzschlund überrannt und viele von ihnen verdorben. Impaan ist einer dieser Satyrn.",
+  "fight": "Räumt zuerst den Gipfel um ihn herum. Wenn er nach seinen Wichteln ruft, erscheinen drei, und solange sie leben, verletzt ihn kaum etwas. Tötet sie sofort, jedes Mal. Seine Schattenblitze treffen Euren Tank, also unterbrecht, was Ihr könnt.",
+  "place": "Auf dem Entweihten Gipfel. Geht vom Eingang nach Osten und folgt dem gewundenen Pfad hinauf."
+ },
+ "247195": {
+  "pronoun": "ihn",
+  "story": "Die Teufelsmagie der Satyrn hat diesen großen Bären krank gemacht. Er verfault bei lebendigem Leib, und Maden kriechen durch sein Fleisch.",
+  "fight": "Räumt zuerst seine Höhle, denn sein Gebrüll jagt Euch vor Furcht davon. Immer wieder kriechen Maden aus ihm heraus. Sie sind schwach, doch Euer Tank muss sie abfangen, bevor sie Euren Heiler erreichen. Haltet etwas gegen die Furcht bereit.",
+  "place": "In der Eitergrotte, der Höhle östlich des Eingangs. Er ist in ihrem nordöstlichen Teil."
+ },
+ "247198": {
+  "pronoun": "ihn",
+  "story": "Ein riesiger Eber, seit Langem tot. Vier Satyrn der Legashi verbergen sich in seinem Dickicht und nähren ihn mit ihren Ritualen, sodass keine Waffe ihn verletzen kann.",
+  "fight": "Findet die vier Ritualisten der Legashi im Dickicht und tötet sie alle zuerst. Jeder, der noch lebt, nimmt jedem Eurer Hiebe ein Viertel seiner Kraft. Er trampelt alle nieder, die um ihn sind, und sein Stampfen betäubt sie. Kämpft aus der Ferne, wenn Ihr könnt.",
+  "place": "In Knochenschnauzes Dickicht, den Pfad südöstlich der Eitergrotte hinunter."
+ },
+ "247207": {
+  "pronoun": "sie",
+  "story": "Die Verderbnis der Satyrn hat viele Furbolgs vom Schwarzschlund in geistlose Bestien verwandelt. Der Behemoth ist die größte von ihnen. Der kleine Clawbert, ein Schamane, heilt ihn und erntet dafür wenig Dank.",
+  "fight": "Tötet zuerst Clawbert, denn er kann den Behemoth vollständig heilen. Der Behemoth packt ihn und wirbelt mit ihm herum wie mit einer Keule. Haltet Euch fern. Wenn Clawbert fällt, frisst der Behemoth ihn auf, wird geheilt und erlangt seine Blitze. Unterbrecht sein Gebrüll. Das erste schwächt Eure Hiebe, das spätere betäubt Euch alle.",
+  "place": "Tief in der Feste. Geht vom Schamanenältesten Bloodmane nach Norden, die Rampe hinunter und nach rechts."
+ },
+ "247231": {
+  "pronoun": "ihn",
+  "story": "Drei Entweihte Totems stehen um diesen Geist der Erde, und solange sie stehen, kann ihn nichts verletzen. Die Älteste Bramblesnap, die ein Heilmittel für ihr Volk sucht, weiß, wie man sie läutert.",
+  "fight": "Bramblesnap läutert die Totems eines nach dem anderen, und erst dann könnt Ihr sie zerbrechen. Geisterhafte Bären, Spinnen und Wölfe kommen, um sie aufzuhalten. Euer Tank hält sie, und Ihr anderen zerbrecht die Totems. Dann greift der Geist mit Feuer an, doch er ist schwach.",
+  "place": "In einem Seitengang der Feste. Überquert die Brücke von Knochenschnauzes Dickicht aus, geht nach links und über den hohlen Baum, dann nach Süden. Sprecht mit der Ältesten Bramblesnap, um zu beginnen."
+ },
+ "247209": {
+  "pronoun": "ihn",
+  "story": "Ein Schamane der Furbolgs vom Schwarzschlund. Die Satyrn haben viele seines Stammes auf ihre Seite gezogen, und in dieser Kammer scharen sich seine Anhänger um ihn.",
+  "fight": "Tötet zuerst die Anhänger um ihn herum. Er ruft zwei Geisterwölfe. Euer Tank sollte beide abfangen, und sie bleiben, wenn er tot ist. Verteilt Euch, denn sein Blitz springt von einem von Euch zum nächsten. Unterbrecht ihn.",
+  "place": "In einer weiten Kammer nahe dem Grund der Feste. Geht nach dem hohlen Baum nach Osten und hinunter, mit der Wand zu Eurer Rechten."
+ },
+ "247234": {
+  "pronoun": "ihn",
+  "story": "Der Anführer der Legashi-Satyrn und der Fluch des Schwarzschlunds. Seine Verderbnis zerfrisst alles, was sie berührt, und er hat den Stamm fast an sein Ende gebracht. Torhüter Donnerschrei will seinen Kopf.",
+  "fight": "Er zeichnet einen von Euch und zwingt ihn, zu ihm zu gehen, wo er zerbirst und eine brennende Lache hinterlässt. Alle anderen halten sich von ihm fern. Euer Tank sollte Varrox von den Lachen wegführen. Auch jagt er Euch vor Furcht davon, also bannt das. Unterbrecht seine Schattensalven.",
+  "place": "In einer Höhle unter dem Raum des Behemoths. Springt in das funkelnde Loch hinter dem Behemoth."
+ },
+ "250034": {
+  "pronoun": "sie",
+  "fight": "Sie schleicht sich ungesehen an Euch heran. Ihr Netz hält Euch 10 Sekunden lang fest, und ihr Gift wirkt lange nach. Entfernt es.",
+  "place": "In der Eitergrotte. Sie versteckt sich, also seht genau hin. Sie ist selten hier."
+ },
+ "247412": {
+  "pronoun": "ihn",
+  "fight": "Er wirft Schattenblitze und verflucht Euch. Unterbrecht die Blitze und hebt den Fluch auf.",
+  "place": "Auf dem Entweihten Gipfel, sobald Impaan der Kerkermeister tot ist. Er ist selten hier."
+ },
+ "10433": {
+  "pronoun": "ihn",
+  "story": "Ein Todesritter und ein Schlächter des Dritten Krieges. In Darrowshire verdarb er den Geist von Joseph Redpath und hetzte ihn auf sein eigenes Volk, und die Stadt fiel. Sein verfluchtes Schwert verlor er nahe Corins Kreuzung. Nun lehrt er hier neben Vectus.",
+  "fight": "Er und Vectus kämpfen wie einer, also tötet zuerst Vectus. Dreht Marduk von Euch anderen weg, denn er holt weit aus. Bekämpft ihn aus der Ferne, wenn Ihr könnt. Wer ihm nahe ist, leidet stärker unter Schatten, und sein Schattenschild schadet jedem, der auf ihn schlägt.",
+  "place": "Im Vorführraum, unter seinen Schülern. Er lässt Euch in Ruhe, bis Ihr angreift. Die Schüler sind stark, doch die Dämmerungstrickfalle verwandelt sie in schwache Skelette."
+ },
+ "10506": {
+  "pronoun": "ihn",
+  "story": "Kirtonos nährt sich von Blut. In den schlimmsten Tagen der Schule diente ihm Doktor Krastinov und brachte ihm ein Opfer nach dem anderen. Wenige Unschuldige sind in Caer Darrow geblieben, darum kommt er nur noch selten. Die Geister der Toten sinnen noch immer auf sein Ende.",
+  "fight": "Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat. Seine Flügel werfen Euch zurück, und wer aus dem Fenster fällt, hat die Schule verlassen. Hebt seinen Fluch von Euren Zauberwirkern auf. Im Kampf wechselt er die Gestalt, also gebt Eurem Tank einen Augenblick, um ihn wieder einzufangen.",
+  "place": "Auf dem Balkon neben der ersten großen Halle. Entzündet das Kohlenbecken dort mit dem Blut Unschuldiger, und er fliegt herein. Sein Blutdiener trägt eines bei sich."
+ },
+ "10432": {
+  "pronoun": "ihn",
+  "story": "Einer der ersten Lehrer der Nekromantie an dieser Schule. Er bezahlte Tinkee Steamboil dafür, ihm Dracheneier aus der Blackrockspitze zu bringen. Aus ihnen züchtet er dem Lichkönig einen verseuchten Drachenschwarm.",
+  "fight": "Marduk Blackpool kämpft an seiner Seite. Vectus ist der Schwächere, also tötet ihn zuerst. Er setzt den Boden unter Euch in Brand. Verteilt Euch und verlasst die Flammen. Nur wer muss, sollte nahe bei ihm stehen, denn auch aus ihm bricht Feuer hervor.",
+  "place": "Im Vorführraum, wo er seine Klasse unterrichtet. Er lässt Euch in Ruhe, bis Ihr angreift. Die Schüler sind stark, doch die Dämmerungstrickfalle verwandelt sie in schwache Skelette."
+ },
+ "16118": {
+  "pronoun": "ihn",
+  "story": "Ein Ogermagier der Verschleierten Klinge. Einer seiner Köpfe war fröhlich, der andere verschlagen und kalt. Als die Gemeinschaft zerbrach, kam er an diese Schule, um die Toten zu rufen, und hier fanden ihn Lord Valthalaks Assassinen.",
+  "fight": "Rings um ihn erheben sich immer neue Skelette. Streckt sie gemeinsam nieder, bevor sie Euren Heiler erreichen, und lasst dabei nicht von Kormok ab. Wenn Knochen um ihn wirbeln, verletzt sein Schild jeden, der auf ihn schlägt, also bannt ihn oder wartet ab. Seine Schattenblitze treffen Euch alle.",
+  "place": "Im Labor von Ras Frostraunen. Entzündet dort das Räuchergefäß der Beschwörung, und er erscheint."
+ },
+ "10502": {
+  "pronoun": "sie",
+  "story": "Die Herrin des Hauses Barov. Sie und ihr Gemahl überließen Kel'Thuzad Caer Darrow, denn er versprach ihnen ein Leben ohne Ende. Die Kultisten töteten sie beide. Nun spukt sie in ihren eigenen Grüften und lehrt dort.",
+  "fight": "Räumt zuerst den Raum, denn sie jagt Euch vor Furcht davon. Sie bemächtigt sich des Verstandes von einem von Euch. Haltet diesen Freund mit einem Zauber fest, bis es vorbei ist, und schlagt nicht auf ihn ein. Sie bringt alle in ihrer Nähe zum Schweigen, also sollte Euer Heiler weit hinten stehen.",
+  "place": "Im Schattengewölbe, der unteren linken Kammer an Dunkelmeister Gandlings Studierzimmer. Sie muss sterben, bevor er kommt."
+ },
+ "10504": {
+  "pronoun": "ihn",
+  "story": "Er war der Herr von Caer Darrow, Brill, Tarrens Mühle und Southshore, und es war ihm nicht genug. Für das Versprechen der Unsterblichkeit gab er seine Burg an Kel'Thuzad. Er bekam, worum er bat, und dient der Geißel als Todesritter. Noch immer hütet er die Besitzurkunde für Caer Darrow.",
+  "fight": "Dies ist einer der schwersten Kämpfe in der Schule. Zwei Wachen kommen mit ihm. Haltet sie mit Zaubern fest oder tötet sie zuerst. Schatten verbrennt alle, die nahe bei ihm stehen, also haltet Euren Heiler weit entfernt. Sein Fluch hält fast jede Heilung auf. Hebt ihn sofort von Eurem Tank auf.",
+  "place": "In der Gruft der Familie Barov, der unteren mittleren Kammer an Dunkelmeister Gandlings Studierzimmer. Er muss sterben, bevor Gandling kommt."
+ },
+ "10507": {
+  "pronoun": "ihn",
+  "story": "Einer von Kel'Thuzads mächtigsten Dienern. Er lebt in den Tiefen der Schule und verschlingt die Schüler, die Schwäche zeigen.",
+  "fight": "Beseitigt zuerst seine Skelette. Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat, denn er stößt ihn fort und wendet sich dann einem anderen zu. Er holt weit aus und zerbricht Rüstung jedes Mal ein wenig mehr. Nur Euer Tank sollte vor ihm stehen.",
+  "place": "Im Gewölbe des Raveniers, der unteren rechten Kammer an Dunkelmeister Gandlings Studierzimmer. Er muss sterben, bevor Gandling kommt."
+ },
+ "10901": {
+  "pronoun": "ihn",
+  "story": "Einst hütete er das Wissen dieser Schule. Alles davon ist fort. Geblieben ist eine schlurfende Leiche, die sich an nichts erinnert.",
+  "fight": "Er ist schwach. Die Toten um ihn herum sind es nicht, denn sie zerbersten, wenn sie sterben. Tötet sie abseits von Euch anderen und tretet zurück. Er steckt einen von Euch mit einer Krankheit an, die jedem in der Nähe schadet. Heilt sie.",
+  "place": "In der Halle der Geheimnisse, der oberen linken Kammer an Dunkelmeister Gandlings Studierzimmer. Er muss sterben, bevor Gandling kommt."
+ },
+ "11261": {
+  "title": "Der Schlächter",
+  "pronoun": "ihn",
+  "story": "Er war ein angesehener Arzt, bis die Geißel den Hunger nach Macht in ihm weckte. In diesen Hallen folterte er wochenlang die Bediensteten der Barovs und hielt sie mit Magie am Leben. Eva und Lucien Sarkhoff warten noch immer auf jemanden, der sie rächt.",
+  "fight": "Er schlägt sehr hart zu, und seine Wunden bluten. Bei halber Gesundheit gerät er in Raserei und schlägt viel schneller zu. Spart die beste Verteidigung Eures Tanks für diesen Augenblick auf und tötet ihn dann schnell. Euer Tank sollte eine Wand im Rücken behalten, und niemand sonst sollte seinen Blick auf sich ziehen.",
+  "place": "In der Halle der Verdammten, der oberen mittleren Kammer an Dunkelmeister Gandlings Studierzimmer. Er muss sterben, bevor Gandling kommt."
+ },
+ "10505": {
+  "pronoun": "sie",
+  "story": "Eine Hochelfe, die die Künste des Kults der Verdammten lehrt. Sie ist eine der sechs, die zwischen Euch und seinem Schulleiter stehen.",
+  "fight": "Tötet zuerst alle, die vor ihr stehen. Sie heilt sich selbst, also unterbrecht sie und bannt, was sie weiter heilt. Sie lässt Euch durch Schatten verfaulen und verlangsamt Euch. Wenn Ihr ihre Zauber verhindert, bleibt wenig zu fürchten.",
+  "place": "Im Koven, der oberen rechten Kammer an Dunkelmeister Gandlings Studierzimmer. Sie muss sterben, bevor er kommt."
+ },
+ "10503": {
+  "pronoun": "sie",
+  "story": "Die Tochter der Barovs war eine Erzmagierin von Dalaran und eine Meisterin der Illusion. Sie konnte an vielen Orten zugleich erscheinen, und kein Feind wusste, welche die echte war. Als sich ihre Familie dem Kult der Verdammten verschrieb, starb sie mit ihr. Ihre Kunst starb nicht.",
+  "fight": "Räumt zuerst den Raum. Sie verschwindet und kehrt inmitten vieler Abbilder ihrer selbst zurück. Findet die echte und schlagt nur auf sie ein, und die Abbilder verblassen, wenn sie stirbt. Ihr Fluch lässt jeden Hieb gegen Euch stärker schmerzen. Hebt ihn auf.",
+  "place": "Im Keller unter der Halle der verseuchten Welpen, die Treppe hinunter. Ihr könnt an ihr vorbeiziehen."
+ },
+ "11622": {
+  "pronoun": "ihn",
+  "fight": "Beseitigt die Skelette um ihn herum. Kommt eines mit ihm, dann tötet es zuerst. Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat. Er stößt Euren Tank fort und wendet sich vielleicht einem anderen zu, also haltet Euch zurück, bis Euer Tank ihn wieder hat. Sein Stampfen betäubt alle, die nahe stehen.",
+  "place": "Am Fuß der Treppe unter dem großen Ossuarium. Er trägt den Schlüssel zum Vorführraum, und ohne ihn kommt Ihr nicht weiter."
+ },
+ "1853": {
+  "pronoun": "ihn",
+  "story": "Kel'Thuzad selbst machte ihn zum Leiter dieser Schule. Er ist noch immer ein lebender Mann. Gemeinsam mit dem Lich Ras Frostraunen trägt er die Schuld an allem, was hier getan wurde.",
+  "fight": "Haltet ihn in der Mitte des Raumes. Wer aus der Ferne kämpft, sollte auf der Treppe stehen. Wieder und wieder schickt er einen von Euch in eine Seitenkammer, in der einige schwache Untote warten. Tötet sie, um herauszukommen, und eilt zurück. Hebt seinen Fluch auf und unterbrecht seine Geschosse.",
+  "place": "In der Mitte seines Studierzimmers am Ende der Schule. Er kommt, wenn alle sechs Lehrer in den Kammern ringsum tot sind."
+ },
+ "10508": {
+  "pronoun": "ihn",
+  "story": "Einst ein Magier von Stromgarde und ein Lieblingsschüler von Kel'Thuzad. In Stratholme schnitt er sich mit einem Lächeln die Kehle durch, und der Lichkönig erweckte ihn als Lich. Er wacht über alles, was in der Schule geschieht. Magistrat Marduke weiß, wie man ihn wieder sterblich macht.",
+  "fight": "Räumt den Raum und bekämpft ihn an dessen hinterem Ende, denn seine Kälte wirft Euch zurück. Er jagt Euch vor Furcht davon. Unterbrecht oder bannt das. Verteilt Euch, sonst friert sein Eis mehrere von Euch zugleich ein. Wer aus der Ferne kämpft, sollte Abstand halten.",
+  "place": "Im Labor, hinter dem Vorführraum."
+ },
+ "14516": {
+  "pronoun": "ihn",
+  "story": "Er war ein gefeierter Paladin, bis der Lichkönig ihn rief. Sein Pferd fiel mit ihm. Unter der Scholomance beugte er die Geister der Toten seinem Willen, und die Schamanen von Orgrimmar spürten es. Die Paladine von Sturmwind wollen sein Ross befreien.",
+  "fight": "Wellen von Geistern kommen vor ihm, also spart Eure Kräfte und trinkt, wann immer Ihr könnt. Dann reitet er herein. Dreht ihn von den anderen weg, denn er holt weit aus. Er entzieht allen in seiner Nähe das Leben und bemächtigt sich des Verstandes von einem von Euch.",
+  "place": "Im großen Ossuarium. Ein Paladin oder Schamane auf der Quest nach ihm muss dort das Orakel der Anrufung benutzen."
+ },
+ "10516": {
+  "pronoun": "sie",
+  "story": "Ihr Name war Lylia, und ihr Volk blickte zu ihr auf. Als Arthas befahl, die Stadt zu säubern, tötete sie die Unschuldigen mit eigener Hand. Sie verlor den Verstand und stürzte sich in ihr Schwert. Der Tod brachte ihr keinen Frieden.",
+  "fight": "Vier Phantome erheben sich mit ihr. Sie sind schwach, also streckt sie gemeinsam nieder, bevor Ihr Euch ihr zuwendet. Deren Frost und ihr eigener verlangsamen Euch und halten Euch fest.",
+  "place": "In der Marktgasse, am Torbogen. Sie erscheint, wenn Ihr hindurchgeht, also rastet vorher."
+ },
+ "10558": {
+  "pronoun": "ihn",
+  "story": "Ein reisender Sänger mit einer Pikkoloflöte. Als er in die Stadt kam, war sie schon verloren, und er starb mit allen anderen. Noch immer wandert er durch die Straßen und kann es nicht hinnehmen.",
+  "fight": "Sein Wiegenlied versetzt einen von Euch in Schlaf. Ein Schlag weckt den Schläfer, oder Ihr bannt den Zauber. Achtet vor allem auf Euren Heiler. Er weicht vielen Hieben aus und schießt auf mehrere von Euch zugleich, also verteilt Euch. Bekämpft ihn abseits der Untoten, die durch die Straße ziehen.",
+  "place": "Irgendwo in der Marktgasse. Er ist selten hier."
+ },
+ "10393": {
+  "pronoun": "ihn",
+  "fight": "Er schleudert Frostblitze und arkane Magie. Unterbrecht sie. Sein Frost verlangsamt Euch, also beseitigt die Untoten um ihn herum, bevor Ihr beginnt.",
+  "place": "Unter den Untoten in den Straßen hinter dem Haupttor, nahe dem Königsplatz. Er ist selten hier."
+ },
+ "10808": {
+  "pronoun": "ihn",
+  "story": "Als Soldat namens Timmison war er für seine Grausamkeit gefürchtet. Man sagt, andere hätten ihn als Kind gequält und Timmy genannt. Die Geißel machte einen Ghul aus ihm und zerbrach seinen Verstand, und nun schreit er den Namen, den er hasste.",
+  "fight": "Er kennt keine Tricks. Er schlägt hart auf Euren Tank ein, und wenn er schwer verwundet ist, gerät er in Raserei und schlägt noch härter zu. Haltet Euren Tank bei Gesundheit, und niemand sonst sollte seinen Blick auf sich ziehen.",
+  "place": "Auf dem Kreuzzüglerplatz, vor der Scharlachroten Bastion. Er kommt angerannt, sobald alle Scharlachroten Soldaten auf dem Platz tot sind."
+ },
+ "10435": {
+  "pronoun": "ihn",
+  "story": "Er war Tirion Fordrings Schüler und ein Paladin der Silbernen Hand. Er hasste die Orcs so sehr, dass er beim Prozess gegen seinen eigenen Meister aussagte. Er regierte Stratholme, als Arthas kam. Die Geißel erweckte ihn, damit er bewacht, was davon übrig ist.",
+  "fight": "Bekämpft ihn so, dass Euer Tank eine Wand im Rücken hat, und abseits anderer Untoter, denn seine Hiebe werfen Euch weit fort. Auch trifft er alle, die nahe stehen, und unterbindet ihre Zauber. Je länger er lebt, desto wütender wird er.",
+  "place": "Vor dem Tor von der lebenden zur untoten Seite. Seid Ihr durch das Diensttor gekommen, läuft er vor Euch davon und wartet nahe dem Schlächterplatz. Er trägt den Schlüssel zur Stadt."
+ },
+ "16101": {
+  "pronoun": "sie",
+  "story": "Bruder und Schwester aus reichem Haus. Sie verließen die Verschleierte Klinge, um Ritter des Scharlachroten Kreuzzugs zu werden. Sothos scheiterte an der letzten Prüfung. Jarien bestand sie und hielt zu ihm, und der Oberste Kreuzzügler Dathrohan tötete sie beide auf der Stelle.",
+  "fight": "Tötet zuerst Sothos. Er jagt Euch vor Furcht davon und wirft Schattenblitze auf Euch alle. Euer Tank hält derweil Jarien, von den anderen abgewandt. Sie holt weit aus, und die Wunden, die sie schlägt, heilen schlecht.",
+  "place": "Im Gemach des Obersten Kreuzzüglers am Ende der Scharlachroten Bastion. Entzündet dort das Räuchergefäß der Beschwörung, und sie erscheinen."
+ },
+ "10436": {
+  "pronoun": "sie",
+  "story": "Im Leben nahm sich die Baroness, was immer sie wollte. Die Geißel ermordete sie und riss ihr die Seele heraus. Als Banshee nimmt sie sich noch immer, was sie will, und nun seid Ihr es.",
+  "fight": "Sie schlüpft in den Körper von einem von Euch und hetzt ihn auf die übrigen. Schlagt auf diesen Freund ein, bis die Hälfte seiner Gesundheit verloren ist, dann muss sie loslassen. Gebt acht, dass Ihr ihn nicht tötet. Sie bringt alle in ihrer Nähe zum Schweigen, also sollte Euer Heiler weit hinten stehen. Hebt ihren Fluch auf.",
+  "place": "Auf den Stufen der östlichen Ziggurat. Wenn sie tot ist, tötet alle Akolythen darin."
+ },
+ "11143": {
+  "pronoun": "ihn",
+  "story": "Der Postmeister von Stratholme konnte nicht fliehen, als die Geißel kam. Sein Geist wacht noch immer über die Post und lässt niemanden daran.",
+  "fight": "Drei untote Postboten kommen mit jedem Briefkasten, den Ihr öffnet, und mit dem dritten kommt auch er. Ihre Flüche häufen sich. Haltet einen Postboten mit einem Zauber gegen Untote fest, wenn Ihr könnt, und tötet zuerst die übrigen. Malown betäubt Euren Tank und jagt Euch vor Furcht davon. Bannt das.",
+  "place": "Tötet den Kurier von Stratholme nahe dem Haupttor und nehmt die drei Schlüssel. Öffnet die Briefkästen, zu denen sie passen, und beim dritten erscheint er. Räumt jedes Mal zuerst die Straße ringsum."
+ },
+ "11120": {
+  "pronoun": "ihn",
+  "story": "Ein Schmied der Purpurroten Legion, der Soldaten des Scharlachroten Kreuzzugs in dieser Stadt. Seine Pläne sind nicht für Eure Augen bestimmt.",
+  "fight": "Er hat keine Wachen. Rührt die Pläne nie an, während Ihr gegen jemand anderen kämpft. Er kann Euren Tank verbrennen und dessen Rüstung eine Weile halbieren, also haltet Heilung bereit.",
+  "place": "In der Scharlachroten Bastion, auf dem Weg zu Kanonenmeister Willey. Er erscheint, wenn jemand die Schmiedekunstpläne auf dem Boden anklickt."
+ },
+ "11032": {
+  "pronoun": "ihn",
+  "story": "Ein Paladin des Scharlachroten Kreuzzugs, dessen Glaube in Wahnsinn umgeschlagen ist. In seiner Geldkassette liegt das Medaillon des Glaubens.",
+  "fight": "Bekämpft ihn allein. Er betäubt alle in seiner Nähe, und er heilt sich selbst. Unterbrecht seine Heilung. Dem Tod nahe, legt er sich vielleicht selbst die Hände auf, und dann müsst Ihr vieles von vorn beginnen.",
+  "place": "In der Halle der Lichter, einem Nebenraum nahe dem Eingang der Scharlachroten Bastion. Ihr könnt an ihm vorbeiziehen."
+ },
+ "10997": {
+  "pronoun": "ihn",
+  "story": "Ein Mann von Rang im Scharlachroten Kreuzzug und der Herr über seine Kanonen.",
+  "fight": "Immer neue Schützen kommen die Halle herunter und schießen aus der Ferne auf Euch. Nehmt eine Kanonenkugel von den Stapeln neben ihm, ladet eine Kanone und feuert sie auf die Schützen ab. Behaltet eine Kugel zurück, denn vielleicht kommen noch mehr, wenn er fällt. Er stößt Euren Tank fort.",
+  "place": "In der Waffenkammer der Scharlachroten Bastion."
+ },
+ "10811": {
+  "pronoun": "ihn",
+  "story": "Er hütet das Archiv des Scharlachroten Kreuzzugs und darin das Gemälde „Von Liebe und Familie“.",
+  "fight": "Seine brennenden Winde betäuben einen von Euch und verbrennen ihn zugleich. Euer Heiler muss sofort handeln. Trifft es Euren Tank, wendet er sich vielleicht eine Weile einem anderen zu. Auch aus ihm selbst bricht Feuer hervor, also bleibt zurück, wenn Ihr könnt.",
+  "place": "In seiner Bibliothek in der Scharlachroten Bastion, gegenüber der letzten Kammer."
+ },
+ "10437": {
+  "pronoun": "sie",
+  "story": "Im Krieg der Spinne war sie eine gefürchtete Kriegerin. Sie fiel, und die Geißel erweckte sie. Nun bewacht sie den Weg zu Baron Rivendare so grimmig, wie sie einst ihre Heimat bewachte.",
+  "fight": "Sie hält Euch in ihren Netzen fest und durchdringt die Rüstung Eures Tanks, also haltet ihn bei Gesundheit. Skarabäen kriechen heraus, um ihr zu helfen. Sie sind schwach. Streckt sie gemeinsam nieder.",
+  "place": "Auf der Rampe der westlichen Ziggurat. Wenn sie tot ist, tötet alle Akolythen darin."
+ },
+ "10809": {
+  "pronoun": "ihn",
+  "fight": "Seine Klauen hinterlassen eine tiefe, blutende Wunde, und nur Euer Tank sollte sie ertragen müssen. Lockt ihn von den anderen Gargoyles fort, bevor Ihr kämpft.",
+  "place": "Er fliegt seine Runden zwischen den Gargoyles nahe den Ziggurats und ist größer und grauer als die übrigen. Er ist selten hier."
+ },
+ "10438": {
+  "pronoun": "ihn",
+  "story": "Ein lebender Mann. Er war unter den Ersten, die sich dem Kult der Verdammten anschlossen, und beherrscht die Kälte des Grabes. Er verfeinert seine Kunst für den Tag, an dem er als Lich neu erschaffen wird.",
+  "fight": "Unterbrecht seine Frostblitze und vor allem den Zauber, der Euch das Leben entzieht, denn er heilt ihn. Für einige Sekunden schließt er Euren Tank in Eis ein und wendet sich einem anderen zu. Haltet Eure stärksten Zauber zurück, bis Euer Tank frei ist.",
+  "place": "An der nordöstlichen Ziggurat. Wenn er tot ist, tötet alle Akolythen darin."
+ },
+ "10439": {
+  "pronoun": "ihn",
+  "story": "Die Geißel nähte ihn aus vielen Körpern zusammen, und er ist immer hungrig. Tausende starben durch seine Hand. Einer von ihnen war der Waldläuferlord Nathanos Marris, der nun den Verlassenen dient und ihn tot sehen will.",
+  "fight": "Er schlägt Euren Tank besinnungslos und geht auf einen anderen los. Haltet Heilung für ihn bereit, wer es auch ist, und lasst ihn laufen, denn Ramstein ist langsam. Euer Tank muss ihn sofort zurückrufen. Er trampelt alle nieder, die nahe stehen.",
+  "place": "Auf dem Schlächterplatz. Das Tor öffnet sich, wenn die Akolythen in allen drei Ziggurats tot sind. Geht gemeinsam hinein und tötet dort jede Monstrosität, dann kommt er."
+ },
+ "10813": {
+  "pronoun": "ihn",
+  "story": "Der Scharlachrote Kreuzzug folgt dem Obersten Kreuzzügler Dathrohan und weiß nicht, dass dieser längst tot ist. Der Schreckenslord Balnazzar trägt seinen Körper. Sylvanas ließ ihn von seinem eigenen Bruder niederstrecken, doch der Tod war eine Lüge. Nun führt er jene, die geschworen haben, die Untoten zu vernichten.",
+  "fight": "Zuerst kämpft Ihr gegen Dathrohan. Er betäubt alle in seiner Nähe. Bei halber Gesundheit zeigt sich der Schreckenslord, also spart Eure stärksten Zauber auf. Er jagt Euch vor Furcht davon, versetzt Euch in Schlaf und hetzt einen von Euch auf die übrigen. Bannt den Schlaf und steht weit von ihm entfernt, wenn Ihr könnt.",
+  "place": "In der letzten Kammer der Scharlachroten Bastion."
+ },
+ "11121": {
+  "pronoun": "ihn",
+  "story": "Ein Skelett der schwarzen Wache. Seine Pläne will er mit Euren Knochen bezahlt haben.",
+  "fight": "Er kennt keine Tricks. Rührt die Pläne nie an, während Ihr gegen jemand anderen kämpft. Räumt zuerst den Boden um sie herum.",
+  "place": "An der Ziggurat von Baroness Anastari. Er erscheint, wenn jemand die Schmiedekunstpläne auf dem Boden anklickt."
+ },
+ "10440": {
+  "pronoun": "ihn",
+  "story": "Ein reicher Lord von Stratholme und ein Freund von Kel'Thuzad, der ihn zum Kult der Verdammten führte. Er half, Lordaeron zu Fall zu bringen. Die Geißel erweckte ihn als Todesritter und gab ihm die Stadt. Selbst sein Todesstreitross musste ihm in den Untod folgen.",
+  "fight": "Geht gemeinsam hinein, denn die Tür schließt sich. Euer Tank hält ihn an einer Wand. Schatten verbrennt alle, die nahe bei ihm stehen, also steht Euer Heiler an der anderen. Nur Euer Tank sollte vor ihm sein. Tötet die Skelette, die er erweckt, sofort, sonst nährt er sich von ihnen.",
+  "place": "Im Schlachthaus am Ende der untoten Seite. Nach Ramstein dem Verschlinger kommen zuerst seine schwarze Wache und eine Welle von Untoten."
+ },
+ "14326": {
+  "pronoun": "ihn",
+  "story": "Kein Oger schlägt ihn im Armdrücken. Er ist sicher, dass König Gordok ihm seine verzauberten Stulpen geschenkt hat. In Wahrheit hatte der König sie weggeworfen.",
+  "fight": "Lockt ihn zum Eingang, fort von den anderen. Euer Tank sollte mit dem Rücken zu einer Wand stehen, denn Mol'dar wirft ihn zurück. Alle anderen bleiben weit entfernt. Er unterbricht Zauber. Wenn er schwer verwundet ist, schlägt er viel schneller zu und ruft um Hilfe.",
+  "place": "Im ersten Hof. Er trägt den Schlüssel für die Gordokinnentür. Für den größten Tribut lasst ihn am Leben und findet einen anderen Weg durch diese Tür."
+ },
+ "14322": {
+  "title": "Der Betrunkene",
+  "pronoun": "ihn",
+  "story": "Er hält Wache, und meistens schläft er mit einem Krug in der Hand. Verschüttet Ihr sein Getränk, wacht er voller Zorn auf.",
+  "fight": "Er spuckt sein Getränk auf Euch, und bis es nachlässt, geht fast jeder Eurer Hiebe daneben. Verteilt Euch und bleibt weit von ihm entfernt, wenn Ihr könnt. Er stampft auf und wirbelt mit seiner Waffe, also braucht Heilung, wer ihm nahe ist. Je schwächer er wird, desto wilder wird er.",
+  "place": "Am Anfang des zweiten Hofes. Wartet, bis er einschläft, dann könnt Ihr an ihm vorbeischleichen."
+ },
+ "14321": {
+  "pronoun": "ihn",
+  "story": "Cho'Rush sagte ihm einst, er werde seiner Gefährtin im Dienst begegnen. Seither hat er kaum aufgehört, seine Runden zu drehen.",
+  "fight": "Lockt ihn von den anderen Ogern fort und stellt Euren Tank mit dem Rücken an eine Wand, denn Fengus wirft ihn zurück. Er stürmt an und unterbricht Zauber. Wenn er schwer verwundet ist, schlägt er viel schneller zu. Euer Heiler muss bereit sein.",
+  "place": "Er umkreist die Truhe in der Mitte des zweiten Hofes. Der Schlüssel für die Gordokhoftür liegt darin. Ihr könnt ihn hinter seinem Rücken nehmen."
+ },
+ "14323": {
+  "pronoun": "ihn",
+  "story": "Er wäre gern König, doch er ist faul und vorsichtig. Also bastelt er an Fallen und zerbrochener Magie herum und hofft, dass eine davon ihm die Arbeit abnimmt.",
+  "fight": "Er kämpft wie die anderen Wachen. Stellt Euren Tank mit dem Rücken an eine Wand, bleibt weit von ihm entfernt, wenn Ihr könnt, und seid bereit, wenn er gegen Ende schneller zuschlägt. Oder friert ihn ein: Ein Thoriumapparat und Frostöl setzen die kaputte Falle auf seinem Weg instand, und er läuft geradewegs hinein.",
+  "place": "In der Halle hinter den Höfen, auf dem Gang unter den Rampen."
+ },
+ "14325": {
+  "pronoun": "ihn",
+  "story": "Der Captain der königlichen Wachen ist leicht reizbar. Ein altes Gerücht besagt, er habe einst einen Gnoll geliebt. Wer es weitererzählt, lebt nicht lange.",
+  "fight": "Räumt zuerst die Halle, denn sein Ruf jagt Euch alle davon. Seine Hiebe halbieren die Heilung, die Euer Tank erhält. Bei halber Gesundheit ruft er zwei Häscher. Haltet sie mit Zaubern fest oder tötet sie. Gegen Ende schlägt er auf jeden zurück, der ihn mit einer Waffe trifft, also tretet zurück, bis es vorbei ist.",
+  "place": "Er versperrt den Weg zum König. Tragt einen Ogeranzug der Gordok und sprecht ihn an, dann stürmt er davon, um Fengus zu suchen."
+ },
+ "11501": {
+  "pronoun": "ihn",
+  "story": "Sein Name war Ulrok. Er überredete ein Dutzend starker Oger, den alten König alle auf einmal herauszufordern. Als die meisten von ihnen tot dalagen, tötete er den müden König und nahm sich die Krone.",
+  "fight": "Cho'Rush der Beobachter heilt ihn. Unterbrecht ihn und tötet ihn zuerst. Seid Ihr wegen des Tributs gekommen, dann lasst ihn am Leben und schlagt nur auf den König ein. Gordok stampft auf und betäubt alle, die nahe sind, und seine Hiebe schwächen die Heilung, die Euer Tank erhält. Cho'Rush jagt Euch vielleicht vor Furcht davon.",
+  "place": "Auf seinem Thron in der letzten Halle. Tötet ihn, und die Oger nennen Euch ihren König."
+ },
+ "261974": {
+  "pronoun": "ihn",
+  "story": "Wer von der Terrasse zurückkehrte, erzählt von Raptoren mit den Elementen im Blut. Mayena Earthseeker glaubt, dass die großen Kristalle sie so gemacht haben. Dieser hier brennt.",
+  "fight": "Er setzt Euren Tank in Brand, der in Panik umherläuft und jeden in der Nähe verbrennt. Dann wendet Zunder sich einem anderen zu. Wenn Ihr aus der Ferne kämpft, bleibt so weit weg, wie Ihr könnt. Hitze verbrennt alle, die nahe bei ihm stehen. Wenn er brüllt, schlägt er schneller zu.",
+  "place": "Im Westen des Kraters, auf der Spitze des Hügels mit den Feuerelementaren. Setzt 15 Rote Machtkristalle in die Tafel dort ein, und er erscheint. Sammelt sie in Un'Goro, bevor Ihr hineingeht."
+ },
+ "253201": {
+  "pronoun": "ihn",
+  "fight": "Beseitigt zuerst jedes Tier um ihn herum. Sein Gebrüll jagt Euch alle vor Furcht davon, und was Ihr am Leben gelassen habt, wartet schon. Das Totem des Erdstoßes eines Schamanen macht es leicht. Seine Hiebe werfen Euch zurück.",
+  "place": "Auf der gepflasterten Straße im Westen des Kraters. Er kommt, wenn Ihr Euch nähert."
+ },
+ "261811": {
+  "pronoun": "sie",
+  "fight": "Tötet Tor'Rel zuerst. Seine brennenden Klauen schmerzen mit jedem Hieb mehr, also bannt das Feuer. Schwer verwundet, schlägt er schneller zu. Izha'Rels Frost verlangsamt alle, die im Nahkampf gegen ihn stehen. Vielleicht kommen zwei Ravasauruspirscher hinzu, wenn sie schwach werden.",
+  "place": "Sie streifen über den Feldweg im Norden des Kraters, östlich des Vestibüls des Nachwachsens."
+ },
+ "262127": {
+  "pronoun": "sie",
+  "fight": "Beseitigt die Tiere um sie herum. Alle außer Eurem Tank stehen dicht an ihren Flanken. Ihr Schwanz peitscht jeden, der hinter ihr steht, und wer weit entfernt ist, auf den stürmt sie los. Jedes Mal, wenn sie Euren Tank aufspießt, schmerzt es mehr, also zieht den Kampf nicht in die Länge.",
+  "place": "Am östlichen Rand des Kraters."
+ },
+ "261812": {
+  "pronoun": "ihn",
+  "fight": "Er kämpft mit Blitzen. Unterbrecht sie, wenn Ihr könnt, und verteilt Euch, denn der Blitz springt von einem von Euch zum nächsten. Verlasst die Gewitterwolke. Sein Donner schadet allen, die nahe stehen, und verlangsamt sie. Tränke und Zauber gegen Natur helfen sehr.",
+  "place": "Am südlichen Rand des Kraters. Achtet auf dem Weg dorthin auf die Kante, denn ein Sturz bringt Euch hinaus."
+ },
+ "261813": {
+  "pronoun": "ihn",
+  "story": "Die Forscherliga grub hier nach den Geheimnissen der Titanen, bis die Tiere ihr Lager überrannten. Giftkamm war eines von ihnen. Kurator Thorius in Ironforge will ihn tot sehen, damit die Verlorenen heimgebracht werden können.",
+  "fight": "Sein Gift trifft Euch alle, wieder und wieder. Entfernt es schnell. Das Totem der Giftreinigung eines Schamanen macht es leicht. Auch zerfetzt er Eurem Tank die Beine und verlangsamt ihn.",
+  "place": "In den Teergruben, südlich des Achromatischen Kristalls."
+ },
+ "262297": {
+  "pronoun": "ihn",
+  "story": "Wer von der Terrasse zurückkehrte, erzählt von Raptoren mit den Elementen im Blut. Mayena Earthseeker glaubt, dass die großen Kristalle sie so gemacht haben. Dieser hier ist kalt wie Eis.",
+  "fight": "Euer Tank führt ihn aus der Höhle, weg von Euch anderen. Sein Frost hält alle in seiner Nähe fest, und dann trifft sie sein eisiger Wind. Wenn Ihr im Nahkampf steht, tretet zurück, sobald Ihr verwundet seid, und lasst Euren Heiler nach dem Tank sehen.",
+  "place": "In der Höhle hinter dem linken Wasserfall im Norden des Kraters. Setzt 15 Blaue Machtkristalle in die Tafel dort ein, und er erscheint. Sammelt sie in Un'Goro, bevor Ihr hineingeht."
+ },
+ "272561": {
+  "pronoun": "ihn",
+  "story": "Wer von der Terrasse zurückkehrte, erzählt von Raptoren mit den Elementen im Blut. Mayena Earthseeker glaubt, dass die großen Kristalle sie so gemacht haben. Dieser hier ist voller Gift.",
+  "fight": "Haltet Euren Tank bei voller Gesundheit. Sein Gift schlägt hart zu und trifft jeden im Umkreis von 10 Metern um Euren Tank, also steht weit entfernt. Auch saugt er Eurem Tank das Leben aus und heilt sich damit.",
+  "place": "In der Höhle des Vestibüls des Nachwachsens, im Norden des Kraters. Setzt 15 Grüne Machtkristalle in die Tafel dort ein, und er erscheint. Sammelt sie in Un'Goro, bevor Ihr hineingeht."
+ },
+ "262081": {
+  "pronoun": "ihn",
+  "story": "Wer von der Terrasse zurückkehrte, erzählt von Raptoren mit den Elementen im Blut. Mayena Earthseeker glaubt, dass die großen Kristalle sie so gemacht haben. Dieser hier knistert vor Blitzen.",
+  "fight": "Sein Blitz springt von einem von Euch zum nächsten. Verteilt Euch, dann richtet er wenig Schaden an. Sein Donner verletzt alle, die nahe stehen, und verlangsamt sie. Bannt das von Eurem Tank.",
+  "place": "Hinter Giftkamm, an den Teergruben. Setzt 15 Gelbe Machtkristalle in die Tafel dort ein, und er erscheint. Sammelt sie in Un'Goro, bevor Ihr hineingeht."
+ },
+ "261809": {
+  "pronoun": "sie",
+  "story": "Eine Wächterin der Titanen, deren Hände diesen Ort formten. Sie zeigt sich erst, wenn alle vier Tafeln erwacht und deren Bestien tot sind.",
+  "fight": "Dreht sie von den anderen weg, denn ihr Kreischen trifft alle, die vor ihr stehen. Sie schmettert auf den Boden und betäubt, wer nahe ist. Sie zieht Macht aus den Kristallen. Verlasst den Blizzard des blauen und das Gift des grünen, haltet Euch vom Feuer des roten zurück und verteilt Euch gegen die Blitze des gelben.",
+  "place": "An der Säule der Assimilierung, in der Mitte des Kraters. Hinter den Steinwächtern ist die Tafel, die sie ruft."
+ },
+ "261993": {
+  "pronoun": "ihn",
+  "fight": "Er schlägt hart zu und schleudert Blitze auf einen von Euch. Lasst Euren Tank ihn abfangen, bevor jemand anders zuschlägt.",
+  "place": "Irgendwo im Krater, ein weißer Gorilla mit blauem Gesicht. Er ist selten hier."
+ }
+}
