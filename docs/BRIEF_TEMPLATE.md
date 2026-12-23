@@ -12,6 +12,8 @@ What was decided, by whom and when, in 3 to 8 lines. The picked variant and its 
 ## Files
 - `File.lua` lines a-b: `PR.Function`, what changes
 (only what the proposal already found; the build checks each pointer first)
+A new file, or code split or moved: which problem it solves, how often that pays off, why no smaller fix does
+(`CLAUDE.md`, "A change to the structure needs a real advantage"); no good answer, the code stays where it is.
 
 ## Tests
 Unit, integration, visual (goldens, screen list, self test step), motion, in game only, as CLAUDE.md asks.
