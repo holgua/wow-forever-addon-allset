@@ -1,7 +1,9 @@
-# AllSet 357-alpha
+# AllSet 358-alpha
 
 ## Every change since 315
 
+- **"Details", not "party panel".** The minimap button's hover and the AllSet window's first side tab now read "Details".
+- **The character window's AllSet tab opens the Details tab** (the party's), where it opened your own details panel before. The quest window sits 2 px further from the window's side tabs, and the Quests line shows no filter name after its funnel.
 - **Each player speaks for themselves.** What the panels show about a player comes only from that player's own AllSet, and a number the game doesn't have is no longer passed on to it.
 - **Plain words.** Everything another player's AllSet sends is shown as plain words, and a bag shows only sizes the game has.
 - **What AllSet shares.** The README now lists every value AllSet shares with your group.
