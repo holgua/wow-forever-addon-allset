@@ -2,7 +2,7 @@
 -- AllSet_Bosses: what the boss window (AllSet's BossPanel.lua) tells of a boss. Written by scripts/dungeons.py from
 -- docs/dungeons/bosses.json. Never edit by hand: change that, then run the script.
 -- An add-on of its own that the game loads on demand: Lua keeps a file's texts in memory from the moment the file is
--- loaded, so only who clicks a boss pays for them (Holger, 23 Dec 2026: "we can't keep all of the in memory all the time").
+-- loaded, so only who clicks a boss pays for them (23 Dec 2026).
 -- By NPC ID, a pair's or a group's first as DungeonData.lua has it. Each: title (the game's own, under the name), who
 -- ("her", "it" or "them", for "Where to find her"; none: "him"), story, fight, place; what nobody knows is left out.
 AllSet.Data.SetBossTexts({

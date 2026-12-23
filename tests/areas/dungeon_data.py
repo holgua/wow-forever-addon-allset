@@ -79,6 +79,12 @@ for what, change, names_too, want in MISTAKES:
     found = broken(change, names_too)
     check(any(want in f for f in found), "dungeon file: %s is found" % what, found)
 
+# The release takes the maintainer's name out of every comment (scripts/zip_names.py): a written file with it in would no
+# longer be what docs/dungeons/ gives
+import zip_names  # noqa: E402
+
+for path, text in ((dungeons.LUA, dungeons.lua()), (dungeons.TEXTS_LUA, dungeons.texts_lua())):
+    check(zip_names.clean(text, path) == text, "dungeon file: %s goes into the zip as it is written" % path.rsplit("/", 1)[-1])
 # The bosses' texts (docs/dungeons/bosses.json, 23 Dec 2026): AllSet_Bosses/BossTexts.lua is what they give (1. above)
 TEXTS = dungeons.load_texts()
 
