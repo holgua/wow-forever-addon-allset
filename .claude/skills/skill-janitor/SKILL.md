@@ -25,7 +25,7 @@ No one reviews the pull request before the merge, so the gates are the review: w
 
 ## What you need
 
-- The night's date from the task's prompt (the scheduled task says "the night that began yesterday": `date -u -d yesterday +%F`; no date given: `date +%F`).
+- The night's date from the task's prompt (the scheduled task says "the night that began yesterday": `TZ=Europe/Berlin date -d yesterday +%F`; no date given: `date +%F`).
 - The repository at `origin/main` with its history, on the branch your session names (or `claude/skill-janitor-<date>`): `git fetch --unshallow origin main 2>/dev/null || git fetch origin main`, then `git checkout -B <branch> origin/main`; `git status --porcelain` prints nothing.
 - The Agent tool, for the subagents of gates B and C. Without it, stop: the night can't be judged.
 - A scratch folder: `mkdir -p /tmp/skill-janitor`. Nothing under it is committed.
@@ -180,7 +180,7 @@ It starts with "Needs you: <what>" (a question of step 10 or 11, a pull request 
 
 ## Scheduling
 
-One scheduled task a night at 04:00 Holger's time (03:00 UTC), after the code janitor's 02:00, on Opus, with this repository, prompt "Run the skill janitor skill for the night that began yesterday, then post the summary of the final message." Step 1 decides whether the night has work.
+One scheduled task a night at 01:00 Holger's time (Europe/Berlin), before the code janitor's 02:00, whose open pull request would make it skip (Holger, 23 Dec 2026), on Opus, with this repository, prompt "Run the skill janitor skill for the night that began yesterday, then post the summary of the final message." Step 1 decides whether the night has work.
 
 ## Changing this skill
 
