@@ -53,9 +53,7 @@ PR.Changed = Changed
 
 -- A rule's setting changed (the required list, a rule switched on or off, the durability minimum): the badges and
 -- panels judge again on the rows this client holds; nothing is sent
-function PR.RulesChanged()
-    Changed()
-end
+PR.RulesChanged = Changed
 
 -- Something told us this player has AllSet: an answer, a query of their own, or their hello.
 function PR.OnSeen(guid, version, checkId)

@@ -13,12 +13,7 @@ local Checks, Places, Text = AllSet.Checks, AllSet.Places, AllSet.Text
 
 local function Plain(t) return t and Text.PlainText(t) or "" end
 local function Shown(o) return o and (not o.IsShown or o:IsShown()) and (not o.GetAlpha or o:GetAlpha() > 0) end
-local function Overlap(a, b, slack)
-    return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
-end
-local function Inside(a, b, slack)
-    return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
-end
+local Overlap, Inside = Tests.RectsOverlap, Tests.RectInside
 
 -- Which side a rect leaves the screen by
 local function Sides(r, s)

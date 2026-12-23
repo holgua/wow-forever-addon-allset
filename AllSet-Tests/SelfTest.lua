@@ -66,13 +66,9 @@ local function Pixel()
     if not (ph and ph > 0 and top and es) then return 1 end
     return math.min(1, es * top / ph)
 end
-local function Overlap(a, b, slack)
-    return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
-end
-local function Inside(a, b, slack)
-    return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
-end
+local Overlap, Inside = Tests.RectsOverlap, Tests.RectInside
 local function Visible(o) return o and o.IsVisible and o:IsVisible() end
+local function Click(b) b:GetScript("OnClick")(b, "LeftButton") end
 local Secret = Text.Secret
 local Plain = Text.PlainText
 
@@ -93,6 +89,12 @@ end
 
 local function List(t) return table.concat(t, "; ", 1, math.min(#t, 3)) .. (#t > 3 and ("; and %d more"):format(#t - 3) or "") end
 local function Round(x) return math.floor(x + 0.5) end
+-- One result for a list of faults: a Pass that says what is right (good) with none, else a Fail naming them
+local function ReportFaults(name, faults, good, report)
+    local ok = #faults == 0
+    report = report or Report
+    report(ok, ("%s: %s"):format(name, ok and good or List(faults)))
+end
 
 -- One piece of a screen as it is drawn, for the saved run: kind, place, layer, strata and level, art or colour, text
 local function Piece(o, kind)
@@ -321,19 +323,15 @@ local function CheckFrame(name, frame, report, tall)
             end
         end
     end
-    report(#textFaults == 0, #textFaults == 0 and ("%s: %d texts, each reads right"):format(name, #texts)
-        or ("%s: %s"):format(name, List(textFaults)))
+    ReportFaults(name, textFaults, ("%d texts, each reads right"):format(#texts), report)
     if canCut then
         report(#cut == 0, #cut == 0 and ("%s: no text cut short"):format(name)
             or ("%s: cut short, %s"):format(name, List(cut)))
     end
     if #bars > 0 then
-        report(#barFaults == 0, #barFaults == 0 and ("%s: %d bars, each as full as its number says"):format(name, #bars)
-            or ("%s: %s"):format(name, List(barFaults)))
-        report(#colourFaults == 0, #colourFaults == 0 and ("%s: every bar in its grade's colour"):format(name)
-            or ("%s: %s"):format(name, List(colourFaults)))
-        report(#shapeFaults == 0, #shapeFaults == 0 and ("%s: every bar the same shape, empty ones too"):format(name)
-            or ("%s: %s"):format(name, List(shapeFaults)))
+        ReportFaults(name, barFaults, ("%d bars, each as full as its number says"):format(#bars), report)
+        ReportFaults(name, colourFaults, "every bar in its grade's colour", report)
+        ReportFaults(name, shapeFaults, "every bar the same shape, empty ones too", report)
     end
     report(#overlaps == 0, #overlaps == 0 and ("%s: nothing overlaps"):format(name)
         or ("%s: overlapping, %s"):format(name, List(overlaps)))
@@ -393,9 +391,8 @@ local function CheckMouse(name, frame, opts)
     end
     -- its tooltips as drawn, where the game gives their place, and what they say against the window (TooltipChecks.lua)
     if res.drawn > 0 then
-        Report(#res.drawFaults == 0, #res.drawFaults == 0 and ("%s: %s drawn right, inside the screen, no text cut short "
-            .. "or over another, clear of what each describes"):format(name, N(res.drawn, "tooltip", "tooltips"))
-            or ("%s: %s"):format(name, List(res.drawFaults)))
+        ReportFaults(name, res.drawFaults, ("%s drawn right, inside the screen, no text cut short or over another, clear "
+            .. "of what each describes"):format(N(res.drawn, "tooltip", "tooltips")))
     end
     if res.agreed > 0 then
         if #res.agreeFaults == 0 then
@@ -876,21 +873,23 @@ Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
         run.hides = nil
     end })
 
+-- A window opened from a row of your details panel: checked, beside the panel, its screenshot, its hovers and clicks
+local function CheckSideWindow(name, f)
+    CheckFrame(name, f)
+    local rf, rp = Rect(f), Rect(Windows.detailsPanel)
+    local ok = rf and rp and not Overlap(rf, rp, 1)
+    Report(ok, name .. (ok and ": beside the details panel" or ": over the details panel"))
+    Screen(name, f)
+    CheckMouse(name, f)
+    MouseShots(name, { f }, f, "own")
+end
+
 -- The bag window, as a click on your Bags row opens it
 Step({ name = "Bag window",
     prepare = function() if Windows.ToggleBagWindow and Windows.detailsPanel.guid then Windows.ToggleBagWindow("") end end,
     ready = function() return Visible(Windows.bagWindow) end,
     timeout = function() Report(false, "Bag window: didn't open") end,
-    check = function()
-        local f, panel = Windows.bagWindow, Windows.detailsPanel
-        CheckFrame("Bag window", f)
-        local rb, rp = Rect(f), Rect(panel)
-        local ok = rb and rp and not Overlap(rb, rp, 1)
-        Report(ok, ok and "Bag window: beside the details panel" or "Bag window: over the details panel")
-        Screen("Bag window", f)
-        CheckMouse("Bag window", f)
-        MouseShots("Bag window", { f }, f, "own")
-    end })
+    check = function() CheckSideWindow("Bag window", Windows.bagWindow) end })
 
 -- Your talent trees as AllSet reads them from the game (the talents row): every tab with talents, no two talents in
 -- one place (the tier and column worked out from posX/posY)
@@ -923,14 +922,7 @@ Step({ name = "Talent window",
     ready = function() return Visible(Windows.talentWindow) end,
     timeout = function() Report(false, "Talent window: didn't open") end,
     check = function()
-        local f, panel = Windows.talentWindow, Windows.detailsPanel
-        CheckFrame("Talent window", f)
-        local rt, rp = Rect(f), Rect(panel)
-        local ok = rt and rp and not Overlap(rt, rp, 1)
-        Report(ok, ok and "Talent window: beside the details panel" or "Talent window: over the details panel")
-        Screen("Talent window", f)
-        CheckMouse("Talent window", f)
-        MouseShots("Talent window", { f }, f, "own")
+        CheckSideWindow("Talent window", Windows.talentWindow)
         local me = Session.myGUID
         local myClass = me and Players.Get(me, "game.classFile")
         local done, any = {}, false
@@ -1144,7 +1136,7 @@ Step({ name = "Details panel motion",
                    and ("Details panel motion: %s's panel drawn in place, nothing moves"):format(other.name or "a player")
                    or "Details panel motion: something moves as a side tab shows another player")
             for _, b in ipairs(f.tabs or {}) do
-                if b:IsShown() and b.guid == me and b:GetScript("OnClick") then b:GetScript("OnClick")(b, "LeftButton") end
+                if b:IsShown() and b.guid == me and b:GetScript("OnClick") then Click(b) end
             end
         else
             Skip("Details panel motion: alone, no side tab to show another player")
@@ -1200,17 +1192,34 @@ HoverStep("Mail hover", function(p)
     return run.mailMet and p.head.mailHover
 end)
 
+-- A party panel column's quest lines, its sections one after the other (sections: these only)
+local QUEST_SECTIONS = { "turnedIn", "ready", "open", "noton" }
+local LOG_SECTIONS = { "ready", "open" }           -- the quests in that player's log
+local function QuestLines(col, sections)
+    local out = {}
+    if not col.guid then return out end
+    for _, sec in ipairs(sections or QUEST_SECTIONS) do
+        for _, q in ipairs(col.lines[sec]) do out[#out + 1] = q end
+    end
+    return out
+end
+
 -- A party panel step's prepare(): the party panel open, the details panel closed
 local function PartyPanelAlone()
     Windows.HideDetailsPanel()
     if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
 end
+-- A step on the party panel: opened by PartyPanelAlone unless the step says how, looked at once it shows, or once ready
+local function PartyStep(s)
+    s.prepare = s.prepare or PartyPanelAlone
+    s.ready = s.ready or function() return Visible(Windows.partyPanel) end
+    s.timeout = s.timeout or function() Report(false, s.name .. ": the party panel didn't open") end
+    Step(s)
+end
 
 -- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
-Step({ name = "Party panel",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) end,
+PartyStep({ name = "Party panel",
     timeout = function() Report(false, "Party panel: didn't open") end,
     check = function()
         local f = Windows.partyPanel
@@ -1248,11 +1257,9 @@ Step({ name = "Party panel",
                 if cols[col.guid] then twice = "a player in two columns" end
                 cols[col.guid] = true
                 local lines = {}
-                for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-                    for _, q in ipairs(col.lines[sec]) do
-                        if lines[q.quest] then twice = "a quest twice in one column (turned in and ready, 10 Dec 2026)" end
-                        lines[q.quest] = true
-                    end
+                for _, q in ipairs(QuestLines(col)) do
+                    if lines[q.quest] then twice = "a quest twice in one column (turned in and ready, 10 Dec 2026)" end
+                    lines[q.quest] = true
                 end
             end
         end
@@ -1267,7 +1274,7 @@ Step({ name = "Party panel",
                 local name = col.hd.name:GetText() or "?"
                 local first = col.status.turnedIn
                 local checking = first:IsShown() and first.text:GetText() ~= "None"   -- the list on its way
-                for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
+                for _, sec in ipairs(QUEST_SECTIONS) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
                     -- Not on has no row (key faded, band 0 high) while no player misses a quest the party is on
@@ -1447,8 +1454,7 @@ local function InviteCell(f)
         if inv and inv:IsVisible() and Checks.Look(col.guid) == "missing" then return inv, col.guid end
     end
 end
-Step({ name = "Whisper invite",
-    prepare = PartyPanelAlone,
+PartyStep({ name = "Whisper invite",
     ready = function() return Visible(Windows.partyPanel) and InviteCell(Windows.partyPanel) ~= nil end,
     limit = 3,
     timeout = function() Skip("Whisper invite: nobody in the party without AllSet") end,
@@ -1516,17 +1522,12 @@ Step({ name = "Whisper invite chat box",
 -- every player's stage for it on the Quests category's line, no tooltip; the pointer off, all gone again
 local function FirstQuestLine(f)
     for _, col in ipairs(f.columns) do
-        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-            for _, q in ipairs(col.guid and col.lines[sec] or {}) do
-                if q:IsVisible() and q.quest then return q end
-            end
+        for _, q in ipairs(QuestLines(col)) do
+            if q:IsVisible() and q.quest then return q end
         end
     end
 end
-Step({ name = "Party panel quest pointed",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) end,
-    timeout = function() Report(false, "Party panel quest pointed: the party panel didn't open") end,
+PartyStep({ name = "Party panel quest pointed",
     check = function()
         local f = Windows.partyPanel
         local q = FirstQuestLine(f)
@@ -1544,19 +1545,17 @@ Step({ name = "Party panel quest pointed",
                 local unlit, offCentre = 0, {}
                 for _, col in ipairs(f.columns) do
                     if col.guid and col.hd.name:IsShown() then
-                        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-                            for _, l in ipairs(col.lines[sec]) do
-                                if l.quest == id and l:IsVisible() and not l.pointLight:IsShown() then
-                                    unlit = unlit + 1
-                                elseif l.quest == id and l:IsVisible() then
-                                    -- the name in the middle of its light (Holger, 10 Dec 2026: "too high")
-                                    local fault = Tests.LightFault(Rect(l.pointLight), Rect(l.text))
-                                    if fault then offCentre[#offCentre + 1] = fault end
-                                    -- and inside its own line's cell: no neighbour's line under it (Holger, 11 Dec 2026)
-                                    local lr, cr = Rect(l.pointLight), Rect(l)
-                                    if lr and cr and (lr[4] > cr[4] + 0.5 or lr[2] < cr[2] - 0.5) then
-                                        offCentre[#offCentre + 1] = "its light reaches past its line's cell"
-                                    end
+                        for _, l in ipairs(QuestLines(col)) do
+                            if l.quest == id and l:IsVisible() and not l.pointLight:IsShown() then
+                                unlit = unlit + 1
+                            elseif l.quest == id and l:IsVisible() then
+                                -- the name in the middle of its light (Holger, 10 Dec 2026: "too high")
+                                local fault = Tests.LightFault(Rect(l.pointLight), Rect(l.text))
+                                if fault then offCentre[#offCentre + 1] = fault end
+                                -- and inside its own line's cell: no neighbour's line under it (Holger, 11 Dec 2026)
+                                local lr, cr = Rect(l.pointLight), Rect(l)
+                                if lr and cr and (lr[4] > cr[4] + 0.5 or lr[2] < cr[2] - 0.5) then
+                                    offCentre[#offCentre + 1] = "its light reaches past its line's cell"
                                 end
                             end
                         end
@@ -1564,8 +1563,7 @@ Step({ name = "Party panel quest pointed",
                 end
                 Report(unlit == 0, unlit == 0 and "Party panel quest pointed: the quest lit in every column"
                        or ("Party panel quest pointed: %d of its lines not lit"):format(unlit))
-                Report(#offCentre == 0, #offCentre == 0 and "Party panel quest pointed: each name in the middle of its light"
-                       or ("Party panel quest pointed: %s"):format(List(offCentre)))
+                ReportFaults("Party panel quest pointed", offCentre, "each name in the middle of its light")
                 -- pointing writes nothing (Holger, 10 Dec 2026: each player's stage on the Quests line went)
                 local now, said = Tests.StageWords(f), {}
                 for _, w in ipairs(Tests.STAGE_WORDS) do
@@ -1594,22 +1592,17 @@ Step({ name = "Party panel quest pointed",
 -- out; a click on the same line closes it
 -- A quest line in your column (own), or in another player's for a quest not in your log
 local function QuestLineOf(f, own)
-    local mine, first = {}, nil
+    local mine, first, others = {}, nil, {}
     for _, col in ipairs(f.columns) do
-        for _, sec in ipairs(col.guid == Session.myGUID and { "ready", "open" } or {}) do
-            for _, q in ipairs(col.lines[sec] or {}) do
-                if q:IsVisible() and q.quest then mine[q.quest], first = true, first or q end
+        for _, q in ipairs(QuestLines(col, LOG_SECTIONS)) do
+            if q:IsVisible() and q.quest then
+                if col.guid == Session.myGUID then mine[q.quest], first = true, first or q
+                else others[#others + 1] = q end
             end
         end
     end
     if own then return first end
-    for _, col in ipairs(f.columns) do
-        for _, sec in ipairs(col.guid and col.guid ~= Session.myGUID and { "ready", "open" } or {}) do
-            for _, q in ipairs(col.lines[sec] or {}) do
-                if q:IsVisible() and q.quest and not mine[q.quest] then return q end
-            end
-        end
-    end
+    for _, q in ipairs(others) do if not mine[q.quest] then return q end end
 end
 local function QuestPanelPlaced(qp, pp)
     local a, b = Rect(qp), Rect(pp)
@@ -1627,10 +1620,8 @@ end
 local function QuestLit(f, id)
     local unlit = 0
     for _, col in ipairs(f.columns) do
-        for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-            for _, l in ipairs(col.guid and col.lines[sec] or {}) do
-                if l.quest == id and l:IsVisible() and not l.selLight:IsShown() then unlit = unlit + 1 end
-            end
+        for _, l in ipairs(QuestLines(col)) do
+            if l.quest == id and l:IsVisible() and not l.selLight:IsShown() then unlit = unlit + 1 end
         end
     end
     return unlit
@@ -1663,10 +1654,7 @@ end
 local function QuestButtons(qp, on)
     return qp.abandon:IsEnabled() == on and qp.track:IsEnabled() == on and (on or not qp.share:IsEnabled())
 end
-Step({ name = "Quest panel",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) end,
-    timeout = function() Report(false, "Quest panel: the party panel didn't open") end,
+PartyStep({ name = "Quest panel",
     check = function()
         local pp, qp = Windows.partyPanel, Windows.questPanel
         local q, other = QuestLineOf(pp, true), QuestLineOf(pp, false)
@@ -1750,10 +1738,8 @@ local function FilterFault(f)
         local row = col.guid and col.content and Players.Row(col.guid, "questList")
         if type(row) == "table" and row.known then
             local drawn = {}
-            for _, sec in ipairs({ "ready", "open" }) do
-                for _, q in ipairs(col.lines[sec]) do drawn[q.quest] = true end
-            end
-            for _, sec in ipairs({ "ready", "open" }) do
+            for _, q in ipairs(QuestLines(col, LOG_SECTIONS)) do drawn[q.quest] = true end
+            for _, sec in ipairs(LOG_SECTIONS) do
                 for _, q in ipairs(row[sec]) do
                     if hidden[q.id] and drawn[q.id] then return ("quest %d hidden, still in a column"):format(q.id) end
                     if not hidden[q.id] and not drawn[q.id] then return ("quest %d left out, not hidden"):format(q.id) end
@@ -1822,10 +1808,7 @@ end
 local function FilterLine(menu, id)
     for _, b in ipairs(menu.lines) do if b.line.id == id then return b end end
 end
-Step({ name = "Party panel quest filter",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel quest filter: the party panel didn't open") end,
+PartyStep({ name = "Party panel quest filter",
     check = function()
         local f = Windows.partyPanel
         local fb = f.filter
@@ -1850,19 +1833,17 @@ Step({ name = "Party panel quest filter",
         end
         local same = true
         for _, id in ipairs(lines) do if Checks.QuestFilterOn(id) ~= before[id] then same = false end end
-        Report(#wrong == 0, #wrong == 0
-               and ("Party panel quest filter: each line ticked and unticked, the Hidden line's count and list the quests "
-                    .. "the columns leave out")
-               or ("Party panel quest filter: %s"):format(List(wrong)))
+        ReportFaults("Party panel quest filter", wrong, "each line ticked and unticked, the Hidden line's count and list "
+                     .. "the quests the columns leave out")
         Report(same, "Party panel quest filter: the ticks as they were")
         local menu, bad = f.filterMenu, {}
-        fb:GetScript("OnClick")(fb, "LeftButton")
+        Click(fb)
         if not menu:IsVisible() then return Report(false, "Party panel quest filter: a click on the funnel opens no menu") end
         -- a click on Other Quests unticks it, a second ticks it again, the menu stays open
         local was = Checks.QuestFilterOn("other")
         for i = 1, 2 do
             local b = FilterLine(menu, "other")
-            b:GetScript("OnClick")(b, "LeftButton")
+            Click(b)
             if Checks.QuestFilterOn("other") ~= (was ~= (i == 1)) or not menu:IsVisible() then
                 bad[#bad + 1] = "a click on Other Quests"
             end
@@ -1878,21 +1859,16 @@ Step({ name = "Party panel quest filter",
                 for _, fault_ in ipairs(FilterMenuFaults(menu)) do bad[#bad + 1] = fault_ end
             end
         end
-        Report(#bad == 0, #bad == 0
-               and ("Party panel quest filter: the funnel opens the menu, a click ticks a line, the fly-outs of %s, every "
-                    .. "line in its place"):format(List(shown))
-               or ("Party panel quest filter: %s"):format(List(bad)))
+        ReportFaults("Party panel quest filter", bad, ("the funnel opens the menu, a click ticks a line, the fly-outs of %s, "
+                     .. "every line in its place"):format(List(shown)))
         run.filterAt = GetTime()
         Queue({ name = "Party panel quest filter settled",
             ready = function() return GetTime() - run.filterAt >= 0.6 and Windows.MotionIdle() end,
             check = function()
-                local off = FilterAlignFaults(f)
-                Report(#off == 0, #off == 0
-                       and ("Party panel quest filter: keys on their first quests, lines in the middle of their bands, "
-                            .. "the funnel on Quests")
-                       or ("Party panel quest filter: %s"):format(List(off)))
+                ReportFaults("Party panel quest filter", FilterAlignFaults(f), "keys on their first quests, lines in the "
+                             .. "middle of their bands, the funnel on Quests")
                 Screen("Party panel, quest filter", f)
-                fb:GetScript("OnClick")(fb, "LeftButton")
+                Click(fb)
                 Report(not menu:IsVisible() and not menu.fly:IsVisible(), "Party panel quest filter: the funnel closes the menu")
             end })
     end,
@@ -1940,17 +1916,14 @@ local function FoldFaults(f)
     end
     return out, lamps, nums
 end
-Step({ name = "Party panel folded",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel folded: the party panel didn't open") end,
+PartyStep({ name = "Party panel folded",
     check = function()
         local f = Windows.partyPanel
         run.folds = {}
         for _, b in ipairs(f.bands) do
             local spec = b.toggle and Places.mouseListed[b.toggle]
             if spec and not spec.state(b.toggle) then
-                b.toggle:GetScript("OnClick")(b.toggle, "LeftButton")
+                Click(b.toggle)
                 run.folds[#run.folds + 1] = b.toggle
             end
         end
@@ -1996,7 +1969,7 @@ Step({ name = "Party panel folded",
             end })
     end,
     after = function()
-        for _, t in ipairs(run.folds or {}) do t:GetScript("OnClick")(t, "LeftButton") end
+        for _, t in ipairs(run.folds or {}) do Click(t) end
         run.folds = nil
         Windows.HidePartyPanel()
     end })
@@ -2021,13 +1994,11 @@ local function HeaderClick(col)
     if hv:GetScript("OnMouseDown") then hv:GetScript("OnMouseDown")(hv, "LeftButton") end
     hv:GetScript("OnMouseUp")(hv, "LeftButton")
 end
-Step({ name = "Party panel focus",
+PartyStep({ name = "Party panel focus",
     prepare = function()
         run.focusWas = Session.Setting("partyFocus")
         PartyPanelAlone()
     end,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel focus: the party panel didn't open") end,
     check = function()
         local f = Windows.partyPanel
         local cols = Columns(f)
@@ -2100,10 +2071,7 @@ Step({ name = "Party panel focus",
         run.focusWas = nil
         Windows.HidePartyPanel()
     end })
-Step({ name = "Party panel offline",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel offline: the party panel didn't open") end,
+PartyStep({ name = "Party panel offline",
     check = function()
         local f = Windows.partyPanel
         local off
@@ -2119,10 +2087,7 @@ Step({ name = "Party panel offline",
         Screen("Party panel, an offline player", f)
     end,
     after = function() Windows.HidePartyPanel() end })
-Step({ name = "Party panel special bags",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel special bags: the party panel didn't open") end,
+PartyStep({ name = "Party panel special bags",
     check = function()
         local f = Windows.partyPanel
         local cols = Columns(f)
@@ -2201,60 +2166,58 @@ local function ViewMenuFaults(f)
     end
     return faults
 end
+-- Collapse all, Expand all and a grey line clicked, then the menu open for its screenshot, on the panel f. what: its foldable
+-- parts in words; Folded: how many are folded now; allFolded: whether that many is all
+local function CheckViewMenu(panel, what, f, Folded, allFolded)
+    local name, m = panel .. " View menu", f.viewMenu
+    Click(f.view)
+    if not m:IsShown() then return Report(false, name .. ": a click on View opens no menu") end
+    Click(m.collapse)
+    local all, closedA = Folded(), not m:IsShown()
+    Click(f.view)
+    Click(m.expand)
+    local none, closedB = Folded(), not m:IsShown()
+    Click(f.view)
+    Click(m.expand)                -- grey: nothing changes, the menu stays open
+    local still, keptOpen = Folded(), m:IsShown()
+    local good = allFolded(all) and none == 0 and still == 0 and closedA and closedB and keptOpen
+    Report(good, good
+           and ("%s: Collapse all and Expand all fold and open the %s and close the menu"):format(name, what)
+           or ("%s: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
+              :format(name, all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
+    run.viewAt = GetTime()
+    if not m:IsShown() then Click(f.view) end
+    Queue({ name = name .. " settled",
+        ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
+        check = function()
+            ReportFaults(name, ViewMenuFaults(f), "below the View button, its words in one column inside it")
+            CheckFrame(name, m)
+            Tests.PartyHeaders(f, Report, name)          -- says nothing of a panel without section headers
+            Screen(panel .. ", View menu", f)
+            Click(f.view)
+            Report(not m:IsShown(), name .. ": a click on View again " .. (m:IsShown() and "leaves it open" or "closes it"))
+        end })
+end
 local function FoldedNow()
     local saved, n = Session.Setting("partyFolded"), 0
     if type(saved) == "table" then for _, on in pairs(saved) do if on then n = n + 1 end end end
     return n
 end
-Step({ name = "Party panel View menu",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) and Windows.MotionIdle() end,
-    timeout = function() Report(false, "Party panel View menu: the party panel didn't open") end,
+PartyStep({ name = "Party panel View menu",
     check = function()
         local f = Windows.partyPanel
-        local m = f.viewMenu
         run.viewWas = { bands = {} }
         for _, b in ipairs(f.bands) do
             local spec = b.toggle and Places.mouseListed[b.toggle]
             if spec then run.viewWas.bands[b.toggle] = spec.state(b.toggle) and true or false end
         end
-        local function Click(b) b:GetScript("OnClick")(b, "LeftButton") end
-        Click(f.view)
-        if not m:IsShown() then return Report(false, "Party panel View menu: a click on View opens no menu") end
-        Click(m.collapse)
-        local all, closedA = FoldedNow(), not m:IsShown()
-        Click(f.view)
-        Click(m.expand)
-        local none, closedB = FoldedNow(), not m:IsShown()
-        Click(f.view)
-        Click(m.expand)                -- grey: nothing changes, the menu stays open
-        local still, keptOpen = FoldedNow(), m:IsShown()
-        local good = all == 4 and none == 0 and still == 0 and closedA and closedB and keptOpen
-        Report(good, good
-               and "Party panel View menu: Collapse all and Expand all fold and open the categories and close the menu"
-               or ("Party panel View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
-                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
-        run.viewAt = GetTime()
-        if not m:IsShown() then Click(f.view) end
-        Queue({ name = "Party panel View menu settled",
-            ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
-            check = function()
-                local off = ViewMenuFaults(f)
-                Report(#off == 0, #off == 0 and "Party panel View menu: below the View button, its words in one column inside it"
-                       or ("Party panel View menu: %s"):format(List(off)))
-                CheckFrame("Party panel View menu", m)
-                Tests.PartyHeaders(f, Report, "Party panel View menu")
-                Screen("Party panel, View menu", f)
-                Click(f.view)
-                Report(not m:IsShown(), not m:IsShown() and "Party panel View menu: a click on View again closes it"
-                       or "Party panel View menu: a click on View again leaves it open")
-            end })
+        CheckViewMenu("Party panel", "categories", f, FoldedNow, function(n) return n == 4 end)
     end,
     after = function()
         local was = run and run.viewWas
         if was then                    -- each category folded or open as before
             for t, on in pairs(was.bands) do
-                if (Places.mouseListed[t].state(t) and true or false) ~= on then t:GetScript("OnClick")(t, "LeftButton") end
+                if (Places.mouseListed[t].state(t) and true or false) ~= on then Click(t) end
             end
             run.viewWas = nil
         end
@@ -2415,9 +2378,7 @@ function Tests.PartyGrid(f, report)
             if g then colBox, left = g.box, { g.thirds[1], g.thirds[2], g.thirds[3], g.halves[2] } end
             local x0 = br[1] + col.drawX * s
             for _, c in ipairs(col.drawnCells) do In(tostring(c.key), c, x0) end
-            for _, sec in ipairs({ "turnedIn", "ready", "open", "noton" }) do
-                for _, q in ipairs(col.lines[sec]) do In("a quest line", q, x0) end
-            end
+            for _, q in ipairs(QuestLines(col)) do In("a quest line", q, x0) end
             In("the experience bar", col.hd.barEdge, x0)
         end
     end
@@ -2500,10 +2461,7 @@ local function ClickFold(f, expand)
     if click then click(item, "LeftButton") end
     return click ~= nil
 end
-Step({ name = "Party panel motion",
-    prepare = PartyPanelAlone,
-    ready = function() return Visible(Windows.partyPanel) end,
-    timeout = function() Report(false, "Party panel motion: the party panel didn't open") end,
+PartyStep({ name = "Party panel motion",
     check = function()
         local f = Windows.partyPanel
         local folded = FoldedNow()
@@ -2840,40 +2798,10 @@ Step({ name = "Dungeons tab View menu",
     timeout = function() Report(false, "Dungeons tab View menu: the Dungeons tab didn't open") end,
     check = function()
         local f = Windows.dungeonPanel
-        local m = f.viewMenu
-        local function Click(b) b:GetScript("OnClick")(b, "LeftButton") end
-        if BandsFolded() > 0 then Click(f.view); Click(m.expand) end
-        Click(f.view)
-        if not m:IsShown() then return Report(false, "Dungeons tab View menu: a click on View opens no menu") end
+        if BandsFolded() > 0 then Click(f.view); Click(f.viewMenu.expand) end
         local shown = 0
         for _, b in ipairs(Windows.DungeonPanelBands()) do if b.list[1] then shown = shown + 1 end end
-        Click(m.collapse)
-        local all, closedA = BandsFolded(), not m:IsShown()
-        Click(f.view)
-        Click(m.expand)
-        local none, closedB = BandsFolded(), not m:IsShown()
-        Click(f.view)
-        Click(m.expand)                -- grey: nothing changes, the menu stays open
-        local still, keptOpen = BandsFolded(), m:IsShown()
-        local good = all >= shown and none == 0 and still == 0 and closedA and closedB and keptOpen
-        Report(good, good
-               and "Dungeons tab View menu: Collapse all and Expand all fold and open the bands and close the menu"
-               or ("Dungeons tab View menu: Collapse all left %d folded (closed %s), Expand all %d (closed %s), grey %d (open %s)")
-                  :format(all, tostring(closedA), none, tostring(closedB), still, tostring(keptOpen)))
-        run.viewAt = GetTime()
-        if not m:IsShown() then Click(f.view) end
-        Queue({ name = "Dungeons tab View menu settled",
-            ready = function() return GetTime() - run.viewAt >= 0.8 and Windows.MotionIdle() end,
-            check = function()
-                local off = ViewMenuFaults(f)
-                Report(#off == 0, #off == 0 and "Dungeons tab View menu: below the View button, its words in one column inside it"
-                       or ("Dungeons tab View menu: %s"):format(List(off)))
-                CheckFrame("Dungeons tab View menu", m)
-                Screen("Dungeons tab, View menu", f)
-                Click(f.view)
-                Report(not m:IsShown(), not m:IsShown() and "Dungeons tab View menu: a click on View again closes it"
-                       or "Dungeons tab View menu: a click on View again leaves it open")
-            end })
+        CheckViewMenu("Dungeons tab", "bands", f, BandsFolded, function(n) return n >= shown end)
     end,
     after = function()
         local was = run and run.bandsWas
@@ -3331,20 +3259,16 @@ end
 
 -- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
 -- should have taken is a Fail), and the states on the list no screenshot met
+local MET_BY = { character = "characterOpen", mail = "mailMet", worn = "wornMet", quest = "questMet",
+                 questOther = "questOtherMet", offline = "offlineMet", specialBag = "specialMet" }     -- the run's flags
 local function NeedsMet(needs)
     if needs == "groupFrames" then return IsInGroup and IsInGroup() or false end
     if needs == "party" then
         for _, guid in ipairs(Others()) do if WithAllSet(guid) then return true end end
         return false
     end
-    if needs == "character" then return run.characterOpen and true or false end
-    if needs == "mail" then return run.mailMet and true or false end
-    if needs == "worn" then return run.wornMet and true or false end
-    if needs == "quest" then return run.questMet and true or false end
-    if needs == "questOther" then return run.questOtherMet and true or false end
-    if needs == "offline" then return run.offlineMet and true or false end
-    if needs == "specialBag" then return run.specialMet and true or false end
-    return true
+    local flag = MET_BY[needs]
+    return flag == nil or (run[flag] and true or false)
 end
 local function ScreenLines()
     local taken = {}
