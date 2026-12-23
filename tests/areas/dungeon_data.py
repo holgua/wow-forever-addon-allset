@@ -106,6 +106,12 @@ for what, key, change, want in (
     check(len(found) == 1 and want in found[0], "boss texts: %s is found" % what, found)
 missing = dungeons.missing_texts(FACTS, NAMES, TEXTS)
 check("The Deadmines: Miner Johnson (story)" in missing and len(missing) <= 37, "boss texts: what is missing is named, by dungeon", missing[:3])
+# The dungeons whose texts are written (the first of five batches, levels 13 to 28): only a story no source tells is missing
+written = missing[:next(i for i, m in enumerate(missing) if m.startswith("Excavation Site: "))]
+check_eq(written, ["Hall of Thanes: Plunder (story)",
+                   "Ruins of Lordaeron: Viktor the Vile (story), The Abandoned (story), Bjork (story)",
+                   "The Deadmines: Miner Johnson (story)", "The Stockade: Bruegal Ironknuckle (story)"],
+         "boss texts: every boss from the Hall of Thanes to The Stockade has a text")
 group = dungeons.texts_lua(FACTS, NAMES, {"the-seven": {"title": "The Doomed", "pronoun": "them", "place": "Here."},
                                           "5720": {"pronoun": "him", "story": "Two."}})
 check('[9035] = { title = "The Doomed",\n      who = "them",\n      place = "Here." },' in group and '[5720] = { story = "Two." },' in group,
