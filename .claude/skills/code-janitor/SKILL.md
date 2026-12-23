@@ -49,7 +49,12 @@ decides whether tonight has work (Holger, 8 Dec 2026) and prints either `skip: <
 - Otherwise it walks the areas (one layer of the add-on, the details panel, the other screens, or half of the tests) in rotation order from tonight's (`area --night` prints tonight's alone; an extra run 2 starts at the next night's) and takes the first that changed since its last visit: its newest run log in `docs/janitor/` and that log's `Started from` commit. Commits starting `Code janitor` or `Release ` are no change. An area with no log, a log whose commit git doesn't know, or whose Result is "kept, more left" counts as changed. An area every file of which an open janitor pull request changes is passed over.
 - `skip: no area changed`: nothing to clean tonight.
 
-Every night, a skipped one too, compare the double pyramid with its copy (Holger, 22 Dec 2026): `sha256sum docs/readiness/pyramid.html` against the sha256 `list_files` of the claude-artifacts server gives for `index.html` of the artifact `c1a0d509-5baa-42fc-b4d4-d2ec09013c6a`. When they differ, the final message says so with both; change neither. Without that server, or when it gives no sha256, say that it wasn't compared.
+Every night, a skipped one too, compare two pages with their copies on claude.ai, each checksum against the sha256 `list_files` of the claude-artifacts server gives for the artifact's `index.html`:
+
+- the double pyramid (Holger, 22 Dec 2026): `sha256sum docs/readiness/pyramid.html`, artifact `c1a0d509-5baa-42fc-b4d4-d2ec09013c6a`
+- the Dungeon Climb (Holger, 23 Dec 2026): `python scripts/climb.py sha256` (needs `pip install lupa`), artifact `a60475d3-6e4b-4733-b438-646b6b689f14`
+
+When one differs, the final message says so with both checksums; change neither. Without that server, or when it gives no sha256, say that it wasn't compared.
 
 A skip ends the run: no branch, pull request or log; the final message says the skip and why.
 
@@ -159,7 +164,7 @@ Tell the coordinator the merge is done when it gave the go. The Release workflow
 
 ## The final message
 
-The summary for Holger, every night, skipped nights included, under 80 words: the area (and the areas passed over as clean, in one line), the result (merged pull request with its link, left open and why, nothing kept, or stopped and why; or the skip and why), what was kept and what was tried and dropped, the lines of code and the tests' Lua work before and after, anything new under "Too big for one night", and the pyramid's copy when it differs. The scheduled task posts it.
+The summary for Holger, every night, skipped nights included, under 80 words: the area (and the areas passed over as clean, in one line), the result (merged pull request with its link, left open and why, nothing kept, or stopped and why; or the skip and why), what was kept and what was tried and dropped, the lines of code and the tests' Lua work before and after, anything new under "Too big for one night", and a page's copy that differs (step 1). The scheduled task posts it.
 
 ## Scheduling
 
