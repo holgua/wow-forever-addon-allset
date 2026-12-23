@@ -174,7 +174,7 @@ console.log(JSON.stringify(out));
 """
 with tempfile.TemporaryDirectory() as tmp:
     script, runner = os.path.join(tmp, "page.js"), os.path.join(tmp, "browser.js")
-    open(script, "w", encoding="utf-8").write(re.search(r"<script>(.*)</script>", PAGE, re.S)[1])
+    open(script, "w", encoding="utf-8").write(PAGE.split("<script>\n")[1].split("</script>")[0])
     open(runner, "w", encoding="utf-8").write(BROWSER)
     run = subprocess.run(["node", runner, script], capture_output=True, text=True, encoding="utf-8")
 check(run.returncode == 0, "climb: the page's script runs without an error in every view", run.stderr[-800:])
