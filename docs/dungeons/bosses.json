@@ -831,5 +831,816 @@
    "https://www.icy-veins.com/wow-classic/the-stockade-dungeon-guide",
    "https://warcraft.wiki.gg/wiki/Bazil_Thredd"
   ]
+ },
+ "260322": {
+  "pronoun": "him",
+  "fight": "Lure him onto dry ground, away from the other beasts. The dust he kicks up hurts everyone near him and makes your tank miss, so stand back if you do not fight with a blade. He tears at your tank's legs and drains their life to mend his own wounds.",
+  "place": "The great crocolisk prowls the Lost Marsh, down the slope from the entrance.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260322",
+   "https://www.icy-veins.com/wow-forever/excavation-site-wetlands-guide",
+   "https://www.warcrafttavern.com/forever/guides/excavation-site-wetlands/",
+   "https://www.method.gg/wow-forever/dungeons/excavation-site-wetlands",
+   "https://warcraft.wiki.gg/wiki/Saltspine"
+  ]
+ },
+ "260325": {
+  "pronoun": "him",
+  "fight": "Raptors lie hidden in the tall grass. Clear them out first, for Shadetooth's roar sends you running right into them. Two Thicket Hunters fight beside him. Kill them before you turn on him. His bite leaves your tank bleeding, and when he is nearly dead he flies into a rage.",
+  "place": "Across the marsh, in Stalker's Thicket. The raptor walks the path through the tall grass.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260325",
+   "https://www.icy-veins.com/wow-forever/excavation-site-wetlands-guide",
+   "https://www.warcrafttavern.com/forever/guides/excavation-site-wetlands/",
+   "https://www.method.gg/wow-forever/dungeons/excavation-site-wetlands",
+   "https://warcraft.wiki.gg/wiki/Shadetooth",
+   "https://warcraft.wiki.gg/wiki/Thicket_Hunter_(Forever)"
+  ]
+ },
+ "260808": {
+  "pronoun": "it",
+  "story": "Something ancient stirs beneath the dig, and its taint has seeped into the waters of the highlands. The creatures that live by them have turned bitter. Rethiel the Greenwarden wants to see the root core of one.",
+  "fight": "Oil Slimes ooze all around it. Draw it away from them. Its roots hold everyone near it fast, and it heals its own wounds. Interrupt that every time.",
+  "place": "North of the Lost Dig Site, past Stalker's Thicket. Only the Alliance has a reason to seek it out.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260808",
+   "https://www.icy-veins.com/wow-forever/excavation-site-wetlands-guide",
+   "https://www.warcrafttavern.com/forever/guides/excavation-site-wetlands/",
+   "https://www.method.gg/wow-forever/dungeons/excavation-site-wetlands",
+   "https://warcraft.wiki.gg/wiki/Highland_Horror",
+   "https://warcraft.wiki.gg/wiki/Horrors_in_the_Highland"
+  ]
+ },
+ "260326": {
+  "pronoun": "it",
+  "story": "A guardian of stone and metal that the titans left behind. It has gone still over the ages, but its panel still answers to a touch.",
+  "fight": "Hold it in the middle of its platform, or it will knock your tank over the edge. Turn it from the group, because its arm sweeps through everyone in front of it. When it stomps, all who stand close are stunned, and its thunder slows them. Stay back unless you must fight up close.",
+  "place": "South of the Lost Dig Site, at the Site of the Guardian. It does not move until one of you touches the Archival Panel on its right.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260326",
+   "https://www.icy-veins.com/wow-forever/excavation-site-wetlands-guide",
+   "https://www.warcrafttavern.com/forever/guides/excavation-site-wetlands/",
+   "https://www.method.gg/wow-forever/dungeons/excavation-site-wetlands",
+   "https://warcraft.wiki.gg/wiki/Relic_Guardian",
+   "https://warcraft.wiki.gg/wiki/Lost_Relic_Carry"
+  ]
+ },
+ "7079": {
+  "pronoun": "it",
+  "story": "A water elemental lived in the springs that fed Gnomeregan. When Thermaplugg's poison ran into the water, it could not escape. It wanders the halls in pain and rage.",
+  "fight": "Clear a space first and draw it there, for it roams far and others will join it. Its blows are poison, and no armor softens them. Your healer must make up for that. Frost does nothing to it.",
+  "place": "On the lower floor of the Hall of Gears. It never stands still for long.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7079",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Viscous_Fallout",
+   "https://warcraft.wiki.gg/wiki/Hall_of_Gears",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "7361": {
+  "pronoun": "him",
+  "story": "The gas that killed so many gnomes made this trogg grow, and grow again. He seeks out the places where it is thickest, and his beast Chomper sniffs them out for him.",
+  "fight": "Waves of troggs come before him, and they are the greater danger. Stay out of the tunnels they pour from. When Grubbis appears, let your tank hold both him and Chomper. Kill Chomper first.",
+  "place": "In the caverns off the upper floor of the Hall of Gears, near the entrance. Speak to Blastmaster Emi Shortfuse and guard her while she seals the tunnels. Grubbis comes at the end.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7361",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Grubbis",
+   "https://warcraft.wiki.gg/wiki/Hall_of_Gears",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "6235": {
+  "pronoun": "it",
+  "story": "Thermaplugg built this tank to kill with lightning, and it killed most who tried to steer it. Only Lieutenant Tom \"Sizzlepants\" Crankle lived, and the leper gnomes call him a hero for it.",
+  "fight": "Lightning leaps from one of you to the next, so stand well apart. A greater charge bursts out in front of the machine. Your tank should turn it away from the group. None of this can be interrupted. Its shocks hit your tank hard, so keep their health high.",
+  "place": "On the platform high in the middle of the Launch Bay. It carries the Workshop Key, which opens the back door of Gnomeregan.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6235",
+   "https://nether.wowhead.com/forever/tooltip/spell/11085",
+   "https://nether.wowhead.com/forever/tooltip/spell/11082",
+   "https://nether.wowhead.com/forever/tooltip/spell/11084",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Electrocutioner_6000",
+   "https://warcraft.wiki.gg/wiki/Launch_Bay",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "247126": {
+  "pronoun": "him",
+  "story": "A necromancer of rare talent. He raises an army of the dead right beneath the feet of the Kirin Tor. Even the Forsaken want him gone.",
+  "fight": "Other necromancers and their dead are close by. Kill them before you face him. He raises skeletons for as long as he lives, so give your tank time to gather them, then strike at Atrexis himself. He knocks the weapon from your tank's hands, and a frenzy makes him strike far faster. Strip it from him if you can.",
+  "place": "In the Underbelly. Cross the bridge in the sewers, turn right and follow the great pipes.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247126",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Atrexis_the_Grave_Knight",
+   "https://warcraft.wiki.gg/wiki/The_Grave_Knight"
+  ]
+ },
+ "247032": {
+  "pronoun": "him",
+  "story": "Another necromancer of the Kirin Tor, hidden beneath the city. He shows himself only to those who call him.",
+  "fight": "He raises skeletons again and again. Your tank must gather them. His shadow strikes all of you at once, and nothing can interrupt it, so your healer needs mana to spare. His curse hurts your tank for the blows they land. Lift it.",
+  "place": "One of you needs the Tome of Dalaran. It begins as a Black Tome in Arugal's chamber in Shadowfang Keep and is awakened at the ley line in Ambermill. Use it at the summoning circle in a side room of the Underbelly.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/247032",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Lyn_the_Ignored"
+  ]
+ },
+ "246008": {
+  "pronoun": "it",
+  "story": "Mana wyrms feed on stray magic, and Dalaran is flooded with it. This one still hungers.",
+  "fight": "Clear the whole hall first, or everything in it will join the fight. The Devourer drains mana from all of you, over and over, and gnaws at your tank's life. Bring it down before your healer runs dry.",
+  "place": "In the Violet Hold. Turn left when you come up from the sewers.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/246008",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Mana_Devourer_(Forever)",
+   "https://warcraft.wiki.gg/wiki/Power_Overwhelming_(Forever)"
+  ]
+ },
+ "245999": {
+  "pronoun": "it",
+  "story": "The Kirin Tor are raising their city from its ruins, but its magic has slipped from their hands. Now it walks the streets on its own.",
+  "fight": "It sends out a beam of arcane power that sweeps around the whole place, and few survive its touch. Stay close behind the Anomaly and move with it, and the beam will not find you. Interrupt the bolts it hurls at your tank.",
+  "place": "On Krasus' Landing. From the Violet Hold, keep to the right.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/245999",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Arcane_Anomaly_(Forever)",
+   "https://warcraft.wiki.gg/wiki/Power_Overwhelming_(Forever)"
+  ]
+ },
+ "246003": {
+  "pronoun": "it",
+  "story": "One of the ancients, a great walking tree. Fel magic has rotted it through. The mages have shut it behind a barrier in the heart of their city.",
+  "fight": "Its vines leave pools of poison where they strike. Step out of them at once. It also roots you to the spot, and rooted in a pool you will not live long. Save whatever can break you free for that moment.",
+  "place": "In Runeweaver Square, in the middle of the city. Speak to the mage nearby to have the barrier lowered.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/246003",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Fel_Ancient"
+  ]
+ },
+ "246016": {
+  "pronoun": "it",
+  "story": "Pure mana that has taken a will of its own. High Sorcerer Andromath of Stormwind wants it gone before it costs the Alliance its friends in Dalaran.",
+  "fight": "Kill the two Mana Phantoms at its side first, and interrupt them, for they burn your mana away. Little manalings keep coming, so let your tank gather them. The Enigma silences everyone near it, so cast from afar. It turns one of you into an animal. Dispel it.",
+  "place": "In the gardens in the northeast of the city, by the statue of Antonidas.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/246016",
+   "https://nether.wowhead.com/forever/tooltip/spell/8988",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Arcanic_Enigma",
+   "https://warcraft.wiki.gg/wiki/Power_Overwhelming_(Forever)"
+  ]
+ },
+ "246017": {
+  "pronoun": "it",
+  "story": "An arcane golem that no longer works the way its makers meant it to.",
+  "fight": "Angry Tomes fly out of the houses around it. Destroy them first. When the golem malfunctions, arcane power bursts from it again and again. Stun it before that happens, or get away from it. Turn it from the group, for its arm sweeps through everyone in front of it.",
+  "place": "At the Magus Commerce Exchange, among the workshops in the north of the city.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/246017",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Unstable_Sentinel"
+  ]
+ },
+ "246020": {
+  "pronoun": "him",
+  "story": "A thunderous crash rang out from the parlors above the Violet Citadel, and since then the city's magic has run wild. The mages do not know what is up there. It is a shade of one of their own archmages.",
+  "fight": "Spread out and keep away from him, for his magic bursts around him. He hurls an orb that flies out and comes back. Do not stand in its path. When his mana is spent, he turns all of you into animals and draws it back. Then the fight goes on as before.",
+  "place": "In the Purple Parlor, high in the Violet Citadel. Speak to Archmage Modera at the citadel, and she opens a portal.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/246020",
+   "https://www.icy-veins.com/wow-forever/city-of-dalaran-guide",
+   "https://www.warcrafttavern.com/forever/guides/city-of-dalaran/",
+   "https://www.method.gg/wow-forever/dungeons/city-of-dalaran",
+   "https://warcraft.wiki.gg/wiki/Shade_of_the_Archmage",
+   "https://warcraft.wiki.gg/wiki/Heart_of_Disruption_(Alliance)",
+   "https://warcraft.wiki.gg/wiki/Heart_of_Disruption_(Horde)"
+  ]
+ },
+ "6229": {
+  "pronoun": "it",
+  "story": "Oglethorpe Obnoticus once built a robot no one could beat. Thermaplugg stole the plans, built it far larger and set it loose in the city. The council blamed Oglethorpe and banished him.",
+  "fight": "Its fists knock back everyone close to it and break off their spells. Fight it with your tank's back to a wall and well away from any ledge. Everyone who does not fight up close should stand far off. Turn it from the group, for its arm sweeps through all in front of it.",
+  "place": "It walks the upper level of the Engineering Labs.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6229",
+   "https://nether.wowhead.com/forever/tooltip/spell/10887",
+   "https://nether.wowhead.com/forever/tooltip/spell/8374",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Crowd_Pummeler_9-60",
+   "https://warcraft.wiki.gg/wiki/Oglethorpe_Obnoticus",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "6228": {
+  "pronoun": "him",
+  "story": "What does a Dark Iron dwarf want in Gnomeregan? Most likely he speaks for his emperor at Thermaplugg's court.",
+  "fight": "Other Dark Iron dwarves walk these halls, so face him only when none are near. He calls Burning Servants. Kill each one as it comes. Interrupt his fireballs. Flames shield him, and they burn those who strike him and swallow all other fire.",
+  "place": "He is rarely here. Look for him in the tunnels that lead to the Tinkers' Court.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6228",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Dark_Iron_Ambassador"
+  ]
+ },
+ "7800": {
+  "pronoun": "him",
+  "story": "Sicco Thermaplugg was High Tinker Mekkatorque's closest friend, and he envied him. He talked him into flooding the city with poison to stop the troggs. It killed most of the gnomes. Thermaplugg lost his mind and calls himself their king.",
+  "fight": "Hold him in the middle of the room. Machines along the walls send out bombs that walk up to you and explode. Let one of you who fights from afar destroy them and press the buttons on the pillars to shut the machines off. He throws your tank back and then turns on someone else, so win his attention again at once.",
+  "place": "In the Tinkers' Court, at the very end of Gnomeregan.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7800",
+   "https://nether.wowhead.com/forever/tooltip/spell/10101",
+   "https://www.icy-veins.com/wow-forever/gnomeregan-guide",
+   "https://www.warcrafttavern.com/forever/guides/gnomeregan/",
+   "https://www.method.gg/wow-forever/dungeons/gnomeregan",
+   "https://warcraft.wiki.gg/wiki/Sicco_Thermaplugg",
+   "https://warcraft.wiki.gg/wiki/Mekgineer_Thermaplugg_(tactics)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "3983": {
+  "pronoun": "him",
+  "story": "James Vishas is the chief interrogator of the Scarlet Crusade. He tortures captured undead, and he enjoys it. He took the wedding ring of one of them and gave it to his own wife.",
+  "fight": "Other crusaders fill the room. Draw them off and kill them first. Vishas himself has little to offer. He sets your tank on fire, and your healer must see to it.",
+  "place": "In the torture chamber, the first large room of this wing.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/3983",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-graveyard-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-graveyard/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-graveyard",
+   "https://warcraft.wiki.gg/wiki/Interrogator_Vishas",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "6489": {
+  "pronoun": "him",
+  "fight": "A cloud of poison hangs around him. Stay out of it unless you must fight up close. His curse weakens the arms of those who strike him. Lift it if you can.",
+  "place": "He is rarely here. Look for him among the graves in the open cemetery.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6489",
+   "https://nether.wowhead.com/forever/tooltip/spell/3815",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-graveyard-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-graveyard/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-graveyard",
+   "https://warcraft.wiki.gg/wiki/Ironspine",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-graveyard-dungeon-guide"
+  ]
+ },
+ "6488": {
+  "pronoun": "him",
+  "story": "Once a champion of the Scarlet Crusade. The Scourge killed him and raised him again. The Light no longer answers him, but his sword arm is as strong as ever.",
+  "fight": "He cleaves everyone in front of him. Turn him away from the group and strike him from behind. When he is nearly dead he hits harder still.",
+  "place": "He is rarely here. Look for him among the graves in the open cemetery.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6488",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-graveyard-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-graveyard/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-graveyard",
+   "https://warcraft.wiki.gg/wiki/Fallen_Champion",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-graveyard-dungeon-guide"
+  ]
+ },
+ "6490": {
+  "pronoun": "him",
+  "story": "A restless ghost. By his robes he came from far to the south, and by his spells he was a warlock in life.",
+  "fight": "Clear the graves around him first, for he sends you running in fear. He drains the life of two of you at once to heal himself. Interrupt it. His other curse does its harm only after a minute, so lift it while there is time.",
+  "place": "He is rarely here. Look for him among the graves in the open cemetery.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6490",
+   "https://nether.wowhead.com/forever/tooltip/spell/9373",
+   "https://nether.wowhead.com/forever/tooltip/spell/5137",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-graveyard-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-graveyard/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-graveyard",
+   "https://warcraft.wiki.gg/wiki/Azshir_the_Sleepless",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-graveyard-dungeon-guide"
+  ]
+ },
+ "4543": {
+  "pronoun": "him",
+  "story": "Thalnos was a mage of the Crusade who tortured recruits and called it purification. Then the plague took him, and he rose as a skeleton. Now he commands the dead in the graveyard.",
+  "fight": "Stand far away from him unless you fight up close, for fire bursts out around him. When he calls down a pillar of flame, step out of it at once. Interrupt his bolts of shadow.",
+  "place": "In the crypt at the far end of the graveyard, on its lowest level.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4543",
+   "https://nether.wowhead.com/forever/tooltip/spell/12470",
+   "https://nether.wowhead.com/forever/tooltip/spell/8814",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-graveyard-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-graveyard/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-graveyard",
+   "https://warcraft.wiki.gg/wiki/Bloodmage_Thalnos",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "3974": {
+  "pronoun": "him",
+  "story": "Loksey trains the hounds with which the Crusade tracks down its enemies. When it needed an envoy for the Argent Dawn, it sent his brother Leopold instead of him.",
+  "fight": "Three hounds fight at his side. Hold one or two of them with a spell if you can, and kill them all before you turn on him. He whips them and himself into a bloodlust. Strip it from them, or your tank will need every defense they have.",
+  "place": "In a small courtyard to the south. Turn right when you reach the first open court.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/3974",
+   "https://nether.wowhead.com/forever/tooltip/spell/6742",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-library-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-library/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-library",
+   "https://warcraft.wiki.gg/wiki/Houndmaster_Loksey",
+   "https://warcraft.wiki.gg/wiki/Houndmaster_Loksey_(tactics)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-library-dungeon-guide"
+  ]
+ },
+ "6487": {
+  "pronoun": "him",
+  "story": "The keeper of the library, and one of the most powerful mages the Crusade has. He once served the Silver Hand. He fought the Scourge at Hearthglen, and a blizzard of his broke their charge.",
+  "fight": "Shouting of righteous fire, he gathers a blast that can kill all of you. Run to the edges of the room, your tank too, or hide behind a wall. He silences everyone near him and turns one of you into an animal. Dispel both. While a bubble shields him, hold your strikes.",
+  "place": "In the round room at the end of the library. The chest behind him holds The Scarlet Key, which opens the Armory and the Cathedral.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6487",
+   "https://nether.wowhead.com/forever/tooltip/spell/9435",
+   "https://nether.wowhead.com/forever/tooltip/spell/8988",
+   "https://nether.wowhead.com/forever/tooltip/spell/9438",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-library-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-library/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-library",
+   "https://warcraft.wiki.gg/wiki/Arcanist_Doan",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-library-dungeon-guide"
+  ]
+ },
+ "3975": {
+  "title": "The Scarlet Champion",
+  "pronoun": "him",
+  "story": "He was a bully in Southshore long before he was a champion. Brawling made him a master of arms, and he rose to be one of the leaders of the Scarlet Crusade.",
+  "fight": "Fight him in the middle of the room and turn him away from the group, for he cleaves. Then he spins with his axe for ten seconds. Everyone must get away from him, your tank too, and no spell can touch him. If you fight from afar, stay on the steps. When he dies, some twenty trainees storm in. Gather around your tank.",
+  "place": "In the great round hall at the end of the Armory. The Scarlet Key from the Library opens this wing.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/3975",
+   "https://nether.wowhead.com/forever/tooltip/spell/8989",
+   "https://nether.wowhead.com/forever/tooltip/spell/15496",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-armory-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-armory/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-armory",
+   "https://warcraft.wiki.gg/wiki/Herod",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "4542": {
+  "pronoun": "him",
+  "story": "Fairbanks was the closest adviser of the old Highlord Mograine. He saw Renault murder his own father, and he told everyone who would listen. The Crusade killed him for it and hid the body. It does not rest.",
+  "fight": "He is far easier to beat than the two at the altar. Interrupt his healing. He may put some of you to sleep or send you running. His curse makes blades bite deeper. Lift it if you can.",
+  "place": "In a secret chamber. Go into the small room to the right of the altar and pull the torch on the wall.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4542",
+   "https://nether.wowhead.com/forever/tooltip/spell/8282",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-cathedral-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-cathedral/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-cathedral",
+   "https://warcraft.wiki.gg/wiki/High_Inquisitor_Fairbanks",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-cathedral-dungeon-guide"
+  ]
+ },
+ "3976": {
+  "pronoun": "him",
+  "story": "Renault Mograine killed his father with the Ashbringer, the old man's own sword. In return the Crusade made him commander of the monastery. High Inquisitor Whitemane stands beside him.",
+  "fight": "Clear the whole cathedral first, or everyone left in it will join him. He stuns your tank, and for ten seconds no blow can hurt him. When he falls, Whitemane steps in. Near the end she puts all of you to sleep, raises him and heals them both. Kill her first, then him. Your healer needs mana for all of it.",
+  "place": "At the altar of the cathedral. The Scarlet Key from the Library opens this wing.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/3976",
+   "https://nether.wowhead.com/forever/tooltip/spell/9256",
+   "https://www.icy-veins.com/wow-forever/scarlet-monastery-cathedral-guide",
+   "https://www.warcrafttavern.com/forever/guides/scarlet-monastery-cathedral/",
+   "https://www.method.gg/wow-forever/dungeons/scarlet-monastery-cathedral",
+   "https://nether.wowhead.com/forever/tooltip/npc/3977",
+   "https://warcraft.wiki.gg/wiki/Renault_Mograine",
+   "https://warcraft.wiki.gg/wiki/Scarlet_Commander_Mograine",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/scarlet-monastery-cathedral-dungeon-guide"
+  ]
+ },
+ "6168": {
+  "pronoun": "him",
+  "story": "A geomancer who reads the future in stones and crystals. He has gathered a great hoard of them, and his tribe holds him in high regard.",
+  "fight": "The quilboar around him are the danger, so clear them away first. A Death's Head Seer and a Stone Rumbler fight at his side. Kill the Seer first, then the Rumbler. Roogug himself only throws lightning.",
+  "place": "Take the left path at the first fork, cross the great vine and go on to its end. You can also pass him by.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6168",
+   "https://nether.wowhead.com/forever/tooltip/spell/8270",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Roogug",
+   "https://warcraft.wiki.gg/wiki/Roogug_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide"
+  ]
+ },
+ "4424": {
+  "title": "Death's Head Prophet",
+  "pronoun": "him",
+  "story": "The greatest shaman of the Death's Head tribe, and a prophet of the boar god Agamaggan. When he calls, the spirits of dead boars come to him.",
+  "fight": "He calls the spirit of a boar again and again. Kill each one as it comes, and keep it off your healer. He heals himself and his friends. Interrupt it.",
+  "place": "Go straight on at the first fork.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4424",
+   "https://nether.wowhead.com/forever/tooltip/spell/14900",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Aggem_Thorncurse_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide"
+  ]
+ },
+ "4428": {
+  "title": "Death's Head Captain",
+  "pronoun": "him",
+  "story": "A Death Speaker preaches that Agamaggan will rise again, and punishes those who doubt it. Jargba bends the minds of the doubters until they believe.",
+  "fight": "A Death's Head Acolyte and a Razorfen Groundshaker guard him. Kill the Acolyte first and interrupt it, for it burns your mana. The Groundshaker stuns all who stand near it. Jargba takes hold of one of your minds. Dispel it or hold your friend with a spell, but do not kill them.",
+  "place": "Beyond Aggem Thorncurse, on the way to Overlord Ramtusk.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4428",
+   "https://nether.wowhead.com/forever/tooltip/spell/14515",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Death_Speaker_Jargba_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide"
+  ]
+ },
+ "4420": {
+  "pronoun": "him",
+  "story": "The old commander of the quilboar warriors. His hide bears the scars of wars with centaur, harpies, orcs and tauren, and age has not slowed him.",
+  "fight": "Two Razorfen Spearhides fight with him. Hold them with a spell, or kill them first. When one begins to spin, get away from it, for its spear strikes everyone around it. Ramtusk hits your tank hard, and his thunder slows all who are close.",
+  "place": "After Death Speaker Jargba, before the first wooden bridge.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4420",
+   "https://nether.wowhead.com/forever/tooltip/spell/8259",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Overlord_Ramtusk",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "4842": {
+  "pronoun": "her",
+  "fight": "Clear her plateau first. She calls a Stone Rumbler to fight for her. It dies quickly, so let your tank hold it and bring it down. Break her totems at once, for they slow every step you take. Interrupt her lightning.",
+  "place": "She is rarely here. Look on the plateaus past the first wooden bridge, after Overlord Ramtusk.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4842",
+   "https://nether.wowhead.com/forever/tooltip/spell/8270",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Earthcaller_Halmgar",
+   "https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide"
+  ]
+ },
+ "4422": {
+  "pronoun": "him",
+  "story": "Boars are sacred to the quilboar, and none is greater than Agathelos. The Death's Head tribe feeds him the droppings of bats to drive him mad, and keeps him locked away as a weapon.",
+  "fight": "He charges those who stand far from him, so stay close, even if you cast spells. His rampage stuns everyone around him. Near his end he flies into a rage and strikes terribly hard. Keep your tank's health high.",
+  "place": "In a short tunnel behind a magic ward. Kill the Death's Head Seer and the two Ward Guardians who hold it, and it falls.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4422",
+   "https://nether.wowhead.com/forever/tooltip/spell/8285",
+   "https://nether.wowhead.com/forever/tooltip/spell/8260",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Agathelos_the_Raging",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "4425": {
+  "pronoun": "him",
+  "story": "This pale bat lives in the darkest depths of the Kraul. He has most likely never seen the light.",
+  "fight": "Kill the other bats nearby first. His shriek hurts everyone near him and keeps them from casting for ten seconds, so your healer must stay far away. He stuns your tank now and then, and may turn on someone else.",
+  "place": "He is rarely here. Look for him at the end of the cave behind Agathelos.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4425",
+   "https://nether.wowhead.com/forever/tooltip/spell/8281",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Blind_Hunter",
+   "https://www.icy-veins.com/wow-classic/razorfen-kraul-dungeon-guide"
+  ]
+ },
+ "4421": {
+  "title": "The Crone",
+  "pronoun": "her",
+  "story": "Charlga conquered the Kraul and drove the tauren from the southern Barrens. She tells her people that blood will bring Agamaggan back to life. What she does not tell them is that she deals with the Scourge.",
+  "fight": "Draw her out of her hut and fight her on the ramp. Her lightning leaps from one of you to the next, so stand apart and interrupt it. Now and then nothing can harm her for two seconds. She may return to her hut in a blink, and your tank must hurry after her.",
+  "place": "In the hut at the top of the ramp, at the very end of the Kraul.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/4421",
+   "https://nether.wowhead.com/forever/tooltip/spell/8292",
+   "https://nether.wowhead.com/forever/tooltip/spell/8361",
+   "https://www.icy-veins.com/wow-forever/razorfen-kraul-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-kraul/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-kraul",
+   "https://warcraft.wiki.gg/wiki/Charlga_Razorflank",
+   "https://warcraft.wiki.gg/wiki/Charlga_Razorflank_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "6910": {
+  "pronoun": "him",
+  "story": "A trogg with a love for the treasures of the titans. Some would call him a scholar of his kind. Most would call him a thief.",
+  "fight": "Two Stonevault Rockchewers stand by him. Hold them with a spell, or kill them first. His lightning leaps from one of you to the next. Interrupt it and stand apart.",
+  "place": "In the Hall of the Keepers. He carries The Shaft of Tsol, half of the staff that wakes Ironaya.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/6910",
+   "https://www.icy-veins.com/wow-forever/uldaman-guide",
+   "https://www.warcrafttavern.com/forever/guides/uldaman/",
+   "https://www.method.gg/wow-forever/dungeons/uldaman",
+   "https://warcraft.wiki.gg/wiki/Revelosh",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "7228": {
+  "pronoun": "her",
+  "story": "The titans charged Ironaya with the building of Uldaman and the keeping of its secrets. She has slept for ages, while the vault around her fell into ruin.",
+  "fight": "Clear the room before you wake her. Fight her with your tank's back to a wall and turn her from the group, for her arm sweeps through all in front of her. She knocks your tank away and then turns on someone else. Stand back from her stomp. Poisons and wounds that work slowly do nothing to her.",
+  "place": "In the Map Chamber, behind Revelosh. Join The Shaft of Tsol, which he carries, with the Gni'kiv Medallion from the chest in Baelog's room. Set the staff into the model of the city.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7228",
+   "https://nether.wowhead.com/forever/tooltip/spell/8374",
+   "https://nether.wowhead.com/forever/tooltip/spell/10101",
+   "https://www.icy-veins.com/wow-forever/uldaman-guide",
+   "https://www.warcrafttavern.com/forever/guides/uldaman/",
+   "https://www.method.gg/wow-forever/dungeons/uldaman",
+   "https://warcraft.wiki.gg/wiki/Ironaya",
+   "https://warcraft.wiki.gg/wiki/Revelosh"
+  ]
+ },
+ "7023": {
+  "pronoun": "it",
+  "story": "A stone keeper, made to guard Uldaman while its masters slept. Some unknown power has seized it and turned most of its body to black glass.",
+  "fight": "When a third of its strength is gone, and again when only a third is left, two shards break from its body. Your tank must gather them. Kill them, then go on with the Sentinel. Poisons and wounds that work slowly do nothing to it, and its glass throws some spells back.",
+  "place": "In the Echomok Cavern, right by the back entrance of Uldaman.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7023",
+   "https://nether.wowhead.com/forever/tooltip/spell/9941",
+   "https://www.icy-veins.com/wow-forever/uldaman-guide",
+   "https://www.warcrafttavern.com/forever/guides/uldaman/",
+   "https://www.method.gg/wow-forever/dungeons/uldaman",
+   "https://warcraft.wiki.gg/wiki/Obsidian_Sentinel",
+   "https://warcraft.wiki.gg/wiki/Obsidian_Shard"
+  ]
+ },
+ "7355": {
+  "pronoun": "him",
+  "story": "A crypt fiend, blinded long ago in the War of the Spider. He needs no eyes. His webs tell him of every footstep.",
+  "fight": "Turn him away from the group. His web holds everyone in front of him fast for ten seconds. His poison and his curse weaken you for a long time, so cleanse them if you can.",
+  "place": "In the Caller's Chamber. Clear the room, then strike the gong. Twice it calls lesser creatures, and you may rest between the waves. The third stroke calls Tuten'kash.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7355",
+   "https://nether.wowhead.com/forever/tooltip/spell/12252",
+   "https://nether.wowhead.com/forever/tooltip/spell/12255",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Tuten'kash",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "7357": {
+  "pronoun": "him",
+  "story": "Mordresh was an orc shaman, sent from Orgrimmar to find out what stirred in these thorns. The Scourge killed him, raised him and set his bones ablaze. Now he preaches to the dead.",
+  "fight": "A crowd of skeletons listens to him. Lure them away and destroy them first. They break easily, but there are many of them. Interrupt his fireballs. Fire also bursts out around him, so stay back unless you fight up close.",
+  "place": "On the Bone Pile, a hill of skulls and bones.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7357",
+   "https://nether.wowhead.com/forever/tooltip/spell/12470",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Mordresh_Fire_Eye",
+   "https://warcraft.wiki.gg/wiki/Mordresh_Fire_Eye_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "8567": {
+  "pronoun": "him",
+  "story": "Tartek the Enraged slew more than a thousand quilboar before he fell. From what was left of him the Scourge made Glutton, who stuffs himself with the rotting dead.",
+  "fight": "Wait until he walks alone, then strike. Sickness hangs around him and harms everyone close, so stay away if you can. When a third of his health is left, he grows hungry and strikes far harder. Your healer must be ready for it.",
+  "place": "He walks the lower paths of the Spiral of Thorns.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/8567",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Glutton",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "7354": {
+  "pronoun": "him",
+  "story": "A living quilboar among the dead. No one knows whether he struck a bargain with the Scourge or is only its puppet.",
+  "fight": "He takes hold of one of your minds for ten seconds. Hold your friend with a spell and do not harm them. If it is your tank or healer, someone else must fill in. Interrupt his healing, and his bolts of shadow too.",
+  "place": "He is rarely here. Look for him on the Spiral of Thorns, on the climb to Amnennar.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7354",
+   "https://nether.wowhead.com/forever/tooltip/spell/12039",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Ragglesnout",
+   "https://warcraft.wiki.gg/wiki/Razorfen_Downs_(Classic)",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/"
+  ]
+ },
+ "7356": {
+  "pronoun": "him",
+  "story": "A quilboar of the Death's Head tribe who died and rose again. He comes when Belnistrasz tries to quench the idol through which the Scourge works here.",
+  "fight": "Waves of quilboar come before him. Keep them off Belnistrasz, for your healer cannot heal him, and rest between the waves. Plaguemaw comes last. His stench weakens those near him and keeps them from casting. His touch drains mana. Cure it.",
+  "place": "Speak to Belnistrasz in the Murder Pens, take on his quest and guard him on his way to the idol. When his ritual is nearly done, Plaguemaw appears.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7356",
+   "https://nether.wowhead.com/forever/tooltip/spell/12946",
+   "https://nether.wowhead.com/forever/tooltip/spell/11442",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Plaguemaw_the_Rotting",
+   "https://warcraft.wiki.gg/wiki/Razorfen_Downs_(Classic)",
+   "https://www.icy-veins.com/wow-classic/razorfen-downs-dungeon-guide"
+  ]
+ },
+ "7358": {
+  "pronoun": "him",
+  "story": "A lich who fought at Mount Hyjal. The Lich King told him to stay behind and win Kalimdor for the Scourge. So he promised the quilboar power over death, and took their city.",
+  "fight": "Your tank should stand with their back to the tent, or he will throw them off the platform. Interrupt his frostbolts. His frost holds everyone near him in place, so keep your distance and dispel it. Twice he calls spectres of ice. Kill them as they come.",
+  "place": "At the top of the Spiral of Thorns, beside a brazier of cold flames.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/7358",
+   "https://nether.wowhead.com/forever/tooltip/spell/13009",
+   "https://nether.wowhead.com/forever/tooltip/spell/12748",
+   "https://www.icy-veins.com/wow-forever/razorfen-downs-guide",
+   "https://www.warcrafttavern.com/forever/guides/razorfen-downs/",
+   "https://www.method.gg/wow-forever/dungeons/razorfen-downs",
+   "https://warcraft.wiki.gg/wiki/Amnennar_the_Coldbringer",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://www.icy-veins.com/wow-classic/razorfen-downs-dungeon-guide"
+  ]
+ },
+ "258905": {
+  "pronoun": "him",
+  "story": "A dire troll, dead for a long time. An undying oath still binds him to these ruins.",
+  "fight": "He stands still for a moment, then slams the ground and stuns everyone near him for three seconds. Get away in time. His rotten blows slow your tank, so dispel that. When a third of his health is left, he strikes faster and heals himself until he dies. Save your strongest attacks for then.",
+  "place": "On the hill past the cavern at the entrance. The way into the city leads past him.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/258905",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Zul'Alai"
+  ]
+ },
+ "258924": {
+  "pronoun": "him",
+  "story": "Naga of the Brinescale have come to the ruins in great numbers to search for something. Var'Taka leads them, and no one wants to learn what happens if he finds it.",
+  "fight": "Two Brinescale Priestesses heal him and each other. Kill them first and interrupt their spells. He cleaves, so only your tank should stand before him. His harpoon drags one of you to his feet. Run back out at once.",
+  "place": "In the Deep Archives, on the platform of the naga. Touch the Glowing Pearl behind him. It is one of two that hold the barrier around Deathless Marrow.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/258924",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Var'Taka",
+   "https://warcraft.wiki.gg/wiki/The_Only_Good_Brinescale..."
+  ]
+ },
+ "264172": {
+  "pronoun": "him",
+  "fight": "Five murlocs or more swarm around him, and their bites leave deep wounds. They can bring down your tank in moments. Strike them all at once, then finish Umbra. Make sure that nothing else is near.",
+  "place": "He is rarely here. Look for him by the stairs that lead to Var'Taka.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/264172",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Umbra"
+  ]
+ },
+ "264177": {
+  "pronoun": "him",
+  "fight": "The gilgoblin throws dynamite. Step away from where it lands and spread out. Kill whatever is near him first, and he will give you little trouble.",
+  "place": "He is rarely here. Look for him on the way to the Deep Archives, near the pool of the Primeval Elemental.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/264177",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Gill"
+  ]
+ },
+ "263886": {
+  "pronoun": "it",
+  "story": "Trolls of the lost city float in the dark water, offered up long ago and still not dead. They stand between you and something far older.",
+  "fight": "Your breath is the danger. Bring potions of water breathing, or a warlock or shaman. If you run short, swim straight up, for there is air above. The creature chills the water and slows you all. Interrupt the bolts it hurls at your tank.",
+  "place": "At the bottom of the pool below the Deep Archives. Slay every Undying Offering in the round chamber, and it appears. You can also pass it by.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/263886",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Primeval_Elemental",
+   "https://warcraft.wiki.gg/wiki/Undying_Offering"
+  ]
+ },
+ "260468": {
+  "pronoun": "him",
+  "story": "One of the Saltseer pirates. He calls himself a pyromancer, but he would rather crack your skull.",
+  "fight": "He smashes your tank's head and stuns them for two seconds. He has no other tricks.",
+  "place": "He is rarely here. Look for him among the pirates, on the way to Captain Dreadrise.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260468",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/\"Pyromancer\"_Braxton"
+  ]
+ },
+ "260042": {
+  "pronoun": "him",
+  "story": "The captain of the Saltseer pirates. He and his crew have come for the magical treasures of the ruins. It is said that his ship sails itself.",
+  "fight": "Kill the pirates nearby before he walks into you. He locks one of you in a bubble of water. All of you must break it before your friend drowns. Interrupt the volley of water he hurls at everyone. Crystals nearby explode when they are struck, so keep away from them.",
+  "place": "Among the pirates in the north, near the beached ship. Touch the Glowing Pearl under its hull. It is one of two that hold the barrier around Deathless Marrow.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260042",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Captain_Dreadrise",
+   "https://warcraft.wiki.gg/wiki/The_Saltseer_Captain"
+  ]
+ },
+ "260202": {
+  "pronoun": "it",
+  "story": "The old Gurubashi worked dark magic with blood, through idols of truesilver. Deathless Marrow still carries such an idol.",
+  "fight": "Waves of the deathless come without end. Kill the Guardians first, for they stun you. Each one that falls lets your blows cut deeper into Marrow, so slay a few and then throw everything at it. Its bolts of blood hit all of you again and again.",
+  "place": "At the altar in the west. The barrier opens once you have touched both Glowing Pearls, one by Var'Taka and one by Captain Dreadrise.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260202",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Deathless_Marrow",
+   "https://warcraft.wiki.gg/wiki/Ancient_Gurubashi_Idol_(quest)"
+  ]
+ },
+ "260243": {
+  "pronoun": "him",
+  "story": "Min'loth was the witch doctor who ruled I'lalai. He dared to raise his magic against the servants of Neptulon, and in their anger they drowned his city. Now it has risen from the sea, and he with it.",
+  "fight": "Interrupt his water magic, for it strikes you all. When he seems beaten, he turns into a great serpent, whole and healed, and the fight begins anew. Then he spits poison at everyone. Cleanse it. He also sends one of you running in fear. Your healer must save mana for the serpent.",
+  "place": "In the far west, past Deathless Marrow.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/260243",
+   "https://www.icy-veins.com/wow-forever/drowned-city-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-drowned-city/",
+   "https://www.method.gg/wow-forever/dungeons/the-drowned-city",
+   "https://warcraft.wiki.gg/wiki/Min'loth_the_Serpent",
+   "https://warcraft.wiki.gg/wiki/Min'loth",
+   "https://warcraft.wiki.gg/wiki/The_Third_Troll_Legend"
+  ]
  }
 }
