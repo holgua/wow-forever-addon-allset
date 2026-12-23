@@ -48,7 +48,8 @@ COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
-              "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests"]
+              "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
+              "security_janitor_tests"]
 
 
 def files():
@@ -108,7 +109,8 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
-                "tests_zip.py": "tests_zip_tests", "site.py": "site_tests",
+                "tests_zip.py": "tests_zip_tests", "zip_names.py": "tests_zip_tests", "site.py": "site_tests",
+                "security_janitor.py": "security_janitor_tests",
                 "readiness_spec.py": ("power_pace", "site_tests"),
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 # The website (docs/site/, scripts/site.py) and what it is built from besides Lua: the gallery cards, the logo, page.json

@@ -15,6 +15,9 @@ import shutil
 import sys
 import zipfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import zip_names  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = "AllSet-Tests"
 TOC = FOLDER + ".toc"
@@ -43,6 +46,7 @@ def build(version, out, src=os.path.join(ROOT, FOLDER)):
         text = open(os.path.join(src, f), encoding="utf-8").read()
         if f == TOC:
             text = text.replace("@project-version@", version)
+        text = zip_names.clean(text, f)
         with open(os.path.join(folder, f), "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     path = os.path.join(out, zip_name(version))
@@ -54,8 +58,13 @@ def build(version, out, src=os.path.join(ROOT, FOLDER)):
 
 def problems(allset_zip, tests_zip, version):
     """What is wrong with the two zips of one release: each holds only its own add-on's folder, AllSet's no file of
-    AllSet-Tests' and nothing naming it, both say the version"""
+    AllSet-Tests' and nothing naming it, both say the version, neither names the maintainer (scripts/zip_names.py)"""
     out = []
+    for path in (allset_zip, tests_zip):
+        with zipfile.ZipFile(path) as z:
+            out += ["%s names the maintainer in %s, line %d (scripts/zip_names.py didn't run?)" % (n, os.path.basename(path), at)
+                    for n in z.namelist() if n.endswith((".lua", ".toc", ".txt", ".md"))
+                    for at in zip_names.named(z.read(n).decode("utf-8", "replace"))[:1]]
     with zipfile.ZipFile(allset_zip) as z:
         names = z.namelist()
         out += ["AllSet's zip holds %s, outside AllSet/" % n for n in names if not n.startswith("AllSet/")]

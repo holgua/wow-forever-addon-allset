@@ -109,8 +109,11 @@ w.g(BORIN).QUEST_PAGES[214] = w.clients[BORIN].table_from(
     {k: (w.clients[BORIN].table_from([w.clients[BORIN].table_from(list(x)) for x in v]) if isinstance(v, list) else v)
      for k, v in tricky.items()})
 dt = g.PR.DecodeQuestPage(gb.PR.ReadQuestPage(214))
-check(dt.summary == tricky["summary"] and dt.text == tricky["text"] and ";" not in gb.PR.ReadQuestPage(214)
-      and "|" not in gb.PR.ReadQuestPage(214), "questPage row: ; | ^ * ~ and line breaks travel escaped and come back")
+check(dt.summary == "Bring 3; say hi ^ * ~ now" and dt.text == tricky["text"] and ";" not in gb.PR.ReadQuestPage(214)
+      and "|" not in gb.PR.ReadQuestPage(214),
+      "questPage row: ; ^ * ~ and line breaks travel escaped and come back, another player's colour codes don't", dt.summary)
+check_eq(g.PR.DecodeQuestPage(gb.PR.ReadQuestPage(214), True).summary, tricky["summary"],
+         "questPage row: your own page keeps the text as your game gave it")
 w.g(BORIN).QUEST_PAGES[214] = w.clients[BORIN].table_from(
     {k: (w.clients[BORIN].table_from([w.clients[BORIN].table_from(list(x)) for x in v]) if isinstance(v, list) else v)
      for k, v in BANDANAS.items()})

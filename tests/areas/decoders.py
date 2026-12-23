@@ -91,3 +91,35 @@ lua_.globals().SEEDS_ARG = lua_.table_from({k: lua_.table_from(v) for k, v in SE
 tried, failures = lua_.execute(FUZZ)
 check(tried > 10000, "decoders: thousands of rows tried", "%d tried" % tried)
 check(failures == "", "decoders: no row from the network makes a decoder error, each hands back its shape", failures)
+
+# Every text in a decoded row is plain words: the game draws "|" codes (a colour, a texture of any size, a link) wherever
+# AllSet shows a text, so none a changed AllSet sends may come through, nor a control character but a page's line break
+CODES = r"""
+local codes = { "|cffff0000red|r", "|TInterface\\Icons\\x:99|t", "|Hplayer:x|hlink|h", "|Kq1|k", "|cnRED_FONT_COLOR:x|r",
+                "|A:atlas:9:9|a", "|", "||", "|c|cffffffffffffffff", "\1", "\n", "~pcffff0000x~pr", "~pTx~pt", "~p" }
+local bad, tried = {}, 0
+local function Walk(v, item, s)
+    if type(v) == "table" then for k, x in pairs(v) do Walk(k, item, s); Walk(x, item, s) end
+    elseif type(v) == "string" and (item ~= "questPage" and v:find("[|%c]") or v:gsub("\n", ""):find("[|%c]")) then
+        if #bad < 10 then bad[#bad + 1] = item .. " " .. string.format("%q", s) .. ": " .. string.format("%q", v) end
+    end
+end
+for _, item in ipairs(PR.ITEMS) do
+    for _, seed in ipairs(SEEDS_ARG[item.name] or {}) do
+        for at = 0, math.min(#seed, 200) do
+            for _, code in ipairs(codes) do
+                local s = seed:sub(1, at) .. code .. seed:sub(at + 1)
+                tried = tried + 1
+                Walk((PR.DecodeRow(item, s)), item.name, s)
+            end
+        end
+    end
+end
+return tried, table.concat(bad, "\n")
+"""
+tried, coded = lua_.execute(CODES)
+check(tried > 5000, "decoders: thousands of rows with game codes tried", "%d tried" % tried)
+check(coded == "", "decoders: no game code and no control character comes out of another player's row", coded)
+_safe = wd.g(LEAD).PR.SafeText
+check_eq([_safe(t) for t in ("Plain, words: 1.2", "|cffff0000Red|r |Hitem:1|h[Link]|h", "a|TInterface\\x:99|tb||c", "one\ntwo|nthree")],
+         ["Plain, words: 1.2", "Red [Link]", "abc", "one two three"], "SafeText: the words stay, the codes go")

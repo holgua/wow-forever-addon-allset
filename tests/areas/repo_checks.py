@@ -306,38 +306,11 @@ if visual_report is not None:
 # ---------------------------------------------------------------------------
 # Personal data and secrets in committed files (Holger, 6 Dec 2026; the repository is public)
 # ---------------------------------------------------------------------------
-# Every file git tracks is read as text (binary files are skipped). A finding is an email address, a local user folder
-# (C:\Users\<name>, /Users/<name>, /home/<name>), a token or private key, or a saved variables file (WTF folder,
-# SavedVariables); a character name in the tests must be on the list below of made-up names and the game's own words.
-# Placeholders such as <name>, %USERNAME% and $USER, and GitHub's noreply addresses, are not findings.
-_PRIVACY_PATTERNS = [
-    ("email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")),
-    ("local user folder", re.compile(r"(?:[A-Za-z]:\\+Users\\+|/Users/|/home/)([A-Za-z0-9._-]+)")),
-    ("token or key", re.compile("|".join([
-        "gh" + r"[pousr]_[A-Za-z0-9]{30,}", "github" + r"_pat_[A-Za-z0-9_]{30,}", "AK" + r"IA[0-9A-Z]{16}",
-        "xox" + r"[abprs]-[A-Za-z0-9-]{10,}", "sk-" + r"ant-[A-Za-z0-9_-]{20,}", r"\$2a\$10\$[./A-Za-z0-9]{53}",
-        "-----BEGIN " + r"[A-Z ]*PRIVATE KEY-----"]))),
-]
-_PRIVACY_OK_EMAIL = re.compile(r"@users\.noreply\.github\.com$|^noreply@anthropic\.com$")
-_PRIVACY_OK_USER = {"user", "runner", "you", "name", "username", "me"}   # placeholders, the CI runner, this sandbox
-
-
-def privacy_findings(path, text):
-    """[(path, line number, kind, match)] for personal data and secrets in one file's text."""
-    found = []
-    parts = path.replace("\\", "/").split("/")
-    if "WTF" in parts or "SavedVariables" in parts:
-        found.append((path, 0, "saved variables file", path))
-    for n, line in enumerate(text.splitlines(), 1):
-        for kind, pattern in _PRIVACY_PATTERNS:
-            for m in pattern.finditer(line):
-                if kind == "email address" and _PRIVACY_OK_EMAIL.search(m.group(0)):
-                    continue
-                if kind == "local user folder" and m.group(1).lower() in _PRIVACY_OK_USER:
-                    continue
-                found.append((path, n, kind, m.group(0)))
-    return found
-
+# Every file git tracks is read as text (binary files are skipped) with the security janitor's patterns
+# (scripts/security_janitor.py: what a finding is, the made-up character names), so what it would find at night fails
+# the pull request first. A character name in the tests must be on its list of made-up names and the game's own words.
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+from security_janitor import MADE_UP_NAMES, character_findings, privacy_findings  # noqa: E402
 
 check_eq(privacy_findings("a.lua", "-- mail me: someone" + "@example.org"), [("a.lua", 1, "email address", "someone" + "@example.org")],
          "privacy: an email address is a finding")
@@ -365,41 +338,16 @@ for _path in filter(None, _tracked):
 check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secrets in %d committed files" % len(_tracked),
       "; ".join("%s:%d %s %r" % f for f in _privacy[:20]))
 
-# Character names in the tests: made up, the game's own words (spells, labels), or a real one its player agreed to. A new name goes on this list once
-# you know it is not a real player's character.
-MADE_UP_NAMES = {
-    "Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade", "Fen Ashgrove",
-    "Fen Ashwood", "Gus Mudfoot", "Hal Greaves", "Hela Swiftarrow", "Lead Without", "Mana Muffin", "New Joiner",
-    "Solo Person", "Solo Wanderer", "Bare Slots", "Lia Brightforge", "Nyra Quickstep",
-    "Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind",
-    "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
-    "Ice Barrier", "Righteous Fury", "Turn Undead", "Elan Fernsap", "Mara Lowhill",
-}
-# Real characters allowed to stay public (Holger, 6 Dec 2026: Thorlas Verringtan is his, from the self test's probes)
-MADE_UP_NAMES |= {"Thorlas Verringtan"}
 _name_re = re.compile(r"""name ?= ?["']([A-Z][a-z]+ [A-Z][a-z']+)["']""")
 _test_names = set()
 for _path in filter(None, _tracked):
     if _path.startswith("tests/") and _path.endswith((".py", ".lua")):
         _test_names |= set(_name_re.findall(open(os.path.join(REPO, _path), encoding="utf-8").read()))
 check(_test_names and _test_names <= MADE_UP_NAMES, "privacy: every character name in the tests is a made-up one",
-      "not on MADE_UP_NAMES in tests/areas/repo_checks.py: %s" % sorted(_test_names - MADE_UP_NAMES))
+      "not on MADE_UP_NAMES in scripts/security_janitor.py: %s" % sorted(_test_names - MADE_UP_NAMES))
 
 # The self test reports in tests/data hold whole characters, not only in "name =" (23 Dec 2026: real ones slipped through):
-# every character they name is made up too, and no file holds a real player's ID (the game's are "Player-<realm>-<8 hex
-# digits>", real realms have four digits; the made-up ones use a realm below 100, or 1234)
-_character_re = re.compile(r"^Character/([^/=]+?)(?: = |/)", re.M)
-_player_id_re = re.compile(r"Player-(\d{3,})-([0-9A-Fa-f]{8})\b")
-REAL_IDS_OK = {"Player-6937-01F0ADB8"}      # Thorlas Verringtan, Holger's own (above)
-
-
-def character_findings(text):
-    """Characters (names, player IDs) in one file's text that are neither made up nor allowed."""
-    names = {n for n in _character_re.findall(text) if n not in MADE_UP_NAMES}
-    ids = {m.group(0) for m in _player_id_re.finditer(text) if m.group(1) != "1234" and m.group(0) not in REAL_IDS_OK}
-    return sorted(names | ids)
-
-
+# every character they name is made up too, and no file holds a real player's ID
 _id = "Player-%d-%s"      # put together here, so this file holds no player ID
 check_eq(character_findings('Character/Some Body = {guid="%s",you=false}\nCharacter/Some Body/addons = {}' % (_id % (6000, "0ABCDEF9"))),
          [_id % (6000, "0ABCDEF9"), "Some Body"], "privacy: a character in a self test report, by name and player ID, is a finding")
@@ -416,6 +364,27 @@ for _path in filter(None, _tracked):
         if _found:
             _characters[_path] = _found
 check(not _characters, "privacy: no real character or player ID in the committed files", _characters)
+
+# README's "What it shares" names every item players send (23 Dec 2026: language, maxima, Pawn and the quest panel's rows
+# weren't there): each item of Items.lua with the words that tell players about it
+SHARES = {
+    "addons": "every add-on you have installed", "unspentTalentPoints": "talent points you haven't spent",
+    "space": "slots are free", "equipment": "enchant and random suffix of each item you wear", "durability": "durability",
+    "reagents": "class reagent", "food": "plain food, drinks", "maxima": "maximum health and mana", "petFood": "your pet's level",
+    "bagList": "Each of your bags", "bagContents": "what is in each bag slot", "foodList": "each food, drink, potion",
+    "pawn": "Pawn sees an upgrade in your bags", "trainer": "last class trainer visit", "spells": "those trainer spells",
+    "weaponSkills": "which weapon skills", "talents": "your talent trees", "fight": "poison on", "quests": "ready to turn in",
+    "questList": "each quest in your log", "questsDone": "you finished before", "language": "your game's language",
+    "questCounts": "each quest's objectives", "questPage": "a quest's page", "framerate": "your framerate",
+    "network": "network latency", "experience": "your experience", "hearthstone": "your Hearthstone", "mail": "unread mail",
+}
+_readme = open(os.path.join(REPO, "README.md"), encoding="utf-8").read()
+_shares = _readme[_readme.index("## What it shares"):_readme.index("## Development")]
+_items = re.findall(r'^    \{ name = "(\w+)"', open(os.path.join(REPO, "Items.lua"), encoding="utf-8").read(), re.M)
+check(len(_items) > 20 and set(_items) == set(SHARES), "what it shares: every item players send has its words in SHARES",
+      sorted(set(_items) ^ set(SHARES)))
+check(all(words in _shares for words in SHARES.values()), "what it shares: README names every item players send",
+      sorted(k for k, words in SHARES.items() if words not in _shares))
 
 # The Release workflow tests the changelog the tag will hold (7 Dec 2026: 204-beta was tagged, then its release run's
 # tests failed on its own changelog, so it was tagged but never shipped): its version job writes the release notes,
