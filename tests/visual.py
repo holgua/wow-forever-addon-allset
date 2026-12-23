@@ -1548,6 +1548,58 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: a player's newer bag list announced, the run waits for it before it opens their panel %r"
        % [was, at_open, fails(out)])
     gbo.BAGS[0].free = free0; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(3)
+    # Saved settings (Holger's run of 376-alpha, 23 Dec 2026: the party panel's categories folded from an earlier
+    # session, five steps failed): every setting that changes what a window shows set against the run, the run starts
+    # from the first state, passes as it does without them, and puts every setting back
+    hostile_ = ("partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
+                "characterButton", "minimapHidden", "requiredAdded")
+    c.execute("""
+        KNOWN_SETTINGS = {}
+        for _, k in ipairs({ "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
+                             "characterButton", "minimapHidden", "requiredAdded" }) do KNOWN_SETTINGS[k] = PR.Setting(k) end
+        HOSTILE = { partyFolded = { basics = true, consumables = true, quests = true, equipment = true },
+                    questSections = { turnedIn = false, ready = true, open = true, noton = true },
+                    questFilters = { classrace = true, profession = true, other = true, continent = true, zone = true,
+                                     red = true, grey = true },
+                    dungeonFolded = { ["10-19"] = true, ["20-29"] = true, ["30-39"] = true },
+                    motion = false, durabilityMin = 99, characterButton = true, minimapHidden = true,
+                    requiredAdded = { "SomeAddOn" } }
+        SET_FAILED = {}
+        for k, v in pairs(HOSTILE) do if not PR.SetSetting(k, v) then SET_FAILED[#SET_FAILED + 1] = k end end
+    """)
+    ok(len(g.SET_FAILED) == 0, "/allset-tests: every saved setting a window shows can be set for the run's test")
+    c.execute("""
+        local function Copy(v) if type(v) ~= "table" then return v end local o = {} for k, x in pairs(v) do o[k] = Copy(x) end return o end
+        local function Same(a, b)
+            if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+            for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+            for k in pairs(b) do if a[k] == nil then return false end end
+            return true
+        end
+        SETTING_KEYS = { "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
+                         "characterButton", "minimapHidden", "requiredAdded" }
+        SETTING_BEFORE = {}
+        for _, k in ipairs(SETTING_KEYS) do SETTING_BEFORE[k] = Copy(PR.Setting(k)) end
+        function SettingsOff()
+            local off = {}
+            for _, k in ipairs(SETTING_KEYS) do if not Same(PR.Setting(k), SETTING_BEFORE[k]) then off[#off + 1] = k end end
+            return table.concat(off, ",")
+        end
+    """)
+    out_ = selftest()
+    ok(counts(out_) and counts(out_)[1] == 0 and counts(out_)[0] >= c_[0] - 10,
+       "/allset-tests: with every saved setting set against it the run passes as before %r" % [fails(out_) or counts(out_)])
+    ok(g.SettingsOff() == "" and not g.AllSetTests["settingsBefore"],
+       "/allset-tests: every saved setting put back after the run %r" % g.SettingsOff())
+    # a /reload in the middle of a run: the settings were saved first, put back at the next load
+    tests_ = g.LOAD_TESTS()
+    tests_.SettingsToFirst()
+    ok(g.SettingsOff() != "" and "partyFolded" in g.SettingsOff() and "motion" in g.SettingsOff(),
+       "/allset-tests: a run starts from the first state of every saved setting %r" % g.SettingsOff())
+    tests_.RestoreSettings()
+    ok(g.SettingsOff() == "", "/allset-tests: settings a run left (a /reload in the middle) are put back at the next load")
+    c.execute("for _, k in ipairs(SETTING_KEYS) do PR.SetSetting(k, KNOWN_SETTINGS[k]) end")
+    land(w, LEAD)                      # the windows draw from what is saved again
     # Never opened: after 20 s it goes on without it, the window's checks Skipped, not passed
     g.CharacterFrame.Hide(g.CharacterFrame)
     out = selftest()
