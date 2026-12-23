@@ -147,8 +147,8 @@ local function Rewards(out, list, names)
     end
     Trim(out, n)
 end
--- id: the quest; guids: the host's players in its order. Returns { id, title, giver (a dungeon quest's: its lines), own (in your log), page (the page
--- drawn, nil while there is none), status ("Checking..." while another player's page is on its way), from (whose game
+-- id: the quest; guids: the host's players in its order. Returns { id, title, giver (a dungeon quest's: its lines), own (in your
+-- log), page (the page drawn, nil while there is none), status ("Checking..." while another player's page is on its way), from (whose game
 -- the page came from, nil for your own), objectives = { { label, players = { { guid, name, have, need, done } } } }
 -- (have nil: the counts not here yet), states = { { key, text } }, choices and rewards = { { id, count, name, icon,
 -- quality } }, xp, money, buttons = { on, share, tracked } }
