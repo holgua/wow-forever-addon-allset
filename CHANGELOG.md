@@ -1,5 +1,9 @@
 # AllSet
 
+## 360-alpha
+
+- No change for players.
+
 ## 359-alpha
 
 - **Click a dungeon to see everything about it.** The Dungeons tab has a panel beside its list, always open: the dungeon's level range and zone, the chart of your party against its hardest pull and highest boss, each player's readiness, its bosses with their adds, and your faction's quests with their experience. Click a boss for its drops and their chances, a quest to read who gives it, where, and what you can choose from. The hover over a dungeon is gone.

@@ -2802,6 +2802,47 @@ Step({ name = "Dungeons tab quest",
     end,
     after = function() if Windows.QuestPanelShows() then Windows.questPanel:Hide() end end })
 
+-- Every dungeon selected once (Holger, 23 Dec 2026: the self test finds out how it looks in the game, not he): its side panel
+-- as its tile, no text over another or cut short in the game's own font, its quests named by this game; no screenshots
+Step({ name = "Dungeons tab, every dungeon",
+    prepare = function() Windows.ShowWindowTab("dungeons") end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeons tab, every dungeon: didn't open") end,
+    check = function()
+        local tiles, first = Windows.DungeonPanelTiles(), Windows.DungeonPanelSelected()
+        local names, faults, unnamed, quests = {}, {}, {}, 0
+        for name, t in pairs(tiles) do if t:IsShown() then names[#names + 1] = name end end
+        table.sort(names)
+        local function Named()
+            for _, line in ipairs(Windows.DungeonDetailsDrawn().quests) do
+                if line:IsShown() and Plain(line.name:GetText() or ""):find("^Loading") then return false end
+            end
+            return true
+        end
+        local function Look(name)
+            local d = Windows.DungeonDetailsDrawn()
+            for _, fault in ipairs(Tests.DungeonSideFaults(d, tiles[name], Windows.DungeonTileRating(tiles[name]))) do
+                faults[#faults + 1] = name .. ": " .. fault
+            end
+            CheckFrame(name, Windows.dungeonPanel.side, function(ok, text) if not ok then faults[#faults + 1] = text end end)
+            for _, line in ipairs(d.quests) do if line:IsShown() then quests = quests + 1 end end
+        end
+        for _, name in ipairs(names) do
+            Queue({ name = "Dungeons tab, " .. name, limit = 5,
+                prepare = function() if Windows.DungeonPanelSelected() ~= name then Click(tiles[name]) end end,
+                ready = function() return Windows.MotionIdle() and Named() end,
+                timeout = function() unnamed[#unnamed + 1] = name; Look(name) end,
+                check = function() Look(name) end })
+        end
+        Queue({ name = "Dungeons tab, every dungeon seen", check = function()
+            Report(#faults == 0, ("Dungeons tab, every dungeon: %d side panels, each as its tile, no text over another"):format(#names)
+                   .. (faults[1] and (", but %d faults: %s"):format(#faults, List(faults)) or ""))
+            Report(#unnamed == 0, ("Dungeons tab, every dungeon: the game names all %d quests"):format(quests)
+                   .. (unnamed[1] and (", but not after 5 s in " .. table.concat(unnamed, ", ")) or ""))
+            if first and tiles[first] then Click(tiles[first]) end
+        end })
+    end })
+
 -- A band folded: a lamp per dungeon on its header row, the bands below up; opened again as it was
 Step({ name = "Dungeons tab folded",
     prepare = function()
