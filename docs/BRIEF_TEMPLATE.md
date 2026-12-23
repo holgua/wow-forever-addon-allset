@@ -16,7 +16,7 @@ A new file, or code split or moved: which problem it solves, how often that pays
 (`CLAUDE.md`, "A change to the structure needs a real advantage"); no good answer, the code stays where it is.
 
 ## Tests
-Unit, integration, visual (goldens, screen list, self test step), motion, in game only, as CLAUDE.md asks.
+Unit, integration, visual (goldens, screen list, self test step), motion, in game only (a probe in the self test, never a question to Holger), as CLAUDE.md asks.
 
 ## Model and effort
 <model>, <effort>: <one-line reason from the table>.
