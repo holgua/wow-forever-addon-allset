@@ -3347,6 +3347,11 @@ Step({ name = "Probes", limit = 5,
             Probe("UnitPowerMax(\"party1\", mana)", Answer(UnitPowerMax and UnitPowerMax("party1", 0)))
         end
         Probe("locale", Answer(GetLocale and GetLocale()))
+        -- secret inside a dungeon, about yourself too (the game's documentation, 23 Dec 2026)
+        Probe("UnitIsAFK(\"player\")", UnitIsAFK and Answer(UnitIsAFK("player")) or "none")
+        -- the professions in the skill window, for the quest log's profession headers (Quests.lua)
+        local skills = C_SkillInfo and C_SkillInfo.GetNumSkillLines and C_SkillInfo.GetNumSkillLines()
+        Probe("C_SkillInfo.GetNumSkillLines", Answer(skills) or "none")
         -- 8 Dec 2026: the spells row travels by spell ID, each client names the spells in its own language. Does the
         -- trainer give spell IDs (C_TooltipInfo.GetTrainerService), and how many of the last visit's spells have one?
         Probe("C_TooltipInfo.GetTrainerService", C_TooltipInfo and C_TooltipInfo.GetTrainerService and "yes" or "no")
