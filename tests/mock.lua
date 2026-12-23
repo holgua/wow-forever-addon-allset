@@ -138,8 +138,22 @@ function SHARED.SetClipsChildren(self, v) self.clips = v and true or false end
 -- the game's getter is DoesClipChildren; it has no GetClipsChildren (the self test asked for that one, so the game's
 -- list never clipped in its checks: Holger's run on 265-alpha)
 function SHARED.DoesClipChildren(self) return self.clips end
-function SHARED.SetScrollChild(self, c) if RECORD then self.scrollChild = c end end
-function SHARED.SetVerticalScroll(self, v) self.vscroll = v end
+-- A scroll frame of the game's template hides its bar while nothing is out of sight, when told to (scrollBarHideable)
+SCROLL_OF, CHILD_OF = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+function SHARED.SetScrollChild(self, c)
+    if RECORD then self.scrollChild = c end
+    SCROLL_OF[c], CHILD_OF[self] = self, c
+end
+local function ScrollBarShown(o)
+    local scroll = SCROLL_OF[o] or CHILD_OF[o] and o
+    local bar = scroll and rawget(scroll, "scrollBarHideable") and rawget(scroll, "ScrollBar")
+    if bar then bar.shown = (rawget(CHILD_OF[scroll], "h") or 0) > (rawget(scroll, "h") or 0) + 0.5 end
+end
+function SHARED.SetVerticalScroll(self, v)
+    self.vscroll = v
+    if self.sc.OnVerticalScroll then self.sc.OnVerticalScroll(self, v) end
+end
+function SHARED.GetVerticalScroll(self) return self.vscroll or 0 end
 function SHARED.SetJustifyH(self, j) self.justifyH = j end
 -- A line of a font up to 10 is 11 high in the game (math.ceil(GetStringHeight()), the 12 Dec 2026 self test), a larger
 -- one 12 here: the font string keeps its line height when its font is set
@@ -266,7 +280,7 @@ local function Obj(kind, parent)
     end
     function o:SetSize(w, h) self.w, self.h = w, h end
     function o:SetWidth(w) self.w = w end
-    function o:SetHeight(h) self.h = h end
+    function o:SetHeight(h) self.h = h; ScrollBarShown(self) end
     function o:GetWidth() return rawget(self, "w") or 0 end
     function o:GetHeight() return rawget(self, "h") or 0 end
     function o:GetFrameLevel()
@@ -294,6 +308,7 @@ local function Obj(kind, parent)
         -- the pictures (tests/visual.lua) measure a font over 10 by its size: the same height here, so a window
         -- that stacks wrapped 12 and 16 point texts by their heights draws them apart as the pictures do
         local size = RECORD and TEXT_LINES and (rawget(self, "fontSize") or FONT_SIZE[rawget(self, "fontObject") or ""])
+        if RECORD and FONT_OF and not size and type(rawget(self, "fontObject")) == "string" then size = FONT_OF(self) end
         if size and size > 10 then
             local lines = TEXT_LINES(text, size, w ~= 0 and w or nil)
             return lines * size + (lines - 1) * 2
@@ -1748,6 +1763,21 @@ C_Item.GetItemInfoInstant = function(id)
         return id, "Armor", "Misc", loc, 130000 + slot, 4, 0
     end
     return getItemInfoInstant(id)
+end
+-- A dungeon's drops and quest rewards, as Python names them (harness.py, dungeon_names): NAMED_ITEMS[id] = { name, quality,
+-- equip location, class, subclass, the subclass's word }; NAMED_LATE[id]: its slot is known, its name not yet
+NAMED_ITEMS, NAMED_LATE = NAMED_ITEMS or {}, NAMED_LATE or {}
+local infoBefore, instantBefore = C_Item.GetItemInfo, C_Item.GetItemInfoInstant
+C_Item.GetItemInfo = function(id)
+    local it = NAMED_ITEMS[id]
+    if not it then return infoBefore(id) end
+    if NAMED_LATE[id] then return nil end
+    return it[1], "|Hitem:" .. id .. "|h", it[2], 20, 0, "Armor", it[6], 1, it[3], 130000
+end
+C_Item.GetItemInfoInstant = function(id)
+    local it = NAMED_ITEMS[id]
+    if not it then return instantBefore(id) end
+    return id, "Armor", it[6], it[3], 130000, it[4], it[5]
 end
 -- Weapon poison: POISON[0] the main hand, POISON[1] the off hand (Python: a member's "poison"); each weapon has a permanent
 -- enchant too, as a list per slot (Forever 1.60.1), or only the older GetWeaponEnchantInfo with OLD_ENCHANT_API, or a

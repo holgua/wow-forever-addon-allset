@@ -59,6 +59,8 @@ DOORS = {
     # the quest panel (11 Dec 2026): your own quest's page, counts and reward items read into the cache; and its three
     # buttons, which act on your own quest log
     ("Game.lua", "RefreshQuestPage"): {"presentation"},
+    # the Dungeons tab's side panel (23 Dec 2026): the titles of its quests and the names of the open boss's drops
+    ("Game.lua", "RefreshDungeonNames"): {"presentation"},
     ("Quests.lua", "AbandonQuest"): {"presentation"},
     ("Quests.lua", "ShareQuest"): {"presentation"},
     ("Quests.lua", "TrackQuest"): {"presentation"},

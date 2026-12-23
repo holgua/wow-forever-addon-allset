@@ -1,20 +1,25 @@
 -- Layer: presentation
 -- AllSet: the quest panel (Holger, 11 Dec 2026, refine/quest-panel/task.md in the project files; the look: the mock-up's
 -- last round, https://claude.ai/artifact/Wbnu9LioeHCmHeWRYDgZpA). A click on any quest line of the party panel opens it
--- right of the party panel (left of it when the screen has no room on the right), top edges level, 2 apart: that quest
+-- right of the party panel (left of it when the screen has no room on the right), top edges level, 2 apart; a click on a
+-- quest of the Dungeons tab's side panel (DungeonDetails.lua, Holger, 23 Dec 2026) right of that window, or over its list
+-- of dungeons, beside the side panel, when the screen has no room there: that quest
 -- as the world map's quest details show it, drawn by AllSet on the game's parchment. The title; the objectives summary;
 -- per objective its line ("10× Red Silk Bandana") and one line per player with the quest in their log, in the party
 -- panel's order: name, a bar, "6/10", dimmed once that player is done with it; one block below, a line per state with
 -- the names in party order ("Turned in: Aldric, Brakka", "Not on quest: Seren", "Offline: Seren", "No AllSet: Dax"),
--- a state with nobody left out; then Description and its text, and on a quest not in your log "Text from Tobin's game".
+-- a state with nobody left out; for a dungeon's quest (DungeonData.lua) Quest giver: who, where, from which level; then
+-- Description and its text, and on a quest not in your log "Text from Tobin's game".
 -- Under the sheet the dark Rewards plate (the items to choose from, the ones always given, the experience and the
 -- money, named by this client's game) and at the foot Abandon, Share and Track or Untrack: they work on a quest in your
--- own log and are greyed out, in the same place, on any other.
+-- own log and are greyed out, in the same place, on any other. A dungeon's quest nobody in the party has shows what
+-- AllSet ships with of it: its title, quest giver, experience and the items to choose from.
 -- Your own quest comes from your own game at once (Game.lua, PR.RefreshQuestPage); another player's page from the one
 -- player the watch names (Watch.lua, PR.QuestPageSender: your game language first, then party order), "Checking..."
 -- until it is here, kept for the session by quest ID (the last 20, PR.KeptQuestPage); every player's counts from their
 -- questCounts row, asked while this panel is open; the states from PR.PartyQuests as the party panel's. Clicking the
--- same quest line again, Esc or the close button closes it; it closes with the party panel and moves with it.
+-- same quest line again, Esc or the close button closes it; it closes with the window it was opened from (its host: the party
+-- panel or the Dungeons tab) and moves with it.
 -- It moves (Motion.lua): opening it and clicking another quest draw in place; a count glides its bar and counts its
 -- number; a line that comes fades in, one that goes fades out and the lines below move up; the window glides to its new
 -- height. Every text, place, size and alpha goes through Motion (the Apply functions draw what it hands back):
@@ -56,7 +61,7 @@ local WORDS = {
     choose = Word("REWARD_CHOICES", "You will be able to choose one of these rewards:"),
     receive = Word("REWARD_ITEMS_ONLY", "You will receive:"), also = Word("REWARD_ITEMS", "You will also receive:"),
     abandon = Word("ABANDON_QUEST_ABBREV", "Abandon"), share = Word("SHARE_QUEST_ABBREV", "Share"),
-    track = Word("TRACK_QUEST_ABBREV", "Track"), untrack = Word("UNTRACK_QUEST_ABBREV", "Untrack"),
+    giver = "Quest giver", track = Word("TRACK_QUEST_ABBREV", "Track"), untrack = Word("UNTRACK_QUEST_ABBREV", "Untrack"),
 }
 -- The states' words (design rules): one line each, the names after them
 local STATES = { { "turnedIn", "Turned in: " }, { "noton", "Not on quest: " }, { "offline", "Offline: " },
@@ -83,7 +88,23 @@ local function TitleOf(id, guids)
         local t = PR.Get(g, "game.questTitles")
         if t and t[id] then return t[id] end
     end
-    return "Quest " .. id
+    local own = PR.myGUID and PR.Get(PR.myGUID, "game.dungeonQuests")
+    return own and own[id] or PR.DungeonQuest(id) and PR.LOADING or "Quest " .. id
+end
+-- The page of a dungeon's quest nobody in the party has, from what AllSet ships with: its rewards and experience (several
+-- items are a choice); the last one is kept
+local shipped = {}
+local function ShippedPage(id)
+    local q = PR.DungeonQuest(id)
+    if not q then return nil end
+    if shipped.id ~= id then
+        local items = {}
+        for i, item in ipairs(q.rewards or NONE) do items[i] = { id = item, count = 1 } end
+        shipped.id = id
+        shipped.page = { summary = "", text = "", objectives = NONE, choices = items[2] and items or NONE,
+                         rewards = items[2] and NONE or items, xp = q.xp or 0, money = 0 }
+    end
+    return shipped.page
 end
 -- A player's counts of the quest: { { have, need } } (nil: not here yet)
 local function CountsOf(guid, id)
@@ -126,7 +147,7 @@ local function Rewards(out, list, names)
     end
     Trim(out, n)
 end
--- id: the quest; guids: the party panel's players in its order. Returns { id, title, own (in your log), page (the page
+-- id: the quest; guids: the host's players in its order. Returns { id, title, giver (a dungeon quest's: its lines), own (in your log), page (the page
 -- drawn, nil while there is none), status ("Checking..." while another player's page is on its way), from (whose game
 -- the page came from, nil for your own), objectives = { { label, players = { { guid, name, have, need, done } } } }
 -- (have nil: the counts not here yet), states = { { key, text } }, choices and rewards = { { id, count, name, icon,
@@ -160,6 +181,10 @@ function PR.QuestPanelModel(id, guids)
         local kept = PR.KeptQuestPage(id)
         if kept then m.page, m.from = kept.page, kept.name else m.status = CHECKING end
     end
+    if not anyLog then m.page = ShippedPage(id) end
+    local q = PR.DungeonQuest(id)
+    m.giver = q and q.giver and { q.giver, q.zone and (q.x and ("%s, %s %s"):format(q.zone, q.x, q.y) or q.zone) or nil } or nil
+    if m.giver and q.from then m.giver[#m.giver + 1] = "From level " .. q.from end
     local page = m.page
     -- the objectives, each with the players on the quest
     local nObj = 0
@@ -208,7 +233,8 @@ end
 local f = CreateFrame("Frame", "AllSetQuestPanel", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 PR.questPanel = f
 f:SetSize(W, 200)
-PR.Stacked(f, function() return PR.partyPanel end)     -- with the party panel (Mouse.lua)
+f.host = PR.partyPanel              -- the window it was opened from: the party panel or the Dungeons tab
+PR.Stacked(f, function() return f.host end)            -- with its host (Mouse.lua)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -470,6 +496,11 @@ local function Draw(m)
     end
     if m.states[1] then y = y + 6 end
     for _, s in ipairs(m.states) do y = y + 2 + Put("state:" .. s.key, y + 2, SMALL_FONT, s.text, INK_SOFT, "Quest states") end
+    if m.giver then
+        y = y + 12
+        y = y + Put("giverhead", y, TITLE_FONT, WORDS.giver, INK_TITLE) + 3
+        for i, text in ipairs(m.giver) do y = y + Put("giver:" .. i, y, BODY_FONT, text, INK) end
+    end
     if page and page.text ~= "" then
         y = y + 12
         y = y + Put("deschead", y, TITLE_FONT, WORDS.description, INK_TITLE) + 3
@@ -541,16 +572,20 @@ local function Draw(m)
     if fs then Motion.Text(f, "trackWord", fs, b.tracked and WORDS.untrack or WORDS.track, "snap") end
 end
 
--- Right of the party panel, top edges level, GAP apart; left of it when the screen has no room on the right. Anchored
--- to it, so it moves with it when that is dragged.
+-- Right of its host, top edges level, GAP apart; when the screen has no room on the right, left of the party panel, or
+-- over the Dungeons tab's list, its right edge at the side panel (host.sideX), below the title bar. Anchored to it, so
+-- it moves with it when that is dragged.
+local OVER_Y = 28
 local function Place()
-    local panel = PR.partyPanel
+    local panel = f.host
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
     local reach = PR.WindowTabsReach(panel)    -- the side tabs stand right of the panel: dock beyond them
     local right = left and width and screen and screen - (left + width + GAP + reach) or W
     f:ClearAllPoints()
-    if right < W and left and left - GAP >= W then
+    if right < W and panel.sideX then
+        f:SetPoint("TOPRIGHT", panel, "TOPLEFT", panel.sideX - GAP, -OVER_Y)
+    elseif right < W and left and left - GAP >= W then
         f:SetPoint("TOPRIGHT", panel, "TOPLEFT", -GAP, 0)
     else
         f:SetPoint("TOPLEFT", panel, "TOPRIGHT", GAP + reach, 0)
@@ -564,18 +599,25 @@ local function Stamp(guids)
     return s
 end
 
--- Twice a second with the party panel (PR.RefreshPartyPanel), and at once on a click: your own page, counts and the
+-- Twice a second with its host (PR.RefreshPartyPanel, PR.RefreshDungeonPanel), and at once on a click: your own page, counts and the
 -- reward items' names read into the cache first, the counts asked of every player shown, then drawn only when
 -- something changed
 Refresh = function(force)
     if not f:IsShown() then return end
-    local panel = PR.partyPanel
-    local guids = PR.PartyPanelPlayers()
+    local panel = f.host
+    local guids = panel == PR.partyPanel and PR.PartyPanelPlayers() or PR.DungeonPanelPlayers()
     if not (panel and panel:IsShown() and f.quest) then f:Hide(); return end
     local kept = PR.KeptQuestPage(f.quest)
-    PR.RefreshQuestPage(f.quest, kept and kept.page or nil)
+    PR.RefreshQuestPage(f.quest, kept and kept.page or ShippedPage(f.quest))
     -- every player's counts (a page comes after its sender's F message unasked, and is asked again if it doesn't)
     for _, g in ipairs(guids) do PR.AskOnDemand(g, "questCounts") end
+    if panel ~= PR.partyPanel then              -- the party panel asks for these for its own quest lines
+        for _, g in ipairs(guids) do
+            PR.AskOnDemand(g, "questList")
+            PR.AskOnDemand(g, "questsDone")
+            PR.RefreshQuestTitles(g)
+        end
+    end
     local stamp = Stamp(guids)
     if force or stamp ~= f.stamp or f.drawnQuest ~= f.quest then
         f.stamp, f.drawnQuest = stamp, f.quest
@@ -591,10 +633,11 @@ function PR.RefreshQuestPanel()
 end
 
 -- Opened (or switched) on a quest: drawn in place, nothing moves while it opens
-local function Open(id)
+local function Open(id, host)
     local switching = f:IsShown()
-    f.quest = id
+    f.quest, f.host = id, host
     f:Show()
+    f:SetFrameLevel(host:GetFrameLevel() + 100)      -- over all of the host's own layers where it covers its list
     PR.ToFront(f)
     Motion.Hold(f, true)
     if not switching then
@@ -605,22 +648,26 @@ local function Open(id)
     f.lines:Settle()
     f.boxes:Settle()
     Motion.Hold(f, false)
-    local panel = PR.partyPanel
-    if panel and panel.Refresh then panel.Refresh() end            -- the quest's light
-    if panel and panel.ReportShowing then panel.ReportShowing(true) end   -- the watch hears it at once
+    host.Refresh()                  -- the quest's light
+    host.ReportShowing(true)        -- the watch hears it at once
 end
--- A click on a quest line of the party panel: that quest, or closed when it already shows
-function PR.ToggleQuestPanel(id)
-    if f:IsShown() and f.quest == id then f:Hide(); return end
-    Open(id)
+-- A click on a quest line of host (the party panel by default, or the Dungeons tab): that quest, or closed when it already
+-- shows
+function PR.ToggleQuestPanel(id, host)
+    host = host or PR.partyPanel
+    if PR.QuestPanelShows(host) == id then f:Hide(); return end
+    if f.host ~= host then f:Hide() end
+    Open(id, host)
 end
--- The quest it shows (nil: closed)
-function PR.QuestPanelShows() return f:IsShown() and f.quest or nil end
+-- The quest it shows (nil: closed); with host only when it was opened from there
+function PR.QuestPanelShows(host) return f:IsShown() and (not host or f.host == host) and f.quest or nil end
+-- Closed while it was opened from host
+function PR.CloseQuestPanel(host) if PR.QuestPanelShows(host) then f:Hide() end end
 f:SetScript("OnHide", function()
     Motion.Settle(f)
     f.quest, f.model, f.stamp = nil, nil, nil
-    local panel = PR.partyPanel
-    if panel and panel:IsShown() and panel.Refresh then panel.Refresh() end
-    if panel and panel.ReportShowing then panel.ReportShowing() end
+    local host = f.host
+    if host:IsShown() then host.Refresh() end
+    host.ReportShowing()
 end)
-if PR.partyPanel then PR.partyPanel:HookScript("OnHide", function() f:Hide() end) end
+PR.partyPanel:HookScript("OnHide", function() PR.CloseQuestPanel(PR.partyPanel) end)     -- the Dungeons tab's: DungeonPanel.lua

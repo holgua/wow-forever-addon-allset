@@ -257,17 +257,11 @@
   "solo-dungeon-panel": {
     "skip": "another state of a screen a card will show"
   },
-  "tooltip-dungeon": {
-    "skip": "a tooltip inside the Dungeons tab"
+  "dungeon-panel-boss": {
+    "skip": "another state of a screen a card will show"
   },
-  "tooltip-dungeon-orange": {
-    "skip": "a tooltip inside the Dungeons tab"
-  },
-  "tooltip-dungeon-red": {
-    "skip": "a tooltip inside the Dungeons tab"
-  },
-  "tooltip-dungeon-solo": {
-    "skip": "a tooltip inside the Dungeons tab"
+  "dungeon-quest": {
+    "skip": "the quest panel, whose card shows it from the party panel"
   },
   "dungeon-panel-view-menu": {
     "skip": "the Dungeons tab's View menu: a detail of the Dungeons tab"

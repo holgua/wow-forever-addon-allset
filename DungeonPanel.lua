@@ -6,45 +6,43 @@
 --   The header: "You're ready for N of 36 dungeons" alone, "Your party is ready for N of 36 dungeons" in a party (green
 --   and orange count), and under it in grey while stand-ins count, "Rated as a party of five: you and 4 stand-ins
 --   at level 25" (DungeonRating.lua rates a party under five with stand-ins).
---   The body shows every open band up to the screen's height and scrolls past it (Holger, 22 Dec 2026): the faction's
---   dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 6 tiles to a row. A band
---   folds like the party panel's categories (a click on its name, an arrow before it; saved, dungeonFolded): folded,
---   a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience there), and the
---   bands below glide up.
+--   The window is always the same size (Holger, 23 Dec 2026, dungeon-side-panel/ in the project files): the list on the left,
+--   the details of the dungeon selected in its side panel (DungeonDetails.lua) on the right, each scrolling on its own.
+--   The list: the faction's dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 4 tiles
+--   to a row. A band folds like the party panel's categories (a click on its name, an arrow before it; saved,
+--   dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience
+--   there), and the bands below glide up.
 --   A dungeon's tile (167 x 56): its painting scaled up to cover it, Forever's "Rich" (a second copy multiplied over
 --   it), a dark classic one lifted (a copy added to it), darker at the top behind the texts; the name white in
 --   Morpheus 14, a split part on its second line smaller; its levels in gold at the top right; the party's readiness
 --   for it as a bar along the bottom edge (6 high), as long as the score, in its grade's colour (DungeonRating.lua
 --   judges, this only draws); a red one always whole, as most red dungeons score 0. Dimmed (.42, texts and bar grey)
 --   when nobody in the party gets experience there any more, and only then (Holger, 22 Dec 2026,
---   dungeon-chart-scale/decisions.md in the project files). A click selects it (a gold rim).
---   Its hover (and a lamp's): the name; the chart (Hover.lua's d:Chart): Your party in the colour the dungeon is for it, then
---   Hardest pull and Highest boss ("Pull and boss", one bar and one row, when both are the same enemy) in levels of a
---   standard party, "lvl 12.2" under each; a fight's column shows the levels where it is red, orange and green, and the
---   dashed line, your party's level, crosses the colour it is for you; The party (each player's own readiness
---   phrase; alone "Your own readiness"; no "no experience" note since 22 Dec 2026, Holger: it squeezed the phrase onto a
---   second line, and the dimmed tile says it); The fights (by name, their bars' colours); The dungeon (Suggested level
---   range, Zone, Quests).
+--   dungeon-chart-scale/decisions.md in the project files). A click on it, or on its lamp, selects it (a gold rim). One is
+--   always selected: until a click this session, the highest one the party is ready for (green, else orange) with
+--   experience for somebody. No hover (until 23 Dec 2026 a tile and a lamp had one): the side panel says it all.
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
 -- counts; a band folding covers its tiles from the bottom (its box, which clips them, shrinks) while they fade out and its
--- lamps fade in, the bands below glide with the box's edge, never over a tile (Holger, 22 Dec 2026); the hover's chart bars glide.
+-- lamps fade in, the bands below glide with the box's edge, never over a tile (Holger, 22 Dec 2026).
 -- Opening it or switching to it draws in place. Reads only the cache and the rules.
 local _, ns = ...
 local PR = ns.PR
 local Motion = PR.Motion
 
 local TILE_W, TILE_H = 167, 56            -- a dungeon's tile
-local COLS, GAP, ROW = 6, 4, 60           -- tiles to a row, the space between two, a row's height with its space
+local COLS, GAP, ROW = 4, 4, 60           -- tiles to a row, the space between two, a row's height with its space
 local PAD = 12                            -- the window's left edge to the tiles
 local TOP = 30                            -- the window's top to the header
 local HEAD_H = 36                         -- the header: the count and the stand-in line, centred
 local SEP = 2                             -- the header's line to the body
-local BODY_START = 400                    -- the body's height until it is first drawn
-local SCREEN = 40                         -- the window stays this much lower than the screen, the body scrolls past it
+local BODY_H = 676                        -- the list's height: the window is 752 high
+local SCREEN = 40                         -- the window stays this much lower than the screen
 local FOOT = 8                            -- the body to the window's foot
 local SEL = 2                             -- the selected tile's gold rim, around it: the body has this room beside the tiles
 local LANE = 22 + SEL                     -- right of the tiles: the rim's room and the scroll bar's lane
-local RIGHT = 8                           -- the lane to the window's right edge
+local SIDE_GAP = 4                        -- the lane to the side panel
+local SIDE_W = 340                        -- the side panel (DungeonDetails.lua)
+local RIGHT = 6                           -- the side panel to the window's right edge
 local INSET_TOP = 26                      -- the template's darker inset, under the title bar
 local BAND_H, BAND_GAP, BAND_FOOT = 24, 4, 4   -- a band's header row, its space to the tiles, under its last row
 local BODY_TOP = 4                        -- the body's top to the first band
@@ -55,11 +53,11 @@ local EDGE = 1                            -- a tile's frame
 local RD_H, TRACK_H = 6, 4                -- a tile's readiness bar, its track
 local DIM = 0.42                          -- a dimmed tile
 local GRID_W = COLS * TILE_W + (COLS - 1) * GAP
-local W = PAD + GRID_W + LANE + RIGHT
+local SIDE_X = PAD + GRID_W + LANE + SIDE_GAP
+local W = SIDE_X + SIDE_W + RIGHT
 
 local WHITE, GOLD, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.62, 0.62, 0.62 }
 local STAND_GREY = { 0.66, 0.66, 0.66 }   -- the header's stand-in line
-local MUTED = PR.HOVER.MUTED
 local FRAME_C = { 0.29, 0.23, 0.16 }      -- a tile's bronze edge
 local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
 local SEP_C = { 0.23, 0.16, 0.09 }        -- the header's line
@@ -142,10 +140,11 @@ local window = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplate
 local f = CreateFrame("Frame", "AllSetDungeonPanel", UIParent,
                       window and "ButtonFrameTemplate" or (BackdropTemplateMixin and "BackdropTemplate" or nil))
 PR.dungeonPanel = f
+f.sideX = SIDE_X
 f.window = window
 if window and ButtonFrameTemplate_HideButtonBar then ButtonFrameTemplate_HideButtonBar(f) end
 if window and ButtonFrameTemplate_HidePortrait then ButtonFrameTemplate_HidePortrait(f) end
-f:SetSize(W, TOP + HEAD_H + SEP + BODY_START + FOOT)
+f:SetSize(W, TOP + HEAD_H + SEP + BODY_H + FOOT)
 PR.Stacked(f)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
@@ -169,7 +168,7 @@ f.title:SetText("AllSet")
 if window and f.Inset then
     f.Inset:ClearAllPoints()
     f.Inset:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -INSET_TOP)
-    f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -6, 4)
+    f.Inset:SetPoint("BOTTOMRIGHT", f, "BOTTOMLEFT", SIDE_X - 2, 4)
 end
 
 -- Motion's Apply functions
@@ -209,16 +208,11 @@ local function ApplyBoxAlpha(b, a)
     b.box:SetAlpha(a)
     ShowBox(b)
 end
-local function ApplyBody(_, h)
-    f.scroll:SetHeight(h)
-    f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)
-end
--- The body's tallest: the window as high as the screen, less a margin
-local function BodyMax()
+-- The list's height, less where the screen is lower than the window
+local function BodyHeight()
     local screenH = UIParent:GetHeight() or 0
-    return (screenH > 300 and screenH - SCREEN or 768) - (TOP + HEAD_H + SEP + FOOT)
+    return screenH > 300 and math.min(BODY_H, screenH - SCREEN - (TOP + HEAD_H + SEP + FOOT)) or BODY_H
 end
-PR.DungeonBodyMax = BodyMax
 local function Colour(key, t, c)
     Motion.To(f, key, "red", c[1], "color", ApplyRed, t)
     Motion.To(f, key, "green", c[2], "color", ApplyGreen, t)
@@ -257,7 +251,7 @@ f.stand:SetPoint("TOP", f.count, "BOTTOM", 0, -2)
 f.sep = f.header:CreateTexture(nil, "ARTWORK")
 f.sep:SetColorTexture(SEP_C[1], SEP_C[2], SEP_C[3], 1)
 f.sep:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -(TOP + HEAD_H - 2))
-f.sep:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -(TOP + HEAD_H - 2))
+f.sep:SetPoint("TOPRIGHT", f, "TOPLEFT", SIDE_X - 4, -(TOP + HEAD_H - 2))
 f.sep:SetHeight(1)
 
 -- The body: a scroll frame (the game's, with its scroll bar in the lane right of the tiles) and its content
@@ -265,14 +259,42 @@ f.scroll = CreateFrame("ScrollFrame", "AllSetDungeonScroll", f, window and "UIPa
 -- wider than the tiles by the selected one's rim on each side: a scroll frame cuts what stands out of it (Holger in game,
 -- 22 Dec 2026: the rim of the first tile in a row had no left side)
 f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", PAD - SEL, -(TOP + HEAD_H + SEP))
-f.scroll:SetSize(GRID_W + 2 * SEL, BODY_START)
+f.scroll:SetSize(GRID_W + 2 * SEL, BODY_H)
 f.content = CreateFrame("Frame", nil, f.scroll)
-f.content:SetSize(GRID_W + 2 * SEL, BODY_START)
+f.content:SetSize(GRID_W + 2 * SEL, BODY_H)
 f.scroll:SetScrollChild(f.content)
 -- the scroll bar only while there is something to scroll (the game's template shows and hides it then)
 f.scroll.scrollBarHideable = true
 if f.scroll.ScrollBar then f.scroll.ScrollBar:Hide() end
 PR.MouseScrollBar(f.scroll)
+
+-- The foot of a scrolling part (the list, the side panel) is darker while there is more below it: no text looks cut off
+local FADE_H = 44
+local fades = {}
+local function ApplyFade(t, a) t:SetAlpha(a); t:SetShown(a > 0.01) end
+function f.Fades()
+    for i, t in ipairs(fades) do
+        local below = (t.content:GetHeight() or 0) - (t.scroll:GetHeight() or 0) - (t.scroll:GetVerticalScroll() or 0)
+        Motion.To(f, "fade:" .. i, "alpha", below > 4 and 1 or 0, "fade", ApplyFade, t)
+    end
+end
+function f.Fade(parent, scroll, content)
+    local over = CreateFrame("Frame", nil, parent)
+    over:SetPoint("BOTTOMLEFT", scroll, "BOTTOMLEFT")
+    over:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT")
+    over:SetHeight(FADE_H)
+    over:SetFrameLevel(scroll:GetFrameLevel() + 30)
+    local t = over:CreateTexture(nil, "OVERLAY")
+    t:SetAllPoints()
+    t:SetTexture(FLAT)
+    if CreateColor then t:SetGradient("VERTICAL", CreateColor(0.05, 0.05, 0.05, 0.95), CreateColor(0.05, 0.05, 0.05, 0)) end
+    t:SetAlpha(0)
+    t:Hide()
+    t.scroll, t.content = scroll, content
+    fades[#fades + 1] = t
+    scroll:HookScript("OnVerticalScroll", f.Fades)
+end
+f.Fade(f, f.scroll, f.content)
 
 ---------------------------------------------------------------------------
 -- The players: who is rated, in the order of the party frames, you alone when solo
@@ -295,33 +317,32 @@ local function Players()
 end
 function PR.DungeonPanelPlayers() return guids end
 
-local function NameOf(guid) return PR.Get(guid, "game.displayName") or PR.Get(guid, "game.name") or "Unknown" end
-local function FirstName(guid)
-    local n = NameOf(guid)
-    return type(n) == "string" and not PR.Secret(n) and n:match("^[^%s%-]+") or n
-end
-local function ClassColour(guid)
-    local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[PR.Get(guid, "game.classFile") or ""]
-    return c and { c.r, c.g, c.b } or WHITE
-end
-
 ---------------------------------------------------------------------------
 -- The bands and the tiles
 ---------------------------------------------------------------------------
-local selected                       -- the dungeon clicked (its name), or nil
+local selected                       -- the dungeon the side panel shows (its name)
 local tiles = {}                     -- by dungeon name
 local folded = {}                    -- [band id] = true while folded (the setting dungeonFolded)
 local BAND_IDS = {}
 for i, b in ipairs(PR.DUNGEON_BANDS) do BAND_IDS[b[1] .. "-" .. b[2]] = i end
 PR.SettingFrom("dungeonFolded", { known = function(name) return BAND_IDS[name] ~= nil end })
 
-local DungeonTip
-local function TileEnter(self)
-    PR.TooltipBeside(self, function(o, T) PR.Hover(T, DungeonTip(o.d)) end, PR.HoverTip())
-end
+local picked = false                 -- a click chose it: kept for the session; else the window chooses as it opens
+local Redraw
 local function Select(self)
-    selected = selected ~= self.d.name and self.d.name or nil
-    for _, t in pairs(tiles) do t.rim:SetShown(t.d.name == selected) end     -- snap: the click's selection, at once
+    if selected == self.d.name then return end
+    selected, picked = self.d.name, true
+    PR.CloseQuestPanel(f)            -- a quest of the dungeon before
+    Redraw()
+end
+-- What the mouse list says of a tile and a lamp: a click selects, another selection puts it back
+local function SelectSpec(name)
+    return { click = Select, does = "select", tip = function() return false end,
+             state = function(self) return selected == self.d.name end,
+             remember = function() return selected end,
+             undo = function(_, was) if was and tiles[was] then Select(tiles[was]) end end,
+             -- the mouse list names one kind of place, whichever dungeon
+             name = function() return name end }
 end
 local function Edge(parent, layer, c, size)
     local e = {}
@@ -342,6 +363,38 @@ local function Edge(parent, layer, c, size)
     return e
 end
 
+-- The gold rim of the dungeon selected, around its tile or its lamp
+local function Rim(parent)
+    local rim = Edge(parent, "OVERLAY", GOLD, SEL)
+    rim.SetShown = function(self, on) for _, x in ipairs(self) do x:SetShown(on) end end
+    rim:SetShown(false)
+    return rim
+end
+
+-- A dungeon's painting on a frame (r.art) and a second copy of it over it (r.copy): Forever's multiplied ("Rich"; the game
+-- multiplies at full strength whatever the copy's alpha, measured on Holger's screenshot, 22 Dec 2026), a dark classic one's
+-- added; edge: the frame's edge around it. The tiles' and the side panel's
+local function Painting(r, edge)
+    r.artEdge = edge or 0
+    r.art, r.copy = r:CreateTexture(nil, "BACKGROUND", nil, 1), r:CreateTexture(nil, "BACKGROUND", nil, 2)
+    for _, x in ipairs({ r.art, r.copy }) do
+        x:SetPoint("TOPLEFT", r.artEdge, -r.artEdge)
+        x:SetPoint("BOTTOMRIGHT", -r.artEdge, r.artEdge)
+    end
+end
+local function Paint(r, name)
+    local file, shape, lift = PR.DungeonArt(name)
+    local left, right, top, bottom = PR.DungeonArtCoords(shape, r:GetWidth() - 2 * r.artEdge, r:GetHeight() - 2 * r.artEdge)
+    for _, x in ipairs({ r.art, r.copy }) do
+        if file then x:SetTexture(file) end
+        x:SetTexCoord(left, right, top, bottom)
+    end
+    r.copy:SetBlendMode(lift and "ADD" or "MOD")
+    r.copy:SetAlpha(lift or 1)                                    -- snap: how much of itself is added, by the painting
+    r.copy:SetShown(lift ~= 0)
+end
+f.Painting, f.Paint = Painting, Paint
+
 local function MakeTile(d, parent)
     local t = CreateFrame("Button", nil, parent)
     t.d = d
@@ -353,20 +406,8 @@ local function MakeTile(d, parent)
     t.ground:SetPoint("TOPLEFT", EDGE, -EDGE)
     t.ground:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     t.ground:SetColorTexture(GROUND[1], GROUND[2], GROUND[3], 1)
-    -- the painting and a second copy of it over it: Forever's multiplied ("Rich"; the game multiplies at full strength
-    -- whatever the copy's alpha, measured on Holger's screenshot, 22 Dec 2026), a dark classic one's added
-    local file, shape, lift = PR.DungeonArt(d.name)
-    local l, r, top, bottom = PR.DungeonArtCoords(shape, TILE_W - 2 * EDGE, TILE_H - 2 * EDGE)
-    t.art, t.copy = t:CreateTexture(nil, "BACKGROUND", nil, 1), t:CreateTexture(nil, "BACKGROUND", nil, 2)
-    for _, x in ipairs({ t.art, t.copy }) do
-        x:SetPoint("TOPLEFT", EDGE, -EDGE)
-        x:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
-        if file then x:SetTexture(file) end
-        x:SetTexCoord(l, r, top, bottom)
-    end
-    t.copy:SetBlendMode(lift and "ADD" or "MOD")
-    if lift then t.copy:SetAlpha(lift) end
-    t.copy:SetShown(lift ~= 0)
+    Painting(t, EDGE)
+    Paint(t, d.name)
     -- darker at the top, behind the texts: from .55 at the top to .22 a little under halfway, then to none at the bottom
     -- (Holger, 22 Dec 2026: "C, Lighter"; .72, .35 and .05 until 341-alpha)
     t.shadeTop, t.shadeLow = t:CreateTexture(nil, "BORDER"), t:CreateTexture(nil, "BORDER")
@@ -400,13 +441,8 @@ local function MakeTile(d, parent)
     t.lit:SetAllPoints()
     t.lit:SetColorTexture(1, 1, 1, 0.08)
     t.lit:SetBlendMode("ADD")
-    t.rim = Edge(t, "OVERLAY", GOLD, SEL)
-    t.rim.SetShown = function(rim, on) for _, x in ipairs(rim) do x:SetShown(on) end end
-    t.rim:SetShown(false)
-    PR.Mouse(t, { enter = TileEnter, leave = function() PR.HideTips() end, click = Select, does = "toggle",
-                  state = function(self) return selected == self.d.name end, agree = PR.DungeonTileAgree,
-                  -- the mouse list names one kind of place, whichever dungeon
-                  name = function() return "Dungeon tile" end })
+    t.rim = Rim(t)
+    PR.Mouse(t, SelectSpec("Dungeon tile"))
     return t
 end
 
@@ -430,12 +466,12 @@ local function Arrow(parent)
     end
     return a
 end
-local function Rule(parent)
+local function Rule(parent, width)
     local r = CreateFrame("Frame", nil, parent)
     r:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", 0, 0)
     r:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
     r:SetHeight(1)
-    local c, e = RULE_C, math.floor(GRID_W * 0.18 + 0.5)
+    local c, e = RULE_C, math.floor(width * 0.18 + 0.5)
     r.left, r.mid, r.right = r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK"), r:CreateTexture(nil, "ARTWORK")
     r.left:SetColorTexture(1, 1, 1, 1)
     r.right:SetColorTexture(1, 1, 1, 1)
@@ -449,7 +485,7 @@ local function Rule(parent)
     end
     return r
 end
-local Redraw
+f.Arrow, f.Rule = Arrow, Rule            -- the side panel's too
 local function Fold(self)
     local b = self.band
     folded[b.id] = not folded[b.id] or nil
@@ -460,7 +496,6 @@ local function Fold(self)
 end
 local function Lamp(parent)
     local l = CreateFrame("Button", nil, parent)
-    l.lamp = true
     l:SetSize(LAMP_W, LAMP_H)
     l.edge = l:CreateTexture(nil, "BACKGROUND")
     l.edge:SetColorTexture(0, 0, 0, 1)
@@ -473,8 +508,8 @@ local function Lamp(parent)
     l.shine:SetColorTexture(1, 1, 1, 0.22)
     l.shine:SetPoint("TOPLEFT"); l.shine:SetPoint("TOPRIGHT")
     l.shine:SetHeight(1)
-    PR.Mouse(l, { enter = TileEnter, leave = function() PR.HideTips() end,
-                  name = function() return "Dungeon lamp" end })
+    l.rim = Rim(l)
+    PR.Mouse(l, SelectSpec("Dungeon lamp"))
     return l
 end
 local function MakeBand(i, spec)
@@ -488,7 +523,7 @@ local function MakeBand(i, spec)
     b.label = b.head:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     b.label:SetPoint("LEFT", b.arrow, "RIGHT", ARROW_GAP, 0)
     b.label:SetText(b.name)
-    b.rule = Rule(b.head)
+    b.rule = Rule(b.head, GRID_W)
     b.box = CreateFrame("Frame", nil, f.content)
     -- SEL bigger than the tiles' area on every side, so a selected tile's gold rim (2 outside it) isn't clipped
     b.box:SetPoint("TOPLEFT", b.head, "BOTTOMLEFT", -SEL, -BAND_GAP + SEL)
@@ -514,70 +549,12 @@ local function PointArrow(a, open)
     end
 end
 
----------------------------------------------------------------------------
--- The hover
----------------------------------------------------------------------------
-local function Levels(d) return d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last) end
-local function Cap(text) return (text:gsub("^%l", string.upper)) end
--- A player's own readiness as the hover says it, and its colour: the phrase in its score's colour
-local function OwnPhrase(guid)
-    local state = PR.State(guid)
-    if state == "missing" then return "No AllSet", MUTED end
-    local n = PR.Readiness(guid)
-    if not n then
-        if state == "checking" then return PR.ROW_STATUS.pending, MUTED end
-        return "Unknown", MUTED
-    end
-    return PR.ReadinessPhraseFor(n).text, PR.GRADE_TEXT[PR.ReadinessGradeFor(n)]
-end
+f.PointArrow = PointArrow
 
--- The dungeon tile's hover (a description for Hover.lua): players, the players rated (the panel's, by default)
-function PR.DungeonHover(d, players)
-    players = players or guids
-    local members = PR.DungeonMembers(players)
-    local ch = PR.DungeonChart(d, players, members)
-    local h = PR.HoverNew(d.name)
-    local fights = {}                        -- { label, its enemy, its levels and grade }: one when both are one enemy
-    if d.pull == d.boss then fights[1] = { "Pull and boss", Cap(d.pull), ch and ch.one }
-    else fights[1], fights[2] = { "Hardest pull", Cap(d.pull), ch and ch.pull }, { "Highest boss", d.boss, ch and ch.boss } end
-    if ch then
-        local bars = {}
-        local function Add(label, name, level, grade, warn)
-            bars[#bars + 1] = { value = level, warn = warn, color = PR.GRADE_BAR[grade], label = label, name = name,
-                                level = ("lvl %.1f"):format(level), nameColor = PR.GRADE_TEXT[grade] }
-        end
-        Add("Your party", nil, ch.party, ch.partyGrade)
-        for _, x in ipairs(fights) do Add(x[1], x[2], x[3].green, x[3].grade, x[3].warn) end
-        h:Chart(bars, ch.party)
-    end
-    if #players == 1 then
-        local text, c = OwnPhrase(players[1])
-        h:Row("Your own readiness", text, c)
-    else
-        h:Head("The party")
-        for _, guid in ipairs(players) do
-            local text, c = OwnPhrase(guid)
-            h:Row(FirstName(guid), text, c, nil, { kc = ClassColour(guid) })
-        end
-    end
-    h:Head("The fights")
-    for _, x in ipairs(fights) do h:Row(x[1], x[2], x[3] and PR.GRADE_TEXT[x[3].grade]) end
-    h:Head("The dungeon")
-    h:Row("Suggested level range", Levels(d) .. (d.estimate and " (estimate)" or ""))
-    h:Row("Zone", d.zone)
-    local _, quests = PR.DungeonFacts(d, PR.myGUID and PR.Get(PR.myGUID, "game.faction"))
-    h:Row("Quests", quests ~= nil and tostring(quests) or "Unknown", quests == nil and MUTED or nil)
-    return h
-end
-DungeonTip = PR.DungeonHover
-
--- What a tile's hover is compared with (the mouse list's agree, Mouse.lua): the tile as drawn, its name, levels, grade,
--- how many fights its chart has, and whether nobody gets experience there
-function PR.DungeonTileAgree(self)
-    local r = self.d and PR.DungeonRating(self.d, guids)
-    if not r then return nil end
-    return { kind = "dungeon", id = self.d.name, name = self.d.name, levels = self.range:GetText(), grade = r.grade,
-             nobodyXp = r.nobodyXp, solo = #guids == 1, fights = self.d.pull == self.d.boss and 1 or 2 }
+-- A tile's rating as drawn: its grade and whether nobody gets experience there (read from outside)
+function PR.DungeonTileRating(tile)
+    local r = PR.DungeonRating(tile.d, guids)
+    return r and { grade = r.grade, nobodyXp = r.nobodyXp } or nil
 end
 
 ---------------------------------------------------------------------------
@@ -591,7 +568,7 @@ local function Faction()
     return (fac == "Alliance" or fac == "Horde") and fac or nil
 end
 
--- The bands laid out for a faction: each dungeon's tile in its band's box, 6 to a row
+-- The bands laid out for a faction: each dungeon's tile in its band's box, COLS to a row
 local function Layout(faction)
     shownFaction = faction or "both"
     list = PR.DungeonsFor(faction)
@@ -649,6 +626,21 @@ local function StandInsLine(n, players, stand)
 end
 PR.DungeonStandInsLine = StandInsLine
 
+-- The dungeon the window opens on while no click chose one: the highest the party is ready for, green before orange, where
+-- somebody gets experience; else the lowest that still gives some; else the last
+local function Best(players, members)
+    local green, orange, first
+    for _, d in ipairs(list) do
+        local r = PR.DungeonRating(d, players, members)
+        if r and not r.nobodyXp then
+            first = first or d
+            if r.grade == "good" then green = d elseif r.grade == "warn" then orange = d end
+        end
+    end
+    return (green or orange or first or list[#list]).name
+end
+
+local opening = false                -- while the window opens: the side panel is drawn in place, and may choose
 Redraw = function()
     local players = Players()
     local faction = Faction() or "both"
@@ -656,8 +648,13 @@ Redraw = function()
     for id in pairs(folded) do folded[id] = nil end
     for id in pairs(PR.Setting("dungeonFolded") or {}) do folded[id] = true end
     local members = PR.DungeonMembers(players)
+    if not (selected and tiles[selected] and tiles[selected]:IsShown()) or (opening and not picked) then
+        selected = Best(players, members)
+    end
     for _, b in ipairs(bands) do
         for k, d in ipairs(b.list) do
+            tiles[d.name].rim:SetShown(d.name == selected)        -- snap: the selection, at once
+            b.lamps[k].rim:SetShown(d.name == selected)           -- snap: as above
             local r = PR.DungeonRating(d, players, members)
             DrawTile(tiles[d.name], r)
             DrawLamp(b.lamps[k], r, "lamp:" .. d.name)
@@ -687,7 +684,12 @@ Redraw = function()
     end
     ApplyBands()                                                  -- a band that came or went with the faction
     Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
-    Motion.To(f, "window", "body", math.min(BodyMax(), y + 4), "layout", ApplyBody)
+    local h = BodyHeight()
+    f.scroll:SetHeight(h)                                         -- snap: by the screen's height alone
+    f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)                    -- snap: as above
+    f.side.SetRoom(TOP + HEAD_H + SEP + h + FOOT)
+    f.side.Draw(tiles[selected].d, players, members, opening)
+    f.Fades()
     if f.PaintView then f.PaintView() end
 end
 
@@ -695,16 +697,13 @@ local function Update()
     for _, guid in ipairs(Players()) do PR.RefreshMember(guid) end
 end
 
--- Tell the watch what it shows (Watch.lua): every player in it, so their changes come within 2 s
+-- Tell the watch what it shows (Watch.lua): every player in it, so their changes come within 2 s; while the quest panel is
+-- open beside it, their quests, counts and that quest's page too
+local QUEST_ROWS = { questList = true, questsDone = true, questCounts = true }
 function f.ReportShowing(now)
     local open = f:IsShown()
-    PR.Showing("dungeons", open and guids or nil, nil, open and f:IsMouseOver() or false, now)
-end
-
-local function CheckTip()
-    local T = PR.ShownTip()
-    local owner = T and T:IsShown() and T:GetOwner()
-    if owner and owner.d and (tiles[owner.d.name] == owner or owner.lamp) and owner:IsVisible() then TileEnter(owner) end
+    local quest = open and PR.QuestPanelShows(f) or nil
+    PR.Showing("dungeons", open and guids or nil, quest and QUEST_ROWS or nil, open and f:IsMouseOver() or false, now, quest)
 end
 
 function f.Tick()
@@ -712,8 +711,10 @@ function f.Tick()
     Update()
     Redraw()
     f.ReportShowing()
+    PR.RefreshQuestPanel()
 end
 PR.RefreshDungeonPanel = f.Tick
+function f.Refresh() if f:IsShown() then Redraw() end end          -- a quest line's light (QuestPanel.lua)
 
 -- The View button and its menu (Menu.lua's PR.NewViewMenu, the party panel's): Expand all and Collapse all for the level
 -- bands shown (the setting dungeonFolded, the bands gliding as for one band's click)
@@ -733,16 +734,28 @@ f:SetScript("OnUpdate", function(_, elapsed)
     if acc >= 0.5 then
         acc = 0
         PR.Guard("dungeon panel", f.Tick)
-        PR.Guard("dungeon panel", CheckTip)
     end
 end)
 
--- The selected dungeon (its name), or nil; the tiles drawn (by name), the bands (in order) and whether one is folded,
+-- The selected dungeon (its name); the tiles drawn (by name), the bands (in order) and whether one is folded,
 -- for the tests
 function PR.DungeonPanelSelected() return selected end
 function PR.DungeonPanelTiles() return tiles end
 function PR.DungeonPanelBands() return bands end
 function PR.DungeonBandFolded(id) return folded[id] == true end
+
+-- The list scrolled to the dungeon selected when it is out of sight as the window opens: a frame later, once the game
+-- knows how far the list scrolls
+local function ShowSelected()
+    PR.Later("dungeonScroll", 0, function()
+        local t = f:IsShown() and tiles[selected]
+        if not (t and t:IsVisible()) then return end
+        local top, bottom, tTop, tBottom = f.scroll:GetTop(), f.scroll:GetBottom(), t:GetTop(), t:GetBottom()
+        if not (top and bottom and tTop and tBottom) or (tBottom >= bottom and tTop <= top) then return end
+        local want = f.scroll:GetVerticalScroll() + (top + bottom - tTop - tBottom) / 2
+        f.scroll:SetVerticalScroll(math.max(0, math.min(f.content:GetHeight() - f.scroll:GetHeight(), want)))
+    end)
+end
 
 -- Opens it: at at ({ x, y }, its top left from the screen's bottom left: the window's place when it switches tabs), else
 -- where it was left, else beside anchor, else in the middle
@@ -757,9 +770,12 @@ function PR.ShowDungeonPanel(anchor, at)
     PR.ToFront(f)
     -- what it already knows is drawn in place: nothing moves while it opens
     Motion.Hold(f, true)
+    opening = true
     Update()
     Redraw()
+    opening = false
     Motion.Hold(f, false)
+    ShowSelected()
     f.ReportShowing(true)
 end
 function PR.HideDungeonPanel() f:Hide() end
@@ -768,5 +784,6 @@ function PR.ToggleDungeonPanel(anchor)
 end
 f:HookScript("OnHide", function()
     Motion.Settle(f)
+    PR.CloseQuestPanel(f)
     f.ReportShowing()
 end)

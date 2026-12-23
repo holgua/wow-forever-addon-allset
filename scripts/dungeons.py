@@ -40,6 +40,12 @@ HEAD = """-- Layer: shared
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
+-- PR.DUNGEON_DETAILS: each dungeon's bosses and quests by its name, for its side panel and the quest panel, the highest level
+-- first; a function that makes them (GameData.lua keeps the one shown), so the 36 others cost next to nothing. A boss: name,
+-- level (or "52-53"; none: not known), adds (none: not known), more (at least that many), later (how many more join during
+-- the fight), kind ("rare" or "optional"), drops, each { item ID, chance in percent (none: not known) }. A quest: id, faction
+-- (none: everyone who can enter), level, from (the level it can be taken at), giver, zone and x, y (where the giver is), xp
+-- (none: not known), rewards (item IDs). Quest and item names come from the game.
 local _, ns = ...
 local PR = ns.PR
 
@@ -143,6 +149,51 @@ def _range(names, d):
     return _wrap(out + [""], "    { ", "      ").rstrip() + "\n" + _wrap(fights, "      ", "      ")
 
 
+def _levels(level):
+    """A level as it is read: "21", "52-53" for a group"""
+    return str(level) if not isinstance(level, list) else _q("%d-%d" % tuple(level))
+
+
+def highest_first(entries):
+    """The bosses or quests by level, the highest first; as the file has them among equals"""
+    def rank(e):
+        levels = [v or 0 for v in _list(e["level"])]
+        return -levels[-1], -levels[0]
+    return sorted(entries, key=rank)
+
+
+def giver(names, quest):
+    """Who or what gives the quest, by name: an NPC, an item or an object"""
+    kind, i = next(iter(quest["giver"].items())) if isinstance(quest["giver"], dict) else ("npc", quest["giver"])
+    return names[kind][str(i)]
+
+
+def _details(names, d):
+    out = ["    [%s] = function() return {" % _q(names["dungeon"][d["id"]]), "      bosses = {"]
+    for b in highest_first(d["bosses"]):
+        f = ["name = " + _q(who(names, b))]
+        f += ["level = " + _levels(b["level"])] if b["level"] else []
+        f += ["adds = %d" % b["adds"]] if b["adds"] is not None else []
+        f += ["more = true"] if b.get("more") else []
+        f += ["later = %d" % b["later"]] if b.get("later") else []
+        f += ["kind = " + _q(b["kind"])] if "kind" in b else []
+        drops = ["{ %s }" % ", ".join(str(v) for v in drop if v is not None) for drop in b["drops"]]
+        f += ["drops = { %s } }," % ", ".join(drops) if drops else "drops = {} },"]
+        out.append(_wrap(f, "        { ", "          "))
+    out += ["      },", "      quests = {"]
+    for q in highest_first(d["quests"]):
+        f = ["id = %d" % q["id"]]
+        f += ["faction = " + _q(q["faction"])] if "faction" in q else []
+        f += ["level = %d" % q["level"]] if q["level"] else []
+        f += ["from = %d" % q["from"]] if q["from"] else []
+        f += ["giver = " + _q(giver(names, q)), "zone = " + _q(names["zone"][str(q["zone"])])]
+        f += ["x = %s, y = %s" % tuple(q["at"])] if q.get("at") else []
+        f += ["xp = %d" % q["xp"]] if q["xp"] else []
+        f += ["rewards = { %s } }," % ", ".join(str(i) for i in q["rewards"]) if q["rewards"] else "rewards = {} },"]
+        out.append(_wrap(f, "        { ", "          "))
+    return "\n".join(out + ["      } } end,"])
+
+
 def lua(facts=None, names=None):
     """DungeonData.lua as the two files give it"""
     if facts is None:
@@ -157,6 +208,7 @@ def lua(facts=None, names=None):
             ids = ["quests = { %s } }," % filter_quests(facts, i["key"])[0]]
         out.append(_wrap(["key = " + _q(i["key"]), "name = " + _q(names["instance"][i["key"]]),
                           "map = %s" % (i.get("map") or "nil")] + ids, "    { ", "        "))
+    out += ["}\n", "PR.DUNGEON_DETAILS = {"] + [_details(names, d) for d in facts["dungeons"]]
     return "\n".join(out + ["}", ""])
 
 
@@ -223,6 +275,8 @@ def faults(facts=None, names=None):
         for b in d["bosses"]:
             if b.get("kind") not in (None, "rare", "optional"):
                 bad("a boss of kind " + str(b["kind"]))
+            if "later" in b and not _is_id(b["later"]):
+                bad("boss %s: later %s" % (b["npc"], b["later"]))
             if not all(_is_id(i) for i in _list(b["npc"])) or not all(_is_id(i) for i, _ in b["drops"]):
                 bad("boss %s: an ID that isn't one" % b["npc"])
             if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
@@ -262,7 +316,7 @@ def readable(facts, names):
         out[(name, "hardest pull", "")] = "%s, %s" % (who(names, d["pull"]), d["pull"]["parts"])
         for b in d["bosses"]:
             boss = " and ".join(n("npc", i) for i in _list(b["npc"]))
-            for k in ("level", "adds", "more", "kind"):
+            for k in ("level", "adds", "more", "later", "kind"):
                 if k in b:
                     out[(name, boss, k)] = str(b[k])
             for i, c in b["drops"]:
