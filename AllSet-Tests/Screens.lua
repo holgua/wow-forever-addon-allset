@@ -62,7 +62,7 @@ Tests.SCREENS = {
                                                                                        "party-panel-pointer-no-allset" } },
     -- the whisper invite (16 Dec 2026): "No AllSet" lit in a column of a player without AllSet, its hover, the click
     { name = "Whisper invite", step = "Whisper invite", needs = "party", visual = {} },
-    { name = "Party panel, a quest pointed", step = "Party panel quest pointed", visual = { "party-panel-pointed" } },
+    { name = "Party panel, a quest pointed", step = "Party panel quest pointed", needs = "partyQuest", visual = { "party-panel-pointed" } },
     -- the categories folded (13 Dec 2026): lamps and the Quests' lamp (20 Dec 2026), a lamp's hover, the Quests lamp's
     { name = "Party panel, folded", step = "Party panel folded", visual = { "party-panel-folded" } },
     { name = "Party panel, a lamp's hover", step = "Party panel folded", visual = { "tooltip-party-lamp" } },
@@ -71,7 +71,7 @@ Tests.SCREENS = {
     -- the quest sections folded into their counts, a count's hover (23 Dec 2026)
     { name = "Party panel, quest sections folded", step = "Party panel quest sections",
       visual = { "party-panel-sections" } },
-    { name = "Party panel, a folded section's hover", step = "Party panel quest sections",
+    { name = "Party panel, a folded section's hover", step = "Party panel quest sections", needs = "partyQuest",
       visual = { "tooltip-party-section" } },
     -- an offline player's column (20 Dec 2026), one without AllSet (23 Dec 2026), special bags (20 Dec 2026)
     { name = "Party panel, an offline player", step = "Party panel offline", needs = "offline",
@@ -133,6 +133,7 @@ Tests.SCREEN_NEEDS = {
     worn = "needs an item of yours or your party's below 50% durability",
     quest = "needs a quest in your log",
     questOther = "needs a quest in a party member's log and not in yours",
+    partyQuest = "needs a quest on the party panel",
     offline = "needs a party member who is offline",
     missing = "needs a party member without AllSet",
     specialBag = "needs a player with a special bag (a Reagent Bag, a quiver ...)",
