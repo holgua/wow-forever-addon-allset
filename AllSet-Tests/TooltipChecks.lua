@@ -585,6 +585,26 @@ function agree.header(ctx, Fault)
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
+-- A folded quest section's count (Holger, 23 Dec 2026): its title is the section's name, the count as many as it lists,
+-- every quest as its line says it, in the lines' order
+function agree.section(ctx, Fault)
+    local lines, said = ctx.lines, {}
+    if not (lines[1] and Plain(lines[1].left) == ctx.title) then
+        Fault(("its title is \"%s\", the section \"%s\""):format(lines[1] and Plain(lines[1].left) or "", ctx.title))
+    end
+    for i = 2, #lines do said[#said + 1] = Squash(Plain(lines[i].left)) end
+    local all, at, listed = table.concat(said), 1, 0
+    for _, text in ipairs(said) do if text:find("^%[") then listed = listed + 1 end end
+    if Num(ctx.row.text) ~= #ctx.quests or listed ~= #ctx.quests then
+        Fault(("it lists %d quests, the panel says %s"):format(listed, ctx.row.text))
+    end
+    for _, text in ipairs(ctx.quests) do
+        local _, to = all:find(Squash(Plain(text)), at, true)
+        if not to then Fault(("%s isn't in it, or not in its place"):format(Plain(text))); return end
+        at = to + 1
+    end
+end
+
 -- The Dungeons tab's side panel against the tile it is about (no tooltip any more, 23 Dec 2026): faults, a list of texts.
 -- Its dungeon the tile's, its Suggested level range the tile's levels; its chart: Your party in the tile's own colour, and a
 -- column of zones per fight (one when the hardest pull and the highest boss are the same enemy), each with the level it

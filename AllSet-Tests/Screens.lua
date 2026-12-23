@@ -68,6 +68,11 @@ Tests.SCREENS = {
     { name = "Party panel, a lamp's hover", step = "Party panel folded", visual = { "tooltip-party-lamp" } },
     { name = "Party panel, the folded Quests' hover", step = "Party panel folded",
       visual = { "tooltip-party-quest-log" } },
+    -- the quest sections folded into their counts, a count's hover (23 Dec 2026)
+    { name = "Party panel, quest sections folded", step = "Party panel quest sections",
+      visual = { "party-panel-sections" } },
+    { name = "Party panel, a folded section's hover", step = "Party panel quest sections",
+      visual = { "tooltip-party-section" } },
     -- an offline player's column (20 Dec 2026), one without AllSet (23 Dec 2026), special bags (20 Dec 2026)
     { name = "Party panel, an offline player", step = "Party panel offline", needs = "offline",
       visual = { "party-panel-offline" } },

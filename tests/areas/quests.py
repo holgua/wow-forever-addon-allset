@@ -128,7 +128,7 @@ check(lines == ["Quest log  8/35", " ", "Ready to turn in", "[15] Patrolling Wes
                 "[17] The Defias Brotherhood", "[18] Red Leather Bandanas", " ", "Open", "[14] The Killing Fields",
                 "[15] Poor Old Blanchy", "[18] The Defias Brotherhood", "[19] Keeper of the Flame",
                 "[24] Wanted: \"Hogger\""],
-      "quests: the tooltip: Ready to turn in, Open, a gap between them, each by level, no Recently turned in with none: %r"
+      "quests: the tooltip: Ready to turn in, Open, a gap between them, each by level, no Turned in with none: %r"
       % lines)
 cols = [tuple(round(x, 2) for x in c.values()) for c in g.SHOWN_TIP().colors.values()]
 check(cols[lines.index("[24] Wanted: \"Hogger\"")] == (1, 0.1, 0.1) and cols[lines.index("[14] The Killing Fields")] == (0.25, 0.75, 0.25)
@@ -158,9 +158,9 @@ check(dp["rows"]["Quests/Quest log"] == "7/35",
       "quests: the leader's panel follows the turn-in within 3 s (quick): %s" % dp["rows"]["Quests/Quest log"])
 w.run(125)
 lines = tip(w, LEAD)
-check(lines[:5] == ["Quest log  7/35", " ", "Recently turned in", "[17] The Defias Brotherhood  2 min ago", " "]
+check(lines[:5] == ["Quest log  7/35", " ", "Turned in", "[17] The Defias Brotherhood  2 min ago", " "]
       and "[17] The Defias Brotherhood" not in lines[5:],
-      "quests: the turned-in quest under Recently turned in, gone from Ready to turn in: %r" % lines)
+      "quests: the turned-in quest under Turned in, gone from Ready to turn in: %r" % lines)
 g.HIDE_TIPS()
 
 # The game fires QUEST_TURNED_IN before the log drops the quest: a read in between must not list it as ready as well as
@@ -188,7 +188,7 @@ check(kept == [22, 116, 9, 38, 12], "quests: the last 5 turn-ins kept, the lates
 w.run(3)
 check(gc.PR.OwnRow("questList").value.count(",t") == 5, "quests: the list sends the 5")
 
-# Recently turned in is the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h ago, is
+# Turned in is the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h ago, is
 # not recently turned in anymore"): PR.QuestRecent by the realm's clock; the leader's clock 24 h less 150 s later, the
 # three turn-ins of the last 2 min still recent, the two before them gone from the tooltip; all five still sent
 now_ = g.GetServerTime()
@@ -197,13 +197,13 @@ check(P.QuestRecent(now_ - 24 * 3600 + 1) and not P.QuestRecent(now_ - 24 * 3600
 w.run(3)
 g.EPOCH = g.EPOCH + 24 * 3600 - 150
 lines = tip(w, LEAD)
-recent_ = lines[lines.index("Recently turned in") + 1:lines.index("Ready to turn in") - 1]
+recent_ = lines[lines.index("Turned in") + 1:lines.index("Ready to turn in") - 1]
 check(len(recent_) == 3 and all("23 h 5" in l_ for l_ in recent_)
       and P.RecentTurnIns(P.Row(w.guid(C), "questList")) == 3,
-      "quests: turn-ins older than 24 hours leave Recently turned in, the last 3 stay with their times: %r" % recent_)
+      "quests: turn-ins older than 24 hours leave Turned in, the last 3 stay with their times: %r" % recent_)
 g.EPOCH = g.EPOCH + 3600
 lines = tip(w, LEAD)
-check("Recently turned in" not in lines and gc.PR.OwnRow("questList").value.count(",t") == 5,
+check("Turned in" not in lines and gc.PR.OwnRow("questList").value.count(",t") == 5,
       "quests: none within 24 hours: the section goes; the row still sends the 5: %r" % lines[:5])
 g.EPOCH = g.EPOCH - 24 * 3600 + 150 - 3600
 g.HIDE_TIPS()

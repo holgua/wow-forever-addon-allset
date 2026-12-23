@@ -181,8 +181,10 @@ col.spells.sc.OnEnter(col.spells)
 check(P.MouseLight(col.spells) is None, "party: Spells to learn beside it, only a tooltip, stays dark")
 col.spells.sc.OnLeave(col.spells)
 check(not P.MouseLights(pf.view) and P.mouseListed[pf.view].light == "own"
-      and all(P.mouseListed[b.toggle].light == "own" for b in pf.bands.values() if g.rawget(b, "toggle")),
-      "party: the View button and the fold names keep their own lights")
+      and all(P.mouseListed[b.toggle].light == "own" for b in pf.bands.values() if g.rawget(b, "toggle"))
+      and [i for i in pf.bands if g.rawget(pf.bands[i], "part")]
+      and all(P.mouseListed[b.part].light == "own" for b in pf.bands.values() if g.rawget(b, "part")),
+      "party: the View button, the fold names and the quest sections' names keep their own lights")
 
 line = None
 for q_ in col.lines["ready"].values():

@@ -1173,7 +1173,7 @@ local function WeaponTooltip(guid)
     if #missing > 0 then d:Gap(); d:Row("Total training cost", PR.Money(cost)) end
     return d
 end
--- The Quest log bar's tooltip (Holger, 7 Dec 2026; one hover, 13 Dec 2026): Recently turned in (the last
+-- The Quest log bar's tooltip (Holger, 7 Dec 2026; one hover, 13 Dec 2026): Turned in (the last
 -- PR.RECENT_TURN_INS within 24 hours, PR.QuestRecent, the latest first, how long ago small and grey on the right),
 -- Ready to turn in, Open (each by quest level, lowest first, then by title), gold headings; an empty section goes,
 -- "No quests" with none at all. Each quest "[18] The Defias Brotherhood" in its difficulty colour for this player's
@@ -1187,6 +1187,7 @@ local function QuestAgo(at)
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
 PR.QUEST_COLOR = QUEST_COLOR      -- the party panel's quest lines too
+PR.QuestAgo = QuestAgo            -- its folded Turned in's hover too
 local function QuestsByLevel(a, b)
     if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
     return a.title < b.title
@@ -1214,7 +1215,7 @@ local function QuestTooltip(d, guid, list)
             else d:Line(text, c) end
         end
     end
-    Group("Recently turned in", list.turnedIn, false)
+    Group("Turned in", list.turnedIn, false)
     Group("Ready to turn in", list.ready, true)
     Group("Open", list.open, true)
     if not any then d:Line("No quests", MUTED) end

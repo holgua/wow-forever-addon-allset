@@ -846,6 +846,21 @@ def run(ns):
     for b_ in fold_bands:
         b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
     land(w, LEAD)
+    # The quest sections folded into their counts (Holger, 23 Dec 2026), and a count's hover
+    parts_ = [b_.part for b_ in pp.bands.values() if b_.part and b_.id != "turnedIn"]
+    for p_ in parts_:
+        p_.sc.OnClick(p_, "LeftButton")
+    land(w, LEAD)
+    add("party-panel-sections", "Party panel with the four quest sections folded: each player's count in each, None and - "
+        "as they are", dump(w, LEAD, pp))
+    count_ = bcol.status["turnedIn"]
+    count_.sc.OnEnter(count_)
+    add("tooltip-party-section", "Tooltip: Borin's folded Turned in, his quests and when he turned them in", tooltip(w, LEAD))
+    count_.sc.OnLeave(count_)
+    g.HIDE_TIPS()
+    for p_ in parts_:
+        p_.sc.OnClick(p_, "LeftButton")
+    land(w, LEAD)
     rect = g.PR.ScreenRect(pp)
     box_ = _box(rect) if rect is not None else None
     # 1033 wide (the key column 13 wider for the keys under the section names, Holger, 15 Dec 2026); its height follows
@@ -1198,7 +1213,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # not he): 36 side panels checked, about half a second each, no screenshots
     # 3.8 MB since the test client draws the window templates' own art (23 Dec 2026): the border, the ground and the
     # buttons of every window are on its screenshots as they are in the game (3703 KB)
-    ok(t_[-1] - t_[0] < 265 and size_ < 3800000,
+    # 4 MB since the quest sections fold (23 Dec 2026): their step's two screenshots, the four sections folded and a count's
+    # hover, and three more arrows on every party panel screenshot (208 screenshots, 263 s and 3958 KB)
+    ok(t_[-1] - t_[0] < 265 and size_ < 4000000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1866,6 +1883,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
             slot_colour = AGREE({ kind = "slot", fill = 0.15, fillColor = G.good, lines = {
                 L("Chest"), L("Gear 5"), L(" "), L("Fit", "15%", W, T.bad) } }),
+            section_ok = AGREE({ kind = "section", title = "Open", row = { text = "2 quests" }, quests = { "[14] A", "[18D] B" },
+                lines = { L("Open"), L(" "), L("[14] A"), L("[18D] B") } }),
+            section = AGREE({ kind = "section", title = "Open", row = { text = "2 quests" }, quests = { "[14] A", "[18D] B" },
+                lines = { L("Not on"), L(" "), L("[18D] B") } }),
             none = AGREE({ kind = "talents", lines = {} }),
         }
     """)
@@ -1923,6 +1944,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: a slot's bar as full as the Fit its tooltip says %r" % A["slot"])
     ok(A["slot_colour"] == ["Built tooltip: its bar is green, Fit in the tooltip red"],
        "tooltips agree: a slot's bar in the colour of the Fit its tooltip says %r" % A["slot_colour"])
+    ok(A["section_ok"] == [], "tooltips agree: a folded quest section's hover lists what its count counts %r" % A["section_ok"])
+    ok(A["section"] == ['Built tooltip: its title is "Not on", the section "Open"', "Built tooltip: it lists 1 quests, the panel says 2 quests",
+                        "Built tooltip: [14] A isn't in it, or not in its place"],
+       "tooltips agree: a folded quest section's hover with another title, count or quests is a fault %r" % A["section"])
     ok(A["none"] == [], "tooltips agree: a kind without checks is left alone")
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model

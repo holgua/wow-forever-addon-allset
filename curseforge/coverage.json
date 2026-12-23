@@ -74,6 +74,9 @@
   "party-panel-folded": {
     "skip": "another state of the party panel a card shows"
   },
+  "party-panel-sections": {
+    "skip": "another state of the party panel a card shows"
+  },
   "party-panel-pointed": {
     "card": "images/10-party-quests.png"
   },
@@ -187,6 +190,9 @@
   },
   "tooltip-party-lamp": {
     "skip": "a tooltip inside the party panel, the details panel's AddOns hover"
+  },
+  "tooltip-party-section": {
+    "skip": "a tooltip inside the party panel, the quests a folded section counts"
   },
   "tooltip-party-others": {
     "skip": "a tooltip inside the party panel"

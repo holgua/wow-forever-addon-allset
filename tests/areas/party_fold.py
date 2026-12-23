@@ -334,6 +334,131 @@ check(after != mid or mid != before, "motion: the colour moves (Motion.lua), it 
 click("basics"); land()
 
 # ---------------------------------------------------------------------------------------------------------------------
+# The quest sections fold on their own (Holger, 23 Dec 2026, quest-sections-fold/ in the project files, variant A):
+# Turned in folded at first, the others open; folded, a player's quests are a count whose hover lists them
+# ---------------------------------------------------------------------------------------------------------------------
+SECS = ("ready", "open", "noton", "turnedIn")
+
+
+def press(id_):
+    b = band(id_)
+    b.part.sc.OnClick(b.part, "LeftButton")
+
+
+def word(c, sec):
+    st = c.status[sec]
+    return st.text.GetText(st.text) if st.shown and alpha(st) > 0 else None
+
+
+def drawn(c, sec):
+    return [q_ for q_ in c.lines[sec].values() if q_.shown and alpha(q_) > 0]
+
+
+def plain(lines):
+    return [g.PR.PlainText(x) for x in lines or [] if x.strip()]
+
+
+ac, cc_ = col(A), col(C)
+check([band(i).label.GetText(band(i).label) for i in SECS] == ["Ready to turn in", "Open", "Not on", "Turned in"],
+      "sections: named Ready to turn in, Open, Not on and Turned in")
+check(saved(g, "questSections") is None and [F.fold.part[i] for i in SECS] == [False, False, False, True]
+      and band("turnedIn").arrow.right[1].shown and band("open").arrow.down[1].shown and not band("open").arrow.right[1].shown,
+      "sections: Turned in folded at first, the others open, nothing saved")
+check(all(word(c, "turnedIn") == "None" and not c.status["turnedIn"].IsMouseEnabled(c.status["turnedIn"])
+          and hover(c.status["turnedIn"]) is None for c in (ac, bc, cc_)),
+      "sections: nothing turned in: None, which takes no mouse")
+
+# Cira turns in 65 while Turned in is folded: her line fades out where it was, the count comes, no gold light
+line = next(q_ for q_ in cc_.lines["ready"].values() if q_.quest == 65)
+y0 = line.drawY
+cl = w.clients[CIRA]
+w.g(CIRA).QUESTS = cl.table_from([cl.table_from({"id": i, "level": l_, "ready": d}) for i, l_, d in
+                                  ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False))])
+w.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0); w.fire(CIRA, "QUEST_REMOVED", 65)
+seen = []
+for _ in range(150):
+    play(w, LEAD, 1 / 30, step=1 / 30)
+    if line.shown:
+        seen.append((round(line.drawY), alpha(line), bool(line.glow.shown)))
+check(seen and {y for y, _, _ in seen} == {round(y0)} and seen[-1][1] < 0.5 and not any(l_ for _, _, l_ in seen) and not line.shown,
+      "sections: a turn-in into the folded section fades out where it was, unlit: %r" % seen[-3:])
+st = cc_.status["turnedIn"]
+check(word(cc_, "turnedIn") == "1 quest" and st.IsMouseEnabled(st) and word(ac, "turnedIn") == "None",
+      "sections: Cira's folded Turned in says 1 quest, Arin's None: %r" % word(cc_, "turnedIn"))
+t_ = plain(hover(st))
+check(t_ and t_[0] == "Turned in" and t_[1].startswith("[17] ") and t_[-1].endswith("ago") and not any("[" in x for x in t_[2:]),
+      "sections: its hover lists the quest and when: %r" % t_)
+
+# Opened: the line in its place, no count, saved; folded again as at first, nothing saved
+press("turnedIn"); land()
+on_ = drawn(cc_, "turnedIn")
+check([q_.quest for q_ in on_] == [65] and word(cc_, "turnedIn") is None and hover(st) is None
+      and on_[0].IsMouseEnabled(on_[0]) and abs(on_[0].drawY + band("turnedIn").frame.y - 6) < 1e-6,
+      "sections: opened, Cira's turned in quest on the section's first line, no count")
+check(dict((saved(g, "questSections") or {}).items()) == {"turnedIn": False}, "sections: Turned in open is saved")
+press("turnedIn"); land()
+check(saved(g, "questSections") is None and not drawn(cc_, "turnedIn") and word(cc_, "turnedIn") == "1 quest",
+      "sections: folded again, nothing saved, the count back")
+
+# Open folds: a line high for every column, the sections below up, counts by the lists, their hovers as the lines read
+want = {c.guid: [g.PR.PlainText(q_.text.GetText(q_.text)) for q_ in c.lines["open"].values()] for c in (ac, bc, cc_)}
+h0, y0 = band("open").height, band("noton").frame.y
+keys0 = {i: band(i).label.x for i in SECS}
+
+
+def film(what):
+    both, past = [], []
+    for _ in range(60):
+        play(w, LEAD, 1 / 60, step=1 / 60)
+        b = band("open")
+        foot = -b.frame.y + b.frame.GetHeight(b.frame)
+        for c in (ac, bc, cc_):
+            if drawn(c, "open") and word(c, "open"):
+                both.append(c.name)
+            past += [(c.name, q_.quest) for q_ in drawn(c, "open") if q_.drawY + q_.h > foot + 1]
+    check(not both and not past, "sections: %s, never a line and its count together, no line past the section's foot: %r %r"
+          % (what, both[:3], past[:3]))
+
+
+press("open"); film("folding"); land()
+check(h0 > 24 and band("open").height == 24 and band("noton").frame.y == y0 + h0 - 24,
+      "sections: Open folded is one line, 24 high, the rows below up by the rest: %r" % h0)
+check(all(word(c, "open") == ("1 quest" if len(want[c.guid]) == 1 else "%d quests" % len(want[c.guid])) and not drawn(c, "open")
+          and not any(q_.IsMouseEnabled(q_) for q_ in c.lines["open"].values()) for c in (ac, bc, cc_)),
+      "sections: each player's count, no line shown or taking the mouse: %r" % [word(c, "open") for c in (ac, bc, cc_)])
+check(all(plain(hover(c.status["open"])) == ["Open"] + want[c.guid] for c in (ac, bc, cc_)),
+      "sections: a count's hover is its lines, under the section's name: %r" % hover(ac.status["open"]))
+check(all(band(i).label.shown and band(i).label.x == keys0[i] for i in SECS), "sections: no name moves")
+check(all(word(col(x), "open") is None and not col(x).status["open"].IsMouseEnabled(col(x).status["open"]) for x in (D, E)),
+      "sections: no count for a player without AllSet or offline")
+
+# Quests folded and opened again: each section as it was left; opened, filmed; read again from the file
+click("quests"); land()
+check(word(ac, "open") is None and not band("open").part.IsMouseEnabled(band("open").part) and not band("open").arrow.shown,
+      "sections: Quests folded, no count, no arrow, no click on a section")
+click("quests"); land()
+check(word(ac, "open") and band("open").arrow.shown and band("open").part.IsMouseEnabled(band("open").part)
+      and drawn(ac, "ready"), "sections: Quests open again, Open still folded, Ready to turn in open")
+press("open"); film("opening"); land()
+check(all([g.PR.PlainText(q_.text.GetText(q_.text)) for q_ in drawn(c, "open")] == want[c.guid] and word(c, "open") is None
+          for c in (ac, bc, cc_)) and band("open").height == h0, "sections: opened, every line back in its place")
+g.AllSetDB.window.questSections = w.clients[LEAD].table_from({"open": True, "ready": "yes", "bogus": True})
+P.LoadSettings()
+check(dict((saved(g, "questSections") or {}).items()) == {"open": True},
+      "sections: after a reload as saved, a wrong value and an unknown name dropped")
+P.HidePartyPanel(); P.ShowPartyPanel(); play(w, LEAD, 3)
+check(word(ac, "open") and [F.fold.part[i] for i in SECS] == [False, True, False, True], "sections: the panel opens with them so")
+
+# The menu: Expand all opens the sections too, Collapse all leaves them
+F.view.sc.OnClick(F.view, "LeftButton")
+F.viewMenu.expand.sc.OnClick(F.viewMenu.expand, "LeftButton"); land()
+check(not any(F.fold.part[i] for i in SECS) and drawn(ac, "open") and drawn(cc_, "turnedIn"), "sections: Expand all opens every section")
+F.view.sc.OnClick(F.view, "LeftButton")
+F.viewMenu.collapse.sc.OnClick(F.viewMenu.collapse, "LeftButton"); land()
+check(not any(F.fold.part[i] for i in SECS), "sections: Collapse all folds the categories, the sections stay open")
+P.SetSetting("partyFolded", None); P.SetSetting("questSections", None); F.Refresh(); land()
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The View menu (Holger, 13 Dec 2026, party-corner/ in the project files, variant D): a click on View opens it below the
 # button; "Expand all" and "Collapse all" open or fold every category (the saved
 # partyFolded, moving as a category's own click); the one that would change nothing is grey and does nothing; a click
@@ -357,7 +482,7 @@ def folded_all():
 
 
 # every category open: Expand all grey, Collapse all white
-P.SetSetting("partyFolded", None); F.Refresh(); land()
+P.SetSetting("partyFolded", None); open_turned_in(w); F.Refresh(); land()
 check(grey(VM.expand) and not grey(VM.collapse), "view: all open, Expand all is grey and Collapse all isn't")
 VM.expand.sc.OnClick(VM.expand, "LeftButton"); land()
 check(not any(folded_all().values()), "view: a click on the grey Expand all changes nothing")

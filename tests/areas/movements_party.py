@@ -21,7 +21,7 @@ FAR = "The Northern Stranglethorn Vale Highlands"          # a zone's name that 
 FOLDING = "the rows of a category close up while their words still show"
 FLYING = "a quest line flies over the others, or fades out where they close up"
 KNOWN = {
-    "party: a quest turned in": FLYING,
+    "party: a quest turned in, Turned in open": FLYING,
     "party: a quest abandoned": FLYING,
     "party: the quest filter hides every quest": FLYING,
     "party: the quest filter as at first again": FLYING,
@@ -53,9 +53,10 @@ moves("party: a level-up", lambda: member(w, 1, level=21))
 moves("party: a chest worn", lambda: worn(w, BORIN, 40))
 moves("party: a chest repaired", lambda: worn(w, BORIN, 100))
 
-def turn_in():
-    quests(w, CIRA, ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False), (214, 18, False)))
-    w.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0); w.fire(CIRA, "QUEST_REMOVED", 65)
+def turn_in(id_=65):
+    log = ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False), (214, 18, False))
+    quests(w, CIRA, [q for q in log if q[0] != id_])
+    w.fire(CIRA, "QUEST_TURNED_IN", id_, 500, 0); w.fire(CIRA, "QUEST_REMOVED", id_)
 
 def abandon():
     quests(w, BORIN, ((135, 18, False), (103, 19, False), (214, 18, False)))
@@ -84,6 +85,13 @@ for c in ("basics", "consumables", "quests", "equipment"):
     if c == "basics":
         moves("party: a folded lamp changes", lambda: bags(w, BORIN, 12))
     moves("party: %s opens" % c, lambda: click(band[c]))
+part = {b.id: b.part for b in f.bands.values() if b.part}
+for c in ("turnedIn", "open", "ready", "noton"):              # the quest sections (23 Dec 2026), Turned in folded at first
+    first, then = ("opens", "folds") if c == "turnedIn" else ("folds", "opens")
+    moves("party: section %s %s" % (c, first), lambda: click(part[c]))
+    moves("party: section %s %s" % (c, then), lambda: click(part[c]))
+click(part["turnedIn"]); play(w, LEAD, 2)
+moves("party: a quest turned in, Turned in open", lambda: turn_in(153))
 moves("party: Collapse all", lambda: click(f.viewMenu.collapse))
 moves("party: a player goes offline, all folded", lambda: member(w, 1, online=False))
 moves("party: a player comes back, all folded", lambda: member(w, 1, online=True))

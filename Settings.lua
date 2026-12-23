@@ -164,6 +164,9 @@ PR.SETTINGS = {
                                                                        -- DungeonPanel.lua); none folded at first
     { key = "partyFolded", part = "window", kind = "names" },          -- the party panel's folded categories (known:
                                                                        -- PartyPanel.lua); none folded at first
+    { key = "questSections", part = "window", kind = "switches" },     -- the party panel's quest sections, each folded
+                                                                       -- or open where it differs from the start
+                                                                       -- (known: PartyPanel.lua; Turned in folded)
     { key = "questFilters", part = "settings", kind = "switches" },    -- the party panel's quest filters, each on or
                                                                        -- off (known and default: Checks.lua)
     { key = "motion", part = "settings", kind = "bool", default = true },  -- values move to their new state (Motion.lua);

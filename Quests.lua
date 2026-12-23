@@ -14,7 +14,7 @@ local function ServerTime()
     return time and time() or 0
 end
 PR.QuestServerTime = ServerTime
--- Recently turned in: within the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h
+-- Turned in: within the last 24 hours (Holger, 10 Dec 2026: "a quest that has been turned in more than 24h
 -- ago, is not recently turned in anymore"); the row keeps the last PR.RECENT_TURN_INS all the same, and the party's
 -- quests (PR.PartyQuests) still count an older one as done, so it never shows under Not on
 PR.RECENT_TURN_IN_SECONDS = 24 * 60 * 60

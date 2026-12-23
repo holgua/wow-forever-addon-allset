@@ -199,6 +199,7 @@ for ids, name in ((C[-8:] + E[-8:], "a list without it"), (C[-8:] + me[:4], "hal
 # Unit: PR.PartyQuests (Checks.lua): who's known, each quest's sections and level, the quests that are fine, the quests
 # the party is on (usual: at least two known players, more than half of them)
 # ---------------------------------------------------------------------------------------------------------------------
+open_turned_in(w)
 P.ShowPartyPanel()                         # the lists are fetched while the panel shows them
 play(w, LEAD, 6)
 ch = P.PartyQuests(w.clients[LEAD].table_from([A, B, C, D, E]))
@@ -403,7 +404,7 @@ check(g.AllSetPartyPanel.viewMenu.dim is None, "no dimming: no Highlight problem
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
 check(s[0]["words"] == {"turnedIn": "None", "ready": None, "open": None, "noton": "-"},
-      "empty: Arin's Recently turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
+      "empty: Arin's Turned in says None, his ready and open quests drawn: %r" % s[0]["words"])
 check(s[1]["words"] == {"turnedIn": "None", "ready": "None", "open": None, "noton": None} and not s[1]["quests"]["ready"],
       "empty: Borin, no quest ready to turn in: None there: %r" % s[1]["words"])
 check(s[0]["otherNone"] == "No class reagent" and s[1]["otherNone"] == "No class reagent" and s[2]["otherNone"] is None,
@@ -459,14 +460,14 @@ k = [m for s_, m, _ in w.sent[start:] if is_kind(m, "K", "questList")]
 check(not k, "turn-in: the list came right after its F message, nobody asked for it", k)
 play(w, LEAD, 4.5)
 check(65 not in snap(w, LEAD)[2]["glow"], "turn-in: the light is gone after 3 s and the fade")
-# 24 hours on by the realm's clock, Cira's turn-in leaves her Recently turned in, with nothing else changing (Holger,
+# 24 hours on by the realm's clock, Cira's turn-in leaves her Turned in, with nothing else changing (Holger,
 # 10 Dec 2026: "not recently turned in anymore"); her Not on list is the same (the party still counts it as done)
 before_ = snap(w, LEAD)[2]["quests"]["noton"]
 g.EPOCH = g.EPOCH + 24 * 3600
 play(w, LEAD, 1)
 s = snap(w, LEAD)
 check(65 not in s[2]["quests"]["turnedIn"] and s[2]["words"]["turnedIn"] == "None" and s[2]["quests"]["noton"] == before_,
-      "turn-in: 24 hours on, out of Recently turned in, None there, Not on the same: %r" % s[2]["quests"])
+      "turn-in: 24 hours on, out of Turned in, None there, Not on the same: %r" % s[2]["quests"])
 g.EPOCH = g.EPOCH - 24 * 3600
 play(w, LEAD, 1)
 check(65 in snap(w, LEAD)[2]["quests"]["turnedIn"], "turn-in: the clock back, recent again")
@@ -1270,6 +1271,7 @@ mw = settled_party(World(quest_world()))
 mg = mw.g(LEAD)
 MP, MF, M = mg.PR, mg.AllSetPartyPanel, mg.PR.Motion
 starts = M.starts
+open_turned_in(mw)
 MP.ShowPartyPanel()
 check(MP.MotionIdle() and M.starts == starts and MF.shown,
       "motion: opening the party panel draws what it knows in place, nothing moves (%d started)" % (M.starts - starts))
@@ -1425,7 +1427,7 @@ check(xt2 is not None and abs(xt2 - 5000 / 26000) < 0.01 and min(lv_ + up) == 0 
       "motion: a level-up empties the experience bar at once, then it glides up to the new share (%.2f, %d frames)"
       % (xt2 or -1, len(up)))
 
-# Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Recently turned in, frame by frame
+# Cira turns in quest 65: its line (keyed by quest ID) flies from Ready to turn in to Turned in, frame by frame
 # toward its new place, the chains drawn on every frame from where the lines are; the gold light still on it
 cc = mcol(MC)
 q65 = next(q for q in cc.lines["ready"].values() if q.quest == 65)
@@ -1437,7 +1439,7 @@ gcm.QUESTS = clm.table_from([clm.table_from({"id": q, "level": lv, "ready": r})
 mw.fire(CIRA, "QUEST_TURNED_IN", 65, 500, 0); mw.fire(CIRA, "QUEST_REMOVED", 65)
 frames(3, lambda: None, lambda: M.Channel(MF, q65.motionKey, "y") is not None)
 check(M.Channel(MF, q65.motionKey, "y") is not None and any(q.quest == 65 for q in cc.lines["turnedIn"].values()),
-      "motion: Cira's turn-in flies her quest line to Recently turned in (the same line)")
+      "motion: Cira's turn-in flies her quest line to Turned in (the same line)")
 ty = M.Target(MF, q65.motionKey, "y")
 ys = frames(1.2, lambda: q65.drawY, lambda: M.Channel(MF, q65.motionKey, "y") is None)
 check(ty != y0 and toward([y0] + ys, ty),
@@ -1739,6 +1741,7 @@ settled_party(fw, leader=AL, wait=10)
 fg = fw.g(AL)
 FP = fg.PR
 FA, FM, FB, FT = (fw.guid(n) for n in (AL, MA, BR, TO))
+open_turned_in(fw, AL)
 FP.ShowPartyPanel()
 play(fw, AL, 8)
 FPF = fg.AllSetPartyPanel
@@ -1801,10 +1804,10 @@ end"""
 cols_ = fw.clients[AL].eval(COLORS)()
 check(cols_ and "false" not in cols_ and "nil" not in cols_ and "turnedIn 116 true" in cols_,
       "filter: every quest line in its column's player's difficulty colour, the turned in ones light grey: %s" % cols_)
-# The order of the quest sections (Holger, 13 Dec 2026): Recently turned in last, below Open and Not on
+# The order of the quest sections (Holger, 13 Dec 2026): Turned in last, below Open and Not on
 order_ = [b.id for b in FPF.bands.values() if b.quests]
 check(order_ == ["ready", "open", "noton", "turnedIn"],
-      "quest sections: Ready to turn in, Open, Not on, Recently turned in last: %r" % order_)
+      "quest sections: Ready to turn in, Open, Not on, Turned in last: %r" % order_)
 FP.PartyQuests(fguids)
 
 # The quest filter on AllSet's own menu (Menu.lua, Holger, 22 Dec 2026, refine/own-filter-menu/brief.md, variant A; the
