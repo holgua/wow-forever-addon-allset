@@ -69,7 +69,6 @@ for n_ in w.clients:
 w.check(LEAD); w.settle(); w.run(70)
 g = w.g(LEAD)
 P, F = g.PR, g.AllSetPartyPanel
-P.SetSetting("partyFocus", "none")     # every column its party-size width (the focus: party_panel.py)
 A, B, C, D, E = (w.guid(n) for n in (LEAD, BORIN, CIRA, DAX, ELI))
 P.ShowPartyPanel()
 play(w, LEAD, 6)

@@ -5,6 +5,7 @@ tests/visual_report.py to draw and compare with the golden pictures.
 
 tests/areas/screens.py runs this with the harness's names: run(globals()). It needs nothing but lupa.
 """
+import copy
 import importlib.util
 import json
 import os
@@ -169,6 +170,7 @@ def run(ns):
     p[1]["cvars"] = {"useMaxFPSBk": "0"}       # no background cap: his dips count though the fake player sits still
     p[2]["fps"] = [24, 26, 22, 28, 25, 19]
     p[2]["latency"] = [180, 220, 250]
+    three_ = copy.deepcopy(p[:3])              # the same three alone, for the party panel's widest columns
     w = World(p)
     for who, done in (("Cira Moonwhisper", "{ id = 65, level = 17, at = GetServerTime() - 75 }, "
                                            "{ id = 12, level = 16, at = GetServerTime() - 260 }"),
@@ -616,8 +618,6 @@ def run(ns):
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): left-click on the minimap button (right-click until 22 Dec 2026); one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
     g.PR.HideDetailsPanel()
-    g.PR.SetSetting("partyFocus", "none") # you in focus by default (20 Dec 2026); these pictures show every column at its
-                                          # party size, the focus has its own screens below
     g.NOW = w.now
     mb.sc.OnClick(mb, "LeftButton")
     w.run(4)
@@ -852,25 +852,11 @@ def run(ns):
     # the longest quest log (here 13 quests): at most 900
     ok(box_ is not None and box_[2] - box_[0] <= 1033 and box_[3] - box_[1] <= 900,
        "party panel: a party of 5 fits Holger's screen, at most 1033 x 900 with 13 quests in a log (%r)" % (box_,))
-    # The focus (Holger, 20 Dec 2026, focus A): a click on Borin's header focuses him, 284 wide with the 37-unit doll;
-    # every other column 115, lamps only, their quests as stubs
+    # One width per party size (Holger, 23 Dec 2026): 175 for five; Dax without AllSet and Eli offline 115
+    geo_ = [c_.geo.w for c_ in pp.columns.values() if c_.guid and c_.geo]
+    ok(geo_ == [175, 175, 175, 115, 115],
+       "party panel: a party of five, 175 each, no AllSet and offline 115 (%r)" % (geo_,))
     bcol_ = next(c_ for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
-    bh_ = bcol_.hd.hover
-    bh_.sc.OnEnter(bh_)
-    bh_.sc.OnMouseDown(bh_, "LeftButton")
-    bh_.sc.OnMouseUp(bh_, "LeftButton")
-    bh_.sc.OnLeave(bh_)
-    g.HIDE_TIPS()
-    land(w, LEAD)
-    geo_ = [(c_.guid == bcol_.guid, c_.geo.w) for c_ in pp.columns.values() if c_.guid and c_.geo]
-    ok(g.PR.Setting("partyFocus") == bcol_.guid and sorted(geo_) == [(False, 115)] * 4 + [(True, 284)],
-       "party panel: a click on Borin's header focuses him, his column 284 wide, the others 115 (%r)" % (geo_,))
-    stubs_ = sum(1 for c_ in pp.columns.values() if c_.guid and c_.geo and c_.geo.w == 115
-                 for sec_ in (c_.lines or {}).values() for q_ in sec_.values() if q_.stub and q_.stub.IsShown(q_.stub))
-    ok(stubs_ > 0, "party panel: the narrow columns' quests are stubs (%d)" % stubs_)
-    add("party-panel-focus", "Party panel: Borin in focus after a click on his header (284 wide, the big paper doll), "
-        "the others narrow with lamps and their quests as stubs; Eli's offline column a grey dotted skeleton",
-        dump(w, LEAD, pp))
     # The party Bags hover and the bag window list the special bags under their own headings (special bags A)
     bcol_.bags.sc.OnEnter(bcol_.bags)
     w.run(2)
@@ -888,8 +874,7 @@ def run(ns):
         "section under a gold heading", dump(w, LEAD, pp) + dump(w, LEAD, g.AllSetBagWindow))
     bcol_.bags.sc.OnMouseUp(bcol_.bags, "LeftButton")
     land(w, LEAD)
-    # The focused player goes offline: no one is in focus, every column at its party size, his column narrow, its
-    # skeleton in grey dotted outlines (Holger, 20 Dec 2026: "the focus vanishes with them")
+    # Borin goes offline: his column narrow, its skeleton in grey dotted outlines (Holger, 20 Dec 2026)
     bm_ = next(m_ for m_ in w.members if m_["name"] == "Borin Stonehand")
     bm_["online"] = False
     ns["roster_update"](w)
@@ -898,18 +883,32 @@ def run(ns):
     g.PR.RefreshPartyPanel()
     land(w, LEAD)
     geo_ = [c_.geo.w for c_ in pp.columns.values() if c_.guid and c_.geo]
-    ok(g.PR.Setting("partyFocus") == "none" and sorted(geo_) == [115, 115, 175, 175, 175],
-       "party panel: Borin, in focus, goes offline: no focus, his column 115 beside the others' 175 (%r)" % (geo_,))
-    add("party-panel-offline", "Party panel: Borin went offline while in focus; no one in focus, his column and Eli's "
-        "narrow grey dotted skeletons with the class medallion, the others at their party size", dump(w, LEAD, pp))
+    ok(geo_ == [175, 115, 175, 115, 115],
+       "party panel: Borin goes offline: his column 115 beside the others' 175 (%r)" % (geo_,))
+    add("party-panel-offline", "Party panel: Borin went offline; his column, Dax's without AllSet and Eli's narrow grey "
+        "dotted skeletons with the class medallion, the others at their party size", dump(w, LEAD, pp))
     bm_["online"] = True
     ns["roster_update"](w)
     w.run(4)
     g.NOW = w.now
     g.PR.RefreshPartyPanel()
     land(w, LEAD)
-    g.PR.SetSetting("partyFocus", "none")
     g.PR.HidePartyPanel()
+    # A party of three (Holger, 23 Dec 2026): 284 each, the paper dolls' slots 37 (the 3D figure between them)
+    wt_ = World(three_)
+    settle(wt_, [m["name"] for m in three_])
+    gt_ = wt_.g(LEAD)
+    gt_.PR.ShowPartyPanel()
+    wt_.run(5)
+    gt_.NOW = wt_.now
+    gt_.PR.RefreshPartyPanel()
+    land(wt_, LEAD)
+    pt_ = gt_.AllSetPartyPanel
+    ok([(c_.geo.w, c_.drawSlot) for c_ in pt_.columns.values() if c_.guid] == [(284, 37)] * 3,
+       "party panel: a party of three, 284 each, slots 37")
+    add("party-panel-three", "Party panel: a party of three, every column 284 wide with the big paper doll",
+        dump(wt_, LEAD, pt_))
+    gt_.PR.HidePartyPanel()
 
     # The player opens the character window (C): the game shows it and runs its OnShow, which AllSet hooks
     def open_character():
@@ -1174,7 +1173,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # ones, so the hovers met have more colours, one screenshot each: 202 screenshots
     # 245 s since the Dungeons tab's View menu (22 Dec 2026): its step's screenshot of the menu, and the View button's
     # hover and click in the sweeps: 206 screenshots at 240 s
-    ok(t_[-1] - t_[0] < 245 and size_ < 3250000,
+    # 3.4 MB since the focus went (23 Dec 2026): Dax without AllSet draws the skeleton too, a second one on every party
+    # panel screenshot (200 screenshots, 232 s and 3348 KB; the focus' own went)
+    ok(t_[-1] - t_[0] < 245 and size_ < 3400000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness

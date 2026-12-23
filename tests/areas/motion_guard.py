@@ -58,8 +58,7 @@ DETAILS = {
 }
 HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
     "builders": {"PR.NewHeader"},
-    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines",
-               "PR.HeaderLight": "the pointer's and the focus's light on a party header, at once as the game's highlights"},
+    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
     "factories": set(),
 }
 QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel
