@@ -192,7 +192,10 @@ check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0
 import io  # noqa: E402
 import urllib.error  # noqa: E402
 
-import true_pictures as tp  # noqa: E402
+try:
+    import true_pictures as tp  # noqa: E402
+except ImportError:                 # it needs Pillow, which the Release workflow doesn't install: it fetches nothing
+    tp = None
 
 
 def fetched(*answers):
@@ -212,14 +215,15 @@ def fetched(*answers):
     tp.urllib.request.urlopen, tp._hold = urlopen, 0.0
     tp.time = type("Clock", (), {"monotonic": staticmethod(lambda: clock[0]), "sleep": staticmethod(sleep)})
     try:
-        return tp.fetch("x"), round(sum(waited))
+        return tp.fetch("https://example.org/x"), round(sum(waited))
     except urllib.error.HTTPError as e:
         return e.code, round(sum(waited))
     finally:
         tp.urllib.request.urlopen, tp.time, tp._hold = was
 
 
-check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 10),
+if tp:
+    check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 10),
           fetched((502, None), "a"), fetched(*[(502, None)] * 3), fetched((404, None))],
          [(b"a", 0), (b"a", 67), (b"a", 300), (429, 18), (b"a", 5), (502, 10), (b"", 0)],
          "fetch: waits as long as the server asks, gives up after ten such answers or three faults, no file is nothing")
