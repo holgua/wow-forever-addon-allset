@@ -132,6 +132,8 @@ Performance budgets (`tests/areas/budgets_check.py`, `budgets_reload.py`, `budge
 
 ## Not covered by the tests
 
+Not covered by the tests, to check in game (23 Dec 2026, who a message is from): how the game writes the sender of an add-on message in a party of players with first and last names. A name that is nobody's in the group is accepted, so a wording the tests don't know loses no message.
+
 Not covered by the tests, to check in game (23 Dec 2026, the central dungeon file): that a Ruins of Lordaeron and a Shaper's Terrace quest get their dungeon in the party panel's quest filter; whether the item 22403 is called Nacreous Shell Necklace in WoW Forever (Classic: Diana's Pearl Necklace); whether Alcaz Island Prison's last boss should read "Blazeroar" (Zarla Ober in human form, the Warcraft Wiki) instead of "Zarla Blazeroar".
 
 Not covered by the tests, to check in game (22 Dec 2026, the new readiness math): whether the game says a weapon's poison on both hands (`C_Item.GetWeaponEnchantInfo`, the slots 0 and 1, type 2 for a temporary enchant) and raises `UNIT_INVENTORY_CHANGED` when one is put on or runs out; whether a sharpening stone or an oil reads the same; a Healthstone and a Soulstone found in the bags once made (their item IDs, `PR.SOULSTONES`); the ammo slot's item and count, on which a Hunter's Power hangs. The self test's probes print each ("a temporary enchant on the main hand", "AllSet's fight row", "the ammo slot"). Whether the scores feel right for real parties is Holger's to judge; a number that feels wrong is changed on the pyramid first.
