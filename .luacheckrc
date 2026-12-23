@@ -33,7 +33,7 @@ globals = {
 read_globals = {
     "BackdropTemplateMixin", "CreateColor", "GetTexCoordsForRoleSmallCircle", "PixelUtil", "CreateScrollBoxListTreeListView", "CreateTreeDataProvider", "ScrollUtil",
     "TreeDataProviderConstants", "ScrollBoxConstants", "C_AddOns", "C_Container", "C_Item", "C_PetInfo", "C_SpellBook", "C_Spell", "C_TooltipInfo", "GameTooltipText", "GameTooltipTextSmall", "CreateFont", "STANDARD_TEXT_FONT", "C_QuestLog", "GetServerTime", "MAX_QUESTLOG_QUESTS", "GetInventoryItemCount",
-    "LOCALIZED_CLASS_NAMES_MALE", "LOCALIZED_CLASS_NAMES_FEMALE", "C_TradeSkillUI", "GetNumSkillLines", "GetSkillLineInfo",
+    "LOCALIZED_CLASS_NAMES_MALE", "LOCALIZED_CLASS_NAMES_FEMALE", "C_TradeSkillUI", "C_SkillInfo",
     "GetLocale", "GetQuestLogQuestText", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo", "GetNumQuestLogRewards",
     "GetQuestLogRewardInfo", "GetQuestLogRewardXP", "GetQuestLogRewardMoney", "QuestLogPushQuest", "StaticPopup_Show",
     "QuestMapQuestOptions_AbandonQuest", "QuestMapQuestOptions_ShareQuest", "BreakUpLargeNumbers", "GetUnitName", "time", "RETRIEVING_ITEM_INFO", "DURABILITY_TEMPLATE", "ITEM_LEVEL", "UnitPowerMax", "UnitHealthMax",

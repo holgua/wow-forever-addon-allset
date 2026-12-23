@@ -46,7 +46,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
 # pictures there); the others go, the longest first, to the part with the least time so far.
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
-        "network": 1.8, "motion_mutations": 3.1, "boss_panel": 2.0}
+        "network": 1.8, "motion_mutations": 3.1, "boss_panel": 2.0, "game_facts": 4.5}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
               "security_janitor_tests", "drops_tests"]
@@ -114,6 +114,7 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "readiness_spec.py": ("power_pace", "site_tests", "climb"),
                 "dungeons.py": ("dungeon_data", "dungeon_panel", "climb"), "climb.py": "climb",
                 "drops.py": "drops_tests", "true_pictures.py": "true_widths",
+                "game_facts.py": "game_facts",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 # The website (docs/site/, scripts/site.py) and what it is built from besides Lua: the gallery cards, the logo, page.json
 SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/page.json")

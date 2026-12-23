@@ -129,7 +129,8 @@ local loading, loadedAt = false, -100
 local lastActive, cursorX, cursorY = -100, nil, nil
 local skipped = { loading = 0, afk = 0, secret = 0, background = 0 }
 local lastFps, lastMs
-local function Yes(v) return v and not PR.Secret(v) end
+-- Asked for secret first: testing a secret yes or no is an error in the game (away inside a dungeon is one, client 1.60.1)
+local function Yes(v) return not PR.Secret(v) and v end
 -- The player did something since the last sample: the cursor moved, the character moves, casts or fights
 local function Active()
     local x, y

@@ -33,7 +33,8 @@ local function Number(v) return type(v) == "number" and not PR.Secret(v) and v o
 -- The quest log's headers (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the header above a quest says what
 -- kind of quest it is, in this client's language. A class name (the game's class names, male and female) gives the
 -- class ID, ":c11"; a profession's name (every profession the game names, and this player's own skill lines) gives its
--- skill line, ":p185" (":p" when only the skill window names it); a zone's or a dungeon's name gives its map ID,
+-- skill line, ":p185" (":p" when nothing says its number); a zone's name gives its map ID (a dungeon's has none in WoW
+-- Forever, whose client has no dungeon maps, 23 Dec 2026: its quests are known by their IDs, GameData.lua),
 -- "@1436" (a name-to-ID table from C_Map, built once); any other header (Seasonal, Special ...) places nothing, "".
 -- Each header's place is worked out once a session.
 local ZONE_MAP, DUNGEON_MAP = 3, 4      -- Enum.UIMapType.Zone and .Dungeon
@@ -79,10 +80,11 @@ local function ProfessionOf(header)
         end
     end
     -- this player's own skill window: a profession is a skill line the player can unlearn
-    if GetNumSkillLines and GetSkillLineInfo then
-        for i = 1, Number(GetNumSkillLines()) or 0 do
-            local name, isHeader, _, _, _, _, _, abandon = GetSkillLineInfo(i)
-            if name == header and not isHeader and abandon then return 0 end
+    local S = C_SkillInfo
+    if S and S.GetNumSkillLines and S.GetSkillLineInfo then
+        for i = 1, Number(S.GetNumSkillLines()) or 0 do
+            local info = S.GetSkillLineInfo(i)
+            if info and info.name == header and not info.isHeader and info.isAbandonable then return Number(info.skillID) or 0 end
         end
     end
 end

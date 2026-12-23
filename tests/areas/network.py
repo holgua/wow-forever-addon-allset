@@ -412,6 +412,12 @@ w13 = watches(c13, start)
 check(w13 and w13[-1]["ids"] == "" and not gb13.PR.Watched(), "watch: AFK, the watch ends at once: %r" % w13)
 c13.members[0]["afk"] = False; c13.sync_roster(); play(c13, LEAD, 3)
 check(gb13.PR.Watched(), "watch: back from AFK with the panel open, watched again")
+# Inside a dungeon away is secret: the watch goes on, the mouse alone says idle
+c13.clients[LEAD].execute("AFK_BEFORE = PR.GameAPI.UnitIsAFK; PR.GameAPI.UnitIsAFK = function() return SECRET_BOOL end")
+start = len(c13.sent)
+play(c13, LEAD, 65)
+check(gb13.PR.Watched() and all(m["ids"] for m in watches(c13, start)), "watch: away kept secret: still watched")
+c13.clients[LEAD].execute("PR.GameAPI.UnitIsAFK = AFK_BEFORE")
 # 10 minutes without the mouse on the panel: the watch ends; the panel still updates at the usual speed
 play(c13, LEAD, 600, step=5)
 check(not gb13.PR.Watched() and gl13.AllSetDetailsPanel.shown,

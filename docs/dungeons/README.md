@@ -17,7 +17,7 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` 
 | Field | What it is |
 | --- | --- |
 | `key` | the quest filter's saved name; never change one |
-| `map` | the game's map ID, left out where Forever's isn't known yet |
+| `map` | the game's map ID, left out where it isn't known. From retail: WoW Forever's client has no dungeon maps (1.60.1, 23 Dec 2026), so none of them answers there and a dungeon's quests are known by their IDs alone |
 | `otherQuests` | quest IDs the quest filter lists that aren't in one of its dungeons below |
 
 `dungeons`, a split one by its parts:

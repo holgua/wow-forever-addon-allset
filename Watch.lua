@@ -194,7 +194,9 @@ local function Target()
     local set = target.set
     for g in pairs(set) do set[g] = nil end
     local ids, keys, page = "", "", ""
-    local idle = GetTime() - mouseAt >= IDLE or (PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player"))
+    -- away is secret inside a dungeon: the mouse alone says idle there
+    local away = PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player")
+    local idle = GetTime() - mouseAt >= IDLE or not PR.Secret(away) and away
     if not idle then
         local want = {}
         for _, name in ipairs(WINDOWS) do

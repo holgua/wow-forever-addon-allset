@@ -266,7 +266,7 @@ function PR.FirstChecker()
     for _, m in ipairs(PR.Roster()) do
         local state = m.guid == PR.myGUID and "yes" or PR.Get(m.guid, "allset.state")
         local leads = PR.GameAPI.UnitIsGroupLeader and PR.GameAPI.UnitIsGroupLeader(m.unit)
-        if leads and state ~= "no" and PR.IsOnline(m.unit) then return m.guid end
+        if not PR.Secret(leads) and leads and state ~= "no" and PR.IsOnline(m.unit) then return m.guid end
         if state == "yes" and PR.IsOnline(m.unit) and (not first or m.guid < first) then first = m.guid end
     end
     return first
