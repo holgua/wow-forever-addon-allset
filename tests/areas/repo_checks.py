@@ -209,6 +209,12 @@ check_eq([run_tests.run_slow(False, False, False, ["Checks.lua", "Comm.lua"]),
 check_eq([run_tests.run_slow(True, False, False, [])[1], run_tests.run_slow(False, True, False, [])[1],
           run_tests.run_slow(False, False, True, [])[1]], ["--all", "--coverage", "CI"],
          "runner: --all, --coverage and GitHub (CI) always run the slow files")
+check(set(run_tests.MOVEMENTS) <= set(_every)
+      and all(os.path.exists(os.path.join(REPO, f)) for f in run_tests.MOVEMENT_TRIGGERS)
+      and [run_tests.run_movements(why, changed) for why, changed in
+           [("", ["Checks.lua", "docs/TESTING.md"]), ("", ["PartyPanel.lua"]), ("", ["tests/frames.py"]), ("", ["Gone.lua"]),
+            ("", None), ("CI", ["Checks.lua"]), ("--all", [])]] == [False, True, True, True, True, True, True],
+      "runner: the movements' files run when what draws or what looks at it changed, and with --all and on GitHub")
 # GitHub's test jobs (8 Dec 2026): --shard i/n splits the files into n parts that run side by side
 _all = run_tests.files()
 _parts = {n: [[c[0] for c in run_tests.shard(_all, i, n)] for i in range(1, n + 1)] for n in (1, 2, 3, 4)}

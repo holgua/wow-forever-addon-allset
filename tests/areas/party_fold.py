@@ -362,15 +362,9 @@ check(grey(VM.expand) and not grey(VM.collapse), "view: all open, Expand all is 
 VM.expand.sc.OnClick(VM.expand, "LeftButton"); land()
 check(not any(folded_all().values()), "view: a click on the grey Expand all changes nothing")
 check(VM.IsShown(VM), "view: a click on the grey Expand all leaves the menu open")
-# Collapse all: every category folds, gliding as one category's click does
-ys_ = []
-VM.collapse.sc.OnClick(VM.collapse, "LeftButton")
-for _ in range(40):
-    play(w, LEAD, 1 / 60, step=1 / 60)
-    ys_.append(band("equipment").frame.y)
-land()
+# Collapse all: every category folds (how it moves: movements_party.py)
+VM.collapse.sc.OnClick(VM.collapse, "LeftButton"); land()
 check(all(folded_all().values()), "view: Collapse all folds all four %r" % folded_all())
-check(len(set(round(y) for y in ys_)) > 5, "motion: Collapse all moves the rows up frame by frame, as a category's click")
 check(all(l.IsShown(l) for l in lamps(bc, "basics")) and all(l.IsShown(l) for l in lamps(bc, "equipment")),
       "view: folded, Borin's lamps show")
 check(not VM.IsShown(VM), "view: a click on Collapse all closes the menu")

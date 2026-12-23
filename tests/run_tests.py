@@ -33,20 +33,27 @@ ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "c
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
 SLOW = ["budgets_check", "budgets_reload", "budgets_events", "memory", "heartbeat_flaky"]
+# The movements, every frame of them (23 Dec 2026): 40 s of a run. A run with no file names skips them unless the change
+# touches what draws (a Lua file of the presentation layer, by its first line) or what looks at it (MOVEMENT_TRIGGERS)
+MOVEMENTS = ["movements_party", "movements_windows"]
+MOVEMENT_TRIGGERS = ["AllSet.toc", "tests/frames.py", "tests/visual.py", "tests/visual.lua", "tests/text_measure.lua",
+                     "tests/mock.lua", "tests/harness.py", "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in MOVEMENTS]
 # Started first, the longest files first, so no long file starts last and holds up the run (results still print in ORDER)
-FIRST = SLOW + ["screens", "badges", "addons", "group_check", "details_panel"]
+FIRST = MOVEMENTS + SLOW + ["screens", "badges", "addons", "group_check", "details_panel"]
 # A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
                  "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in SLOW]
-# Seconds each file takes alone (measured 8 Dec 2026; a file not named here counts 1 s). GitHub runs the tests as
+# Seconds each file takes alone (measured 8 Dec 2026; a file not named here counts 1 s; the movements
+# count twice, 23 Dec 2026: they keep a core busy all the time, and GitHub's runners are slower with four files at once). GitHub runs the tests as
 # parts side by side (--shard i/n, the matrix in .github/workflows/test.yml, Holger, 8 Dec 2026: CI from 57 s to
 # about 35 s on the free runners); each part runs its files several at once, so a part takes about as long as its
 # longest file. screens always goes into the last part with the visual report's time added (the workflow draws the
 # pictures there); the others go, the longest first, to the part with the least time so far.
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
-        "network": 1.8, "motion_mutations": 3.1, "boss_panel": 2.0, "game_facts": 4.5}
+        "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
+         "boss_panel": 2.0, "game_facts": 4.5}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
               "security_janitor_tests", "drops_tests"]
@@ -95,6 +102,20 @@ def run_slow(all_flag, coverage, ci, changed):
         return True, "git can't tell what changed"
     hit = [f for f in changed if f in SLOW_TRIGGERS]
     return (True, "this change touches " + ", ".join(hit)) if hit else (False, "")
+
+
+def draws(f):
+    """Whether a changed file draws: a Lua file whose first line names the presentation layer, or a deleted one"""
+    if not f.endswith(".lua") or "/" in f:
+        return False
+    path = os.path.join(os.path.dirname(HERE), f)
+    return not os.path.isfile(path) or "presentation" in open(path, encoding="utf-8").readline()
+
+
+def run_movements(slow, changed):
+    """Whether a run with no file names runs MOVEMENTS too: with --all, --coverage and on CI, when git can't tell what
+    changed, or when the change touches what draws or what looks at it"""
+    return slow in ("--all", "--coverage", "CI") or changed is None or any(f in MOVEMENT_TRIGGERS or draws(f) for f in changed)
 
 
 # Only the tests that fit the change (Holger, 8 Dec 2026: "We must only run tests that fit the change"). A run with no
@@ -398,17 +419,17 @@ def main():
         print("No test file named %s. The files: %s" % (", ".join(unknown), ", ".join(n for n, _ in every)))
         sys.exit(2)
     chosen = [(n, p) for n, p in every if not names or n in names]
-    quick = False
+    quick = []
     docs = None
     if not names and not (all_flag or coverage or os.environ.get("CI")):
         docs = fitting_files(changed_files())
         if docs:
             chosen = [(n, p) for n, p in chosen if n in docs]
     if not names and not docs:
-        slow, why = run_slow(all_flag, coverage, bool(os.environ.get("CI")), changed_files())
-        quick = not slow
-        if quick:
-            chosen = [(n, p) for n, p in chosen if n not in SLOW]
+        changed = changed_files()
+        slow, why = run_slow(all_flag, coverage, bool(os.environ.get("CI")), changed)
+        quick = ([] if slow else SLOW) + ([] if run_movements(why, changed) else MOVEMENTS)
+        chosen = [(n, p) for n, p in chosen if n not in quick]
     if parts:
         chosen = shard(chosen, part, parts)
     results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2))
@@ -431,7 +452,7 @@ def main():
     if parts:
         print("Part %d of %d: %s" % (part, parts, ", ".join(n for n, _ in chosen)))
     if quick:
-        print("Quick run: %s skipped (--all runs them; GitHub always does)" % ", ".join(SLOW))
+        print("Quick run: %s skipped (--all runs them; GitHub always does)" % ", ".join(quick))
     print("\n".join(harness.report_lines(results, verbose)))
     sys.exit(1 if any(not r[0] and r[1] for r in results) else 0)
 

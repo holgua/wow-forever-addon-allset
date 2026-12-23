@@ -2212,8 +2212,7 @@ def glide(guids, seconds=1):
         play(zw, LEAD, 1 / 60, step=1 / 60)
         for g_ in guids:
             c_ = zcol(g_)
-            out.append((g_, c_.drawBox, c_.box, c_.hdClip.GetWidth(c_.hdClip), c_.hd.frame.x, c_.hdClip.clips,
-                        c_.hd.oneLine, c_.hd.height, c_.hd.phrase.shown and c_.hd.phrase.GetWidth(c_.hd.phrase) or 0))
+            out.append((g_, c_.drawBox, c_.box, c_.hd.oneLine, c_.hd.phrase.shown and c_.hd.phrase.GetWidth(c_.hd.phrase) or 0))
     play(zw, LEAD, 2)
     return out
 
@@ -2285,16 +2284,13 @@ zw.members[1]["online"] = False; roster_update(zw)
 heads_ += glide((ZB,), 2)
 check(zwidths() == {ZA: 175, ZB: 115, ZC: 175, ZD: 175, ZE: 115} and skeleton(ZB)["cells"] == 13,
       "widths: Borin goes offline: his column 115 with its skeleton, the others keep 175 %r" % zwidths())
-# Fix C (Holger, 22 Dec 2026): the header is laid out for the final width and clipped to the box as drawn; its centre
-# is the box's centre every frame, so no text jumps and none sticks out; at rest the header is where it always was
-check(all(h[5] and h[3] == h[1] and h[4] == math.floor((h[1] - h[2]) / 2 + 0.5) for h in heads_)
-      and all(len({h[3] for h in heads_ if h[0] == g_}) > 3 for g_ in (ZB, ZD)),
-      "header: every frame the header is clipped to the box as drawn and centred on it %r" % [h for h in heads_[::60]])
+# Fix C (Holger, 22 Dec 2026): the header is laid out for the final width, clipped to the box as drawn and centred on it,
+# so no text jumps and none sticks out (movements_party.py, every frame); at rest the header is where it always was
 # one line each while it moves (no width of its own: no dots), the final wrap once landed
-check(any(h[6] for h in heads_) and all(h[6] for h in heads_ if h[1] != h[2])
+check(any(h[3] for h in heads_) and all(h[3] for h in heads_ if h[1] != h[2])
       and not any(zcol(g_).hd.oneLine for g_ in (ZB, ZD)),
       "header: one line a text while its column glides, the final wrap once it landed")
-check(all(h[8] == 0 for h in heads_ if h[6]) and zcol(ZD).hd.phrase.GetWidth(zcol(ZD).hd.phrase) > 0,
+check(all(h[4] == 0 for h in heads_ if h[3]) and zcol(ZD).hd.phrase.GetWidth(zcol(ZD).hd.phrase) > 0,
       "header: while a column glides its lines have no width of their own (no dots), once landed they have")
 check(all(zcol(g_).hd.frame.x == 0 and zcol(g_).hdClip.GetWidth(zcol(g_).hdClip) == zcol(g_).box for g_ in (ZB, ZD)),
       "header: at rest the header fills its clip frame, not shifted")

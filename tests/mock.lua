@@ -64,7 +64,7 @@ function SHARED.CreateLine(self, _, layer) local l = self:CreateTexture(nil, lay
 function SHARED.SetStartPoint(self, p, rel, x, y) self.from = { p, rel, x, y } end
 function SHARED.SetEndPoint(self, p, rel, x, y) self.to = { p, rel, x, y } end
 function SHARED.SetThickness(self, t) self.thickness = t end
-function SHARED.SetDrawLayer(self, l) self.layer = l end
+function SHARED.SetDrawLayer(self, l) self.layer = l; if RECORD then RECORD_MOVED_HOME() end end
 function SHARED.GetRight(self) return rawget(self, "right") end
 function SHARED.GetBottom(self) return rawget(self, "bottom") end
 function SHARED.GetChildren(self) return (table.unpack or unpack)(rawget(self, "frames") or {}) end
@@ -138,6 +138,7 @@ function SHARED.SetVerticalScroll(self, v)
 end
 function SHARED.GetVerticalScroll(self) return self.vscroll or 0 end
 function SHARED.SetJustifyH(self, j) self.justifyH = j end
+function SHARED.GetJustifyH(self) return rawget(self, "justifyH") or "CENTER" end      -- the game's own default
 -- As in the game, a font object brings its colour along (FontColor): a text coloured before its font is set takes the
 -- font's colour (in game, 15 Dec 2026: the hovers' small rows came out white)
 function SHARED.SetFontObject(self, font)
@@ -264,12 +265,13 @@ local function Obj(kind, parent)
     function o:SetScript(k, fn) self.sc[k] = fn end
     function o:HookScript(k, fn) local old = rawget(self.sc, k); self.sc[k] = function(...) if old then old(...) end; fn(...) end end
     function o:GetScript(k) return self.sc[k] end
-    function o:SetText(t) self.text = t; WIDGET_CALLS = WIDGET_CALLS + 1 end
+    function o:SetText(t) self.text = t; WIDGET_CALLS = WIDGET_CALLS + 1; if RECORD then RECORD_SET(self, "text", t) end end
     function o:GetText() return rawget(self, "text") end
-    function o:Show() self.shown = true; WIDGET_CALLS = WIDGET_CALLS + 1 end
+    function o:Show() self.shown = true; WIDGET_CALLS = WIDGET_CALLS + 1; if RECORD then RECORD_SET(self, "shown", true) end end
     function o:Hide()
         local was = self.shown
         self.shown = false; self.hides = (rawget(self, "hides") or 0) + 1
+        if RECORD then RECORD_SET(self, "shown", false) end
         if RECORD and was and self.sc.OnHide then self.sc.OnHide(self) end     -- the visual tests: as the game does
     end
     function o:IsShown() return self.shown end
@@ -277,10 +279,11 @@ local function Obj(kind, parent)
     function o:SetShown(v)
         if RECORD and not v then self.hides = (rawget(self, "hides") or 0) + 1 end     -- the visual tests: as Hide
         self.shown = v and true or false
+        if RECORD then RECORD_SET(self, "shown", self.shown) end
     end
-    function o:SetSize(w, h) self.w, self.h = w, h end
-    function o:SetWidth(w) self.w = w end
-    function o:SetHeight(h) self.h = h; ScrollBarShown(self) end
+    function o:SetSize(w, h) self.w, self.h = w, h; if RECORD then RECORD_SET(self, "w", w); RECORD_SET(self, "h", h) end end
+    function o:SetWidth(w) self.w = w; if RECORD then RECORD_SET(self, "w", w) end end
+    function o:SetHeight(h) self.h = h; ScrollBarShown(self); if RECORD then RECORD_SET(self, "h", h) end end
     function o:GetWidth() return rawget(self, "w") or 0 end
     function o:GetHeight() return rawget(self, "h") or 0 end
     function o:GetFrameLevel()
@@ -291,7 +294,7 @@ local function Obj(kind, parent)
         return p and p.GetFrameLevel and p:GetFrameLevel() + 1 or 1
     end
     function o:SetFrameLevel(l) self.level = l end
-    function o:SetParent(p) self.parent = p end
+    function o:SetParent(p) self.parent = p; if RECORD then RECORD_MOVED_HOME() end end
     function o:SetShadowOffset(x, y) self.shadowX, self.shadowY = x, y end
     function o:GetShadowOffset()
         if rawget(self, "shadowX") then return self.shadowX, self.shadowY end
@@ -323,7 +326,7 @@ local function Obj(kind, parent)
     function o:SetPoint(point, rel, relPoint, x, y)
         WIDGET_CALLS = WIDGET_CALLS + 1
         self.point, self.rel, self.relPoint, self.x, self.y = point, rel, relPoint, x, y
-        if RECORD then RECORD_POINT(self, point, rel, relPoint, x, y) end
+        if RECORD then RECORD_POINT(self, point, rel, relPoint, x, y); RECORD_SET(self, point, rel, relPoint, x, y) end
     end
     function o:GetLeft() return rawget(self, "left") end
     function o:GetTop() return rawget(self, "top") end
@@ -337,7 +340,7 @@ local function Obj(kind, parent)
         if art then self.w, self.h = art.size[1], art.size[2] end
     end
     function o:SetVertexColor(r, g, b, a) self.vr, self.vg, self.vb = r, g, b; if a then self.va = a end end
-    function o:SetAlpha(a) self.alpha = a end
+    function o:SetAlpha(a) self.alpha = a; if RECORD then RECORD_SET(self, "alpha", a) end end
     function o:AddMaskTexture(m) self.mask = m end
     function o:SetTexCoord(l, r, t, b, ...)
         if select("#", ...) == 4 then         -- the eight corners: top left, bottom left, top right, bottom right
@@ -349,7 +352,7 @@ local function Obj(kind, parent)
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:CanNonSpaceWrap() return rawget(self, "nonSpaceWrap") and true or false end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
-    if kind ~= "Slider" then function o:SetValue(v) self.value = v end end
+    if kind ~= "Slider" then function o:SetValue(v) self.value = v; if RECORD then RECORD_SET(self, "value", v) end end end
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetStatusBarTexture(t) self.barTexture = t end
     -- a PlayerModel: the unit it draws, and how often the game was given one (it loads the character each time)
@@ -368,6 +371,7 @@ local function Obj(kind, parent)
     function o:CreateMaskTexture(_, layer)
         local m = Obj("MaskTexture", self); m.layer = layer; self.children[#self.children + 1] = m; return m
     end
+    if RECORD then RECORD_MADE(o) end
     return setmetatable(o, OBJ_META[kind or "Frame"])     -- one metatable per widget type: keeps garbage counts about AllSet
 end
 -- Every frame that registered an event, in the order they first did: the game sends an event to any frame, of any

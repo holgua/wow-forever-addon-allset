@@ -12,6 +12,8 @@ import re
 import sys
 from lupa import lua51
 
+LUA = lua51               # what every client runs on: the game's Lua, 5.1 (use_luajit for the movements)
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 # The add-on the simulated players load: the repository, or a folder given on the command line, such as the packaged
@@ -57,13 +59,27 @@ _BYTECODE = {}
 def bytecode():
     """Every add-on file compiled once per process (string.dump): each client loads the bytecode instead of parsing"""
     if not _BYTECODE:
-        dumper = lua51.LuaRuntime(encoding=None)
+        dumper = LUA.LuaRuntime(encoding=None)
         dump = dumper.eval('function(f) return string.dump(assert(loadfile(f))) end')
         for line in open(os.path.join(ADDON_DIR, "AllSet.toc"), encoding="utf-8"):
             f = line.strip()
             if f.endswith(".lua") and not f.startswith("#"):
                 _BYTECODE[f] = dump(os.path.join(ADDON_DIR, f).encode())
     return _BYTECODE
+
+
+def use_luajit():
+    """The clients made from here on run on LuaJIT, the same Lua 5.1 compiled as it runs: a frame of a window is read in
+    half the time (tests/frames.py reads thousands). Without it in lupa they stay on Lua 5.1"""
+    global LUA
+    try:
+        from lupa import luajit21
+    except ImportError:
+        return
+    LUA = luajit21
+    _BYTECODE.clear()
+
+
 LOAD_CHARACTER = open(os.path.join(HERE, "load_character.lua")).read()   # a pasted character into the cache
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
@@ -360,7 +376,7 @@ class World:
         return lua.table_from(rows)
 
     def _client(self, idx, version, alone=False):
-        lua = lua51.LuaRuntime()
+        lua = LUA.LuaRuntime()
         g = lua.globals()
         g.ADDON_DIR = ADDON_DIR
         g.TESTS_DIR = TESTS_DIR
@@ -1006,7 +1022,7 @@ CHARACTER_LINE = re.compile(r"^Character/(.+?)(?:/([A-Za-z][\w.]*))? = (\{.*\})$
 def parse_character(text):
     """The players in a pasted self test's (or TESTS.CharacterFingerprint's) lines: {name: {"guid", "you", "entries": {key: literal}}},
     in their order. Every other line of the run is skipped, so the whole results window's text can be pasted."""
-    players, ev = {}, lua51.LuaRuntime().eval
+    players, ev = {}, LUA.LuaRuntime().eval
     for line in text.splitlines():
         m = CHARACTER_LINE.match(line.strip())
         if not m:
@@ -1022,7 +1038,7 @@ def parse_character(text):
 
 def character_values(text, name):
     """One player's values as Python ({"game.level": 19, "bags": {...}}): rows and tables as plain dicts and lists"""
-    lua = lua51.LuaRuntime()
+    lua = LUA.LuaRuntime()
     return {k: lua_plain(lua.eval(lit)["value"], 12) for k, lit in parse_character(text)[name]["entries"].items()}
 
 
