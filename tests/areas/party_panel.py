@@ -1133,6 +1133,33 @@ bcol = next(c for c in cg.AllSetPartyPanel.columns.values() if c.guid == cw.guid
 check(bcol.content and bcol.bags.shown and not bcol.bags.bar.shown and bcol.bags.text.GetText(bcol.bags.text) == "Checking...",
       "rows on their way: Borin's Bags cell says \"Checking...\" in the bar's place, no bar: %r"
       % (bcol.bags.text and bcol.bags.text.GetText(bcol.bags.text)))
+# every waiting word on the panel fits its box, with the game's up to 7% wider letters, so none wraps in the middle of
+# its dots' colour code ("Checking.", "|cffdcdc..." in the 50 wide System and Talents cells, 23 Dec 2026)
+WAITING = """function(root)
+    local seen, out = {}, {}
+    local function walk(t, depth)
+        if type(t) ~= "table" or seen[t] or depth > 6 then return end
+        seen[t] = true
+        for k, v in pairs(t) do
+            if k ~= "parent" and k ~= "owner" and type(v) == "table" then
+                if v.GetText and v.GetUnboundedStringWidth and v.shown then
+                    local txt = v:GetText()
+                    if type(txt) == "string" and txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find("%.%.%.$") then
+                        out[#out + 1] = { text = txt, w = v:GetUnboundedStringWidth(), box = v:GetWidth() }
+                    end
+                end
+                walk(v, depth + 1)
+            end
+        end
+    end
+    walk(root, 0)
+    return out
+end"""
+waiting_ = cw.clients[LEAD].eval(WAITING)(bcol)
+waiting_ = [waiting_[i] for i in range(1, len(waiting_) + 1)]
+check(len(waiting_) >= 8 and all(x["box"] <= 0 or x["w"] * 1.07 <= x["box"] + 0.01 for x in waiting_),
+      "waiting words: every one on Borin's column fits its box, none wraps: %d found, %r" % (len(waiting_),
+      [(x["text"], round(x["w"], 1), x["box"]) for x in waiting_ if x["box"] > 0 and x["w"] * 1.07 > x["box"] + 0.01]))
 cw.resume(BORIN); play(cw, LEAD, 5)
 check(bcol.bags.bar.shown and not bcol.bags.text.shown and "free" in bcol.bags.bar.text.GetText(bcol.bags.bar.text),
       "rows on their way: once here, the bar in its place and the words gone")
@@ -1559,6 +1586,9 @@ check((S_("None before level 10"), S_("No trainer visit seen"), S_("Measuring...
       "short words: each long corner case has its short words; spells with new ones only the new (finding 5)")
 check(all(S_(t) is None for t in ("None", "7", "Checking...", "62 fps", "Unknown", "5 new")),
       "short words: words that fit have none")
+# "Checking..." (51 to 55 wide) wraps in a 50 wide cell: there, and only there, it is "Soon..." (23 Dec 2026)
+check(S_("Checking...", True) == "Soon..." and S_("Checking...", False) is None and S_("None", True) is None
+      and S_("Measuring...", True) == "Soon...", "short words: \"Checking...\" is \"Soon...\" in a narrow cell only")
 
 sp = party()
 sp[1]["level"] = 6                          # Borin below level 10: no talents yet

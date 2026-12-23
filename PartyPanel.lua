@@ -1361,7 +1361,7 @@ function FOLD.Gone(c) c.folded, c.painted = nil, nil; c:Hide() end
 -- review finding 9: Brakka's "1" the only white value in its row); still no grade
 local UNGRADED_GREY = { ["Spells to learn"] = true }
 local function Words1(c, r)
-    local short = PR.ShortText(r.text)
+    local short = PR.ShortText(r.text, c:GetWidth() <= GRID.third)
     c.full = short and r.text or nil
     return short or r.text or "", r.tcolor or ((short or UNGRADED_GREY[r.key]) and STATE_GREY) or WHITE
 end
@@ -1376,7 +1376,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     if r.part or empty then
         c.bar:Show()
         local text = r.text or ""
-        local short = not wide and PR.ShortText(text)
+        local short = not wide and PR.ShortText(text, c:GetWidth() <= GRID.third)
         if short then text, c.full = short, r.text end
         local color = r.part and r.color or PR.BAR_NEUTRAL
         local kind = PR.TextMotion(r.key, r.tip)
