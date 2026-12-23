@@ -1,7 +1,7 @@
 -- Layer: tools
 -- The rules a screen must meet, in one place: `/allset-tests` applies them in the real game, the visual tests
 -- (tests/visual.py) in the fake client (Holger, 6 Dec 2026: until then the visual tests had their own copy in Python, and
--- the two had drifted apart). Facts about a text or a bar only: they read nothing from the game and change nothing.
+-- the two had drifted apart). Facts about a text, a bar or a place only: they read nothing from the game and change nothing.
 local _, ns = ...
 ns.Tests = {}           -- the self test's own names; AllSet's it reads through its interface, _G.AllSet
 local Tests = ns.Tests
@@ -49,6 +49,14 @@ function Tests.TextFault(t, names)
         end
     end
     if u:find("%.%.%.") or u:find("\226\128\166") then return "an ellipsis" end
+end
+
+-- Two places on screen, { left, bottom, right, top }: do they share more than slack each way, is a inside b give or take it
+function Tests.RectsOverlap(a, b, slack)
+    return math.min(a[3], b[3]) - math.max(a[1], b[1]) > slack and math.min(a[4], b[4]) - math.max(a[2], b[2]) > slack
+end
+function Tests.RectInside(a, b, slack)
+    return a[1] >= b[1] - slack and a[2] >= b[2] - slack and a[3] <= b[3] + slack and a[4] <= b[4] + slack
 end
 
 -- How wide text is on one line in a font string's font, in its units: a hidden text of the self test's own measures it

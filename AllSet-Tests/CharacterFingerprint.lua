@@ -88,17 +88,13 @@ function Tests.Literal(v)
 end
 
 local ENTRY = { "source", "value", "fp", "heard", "unknown" }
-local function Name(guid)
-    local e = Players.Peek(guid, "game.displayName") or Players.Peek(guid, "game.name")
-    return e and e.value or guid
-end
 
 -- The character fingerprint: a new list of lines, every player the cache holds in the sync report's order (Tests.ReportPlayers)
 function Tests.CharacterFingerprint()
     local lines = {}
     Players.Uncounted(function()
         for _, guid in ipairs(Tests.ReportPlayers()) do
-            local name = Name(guid)
+            local name = Tests.PlayerName(guid)
             lines[#lines + 1] = ("Character/%s = %s"):format(name, Tests.Literal({ guid = guid, you = guid == Session.myGUID }))
             local keys = {}
             for key, e in Players.EachEntry(guid) do

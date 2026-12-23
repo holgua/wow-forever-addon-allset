@@ -30,10 +30,12 @@ function Tests.Ago(seconds)
     return ("%d h %d min ago"):format(math.floor(m / 60), m % 60)
 end
 
-local function Name(guid)
+-- A player as the reports name them: as the windows draw the name, or the GUID
+function Tests.PlayerName(guid)
     local e = Players.Peek(guid, "game.displayName") or Players.Peek(guid, "game.name")
     return e and e.value or guid
 end
+local Name = Tests.PlayerName
 
 local function Bytes(v, seen)
     local t = type(v)
