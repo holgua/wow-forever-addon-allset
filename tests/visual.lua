@@ -171,10 +171,16 @@ C_Texture = { GetAtlasInfo = function(name)
     return { width = art.size[1], height = art.size[2] }
 end }
 
+-- Which edge a point is on, across and up: "L", "R" or "C"; "B", "T" or "C" (looked up once a point: RECT asks a lot)
+local ACROSS = setmetatable({}, { __index = function(t, p)
+    t[p] = p:find("LEFT") and "L" or p:find("RIGHT") and "R" or "C"; return t[p]
+end })
+local UP = setmetatable({}, { __index = function(t, p)
+    t[p] = p:find("BOTTOM") and "B" or p:find("TOP") and "T" or "C"; return t[p]
+end })
 local function AnchorXY(r, p)
-    local x = p:find("LEFT") and r[1] or p:find("RIGHT") and r[3] or (r[1] + r[3]) / 2
-    local y = p:find("BOTTOM") and r[2] or p:find("TOP") and r[4] or (r[2] + r[4]) / 2
-    return x, y
+    local x, y = ACROSS[p], UP[p]
+    return x == "L" and r[1] or x == "R" and r[3] or (r[1] + r[3]) / 2, y == "B" and r[2] or y == "T" and r[4] or (r[2] + r[4]) / 2
 end
 
 -- Where an object sits on screen: { left, bottom, right, top }, or nil when it has no place (no anchor, or anchored
@@ -199,8 +205,9 @@ function RECT(o)
                 if not rr then ok = false; break end
                 local ax, ay = AnchorXY(rr, pt.relp)
                 ax, ay = ax + pt.x, ay + pt.y
-                if pt.p:find("LEFT") then L = ax elseif pt.p:find("RIGHT") then R = ax else CX = ax end
-                if pt.p:find("BOTTOM") then B = ay elseif pt.p:find("TOP") then T = ay else CY = ay end
+                local x, y = ACROSS[pt.p], UP[pt.p]
+                if x == "L" then L = ax elseif x == "R" then R = ax else CX = ax end
+                if y == "B" then B = ay elseif y == "T" then T = ay else CY = ay end
             end
             if ok then
                 w, h = w or 0, h or 0
@@ -327,30 +334,76 @@ function LINE_END(e)
     return { r[1] + (r[3] - r[1]) * (LINE_X[e[1]] or 0) + (e[3] or 0), r[2] + (r[4] - r[2]) * (LINE_Y[e[1]] or 0) + (e[4] or 0) }
 end
 
+local function Cut(a, b)
+    if not (a and b) then return a or b end
+    return { math.max(a[1], b[1]), math.max(a[2], b[2]), math.min(a[3], b[3]), math.min(a[4], b[4]) }
+end
+-- root and the frames shown below it in the order the game draws them (by level, a frame without one is one above its
+-- parent), each with what it is cut to: a scroll frame's child is drawn only where the scroll frame shows it (the
+-- Dungeons tab's body, 20 Dec 2026), and what a frame that clips holds only inside it (SetClipsChildren)
+local function FramesDrawn(root, kids)
+    local frames, seq = {}, 0
+    local function Walk(o, level, clip, alpha)
+        if rawget(o, "shown") == false then return end
+        seq = seq + 1
+        local lv = rawget(o, "level") or rawget(o, "parentLevel") and level - 1 or level
+        if rawget(o, "template") == "UIPanelScrollFrameTemplate" then PlaceKnob(o) end
+        local p = rawget(o, "parent")
+        if p and rawget(p, "scrollChild") == o then clip = Cut(clip, RECT(p)) end
+        if rawget(o, "clips") then clip = Cut(clip, RECT(o)) end
+        alpha = alpha * (rawget(o, "alpha") or 1)
+        frames[#frames + 1] = { o = o, level = lv, seq = seq, clip = clip, alpha = alpha }
+        for _, c in ipairs(kids[o] or {}) do
+            local k = rawget(c, "kind")
+            if k ~= "Texture" and k ~= "FontString" and k ~= "MaskTexture" then Walk(c, lv + 1, clip, alpha) end
+        end
+    end
+    if Shown(root) then Walk(root, rawget(root, "level") or 1, nil, Alpha(rawget(root, "parent"))) end
+    table.sort(frames, function(a, b) if a.level ~= b.level then return a.level < b.level end return a.seq < b.seq end)
+    return frames
+end
+-- A highlight, or the light of a box that isn't ticked
+local function Undrawn(o)
+    local p = rawget(o, "parent")
+    return p and (rawget(p, "highlight") == o or (rawget(p, "checkedTex") == o and not rawget(p, "checked")))
+end
+-- A frame's textures, lines and font strings as the game draws them: by layer, then its sublevel; in one layer the texts
+-- over the textures
+local function Under(a, b)
+    if a.l ~= b.l then return a.l < b.l end
+    if a.sub ~= b.sub then return a.sub < b.sub end
+    return a.i < b.i
+end
+local function RegionsDrawn(o, kids)
+    local all = kids[o]
+    if not all then return {} end
+    local order = kids.order and kids.order[o]       -- FRAME keeps it from frame to frame: only what is made is new
+    if not order or order.of ~= #all then
+        order = { of = #all }
+        for i, c in ipairs(all) do
+            local k = rawget(c, "kind")
+            if (k == "Texture" or k == "FontString" or k == "Line") and rawget(c, "layer") ~= "HIGHLIGHT" then
+                order[#order + 1] = { c = c, l = LAYER[rawget(c, "layer") or "ARTWORK"] or 3, i = i,
+                                      sub = k == "FontString" and 100 or rawget(c, "sublevel") or 0 }
+            end
+        end
+        table.sort(order, Under)
+        if kids.order then kids.order[o] = order end
+    end
+    local regions = {}
+    for _, rg in ipairs(order) do
+        if rawget(rg.c, "shown") ~= false and not Undrawn(rg.c) then regions[#regions + 1] = rg end
+    end
+    return regions
+end
+
 -- root's objects as the game draws them: frames by level (a frame without one is one above its parent), each frame's
 -- backdrop, then its textures and font strings by layer, a bar's fill on ARTWORK
 function DUMP(root)
     rects, busy, names, globals = {}, {}, {}, {}
     for k, v in pairs(_G) do if type(k) == "string" and type(v) == "table" and not globals[v] then globals[v] = k end end
     local kids = Collect(root)
-    local frames, seq = {}, 0
-    -- a scroll frame's child is drawn only where the scroll frame shows it (the Dungeons tab's body, 20 Dec 2026): what
-    -- lies wholly outside goes, what lies partly outside is cut to it
-    local function Walk(o, level, clip)
-        if not Shown(o) then return end
-        seq = seq + 1
-        local lv = rawget(o, "level") or rawget(o, "parentLevel") and level - 1 or level
-        if rawget(o, "template") == "UIPanelScrollFrameTemplate" then PlaceKnob(o) end
-        local p = rawget(o, "parent")
-        if p and rawget(p, "scrollChild") == o then clip = RECT(p) end
-        frames[#frames + 1] = { o = o, level = lv, seq = seq, clip = clip }
-        for _, c in ipairs(kids[o] or {}) do
-            local k = rawget(c, "kind")
-            if k ~= "Texture" and k ~= "FontString" and k ~= "MaskTexture" then Walk(c, lv + 1, clip) end
-        end
-    end
-    Walk(root, rawget(root, "level") or 1)
-    table.sort(frames, function(a, b) if a.level ~= b.level then return a.level < b.level end return a.seq < b.seq end)
+    local frames = FramesDrawn(root, kids)
     local out = {}
     local clip
     local function Node(o, t)
@@ -370,8 +423,7 @@ function DUMP(root)
         local o = fr.o
         clip = fr.clip
         local p = rawget(o, "parent")
-        local hidden = p and (rawget(p, "highlight") == o or (rawget(p, "checkedTex") == o and not rawget(p, "checked")))
-        if not hidden then
+        if not Undrawn(o) then
             Node(o, { t = "frame", level = fr.level, template = rawget(o, "template") or nil, checked = rawget(o, "checked"),
                       backdrop = rawget(o, "backdrop") and true or nil, bg = rawget(o, "backdropColor"),
                       border = rawget(o, "backdropBorder"), edge = rawget(o, "backdrop") and rawget(o, "backdrop").edgeSize,
@@ -409,22 +461,7 @@ function DUMP(root)
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
                           color = Color(o), tex = rawget(o, "barTexture"), tail = rawget(o, "tailPart") })
             end
-            local regions = {}
-            for i, c in ipairs(kids[o] or {}) do
-                local k = rawget(c, "kind")
-                if (k == "Texture" or k == "FontString" or k == "Line") and Shown(c) and rawget(c, "layer") ~= "HIGHLIGHT"
-                   and rawget(o, "highlight") ~= c and not (rawget(o, "checkedTex") == c and not rawget(o, "checked")) then
-                    -- by layer, then its sublevel; in one layer the game draws the texts over the textures
-                    regions[#regions + 1] = { c = c, l = LAYER[rawget(c, "layer") or "ARTWORK"] or 3, i = i,
-                                              sub = k == "FontString" and 100 or rawget(c, "sublevel") or 0 }
-                end
-            end
-            table.sort(regions, function(a, b)
-                if a.l ~= b.l then return a.l < b.l end
-                if a.sub ~= b.sub then return a.sub < b.sub end
-                return a.i < b.i
-            end)
-            for _, rg in ipairs(regions) do
+            for _, rg in ipairs(RegionsDrawn(o, kids)) do
                 local c = rg.c
                 if rg.l >= LAYER.ARTWORK then Fill() end
                 if rawget(c, "kind") == "Line" then        -- a line (CreateLine): its two ends on screen
@@ -696,4 +733,291 @@ function VISUAL_RECT(o)
     rects, busy = {}, {}
     local r = RECT(o)
     if r then return r[1], r[2], r[3] - r[1], r[4] - r[2] end
+end
+
+-- One frame of a movement (tests/frames.py), told as cheaply as it can be (Holger, 23 Dec 2026: every frame of every
+-- movement; a DUMP takes 50 ms, a frame here a tenth of that): FRAMES_START(roots) begins, FRAME() tells every text and
+-- drawn piece of the roots as it is now, one line each in the order the game draws them:
+--   object, look, left, bottom, right, top, alpha, and what the piece is cut to when something cuts it
+-- The look (its text and font, its art and colour) is a number FRAME_LOOKS explains once, as DUMP's nodes. The glyphs of
+-- a text that moves (Motion.lua) are one piece, the text's: as wide and high as the glyphs that show.
+local live                       -- { roots, kids, ids, objects, looks, new }
+local sets                       -- what was placed, sized or written since the frame before: { [object] = { by, ... } }
+local lastSet = setmetatable({}, { __mode = "k" })
+MOTION_BY = nil                  -- why what Motion draws right now is drawn at once (FRAMES_START's wrappers), or nil
+local function SnapLine(file, line)
+    SNAP_LINES = SNAP_LINES or {}
+    local lines = SNAP_LINES[file]
+    if not lines then
+        lines = {}
+        SNAP_LINES[file] = lines
+        local n = 0
+        for l in io.lines(file) do n = n + 1; lines[n] = l:find("%-%-%s*snap:") ~= nil end
+    end
+    return lines[line]
+end
+-- A widget's setter ran (mock.lua): kept when it changed something, with who called it, the add-on's own line
+function RECORD_SET(o, key, a, b, c, d)
+    if not live then return end
+    local was = lastSet[o]
+    if not was then was = {}; lastSet[o] = was end
+    local e = was[key]
+    if e and e[1] == a and e[2] == b and e[3] == c and e[4] == d then return end
+    was[key] = { a, b, c, d }
+    local by, level = nil, 3
+    while true do
+        local i = debug.getinfo(level, "Sl")
+        if not i then break end
+        if i.source:sub(1, 1) == "@" then
+            local file = i.source:sub(2)
+            by = file:match("[^/\\]+$") .. ":" .. i.currentline
+            if SnapLine(file, i.currentline) then by = by .. " (snap)" end
+            break
+        end
+        level = level + 1
+    end
+    if key == "alpha" or key == "shown" then sets = sets or {}; return end      -- drawn again, but in its place
+    if MOTION_BY then by = (by or "?") .. " (" .. MOTION_BY .. ")" end
+    sets = sets or {}
+    local l = sets[o]
+    if not l then l = {}; sets[o] = l end
+    l[#l + 1] = key .. " by " .. (by or "the game")
+end
+-- An object made while frames are told: where the game keeps it
+function RECORD_MADE(o)
+    if live and live.kids and o.parent then
+        local k = live.kids[o.parent]
+        if not k then k = {}; live.kids[o.parent] = k end
+        k[#k + 1] = o
+    end
+end
+function RECORD_MOVED_HOME() if live then live.kids = nil end end
+
+-- Which files' values moved, by the line that asked Motion for it: { ["PartyPanel.lua:1046"] = true }
+MOTION_ASKED = {}
+function FRAMES_START(roots, Motion)
+    live = { roots = {}, ids = {}, objects = {}, looks = {}, lines = {}, new = {}, nlooks = 0 }
+    for _, r in ipairs(roots) do live.roots[#live.roots + 1] = r end
+    sets = nil
+    if Motion.toldFrames then return end
+    Motion.toldFrames = true
+    local held = {}
+    local function Why(owner, key, prop, kind)
+        local k = Motion.KINDS[kind]
+        if held[owner] then return "held" end
+        if Motion.Target(owner, key, prop) == nil then return "first drawing" end
+        if k.duration == 0 then return "kind " .. kind end
+    end
+    local function Around(why, fn, ...)
+        local before = MOTION_BY
+        MOTION_BY = why
+        fn(...)
+        MOTION_BY = before
+    end
+    local function Asked(starts)
+        if Motion.starts == starts then return end
+        local level = 3
+        local i = debug.getinfo(level, "Sl")
+        while i and i.source:find("Motion.lua", 1, true) do level = level + 1; i = debug.getinfo(level, "Sl") end
+        if i then MOTION_ASKED[(i.source:match("[^/\\]+$") or i.source) .. ":" .. i.currentline] = true end
+    end
+    local To, Text, Hold = Motion.To, Motion.Text, Motion.Hold
+    function Motion.To(owner, key, prop, target, kind, apply, ctx)
+        local n = Motion.starts
+        Around(Why(owner, key, prop, kind), To, owner, key, prop, target, kind, apply, ctx)
+        Asked(n)
+    end
+    function Motion.Text(owner, key, fs, text, kind, r, g, b)
+        local n = Motion.starts
+        local why = Why(owner, key, "text", kind or "text")
+        -- a text with a colour code or a picture snaps (Motion.lua, Plain)
+        local was = Motion.Target(owner, key, "text")
+        if not why and ((text or "") .. tostring(was)):find("[|\n]") then why = "colour code" end
+        Around(why, Text, owner, key, fs, text, kind, r, g, b)
+        Asked(n)
+    end
+    function Motion.Hold(owner, on)
+        held[owner] = on and true or nil
+        Around("held", Hold, owner, on)
+    end
+end
+function FRAMES_STOP() live = nil; sets = nil end
+-- Whether anything was drawn since the frame before
+function FRAME_DRAWN() return sets ~= nil end
+
+-- The number of an object's look, by what it is made of; the object's own last one first, so a piece that only moves
+-- costs a few comparisons. nil and the key when no object looked like that yet
+local lookOf = setmetatable({}, { __mode = "k" })
+local function Look(o, kind, a, b, c, d, e, f, g)
+    local was = lookOf[o]
+    if was and was[1] == kind and was[2] == a and was[3] == b and was[4] == c and was[5] == d and was[6] == e and was[7] == f
+       and was[8] == g and was.live == live then return live.looks[was.key], was.key end
+    local key = table.concat({ kind, tostring(a), tostring(b), tostring(c), tostring(d), tostring(e), tostring(f), tostring(g) }, "\1")
+    lookOf[o] = { kind, a, b, c, d, e, f, g, key = key, live = live }
+    return live.looks[key], key
+end
+local function NewLook(key, t)
+    live.nlooks = live.nlooks + 1
+    live.looks[key] = live.nlooks
+    live.new[#live.new + 1] = { live.nlooks, t }
+    return live.nlooks
+end
+local function Id(o)
+    local id = live.ids[o]
+    if not id then
+        id = #live.objects + 1
+        live.objects[id], live.ids[o] = o, id
+    end
+    return id
+end
+
+local format = string.format
+function FRAME()
+    rects, busy = {}, {}
+    if not live.kids then live.kids = Collect(); live.kids.order = {} end
+    local kids, out = live.kids, {}
+    local function Put(o, look, r, alpha, clip)
+        if clip and (r[3] <= clip[1] or r[1] >= clip[3] or r[4] <= clip[2] or r[2] >= clip[4]) then return end
+        local c1, c2, c3, c4
+        if clip then c1, c2, c3, c4 = clip[1], clip[2], clip[3], clip[4] end
+        local mine = live.lines[o]                  -- its line of the frame before, by its look
+        if not mine then mine = {}; live.lines[o] = mine end
+        local l = mine[look]
+        if not (l and l[1] == r[1] and l[2] == r[2] and l[3] == r[3] and l[4] == r[4] and l[5] == alpha and l[6] == c1
+                and l[7] == c2 and l[8] == c3 and l[9] == c4) then
+            l = { r[1], r[2], r[3], r[4], alpha, c1, c2, c3, c4 }
+            l.text = format(clip and "%d %d %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f %.3f" or "%d %d %.3f %.3f %.3f %.3f %.3f",
+                            Id(o), look, unpack(l, 1, clip and 9 or 5))
+            mine[look] = l
+        end
+        out[#out + 1] = l.text
+    end
+    for rootN, root in ipairs(live.roots) do
+        if Shown(root) then
+            local look, key = Look(root, "window", rootN)
+            Put(root, look or NewLook(key, { t = "window", root = rootN }), RECT(root), Alpha(root))
+        end
+        for _, fr in ipairs(FramesDrawn(root, kids)) do
+            local o, clip, base = fr.o, fr.clip, fr.alpha
+            if base >= 0.02 and not Undrawn(o) then
+                if rawget(o, "clips") then              -- its edge is where what it holds is cut
+                    local look, key = Look(root, "clip", rootN)
+                    Put(o, look or NewLook(key, { t = "clip", root = rootN }), RECT(o), base)
+                end
+                local bg = rawget(o, "backdrop") and rawget(o, "backdropColor")
+                local r = (bg or rawget(o, "kind") == "StatusBar") and RECT(o)
+                if bg and r then
+                    local look, key = Look(o, "frame", rootN, bg[1], bg[2], bg[3], bg[4])
+                    Put(o, look or NewLook(key, { t = "frame", root = rootN, backdrop = true, bg = bg }), r, base, clip)
+                end
+                local fillDrawn = rawget(o, "kind") ~= "StatusBar"
+                local function Fill()
+                    if fillDrawn then return end
+                    fillDrawn = true
+                    local v, lo, hi = rawget(o, "value"), rawget(o, "min") or 0, rawget(o, "max")
+                    if not (r and v and hi and hi ~= lo) then return end
+                    local look, key = Look(fr, "fill", rootN)
+                    local w = (r[3] - r[1]) * math.max(0, math.min(1, (v - lo) / (hi - lo)))
+                    Put(o, look or NewLook(key, { t = "fill", root = rootN }), { r[1], r[2], r[1] + w, r[4] }, base, clip)
+                end
+                local glyphs
+                for _, rg in ipairs(RegionsDrawn(o, kids)) do
+                    local c = rg.c
+                    if rg.l >= LAYER.ARTWORK then Fill() end
+                    local alpha, kind = base * (rawget(c, "alpha") or 1), rawget(c, "kind")
+                    if kind == "FontString" then alpha = alpha * (rawget(c, "ca") or 1) end
+                    if kind == "FontString" and rawget(c, "motionText") then        -- a glyph of a text that moves
+                        local a = rawget(c, "alpha") or 1
+                        if a >= 0.5 and rawget(c, "text") ~= " " and rawget(c, "text") ~= "" then
+                            local of, gr = rawget(c, "points")[1].rel, RECT(c)
+                            glyphs = glyphs or {}
+                            local g = glyphs[of]
+                            local look, key = Look(c, "glyph", rootN)
+                            Put(c, look or NewLook(key, { t = "glyph", root = rootN }), gr, alpha, clip)
+                            if not g then glyphs[of] = { gr[1], gr[2], gr[3], gr[4] }
+                            else
+                                g[1], g[2] = math.min(g[1], gr[1]), math.min(g[2], gr[2])
+                                g[3], g[4] = math.max(g[3], gr[3]), math.max(g[4], gr[4])
+                            end
+                        end
+                    elseif alpha >= 0.02 then
+                        if kind == "FontString" then
+                            local text = rawget(c, "text")
+                            if text and text ~= "" then
+                                local face, size = FONT_OF(c)
+                                local wide, w = rawget(c, "w"), nil
+                                local look, key = Look(c, "text", rootN, text, size, FACE_NAME(face), wide, rawget(c, "justifyH"),
+                                                       rawget(c, "allsetOver"))
+                                if not look then
+                                    look = NewLook(key, { t = "text", root = rootN, text = text, size = size,
+                                                          natural = TEXT_WIDEST(text, size, wide, face),
+                                                          lines = TEXT_LINES(text, size, wide, face), justify = rawget(c, "justifyH"),
+                                                          over = rawget(c, "allsetOver") and true or nil })
+                                end
+                                w = RECT(c)
+                                if w then Put(c, look, w, alpha, clip) end
+                            end
+                        elseif kind == "Texture" then
+                            local w = RECT(c)
+                            if w and w[3] > w[1] and w[4] > w[2] then
+                                local col, gr = Color(c), Gradient(c)
+                                local look, key = Look(c, "tex", rootN, rawget(c, "tex"), rawget(c, "atlasName"),
+                                                       col and (col[4] >= 0.5 and "solid" or "clear") or rawget(c, "va"),
+                                                       rawget(c, "blend"), gr and true or nil, rawget(c, "portraitUnit"))
+                                if not look then
+                                    look = NewLook(key, { t = "tex", root = rootN, tex = rawget(c, "tex"), atlas = rawget(c, "atlasName"),
+                                                          color = col, blend = rawget(c, "blend"), va = rawget(c, "va"),
+                                                          gradient = gr, portrait = rawget(c, "portraitUnit"),
+                                                          over = rawget(c, "allsetOver") and true or nil })
+                                end
+                                Put(c, look, w, alpha, clip)
+                            end
+                        end
+                    end
+                end
+                Fill()
+                if glyphs then
+                    for of, g in pairs(glyphs) do
+                        local text = rawget(of, "text")
+                        local look, key = Look(g, "glyphs", rootN, text)
+                        if not look then
+                            local face, size = FONT_OF(of)
+                            look = NewLook(key, { t = "text", root = rootN, text = text, glyphs = true,
+                                                  lines = TEXT_LINES(text, size, rawget(of, "w"), face) })
+                        end
+                        Put(of, look, g, base, clip)
+                    end
+                end
+            end
+        end
+    end
+    local looks = live.new
+    live.new = {}
+    local why = sets
+    sets = nil
+    return table.concat(out, "\n"), #looks > 0 and Enc(looks) or nil, why
+end
+-- An object's name, for a report
+function FRAME_NAME(id)
+    if not globals then globals = {} end
+    names = names or {}
+    if not next(globals) then
+        for k, v in pairs(_G) do if type(k) == "string" and type(v) == "table" and not globals[v] then globals[v] = k end end
+    end
+    return NameOf(live.objects[id])
+end
+-- What was set (why: one frame's sets, FRAME's third value) on whatever decides where an object is: itself, what it is
+-- anchored to, and so on up: { "AllSetPartyPanel.count: x by DungeonPanel.lua:671 (snap)", ... }
+function FRAME_WHY(id, why)
+    local out, seen = {}, {}
+    local function Look_(o)
+        if type(o) ~= "table" or seen[o] or o == UIParent then return end
+        seen[o] = true
+        for _, s in ipairs(why and why[o] or {}) do out[#out + 1] = s end
+        for _, pt in ipairs(rawget(o, "points") or {}) do Look_(pt.rel) end
+        local p = rawget(o, "parent")
+        if p and rawget(p, "scrollChild") == o then Look_(p) end
+    end
+    Look_(live.objects[id])
+    return out
 end
