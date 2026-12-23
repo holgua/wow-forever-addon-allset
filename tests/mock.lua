@@ -1765,18 +1765,19 @@ C_Item.GetItemInfoInstant = function(id)
     return getItemInfoInstant(id)
 end
 -- A dungeon's drops and quest rewards, as Python names them (harness.py, dungeon_names): NAMED_ITEMS[id] = { name, quality,
--- equip location, class, subclass, the subclass's word }; NAMED_LATE[id]: its slot is known, its name not yet
+-- equip location, class, subclass, the subclass's word }; NAMED_LATE[id]: its slot is known, its name not yet.
+-- An item a test described itself (GEAR_DB: the simulated party's gear) stays as it said
 NAMED_ITEMS, NAMED_LATE = NAMED_ITEMS or {}, NAMED_LATE or {}
 local infoBefore, instantBefore = C_Item.GetItemInfo, C_Item.GetItemInfoInstant
 C_Item.GetItemInfo = function(id)
     local it = NAMED_ITEMS[id]
-    if not it then return infoBefore(id) end
+    if not it or GEAR_DB[id] then return infoBefore(id) end
     if NAMED_LATE[id] then return nil end
     return it[1], "|Hitem:" .. id .. "|h", it[2], 20, 0, "Armor", it[6], 1, it[3], 130000
 end
 C_Item.GetItemInfoInstant = function(id)
     local it = NAMED_ITEMS[id]
-    if not it then return instantBefore(id) end
+    if not it or GEAR_DB[id] then return instantBefore(id) end
     return id, "Armor", it[6], it[3], 130000, it[4], it[5]
 end
 -- Weapon poison: POISON[0] the main hand, POISON[1] the off hand (Python: a member's "poison"); each weapon has a permanent
