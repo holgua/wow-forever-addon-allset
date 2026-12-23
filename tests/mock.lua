@@ -205,7 +205,7 @@ local function GetFrameStrata(self)
     while x do local s = rawget(x, "strata"); if s then return s end; x = rawget(x, "parent") end
     return "MEDIUM"
 end
-local FRAME_METHODS = { RegisterForDrag = NOOP, SetFrameStrata = SetFrameStrata, GetFrameStrata = GetFrameStrata,
+local FRAME_METHODS = { RegisterForDrag = NOOP, EnableMouseWheel = NOOP, SetFrameStrata = SetFrameStrata, GetFrameStrata = GetFrameStrata,
                         SetMovable = NOOP, StartMoving = NOOP, StopMovingOrSizing = NOOP, GetEffectiveScale = Scale,
                         GetStatusBarColor = function(self) return rawget(self, "r"), rawget(self, "g"), rawget(self, "b") end }
 local BUTTON_METHODS = { RegisterForClicks = NOOP,
@@ -229,7 +229,31 @@ GAME_METHODS = {
     Frame = FRAME_METHODS,
     Button = setmetatable(BUTTON_METHODS, { __index = FRAME_METHODS }),
     CheckButton = BUTTON_METHODS,
-    PlayerModel = setmetatable({ SetPortraitZoom = NOOP }, { __index = FRAME_METHODS }),
+    -- a PlayerModel of an NPC (the boss window): what it draws, how often it was asked, how far it is turned.
+    -- NO_CREATURE_MODEL: the game has none (true), or none yet for these NPC IDs ({ [ID] = true })
+    PlayerModel = setmetatable({
+        SetPortraitZoom = NOOP,
+        SetFacing = function(self, r) self.facing = r end,
+        ClearModel = function(self) self.modelNpc = nil end,
+        SetCreature = function(self, npc) self.modelNpc = npc; self.creatureAsks = (rawget(self, "creatureAsks") or 0) + 1 end,
+        GetModelFileID = function(self)
+            local npc, none = rawget(self, "modelNpc"), NO_CREATURE_MODEL
+            if npc and not (none == true or none and none[npc]) then return 100000 + npc end
+        end }, { __index = FRAME_METHODS }),
+    -- a scroll bar AllSet draws itself (the boss window): a value set moves it and runs its script, as the game's
+    Slider = setmetatable({ SetOrientation = NOOP, SetThumbTexture = function(self, t) self.thumbTexture = t end,
+        GetValue = function(self) return rawget(self, "value") or 0 end,
+        SetValue = function(self, v)
+            v = math.max(self.min or 0, math.min(self.max or v, v))
+            if v == rawget(self, "value") then return end
+            self.value = v
+            local t = rawget(self, "thumbTexture")
+            if t then
+                local room = (self:GetHeight() or 0) - (t:GetHeight() or 0)
+                t:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -room * v / math.max(1, self.max or 1))
+            end
+            if self.sc and self.sc.OnValueChanged then self.sc.OnValueChanged(self, v) end
+        end }, { __index = FRAME_METHODS }),
     -- IsTruncated: the game says whether a text was cut short; the fake client measures no text, so never, unless a test
     -- says so (fs.truncated)
     FontString = { SetJustifyV = NOOP, SetWordWrap = NOOP, GetEffectiveScale = Scale,
@@ -361,7 +385,7 @@ local function Obj(kind, parent)
     function o:SetNonSpaceWrap(v) self.nonSpaceWrap = v end
     function o:CanNonSpaceWrap() return rawget(self, "nonSpaceWrap") and true or false end
     function o:SetMinMaxValues(lo, hi) self.min, self.max = lo, hi end
-    function o:SetValue(v) self.value = v end
+    if kind ~= "Slider" then function o:SetValue(v) self.value = v end end
     function o:SetStatusBarColor(r, g, b) self.r, self.g, self.b = r, g, b end
     function o:SetStatusBarTexture(t) self.barTexture = t end
     -- a PlayerModel: the unit it draws, and how often the game was given one (it loads the character each time)

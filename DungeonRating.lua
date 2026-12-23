@@ -237,6 +237,10 @@ local function PartyLevel(d, party)
     if b > a then parts, worse = d.bossParts, b end
     return LevelWhere(function(l) return RefRatio(parts, l) <= worse + 1e-9 end), PR.ReadinessGradeFor(Score(a, b))
 end
+-- How a party at that level does on a fight (green, warn: the levels it needs)
+local function FightGrade(level, fight)
+    return level >= fight.green - 1e-6 and "good" or level >= fight.warn - 1e-6 and "warn" or "bad"
+end
 -- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
 --   { party, partyGrade (its level and its grade on the worse fight), pull, boss (each { green, warn: the levels it
 --     needs; grade: "good" when the party's level reaches green, "warn" orange, else "bad" }), one (the harder of
@@ -247,9 +251,33 @@ function PR.DungeonChart(d, guids, members)
     if not level then return nil end
     local out = { party = level, partyGrade = grade, pull = Need(d.pullParts), boss = Need(d.bossParts) }
     for _, fight in ipairs({ out.pull, out.boss }) do
-        fight.grade = level >= fight.green - 1e-6 and "good" or level >= fight.warn - 1e-6 and "warn" or "bad"
+        fight.grade = FightGrade(level, fight)
     end
     if d.pull == d.boss then out.one = out.pull.green >= out.boss.green and out.pull or out.boss end
+    return out
+end
+-- Any boss of the dungeon (b, an entry of PR.DungeonDetails) for the players guids, in the chart's levels (the boss window,
+-- Holger, 23 Dec 2026): { green, warn (the levels it needs), atLeast (true: its adds aren't known, so it may need more),
+-- party (the party's level, the chart's; nil when no level is known), grade (the party's on this boss) }; a fight of the
+-- chart has the chart's numbers, any other boss its level and its adds, weighed as the highest boss; nil without a level
+function PR.DungeonBossFight(d, b, guids, members)
+    local level = tonumber(tostring(b.level or ""):match("(%d+)$"))
+    if not level then return nil end
+    local W = PR.DUNGEON_WEIGHTS
+    local out
+    if b.name == d.boss then out = Need(d.bossParts) end
+    if b.name == d.pull then
+        local pull = Need(d.pullParts)
+        if not out or pull.green >= out.green then out = pull end
+    end
+    if not out then
+        local parts = { { level, W.boss } }
+        if (b.adds or 0) > 0 then parts[2] = { level, W.add * b.adds } end
+        out = Need(parts)
+    end
+    out.atLeast = b.adds == nil
+    out.party = PartyLevel(d, Seated(members or Members(guids)))
+    out.grade = out.party and FightGrade(out.party, out) or nil
     return out
 end
 

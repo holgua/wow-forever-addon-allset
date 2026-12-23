@@ -540,51 +540,15 @@ check_eq([PR.DungeonAddsText(w.clients[LEAD].eval(x)) for x in ("{}", "{ later =
                                                               "{ adds = 1, more = true, later = 1 }", "{ adds = 0, later = 2 }")],
          ["adds unknown", "adds unknown, 2 later", "no adds", "1 add", "1 or more adds, 1 later", "2 adds later"],
          "side panel: the adds in words")
-# A boss opens in place, one at a time; the drops as the game names them, with their hover
-line1, line2 = side().bosses[1], side().bosses[2]
-def drops(l):
-    return [(text(r_.text), text(r_.chance)) for r_ in l.more.drops.values() if r_.shown]
-top = lambda l: -list(l.GetPoint(l))[4]
-y2, h1_ = top(line2), line1.GetHeight(line1)
+# A click on a boss opens the boss window (boss_panel.py), its line lit; the lines' levels sit at the panel's edge
+line1 = side().bosses[1]
 line1.click.sc.OnClick(line1.click, "LeftButton")
-w.run(0.1)
-d = g.PR.Motion.driver
-d.sc.OnUpdate(d, 0.1)
-check(side().open == 1 and h1_ < line1.GetHeight(line1) and y2 < top(line2), "boss motion: it opens, what is below glides down (mid-way)")
-check(line1.clips, "boss motion: its drops are cut at its own edge while it opens")
-mid_ = line1.GetHeight(line1)
-play(w, LEAD, 2)
-check(mid_ < line1.GetHeight(line1) == h1_ + 4 * 17 + 5 and top(line2) == y2 + 4 * 17 + 5, "boss motion: lands with its four drops",
-      (line1.GetHeight(line1), top(line2), y2))
-names_ = [n_ for n_, _ in drops(line1)]
-check_eq(drops(line1), [("Cruel Barb Shields", "21%"), ("Cape of the Brotherhood Legs Leather", "20%"), ("Blackened Defias Armor Shields", "20%"),
-                          ("Corsair's Overshirt Chest Cloth", "19%")],
-         "side panel: a boss's drops: the item, its slot in the game's words, its chance")
-check(line1.arrow.down[1].shown and line2.arrow.right[1].shown, "side panel: the open boss's arrow down, the others' right")
-r1 = line1.more.drops[1]
-r1.sc.OnEnter(r1)
-check_eq(g.GameTooltip.item, "id:%d" % r1.item, "side panel: a drop's hover is the game's own item tooltip")
-r1.sc.OnLeave(r1)
-line2.click.sc.OnClick(line2.click, "LeftButton")
-play(w, LEAD, 2)
-check(side().open == 2 and line1.GetHeight(line1) == h1_ and not line1.more.shown and len(drops(line2)) == 6,
-      "side panel: another boss opened closes the first; Sneed's own drops are the Shredder's too", drops(line2))
-line2.click.sc.OnClick(line2.click, "LeftButton")
-play(w, LEAD, 2)
-check(side().open is None and top(line2) == y2, "side panel: a second click closes it")
-# A drop the game hasn't loaded: asked for, "Loading..." until it is named (its slot is known at once)
-late = PR.DungeonDetails("The Deadmines").bosses[3].drops[1][1]
-g.NAMED_LATE[late] = True
-asked_ = len(g.LOAD_REQUESTS)
-line3 = side().bosses[3]
-line3.click.sc.OnClick(line3.click, "LeftButton")
 play(w, LEAD, 1)
-check(drops(line3)[0][0] == "Loading..." and late in list(g.LOAD_REQUESTS.values())[asked_:], "side panel: a drop not loaded yet reads Loading..., the game is asked for it",
-      drops(line3))
-g.NAMED_LATE[late] = None
+check(PR.BossPanelShows() == 1 and line1.on.shown and not side().bosses[2].on.shown, "side panel: a click on a boss opens the boss window, its line lit")
+check_eq([list(l.lvl.GetPoint(l.lvl))[3] for l in (line1, side().quests[1])], [4, 4], "side panel: the levels at the edge")
+line1.click.sc.OnClick(line1.click, "LeftButton")
 play(w, LEAD, 1)
-check(drops(line3)[0][0].startswith(g.NAMED_ITEMS[late][1]), "side panel: named once the game has loaded it", drops(line3))
-line3.click.sc.OnClick(line3.click, "LeftButton")
+check(PR.BossPanelShows() is None and not line1.on.shown, "side panel: a second click closes it")
 # The quests of your faction, the highest level first; a click opens the quest panel
 qs = rows_of(side().quests)
 want_q = [q for q in PR.DungeonDetails("The Deadmines").quests.values() if q.faction in (None, "Alliance")]
@@ -633,26 +597,6 @@ qp.sc.OnHide(qp)
 check(g.SHOWN.quest is None and g.SHOWN.rows is None and g.SHOWN.n == 5, "quest panel: closed, the watch asks only for the players", (g.SHOWN.quest, g.SHOWN.rows, g.SHOWN.n, g.SHOWN.id))
 w.clients[LEAD].execute("PR.Showing = SHOWING")
 play(w, LEAD, 1)
-# The longest list (Holger, 23 Dec 2026: every blue or better piece, not the best three): the boss with the most drops opens
-# with all of them, one under the other, and the panel scrolls to the last
-most = max(((len(list(b_.drops.values())), d_.name, i_) for d_ in PR.DungeonsFor("Alliance").values()
-            for i_, b_ in PR.DungeonDetails(d_.name).bosses.items()), key=lambda x: x[0])
-check(most[0] >= 20, "side panel: the longest list of drops has 20 or more", most)
-long_t = tile(g, most[1])
-long_t.sc.OnClick(long_t, "LeftButton")
-long_l = side().bosses[most[2]]
-closed_, full_ = long_l.GetHeight(long_l), lambda: side().frame.content
-was_ = full_().GetHeight(full_())
-long_l.click.sc.OnClick(long_l.click, "LeftButton")
-play(w, LEAD, 3)
-rows_ = [r_ for r_ in long_l.more.drops.values() if r_.shown]
-ys_ = [-list(r_.GetPoint(r_))[4] for r_ in rows_]
-check(len(drops(long_l)) == most[0] and not any("Loading" in n_ for n_, _ in drops(long_l)), "side panel: the longest list, every drop named", drops(long_l))
-check(all(b_ >= a_ + r_.GetHeight(r_) for a_, b_, r_ in zip(ys_, ys_[1:], rows_)) and ys_[-1] + rows_[-1].GetHeight(rows_[-1]) <= long_l.GetHeight(long_l) - closed_,
-      "side panel: the longest list, no drop over another or past its boss's end", ys_)
-check(full_().GetHeight(full_()) - was_ == long_l.GetHeight(long_l) - closed_, "side panel: the longest list, the panel scrolls as far as it needs",
-      (was_, full_().GetHeight(full_())))
-long_l.click.sc.OnClick(long_l.click, "LeftButton")
 wt.sc.OnClick(wt, "LeftButton")
 play(w, LEAD, 1)
 check_eq((len(side().chart.list), chart_faults()), (3, []), "side panel: two enemies, three bars")

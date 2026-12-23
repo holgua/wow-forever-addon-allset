@@ -2648,8 +2648,8 @@ Step({ name = "Panels overlapping",
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 -- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Details tab, its side tabs): the
 -- header's count, the faction's dungeons in level bands, each with a readiness bar, the click that selects one, and the side
--- panel with its details (agreed with its tile, TooltipChecks.lua, Tests.DungeonSideFaults); then a boss open with its
--- drops, a quest open in the quest panel, a band folded (its lamps), and
+-- panel with its details (agreed with its tile, TooltipChecks.lua, Tests.DungeonSideFaults); then a boss open in the
+-- boss window, a quest open in the quest panel, a band folded (its lamps), and
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
 Step({ name = "Dungeons tab",
     prepare = function()
@@ -2729,44 +2729,136 @@ Step({ name = "Dungeons tab",
         MouseShots("Dungeons tab", { f }, f, "party")
     end })
 
--- A boss of the side panel open: its drops as this game names them, each with the game's own hover; closed again
+-- The boss window (Holger, 23 Dec 2026): a boss's drops named by this game, his model drawn by it. What it says against
+-- its own model and the game: his name, the model inside the banner and clear of the names, every drop with its icon and
+-- who it is for, nothing over another, as high as the AllSet window at most
+local function BossLoading()
+    for _, r in ipairs(Windows.bossPanel.plate.rows) do
+        if r:IsShown() and Plain(r.text:GetText() or ""):find("^Loading") then return "its drops still loading" end
+    end
+    return not Windows.bossPanel.ModelDrawn() and "the game draws no model" or nil
+end
+local function BossFaults()
+    local bp, out = Windows.bossPanel, {}
+    local function Fault(text) out[#out + 1] = text end
+    local m, front = bp.model, bp.front
+    if not (m and Visible(bp)) then return { "not open" } end
+    local banner, figure, name, sub = Rect(bp.banner), Rect(bp.figure), Rect(front.name), Rect(front.sub)
+    if front.name:GetText() ~= m.name then Fault("its name") end
+    if not (banner and figure and name and sub) then return { "no place on screen" } end
+    if figure[1] < banner[1] - 1 or figure[2] < banner[2] - 1 or figure[3] > banner[3] + 1 or figure[4] > banner[4] + 1 then
+        Fault("the model past the banner")
+    end
+    if figure[1] < math.max(name[3], sub[3]) - 1 then Fault("the model over the names") end
+    if name[4] > banner[4] or name[2] < sub[4] - 1 or sub[2] < banner[2] then Fault("the names past the banner") end
+    local below, n = nil, 0
+    for _, r in ipairs(bp.plate.rows) do
+        if r:IsShown() then
+            n = n + 1
+            local row, text, who = Rect(r), Rect(r.text), Rect(r.who)
+            if not r.icon:GetTexture() then Fault("no icon on " .. Plain(r.text:GetText() or "?")) end
+            if (r.who:GetText() or "") == "" then Fault("nobody named for " .. Plain(r.text:GetText() or "?")) end
+            if below and row and row[4] > below + 1 then Fault("a drop over the one above") end
+            if text and who and row and (who[4] > text[2] + 1 or who[2] < row[2] - 1) then Fault("two lines of a drop over each other") end
+            below = row and row[2]
+        end
+    end
+    if n ~= #m.drops then Fault(("%d drops drawn, %d known"):format(n, #m.drops)) end
+    if bp:GetHeight() > Windows.dungeonPanel:GetHeight() + 1 then Fault("higher than the AllSet window") end
+    return out, n
+end
+local function BossReport(name)
+    local faults, n = BossFaults()
+    local drawn, id = Windows.bossPanel.ModelDrawn(), Windows.bossPanel.npc
+    Report(#faults == 0, ("%s: %s"):format(name, faults[1] and table.concat(faults, "; ")
+           or ("%s, %d drops with their icons and who they are for"):format(Windows.bossPanel.model.name, n)))
+    Report(drawn, ("%s: the game %s the model of NPC %s"):format(name, drawn and "draws" or "doesn't draw", tostring(id)))
+end
+-- A click opens it, his line lit; never with the quest panel, in both orders; a second click closes it
 Step({ name = "Dungeons tab boss", limit = 10,
     prepare = function()
         Windows.ShowWindowTab("dungeons")
-        local line = Windows.DungeonDetailsDrawn().bosses[1]
-        if Windows.DungeonDetailsDrawn().open ~= 1 then Click(line.click) end
+        if Windows.BossPanelShows() ~= 1 then Click(Windows.DungeonDetailsDrawn().bosses[1].click) end
     end,
-    ready = function()
-        if not (Visible(Windows.dungeonPanel) and Windows.MotionIdle()) then return false end
-        for _, r in ipairs(Windows.DungeonDetailsDrawn().bosses[1].more.drops) do
-            if r:IsShown() and Plain(r.text:GetText() or ""):find("^Loading") then return false end
-        end
-        return true
-    end,
-    timeout = function() Report(false, "Dungeons tab boss: its drops still loading after 10 s") end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() and not BossLoading() end,
+    timeout = function() Report(false, ("Dungeons tab boss: %s after 10 s"):format(BossLoading() or "still moving")) end,
     check = function()
-        local f, d = Windows.dungeonPanel, Windows.DungeonDetailsDrawn()
-        local line, n, icons = d.bosses[1], 0, 0
-        for _, r in ipairs(line.more.drops) do
-            if r:IsShown() then
-                n = n + 1
-                if r.icon:GetTexture() then icons = icons + 1 end
+        local f, bp, d = Windows.dungeonPanel, Windows.bossPanel, Windows.DungeonDetailsDrawn()
+        local line = d.bosses[1]
+        Report(Windows.BossPanelShows() == 1 and Visible(bp) and line.on:IsShown(),
+               "Dungeons tab boss: a click opens the boss window, its line lit")
+        BossReport("Dungeons tab boss")
+        local b, w, side = Rect(bp), Rect(f), Rect(f.side)
+        local beside, over = b and w and b[1] >= w[3], b and side and b[3] <= side[1] + 1 and b[1] >= w[1]
+        Report(beside or over or false, "Dungeons tab boss: the boss window " .. (beside and "right of the AllSet window"
+               or over and "over the list, the side panel clear" or "covers the side panel"))
+        CheckFrame("Dungeons tab boss", bp)
+        Screen("Dungeons tab, a boss open", f, { bp })
+        CheckMouse("Boss window", bp)
+        MouseShots("Boss window", { bp }, bp, "party")
+        Queue({ name = "Dungeons tab boss or quest", check = function()
+            local quest
+            for _, l in ipairs(d.quests) do if l:IsShown() then quest = l; break end end
+            if quest then
+                Click(quest.click)
+                local first = Visible(Windows.questPanel) and not Visible(bp)
+                Click(line.click)
+                Report(first and Visible(bp) and not Visible(Windows.questPanel) or false,
+                       "Dungeons tab boss: a quest closes the boss window, a boss the quest panel")
             end
-        end
-        Report(d.open == 1 and (n > 0 or line.more.none:IsShown()) and icons == n,
-               ("Dungeons tab boss: %s open, %d drops with their icons"):format(Plain(line.name:GetText() or ""), n))
-        CheckFrame("Dungeons tab boss", f)
-        Screen("Dungeons tab, a boss open", f)
-        MouseShots("Dungeons tab", { line.more }, f, "party")
-        Queue({ name = "Dungeons tab boss closed", check = function()
-            if Windows.DungeonDetailsDrawn().open == 1 then Click(line.click) end
-            Report(Windows.DungeonDetailsDrawn().open == nil, "Dungeons tab boss: a second click closes it")
+            Click(line.click)
+            Report(not Windows.BossPanelShows(), "Dungeons tab boss: a click on the same line closes it")
         end })
     end,
-    after = function()
-        local d = Windows.DungeonDetailsDrawn()
-        if d.open then Click(d.bosses[d.open].click) end
-    end })
+    after = function() if Windows.BossPanelShows() then Windows.bossPanel:Hide() end end })
+
+-- The models of a large boss, a small one and a pair (its first), each on a screenshot: a boss's model has any size, and
+-- only the game knows how it sits in the banner
+local BOSS_MODELS = { { "a large boss", "Maraudon", "Princess Theradras" }, { "a small boss", "The Deadmines", "Cookie" },
+                      { "a pair", nil, " and " } }
+Step({ name = "Boss window models",
+    prepare = function() Windows.ShowWindowTab("dungeons") end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Boss window models: didn't open") end,
+    check = function()
+        local tiles, first = Windows.DungeonPanelTiles(), Windows.DungeonPanelSelected()
+        -- where the boss is: the dungeon (its name begins so) and its line
+        local function Find(dungeon, boss)
+            local names = {}
+            for name, t in pairs(tiles) do
+                if t:IsShown() and (not dungeon or name:find(dungeon, 1, true) == 1) then names[#names + 1] = name end
+            end
+            table.sort(names)
+            for _, name in ipairs(names) do
+                if Windows.DungeonPanelSelected() ~= name then Click(tiles[name]) end
+                for i, b in ipairs(Windows.DungeonDetailsDrawn().model.bosses) do
+                    if b.name:find(boss, 1, true) then return name, i end
+                end
+            end
+        end
+        for _, want in ipairs(BOSS_MODELS) do
+            local found
+            Queue({ name = "Boss window, " .. want[1], limit = 10,
+                prepare = function()
+                    local name, i = Find(want[2], want[3])
+                    found = name ~= nil
+                    if found and Windows.BossPanelShows() ~= i then Click(Windows.DungeonDetailsDrawn().bosses[i].click) end
+                end,
+                ready = function() return not found or Windows.MotionIdle() and not BossLoading() end,
+                timeout = function() Report(false, ("Boss window, %s: %s after 10 s"):format(want[1], BossLoading() or "still moving")) end,
+                check = function()
+                    if not found then return Report(false, ("Boss window, %s: %s not on the list"):format(want[1], want[3])) end
+                    BossReport("Boss window, " .. want[1])
+                    CheckFrame("Boss window, " .. want[1], Windows.bossPanel)
+                    Screen("Boss window, " .. want[1], Windows.dungeonPanel, { Windows.bossPanel })
+                end })
+        end
+        Queue({ name = "Boss window models seen", check = function()
+            if Windows.BossPanelShows() then Windows.bossPanel:Hide() end
+            if first and tiles[first] and Windows.DungeonPanelSelected() ~= first then Click(tiles[first]) end
+        end })
+    end,
+    after = function() if Windows.BossPanelShows() then Windows.bossPanel:Hide() end end })
 
 -- A quest of the side panel: a click opens it in the quest panel, beside the window or over its list, never over the side
 -- panel; its line lit; a second click closes it

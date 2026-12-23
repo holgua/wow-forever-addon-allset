@@ -444,11 +444,11 @@ function PR.RefreshQuestPage(id, page)
 end
 
 -- The Dungeons tab's side panel (Holger, 23 Dec 2026): what this client's game calls the quests listed there (quests: { {
--- id } }) and the drops of the boss that is open (drops: { { item ID } }, nil: none open), on this player's own entry:
+-- id } }), and the boss window's drops (drops: { { item ID } }), on this player's own entry:
 --   game.dungeonQuests { [quest ID] = title }
---   game.dungeonItems  { [item ID] = { name, quality, icon, slot } }: slot in the game's words: a weapon's and a shield's
+--   game.dungeonItems  { [item ID] = { name, quality, icon, slot, use } }: slot in the game's words: a weapon's and a shield's
 --                      kind ("Two-Handed Swords", "Shields"), armour's place and material ("Legs Leather"), else the place
---                      ("Finger"); nil for what isn't worn
+--                      ("Finger", a cloak's "Back"); nil for what isn't worn; use: who can (PR.ItemUse, GameData.lua)
 local WEAPON, ARMOUR, MATERIALS, SHIELD = 2, 4, 4, 6         -- the game's item classes; cloth to plate are armour's 1 to 4
 local function SlotWords(id)
     local get = C_Item and C_Item.GetItemInfoInstant
@@ -457,22 +457,34 @@ local function SlotWords(id)
     kind, loc = Name(kind), Name(loc)
     local place = loc and loc ~= "" and Name(_G[loc]) or nil
     if class == WEAPON or (class == ARMOUR and sub == SHIELD) then return kind end
-    if class == ARMOUR and place and kind and Number(sub) and sub >= 1 and sub <= MATERIALS then return place .. " " .. kind end
+    local material = class == ARMOUR and loc ~= "INVTYPE_CLOAK" and Number(sub) and sub >= 1 and sub <= MATERIALS
+    if material and place and kind then return place .. " " .. kind end
     return place
 end
 local function DropItem(id)
     local item = NamedItem(id)
-    if item then item.slot = SlotWords(id) end
+    if item then
+        item.slot = SlotWords(id)
+        local get = C_Item and C_Item.GetItemInfoInstant
+        if get then
+            local _, _, _, loc, _, class, sub = get(id)
+            item.use = PR.ItemUse(Number(class), Number(sub), Name(loc))
+        end
+    end
     return item
 end
-function PR.RefreshDungeonNames(quests, drops)
+function PR.RefreshDungeonNames(quests)
     local me = PR.myGUID
     if not me then return end
     ClearIDs()
     for _, q in ipairs(quests) do ids[q.id] = true end
     RefreshMap(me, "game.dungeonQuests", QuestTitle, LoadQuest)
+end
+function PR.RefreshDropNames(drops)
+    local me = PR.myGUID
+    if not me then return end
     ClearIDs()
-    for _, d in ipairs(drops or NONE) do ids[d[1]] = true end
+    for _, d in ipairs(drops) do ids[d[1]] = true end
     RefreshMap(me, "game.dungeonItems", DropItem, LoadItem)
 end
 

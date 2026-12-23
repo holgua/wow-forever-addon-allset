@@ -69,5 +69,6 @@ PartyPanel.lua
 QuestPanel.lua
 DungeonPanel.lua
 DungeonDetails.lua
+BossPanel.lua
 WindowTabs.lua
 Interface.lua

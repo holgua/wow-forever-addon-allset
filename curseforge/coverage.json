@@ -257,8 +257,11 @@
   "solo-dungeon-panel": {
     "skip": "another state of a screen a card will show"
   },
-  "dungeon-panel-boss": {
-    "skip": "another state of a screen a card will show"
+  "dungeon-boss": {
+    "skip": "a new window of the Dungeons tab; its card comes at the next deploy, with the tab's"
+  },
+  "dungeon-boss-scrolls": {
+    "skip": "the boss window with its longest list: another state of a screen a card will show"
   },
   "dungeon-quest": {
     "skip": "the quest panel, whose card shows it from the party panel"

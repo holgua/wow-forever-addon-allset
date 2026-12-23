@@ -265,6 +265,7 @@ local function Simulated(key, ...)
         if model.ClearModel then model:ClearModel() end
         return
     end
+    if key == "SetModelCreature" then return own.SetModelCreature(...) end      -- a boss, the game's own
     if key == "SendAddonMessage" then
         local prefix, msg = ...
         local s = sim
@@ -293,6 +294,7 @@ end
 local function SeamKey(entry) return (entry:match("([^.]+)$")) end
 local function GameOwn(entry)
     if entry == "SetModelUnit" then return function(model, unit) model:SetUnit(unit) end end
+    if entry == "SetModelCreature" then return function(model, npc) model:SetCreature(npc) end end
     local space = entry:match("^(.+)%.")
     local from = space and _G[space] or _G
     return from and from[SeamKey(entry)]

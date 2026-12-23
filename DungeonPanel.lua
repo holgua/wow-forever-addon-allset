@@ -332,7 +332,8 @@ local Redraw
 local function Select(self)
     if selected == self.d.name then return end
     selected, picked = self.d.name, true
-    PR.CloseQuestPanel(f)            -- a quest of the dungeon before
+    PR.CloseQuestPanel(f)            -- a quest or a boss of the dungeon before
+    PR.CloseBossPanel()
     Redraw()
 end
 -- What the mouse list says of a tile and a lamp: a click selects, another selection puts it back
@@ -485,7 +486,7 @@ local function Rule(parent, width)
     end
     return r
 end
-f.Arrow, f.Rule = Arrow, Rule            -- the side panel's too
+f.Rule = Rule                            -- the side panel's too
 local function Fold(self)
     local b = self.band
     folded[b.id] = not folded[b.id] or nil
@@ -549,7 +550,6 @@ local function PointArrow(a, open)
     end
 end
 
-f.PointArrow = PointArrow
 
 -- A tile's rating as drawn: its grade and whether nobody gets experience there (read from outside)
 function PR.DungeonTileRating(tile)
@@ -712,9 +712,10 @@ function f.Tick()
     Redraw()
     f.ReportShowing()
     PR.RefreshQuestPanel()
+    PR.RefreshBossPanel()
 end
 PR.RefreshDungeonPanel = f.Tick
-function f.Refresh() if f:IsShown() then Redraw() end end          -- a quest line's light (QuestPanel.lua)
+function f.Refresh() if f:IsShown() then Redraw() end end          -- a quest's or a boss's light (QuestPanel.lua, BossPanel.lua)
 
 -- The View button and its menu (Menu.lua's PR.NewViewMenu, the party panel's): Expand all and Collapse all for the level
 -- bands shown (the setting dungeonFolded, the bands gliding as for one band's click)
@@ -785,5 +786,6 @@ end
 f:HookScript("OnHide", function()
     Motion.Settle(f)
     PR.CloseQuestPanel(f)
+    PR.CloseBossPanel()
     f.ReportShowing()
 end)

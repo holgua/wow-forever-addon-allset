@@ -59,14 +59,16 @@ PR.GAME_API = { "IsInGroup", "IsInRaid", "GetNumGroupMembers", "GetNumSubgroupMe
                 "UnitName", "GetUnitName", "UnitClass", "UnitLevel", "UnitFactionGroup", "UnitGroupRolesAssigned",
                 "UnitHealthMax", "UnitPowerMax", "UnitIsConnected", "UnitIsGroupLeader", "UnitIsGhost", "UnitIsDead",
                 "UnitIsAFK", "UnitIsDND", "UnitIsVisible", "C_Map.GetBestMapForUnit", "C_ChatInfo.SendAddonMessage",
-                "SetPortraitTexture", "SetModelUnit", "ChatFrameUtil.OpenChat" }
+                "SetPortraitTexture", "SetModelUnit", "SetModelCreature", "ChatFrameUtil.OpenChat" }
 -- An entry's key in PR.GameAPI is the name after the dot; its value the game's own function (nil where this client
--- lacks it). SetModelUnit(model, unit) is a model's SetUnit, a method with no global to point at. OpenChat(text) opens
+-- lacks it). SetModelUnit(model, unit) and SetModelCreature(model, npcID) are a model's SetUnit and SetCreature, methods with
+-- no global to point at. OpenChat(text) opens
 -- the player's own chat box with text in it (the whisper invite, Chat.lua): Midnight's ChatFrameUtil.OpenChat, or the
 -- older ChatFrame_OpenChat on a client that has only that; it sends nothing.
 local function SeamKey(entry) return (entry:match("([^.]+)$")) end
 local function GameOwn(entry)
     if entry == "SetModelUnit" then return function(model, unit) model:SetUnit(unit) end end
+    if entry == "SetModelCreature" then return function(model, npc) model:SetCreature(npc) end end
     if entry == "ChatFrameUtil.OpenChat" then
         local util = rawget(_G, "ChatFrameUtil")
         return util and util.OpenChat or rawget(_G, "ChatFrame_OpenChat")

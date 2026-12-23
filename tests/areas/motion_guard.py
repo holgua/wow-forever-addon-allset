@@ -62,7 +62,7 @@ HEADER = {                     # header A (9 Dec 2026): the details panel's and 
     "factories": set(),
 }
 QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel
-    "builders": {"SheetLine", "PlateBox", "Button"},
+    "builders": {"SheetLine", "PlateBox", "Button", "NewWindow", "NewSheet", "NewPlate"},
     "exempt": {"Place": "where the window sits: beside the party panel, anchored to it",
                "H": "measures a text's height on a hidden font string of its own; draws nothing"},
     "factories": set(),
@@ -79,7 +79,12 @@ DUNGEON_SIDE = {               # its side panel (23 Dec 2026): the dungeon's det
                "s.SetRoom": "the panel's height, by the screen's alone"},
     "factories": set(),
 }
-MOVING = {"PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "DungeonDetails.lua": DUNGEON_SIDE,
+BOSS = {                       # the boss window (23 Dec 2026), beside the Dungeons tab
+    "builders": {"SheetText", "DropRow"},
+    "exempt": {},
+    "factories": set(),
+}
+MOVING = {"BossPanel.lua": BOSS, "PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "DungeonDetails.lua": DUNGEON_SIDE,
           "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
           "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")

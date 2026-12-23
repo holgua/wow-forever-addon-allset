@@ -44,6 +44,46 @@ PR.WEAPON_CLASSES = {
     MAGE = { "1hs", "sta", "dag", "wnd" },
     WARLOCK = { "1hs", "sta", "dag", "wnd" },
 }
+-- Who an item is for (the boss window, Holger, 23 Dec 2026): what it takes to wear it, one word from the game's item class,
+-- subclass and equip location: "any" (a neck, a cloak, a ring, a trinket), "armour" and its material (1 cloth to 4 plate),
+-- a weapon's code (PR.WEAPON_SKILLS), "shd", "held" (held in the off hand), a relic's; nil for anything else
+PR.WEAPON_SUBCLASS = { [0] = "1ha", [1] = "2ha", [2] = "bow", [3] = "gun", [4] = "1hm", [5] = "2hm", [6] = "pol", [7] = "1hs",
+                       [8] = "2hs", [10] = "sta", [13] = "fis", [15] = "dag", [16] = "thr", [18] = "cbw", [19] = "wnd" }
+local ANYONES = { INVTYPE_NECK = true, INVTYPE_CLOAK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true }
+local ARMOUR_SUBCLASS = { "armour1", "armour2", "armour3", "armour4", [6] = "shd", [7] = "libram", [8] = "idol", [9] = "totem" }
+function PR.ItemUse(class, sub, loc)
+    if ANYONES[loc] then return "any" end
+    if loc == "INVTYPE_HOLDABLE" then return "held" end
+    if class == 2 then return PR.WEAPON_SUBCLASS[sub] end
+    return class == 4 and ARMOUR_SUBCLASS[sub] or nil
+end
+-- Each class's own armour: up to level 39, and from 40, when its trainer teaches the heavier one; and who uses what
+-- PR.WEAPON_CLASSES doesn't have: shields, what the casters hold in the off hand, relics
+PR.ARMOUR_FROM = 40
+PR.CLASS_ARMOUR = {
+    WARRIOR = { 3, 4 }, PALADIN = { 3, 4 }, HUNTER = { 2, 3 }, SHAMAN = { 2, 3 }, ROGUE = { 2, 2 }, DRUID = { 2, 2 },
+    PRIEST = { 1, 1 }, MAGE = { 1, 1 }, WARLOCK = { 1, 1 },
+}
+local OFF_HAND = {
+    shd = { WARRIOR = true, PALADIN = true, SHAMAN = true }, held = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true },
+    libram = { PALADIN = true }, idol = { DRUID = true }, totem = { SHAMAN = true },
+}
+-- Whether an item of that use (PR.ItemUse) is for a class at a level: its own armour, a weapon it can use; nil when the
+-- class, or the level its armour goes by, isn't known
+function PR.ClassUses(use, classFile, level)
+    if use == "any" then return true end
+    local own, weapons = PR.CLASS_ARMOUR[classFile or ""], PR.WEAPON_CLASSES[classFile or ""]
+    if not (own and weapons) then return nil end
+    local material = tonumber(use:match("^armour(%d)$"))
+    if material then
+        if own[1] == own[2] then return material == own[1] end
+        if type(level) ~= "number" then return nil end
+        return material == own[level >= PR.ARMOUR_FROM and 2 or 1]
+    end
+    if OFF_HAND[use] then return OFF_HAND[use][classFile] == true end
+    for _, code in ipairs(weapons) do if code == use then return true end end
+    return false
+end
 -- The weapon masters of each faction and what each teaches (the same guides)
 PR.WEAPON_MASTERS = {
     Alliance = {

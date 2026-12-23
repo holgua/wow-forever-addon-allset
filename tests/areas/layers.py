@@ -61,6 +61,7 @@ DOORS = {
     ("Game.lua", "RefreshQuestPage"): {"presentation"},
     # the Dungeons tab's side panel (23 Dec 2026): the titles of its quests and the names of the open boss's drops
     ("Game.lua", "RefreshDungeonNames"): {"presentation"},
+    ("Game.lua", "RefreshDropNames"): {"presentation"},
     ("Quests.lua", "AbandonQuest"): {"presentation"},
     ("Quests.lua", "ShareQuest"): {"presentation"},
     ("Quests.lua", "TrackQuest"): {"presentation"},
@@ -194,6 +195,8 @@ _seam_patterns = []
 for entry in SEAM:
     if entry == "SetModelUnit":
         _seam_patterns.append((entry, re.compile(r":SetUnit\s*\(")))
+    elif entry == "SetModelCreature":
+        _seam_patterns.append((entry, re.compile(r":SetCreature\s*\(")))
     else:
         _seam_patterns.append((entry, re.compile(r"(?<![\w.:])%s\b" % re.escape(entry))))
 _direct = sorted("%s:%d %s" % (f, i, entry) for f in ALLSET_TOC if f != "Util.lua"
@@ -203,6 +206,7 @@ check_eq(_direct, [], "layers: no file of AllSet but Util.lua calls a function o
 check(any(p.search("local g = UnitGUID(unit)") for _, p in _seam_patterns)
       and any(p.search("C_ChatInfo.SendAddonMessage(a, b)") for _, p in _seam_patterns)
       and any(p.search("ch:SetUnit(unit)") for _, p in _seam_patterns)
+      and any(p.search("m:SetCreature(npc)") for _, p in _seam_patterns)
       and not any(p.search("PR.GameAPI.UnitGUID(unit)") or p.search("PR.UnitForGUID(g)") for _, p in _seam_patterns),
       "layers: the seam guard finds a direct call and passes a call through PR.GameAPI")
 
