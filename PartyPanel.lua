@@ -744,26 +744,32 @@ end
 function FOLD.SlotGap(s) return math.max(SLOT_GAP, math.floor(SLOT_GAP * s / SLOT + 0.5)) end
 function FOLD.DollH(s) return 8 * (s + FOLD.SlotGap(s)) + 6 + s end
 -- Every slot, the crest and the figure at the doll's slot size and width as drawn (col.drawSlot, col.drawBox: they glide
--- when the party changes)
+-- when the party changes). On their way the slots' size and gap are fractions, and each slot goes to its own whole pixel:
+-- rounded first, eight slots took the rounding together and the doll's foot went in steps of 6 to 12 (until 367-alpha)
+local function Whole(v) return v end
 function FOLD.ApplyDoll(col)
-    local d, s = col.doll, col.drawSlot or SLOT
+    local d, exact = col.doll, col.drawSlot or SLOT
+    local step = exact + (col.drawGap or FOLD.SlotGap(exact))
+    local Pixel = (exact % 1 == 0 and step % 1 == 0) and Whole or Motion.Pixel
+    local s = Pixel(exact)
     local box = col.drawBox or DOLL_W
-    local g = FOLD.SlotGap(s)
-    local wy = 8 * (s + g) + 6
-    d:SetSize(box, wy + s)
+    local wy = Pixel(8 * step) + 6
+    d.fullH = wy + s
+    d:SetWidth(box)
+    FOLD.ApplyCut(col)
     local cr = math.floor(CREST * s / SLOT + 0.5)
     d.crest:SetSize(cr, cr)
     d.crest:ClearAllPoints()
-    d.crest:SetPoint("CENTER", d, "TOP", 0, -(8 * (s + g)) / 2)
-    d.figure:SetSize(math.max(1, box - 2 * (s + 6)), 8 * (s + g))
+    d.crest:SetPoint("CENTER", d, "TOP", 0, -(8 * step) / 2)
+    d.figure:SetSize(math.max(1, box - 2 * (s + 6)), 8 * step)
     local ring = math.floor(64 * s / 37 + 0.5)
     local dash = math.max(2, math.floor(DASH * s / SLOT + 0.5))
     for _, c in pairs(d.slots) do
         local i = c.idx
         local x, y
-        if c.side == "left" then x, y = 0, (i - 1) * (s + g)
-        elseif c.side == "right" then x, y = box - s, (i - 1) * (s + g)
-        else x, y = math.floor((box - (3 * s + 2 * 7)) / 2) + (i - 1) * (s + 7), wy end
+        if c.side == "left" then x, y = 0, Pixel((i - 1) * step)
+        elseif c.side == "right" then x, y = box - s, Pixel((i - 1) * step)
+        else x, y = math.floor((box - (3 * exact + 2 * 7)) / 2 + (i - 1) * (exact + 7)), wy end
         c:SetSize(s, s)
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", d, "TOPLEFT", x, -y)
@@ -785,6 +791,15 @@ function FOLD.ApplyDoll(col)
             end
         end
     end
+end
+-- While its band is lower than the doll (Equipment folding or opening) the doll is cut at the band's foot, as a dungeon
+-- band's tiles are: it reached below the window until 367-alpha
+function FOLD.ApplyCut(col)
+    local d = col.doll
+    local full = d.fullH or DOLL_H
+    local room = (BAND.doll.drawH or math.huge) - 2          -- the doll starts 2 below its band's top
+    d:SetClipsChildren(room < full)
+    d:SetHeight(math.max(1, math.min(full, room)))
 end
 local function Doll(col)
     local d = CreateFrame("Frame", nil, col.frame)
@@ -1027,6 +1042,7 @@ function FOLD.ApplyBox(col, box)
     FOLD.ApplyDoll(col)
 end
 function FOLD.ApplySlot(col, s) col.drawSlot = s; FOLD.ApplyDoll(col) end
+function FOLD.ApplyGap(col, g) col.drawGap = g; FOLD.ApplyDoll(col) end
 
 -- A column at x (its content box's left edge), as wide as its size (col.geo, PartyLayout.lua): it glides there when
 -- its place or size changes; true when either changed
@@ -1039,7 +1055,9 @@ local function PlaceColumn(col, x)
     end
     if col.slot ~= g.slot then
         col.slot, moved = g.slot, true
-        Motion.To(f, Key(col, "slot"), "h", g.slot, "layout", FOLD.ApplySlot, col)
+        -- a bar's kind: it takes as long as a layout's, without a layout's whole pixels (the doll rounds each slot's place)
+        Motion.To(f, Key(col, "slot"), "h", g.slot, "bar", FOLD.ApplySlot, col)
+        Motion.To(f, Key(col, "slot"), "gap", FOLD.SlotGap(g.slot), "bar", FOLD.ApplyGap, col)
     end
     if col.x ~= x then
         col.x, moved = x, true
@@ -1817,7 +1835,13 @@ local bandTop = {}             -- each band's top, where it goes
 local guids = {}               -- the players shown, in column order
 -- A band at its top and its height as drawn (every cell in it follows)
 local function ApplyBandY(b, y) b.frame:ClearAllPoints(); b.frame:SetPoint("TOPLEFT", f.body, "TOPLEFT", 0, -y) end
-local function ApplyBandH(b, h) b.frame:SetHeight(h) end
+local function ApplyBandH(b, h)
+    b.frame:SetHeight(h)
+    if b.doll then                       -- the dolls are cut at their band's foot
+        b.drawH = h
+        for i = 1, nCols do FOLD.ApplyCut(columns[i]) end
+    end
+end
 -- The window as wide and as tall as drawn: the body and the categories' rules with it
 local function ApplyWidth(_, w)
     f.body:SetWidth(w)
@@ -2153,7 +2177,7 @@ local function ReleaseColumn(col)
     for _, list in pairs(col.outlines) do for _, s in ipairs(list) do s:Hide() end end
     for _, c in ipairs(col.fixedCells) do if c.skel then c.skel:Hide() end end
     for _, c in ipairs(col.equip) do if c.skel then c.skel:Hide() end end
-    col.geo, col.box, col.slot, col.drawBox, col.drawSlot = nil, nil, nil, nil, nil
+    col.geo, col.box, col.slot, col.drawBox, col.drawSlot, col.drawGap = nil, nil, nil, nil, nil, nil
     for _, lit in pairs(col.lit) do for k = #lit, 1, -1 do lit[k] = nil end end
     col.logShown = nil
     col.questLines:Clear()

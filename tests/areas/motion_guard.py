@@ -14,6 +14,7 @@ Run alone: python tests/run_tests.py motion_guard   (the harness: tests/harness.
    one Motion knows; no entry is left that no model draws.
 3. Motion on equals motion off: party_panel.py and details_panel.py run one session twice and compare the panel
    widget by widget.
+4. Every window that moves is looked at frame by frame: movements_party.py and movements_windows.py cover its file.
 """
 import os
 import re
@@ -130,6 +131,20 @@ def offences(lines, rules=None):
         out.append((n, own, line.strip()))
     return out
 
+
+# 4. every window that moves has its movements looked at frame by frame (movements_party.py, movements_windows.py: COVERS;
+#    their last check fails when nothing of a file they cover moved). DetailsPanel.lua only builds the model TreePanel.lua draws
+looked_at = set()
+for name in ("movements_party.py", "movements_windows.py"):
+    with open(os.path.join(REPO, "tests", "areas", name), encoding="utf-8") as fh:
+        looked_at.update(re.findall(r'"(\w+\.lua)"', re.search(r"^COVERS = \[(.*?)\]", fh.read(), re.M | re.S).group(1)))
+moves_itself = []
+for name in MOVING:
+    with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+        if re.search(r"\bM(?:otion)?\.(?:To|Text)\(|\bPR\.PaintBar\(", fh.read()):
+            moves_itself.append(name)
+check_eq([n for n in moves_itself if n not in looked_at], [],
+         "motion guard: every window that moves has its movements in movements_party.py or movements_windows.py")
 
 for name, rules in MOVING.items():
     path = os.path.join(ROOT, name)

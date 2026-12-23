@@ -920,3 +920,16 @@ fs:SetText("61 ms")
 return math.abs(sum - fs:GetStringWidth()) < 0.01
 """)
 check(fit, "motion E: the glyphs' end widths add up to the whole text's width (no squeeze on the last frame)")
+# and at the start, the text at rest's, so it isn't squeezed on the first frame either (until 367-alpha it was)
+fit = lua.execute(r"""
+local fs = OWNER:CreateFontString(nil, "OVERLAY")
+fs:SetWidth(200)
+PR.Motion.Text(OWNER, "fits", fs, "Westfall", "text")
+local rest = fs:GetStringWidth()
+PR.Motion.Text(OWNER, "fits", fs, "Tanaris", "text")
+local c = PR.Motion.Channel(OWNER, "fits", "text")
+local first = 0
+for i = 1, c.n do first = first + c.cells[i].w end
+return math.abs(first - rest) < 0.01
+""")
+check(fit, "motion E: the glyphs' first widths add up to the width of the text that was there (no squeeze on the first frame)")

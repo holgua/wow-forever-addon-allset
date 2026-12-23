@@ -2485,21 +2485,37 @@ def _ink(n):
     return [L, B, R, T]
 
 
+def crossing(ones, others, slack, wanted=None):
+    """Every pair, one of ones and one of others, whose boxes overlap by more than slack: ones and others are lists of
+    (what it is, its box), the pairs come as (what, what); wanted(a, b), when given, says which pairs count. The one place
+    that compares boxes, for the pictures (at rest) and for every frame of a movement (tests/frames.py): by bands of the
+    screen, so a frame of 600 pieces costs 1 ms and not 40"""
+    band, bands = 24, {}
+    for b, box in others:
+        for y in range(int(box[1] // band), int(box[3] // band) + 1):
+            bands.setdefault(y, []).append((b, box))
+    out, seen = [], set()
+    for a, (L, B, R, T) in ones:
+        L, B, R, T = L + slack, B + slack, R - slack, T - slack
+        for y in range(int(B // band), int(T // band) + 1):
+            for b, box in bands.get(y, ()):
+                if box[2] > L and box[0] < R and box[3] > B and box[1] < T and (a, b) not in seen and (wanted is None or wanted(a, b)):
+                    seen.add((a, b))
+                    out.append((a, b))
+    return out
+
+
 def over_texts(nodes):
     """What a window draws over a text of its own: [(the text, the name of what hides it)]; one window may stand in
     front of another"""
-    faults = []
-    solids = [(i, n, _solid(n)) for i, n in enumerate(nodes) if not n.get("over")]
-    solids = [s for s in solids if s[2]]
-    for i, t in enumerate(nodes):
-        if t["t"] != "text" or not t.get("rect") or t.get("covered") or not _plain(t["text"]).strip() or t.get("alpha", 1) < 0.05:
-            continue
-        ink = _ink(t)
-        for j, n, boxes in solids:
-            if j > i and n["name"].split(".")[0] == t["name"].split(".")[0] and any(_overlap(ink, box, 1) for box in boxes):
-                faults.append((_plain(t["text"]), n["name"]))
-                break
-    return faults
+    texts = [(i, _ink(t)) for i, t in enumerate(nodes) if t["t"] == "text" and t.get("rect") and not t.get("covered")
+             and _plain(t["text"]).strip() and t.get("alpha", 1) >= 0.05]
+    solids = [(j, box) for j, n in enumerate(nodes) if not n.get("over") for box in _solid(n)]
+    window = [n["name"].split(".")[0] for n in nodes]
+    hidden = {}
+    for i, j in crossing(texts, solids, 1, lambda i, j: j > i and window[i] == window[j]):
+        hidden[i] = min(j, hidden.get(i, j))
+    return [(_plain(nodes[i]["text"]), nodes[j]["name"]) for i, j in sorted(hidden.items())]
 
 
 def side_tab_faults(nodes):
@@ -2554,12 +2570,10 @@ def _checks(screens, ok, TESTS, names=None):
     # No text over another text
     bad = []
     for s in screens:
-        ts = [n for n in s["nodes"] if n["t"] == "text" and n.get("rect") and _plain(n["text"]).strip()
-              and not n.get("covered")]
-        for i, a in enumerate(ts):
-            for b in ts[i + 1:]:
-                if _overlap(a["rect"], b["rect"], 1):
-                    bad.append("%s: %r over %r" % (s["id"], _plain(a["text"]), _plain(b["text"])))
+        ts = [(i, n["rect"]) for i, n in enumerate(s["nodes"]) if n["t"] == "text" and n.get("rect")
+              and _plain(n["text"]).strip() and not n.get("covered")]
+        bad += ["%s: %r over %r" % (s["id"], _plain(s["nodes"][a]["text"]), _plain(s["nodes"][b]["text"]))
+                for a, b in crossing(ts, ts, 1, lambda a, b: a < b)]
     ok(not bad, "no text overlaps another text %s" % bad[:5])
 
     # Nothing over a text: the window's border at the game's own frame levels (the name under it until 257-alpha), an

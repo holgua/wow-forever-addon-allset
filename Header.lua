@@ -613,7 +613,7 @@ function PR.DrawHeader(h, m, owner, key, width)
     if phrase then
         y = y + S.lineGap
         PlaceLine(h.phrase, fr, lineX, y, lineW, centred, ph)
-        phraseY = y
+        phraseY, h.phraseAt = y, y
         y = y + Tall("phrase", H(h.phrase))
     else
         local keep = Tall("phrase", 0)
@@ -742,7 +742,8 @@ function PR.DrawHeader(h, m, owner, key, width)
             end
         end
         if zoneY then One(h.zone, zoneY) end
-        if phraseY then One(h.phrase, phraseY) end
+        -- (a phrase that goes fades out where it stood)
+        if phraseY or h.phraseAt then One(h.phrase, phraseY or h.phraseAt) end
     end
     return y
 end

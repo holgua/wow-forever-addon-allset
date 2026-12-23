@@ -134,6 +134,19 @@ function TEXT_LINES(text, size, width, face, breaks)
     if seen then seen[text] = lines end
     return lines
 end
+-- The widest line of a text as it wraps at a width
+function TEXT_WIDEST(text, size, width, face)
+    if not width or width == 0 then return TEXT_WIDTH(text, size, face) end
+    local breaks, words, widest = {}, {}, 0
+    TEXT_LINES(text, size, width, face, breaks)
+    for a, b in text:gmatch("()%S+()") do words[#words + 1] = { a, b - 1 } end
+    local at = 0
+    for _, n in ipairs(breaks) do
+        if n > 0 then widest = math.max(widest, TEXT_WIDTH(text:sub(words[at + 1][1], words[at + n][2]), size, face)) end
+        at = at + n
+    end
+    return widest
+end
 -- Whether a word is wider than the width its text wraps in: the game cuts it short
 function WORD_CUT(text, size, width, face)
     if not width or width == 0 then return false end

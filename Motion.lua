@@ -373,36 +373,44 @@ local function Numbers(t, out)
 end
 
 -- The characters' widths measured one by one add up to a little more or less than the whole text (kerning and the
--- game's rounding): the text that lands would then be a little wider or narrower than the glyphs were, a squeeze on
--- the last frame. On one line, the difference is shared among the cells that show at the end (the start is the text as
--- it was drawn).
-local function FitWidths(c)
-    if c.lines ~= 1 then return end
+-- game's rounding): the text would then be a little wider or narrower than its glyphs, a squeeze on the last frame, and
+-- on the first one too until 367-alpha. On one line, the difference is shared among the cells that show: at the end
+-- (side "wb", the text it lands on) and at the start (side "wa", the text at rest it starts from).
+local function FitWidths(c, side, text, whole)
+    if c.lines ~= 1 or text == "" then return end
     local sum, shown = 0, 0
     for i = 1, c.n do
-        local w = c.cells[i].wb
+        local w = c.cells[i][side]
         sum = sum + w
         if w > 0 then shown = shown + 1 end
     end
-    if shown == 0 or c.to == "" then return end
-    local whole = wholeW
-    if not whole then measure:SetText(c.to); whole = measure:GetStringWidth() end
+    if shown == 0 then return end
+    if not whole then measure:SetText(text); whole = measure:GetStringWidth() end
     local d = (whole - sum) / shown
     if d == 0 then return end
     for i = 1, c.n do
         local cell = c.cells[i]
-        if cell.wb > 0 then cell.wb = cell.wb + d end
+        if cell[side] > 0 then cell[side] = cell[side] + d end
     end
+end
+-- Both ends of a layout; a text turned while it moves starts from its glyphs as they are, so only its end is fitted
+local function FitEnds(c, from, turned)
+    local whole = wholeW
+    FitWidths(c, "wb", c.to, whole)
+    if turned then return end
+    FitWidths(c, "wa", from, c.restW)
+    c.restW = nil
+    for i = 1, c.n do c.cells[i].w = c.cells[i].wa end
 end
 
 -- Lay a text channel out from the text drawn (from) to its target (c.to): its cells, lines and widths. old: the
--- cells before (a Counter retargeting keeps each column's width as drawn).
-local function Layout(c, from, now, old, oldN)
+-- cells before (a Counter retargeting keeps each column's width as drawn). turned: it moved already.
+local function Layout(c, from, now, old, oldN, turned)
     local fs = c.fs
     FontFrom(measure, fs)
     local na, nb = Chars(from, A_), Chars(c.to, B_)
     local lines = Wrap(fs, B_, nb, LINE_, ZERO_)
-    measure:SetText("0")
+    if not wholeW or nb == 0 then measure:SetText("0") end     -- a line's height: Wrap's whole text is one line too
     c.lh = measure:GetStringHeight()
     c.sp = fs.GetSpacing and fs:GetSpacing() or 0
     c.lines = lines
@@ -449,7 +457,7 @@ local function Layout(c, from, now, old, oldN)
                 i = i + 1
             end
         end
-        FitWidths(c)
+        FitEnds(c, from, turned)
         return
     end
     local n = max(na, nb)
@@ -467,7 +475,7 @@ local function Layout(c, from, now, old, oldN)
         cell.w = cell.wa
         cell.line = i <= nb and LINE_[i] or LINE_[nb] or 0
     end
-    FitWidths(c)
+    FitEnds(c, from, turned)
 end
 
 local LINE_W = {}
@@ -571,6 +579,7 @@ local function BeginText(c, from, now, dur, countDur)
     local same = SameTemplate(from, c.to)
     local keep = c.mode == "count" and same
     local oldCells, oldN = c.cells, c.n
+    local turned = oldN > 0
     c.cells, c.n, c.spare = c.spare or {}, 0, nil
     if same and from ~= c.to and from:find("%d")
         and Wrap(c.fs, B_, Chars(c.to, B_), LINE_, ZERO_) == 1 then
@@ -596,7 +605,7 @@ local function BeginText(c, from, now, dur, countDur)
         c.mode, c.dur = "flip", dur
     end
     c.t0 = now
-    Layout(c, from, now, keep and oldCells or nil, keep and oldN or 0)
+    Layout(c, from, now, keep and oldCells or nil, keep and oldN or 0, turned)
     -- the cells before go back to their pools
     for i = 1, oldN do
         local cell = oldCells[i]
@@ -772,6 +781,7 @@ function Motion.Text(owner, key, fs, text, kind, r, g, b)
     c.r, c.g, c.b = r0, g0, b0
     c.alpha0 = fs:GetAlpha()
     c.started = now
+    c.restW = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or nil     -- the text at rest, as wide as it is
     slot.text = c
     fs:SetText(text)
     fs:SetTextColor(c.r1, c.g1, c.b1)
