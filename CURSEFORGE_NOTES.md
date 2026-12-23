@@ -1,7 +1,9 @@
-# AllSet 363-alpha
+# AllSet 364-alpha
 
 ## Every change since 315
 
+- **Side tabs stay put.** The AllSet window's side tabs no longer jump to the right once you have opened the character window, and the bag and talent windows open beside them, not on top.
+- **The changelog's minus button.** "Every change" under a stable version shows a clear minus button while it is open, not a yellow block.
 - **The bosses tell their story.** Click a boss of The Deadmines in the Dungeons tab: under its level the window now tells who the boss is, how the fight goes and where in the mine to find it. More dungeons follow.
 - **A second folder, AllSet_Bosses, comes with AllSet.** It holds the bosses' texts, and the game loads it only when you click a boss, so it costs no memory before.
 - **A window for every boss.** Click a boss in the Dungeons tab: a window beside it, like a quest's, shows the boss in 3D (drag to turn it), the level it needs next to your party's, and everything blue or better it drops, with the chance and who in your party each piece is for.
