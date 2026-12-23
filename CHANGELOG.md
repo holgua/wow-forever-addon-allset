@@ -1,5 +1,9 @@
 # AllSet
 
+## 373-alpha
+
+- **"Checking..." no longer breaks in the party panel's narrow cells.** In the System and Talents cells it wrapped onto a second line that showed a raw colour code; those cells now say "Soon" instead, and a waiting word that doesn't fit its space keeps its dots still.
+
 ## 372-alpha
 
 - **The hardest boss is on top.** The Dungeons tab's Bosses list goes by how hard each boss is to kill, not by level alone: a boss with more adds comes before one of his level with fewer, and a pull and boss that rates highest leads.

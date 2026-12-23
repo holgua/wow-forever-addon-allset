@@ -1,7 +1,8 @@
-# AllSet 372-alpha
+# AllSet 373-alpha
 
 ## Every change since 315
 
+- **"Checking..." no longer breaks in the party panel's narrow cells.** In the System and Talents cells it wrapped onto a second line that showed a raw colour code; those cells now say "Soon" instead, and a waiting word that doesn't fit its space keeps its dots still.
 - **The hardest boss is on top.** The Dungeons tab's Bosses list goes by how hard each boss is to kill, not by level alone: a boss with more adds comes before one of his level with fewer, and a pull and boss that rates highest leads.
 - **Smoother movements.** The paper dolls no longer reach below the window while Equipment folds or opens, their slots no longer stutter while a column changes width, and changing words no longer twitch as they start.
 - **Every boss tells a story now.** Click a boss of Scholomance, Stratholme or Shaper's Terrace in the Dungeons tab: the window tells who the boss is, how the fight goes and where to find it. These were the last three dungeons without texts.
