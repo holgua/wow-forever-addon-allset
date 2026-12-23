@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "377-alpha", {
+        { "", "No change for players." },
+    } },
     { "376-alpha", {
         { "", "The boss window's scroll bar is a little wider, so it is easier to grab." },
     } },
