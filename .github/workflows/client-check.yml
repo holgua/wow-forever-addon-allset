@@ -14,6 +14,8 @@
 # new client's own files (scripts/game_facts.py, on wago.tools), a new build of the same version included: in the two
 # days after a client came out, and on every run started by hand. A name that is gone, or a value that is newly kept
 # secret, opens an issue "WoW Forever 1.60.1.71700: AllSet's game names" (once while one is open) and fails the run.
+# It asks for the hundred files that answered last time (their numbers are in tests/game_facts.json), and for all 3,000
+# only when one of them no longer does. A server that can't be reached fails the run and opens no issue.
 # It reads Blizzard's files in a job that may write nothing; they stay on the runner and are uploaded nowhere, and the
 # issue holds only AllSet's own names and where they stand. The run turns green again two days later; the open issue
 # is what remains.
@@ -108,12 +110,12 @@ jobs:
         env:
           CLIENT: ${{ steps.newest.outputs.client }}
         run: |
-          if python scripts/game_facts.py --client "$CLIENT" > report.txt; then
+          if python scripts/game_facts.py quick --client "$CLIENT" > report.txt; then
             cat report.txt
             exit 0
           fi
           cat report.txt
-          # The last line counts the names; without it the script broke off
+          # The last line counts the names; without it the script broke off (no answer from the server): red, no issue
           tail -n 1 report.txt | grep -q ' to look at$'
           end="end-$(openssl rand -hex 8)"
           { echo "wrong=yes"; echo "report<<$end"; head -c 20000 report.txt; echo; echo "$end"; } >> "$GITHUB_OUTPUT"

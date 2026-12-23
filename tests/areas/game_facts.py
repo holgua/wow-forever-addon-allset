@@ -4,7 +4,9 @@ secret is asked about before it is used. No network here: a name the facts don't
 
 Run alone: python tests/run_tests.py game_facts   (the harness: tests/harness.py)
 """
+import contextlib
 import datetime
+import io
 import json
 
 from harness import *  # noqa: F401,F403
@@ -153,7 +155,7 @@ check(not _wrong, "AllSet asks WoW Forever %s only for what it has (python scrip
 check(sum(len(_found[k]) for k in gf.KINDS) > 550 and all(_found[k] for k in gf.KINDS), "the reader finds AllSet's names of every kind")
 _wrong = gf.unguarded(SOURCES, FACTS["secret"])
 check(not _wrong, "AllSet asks whether a value the game may keep secret is, before it uses it", "\n".join(_wrong))
-check(set(FACTS) == {"client", "secret"} | set(gf.KINDS)
+check(set(FACTS) == {"client", "secret", "files"} | set(gf.KINDS)
       and all(type(v) is bool for k in gf.KINDS for v in FACTS[k].values())
       and all(set(r) == {"own", "values", "boolean"} for r in FACTS["secret"].values()),
       "tests/game_facts.json holds names, yes or no and numbers, nothing of the game's files")
@@ -187,9 +189,40 @@ check("contents: read" in _names and "write" not in _names and "GITHUB_TOKEN" no
 check("upload-artifact" not in _flow and "actions/cache" not in _flow, "daily check: the game's files are kept nowhere")
 check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0], "daily check: the job that opens the issue runs no script")
 
+# The daily check asks only the files that answered last time: the fewest that still give every answer
+_client = object.__new__(gf.Client)
+_client.ids, _client.texts = {"a.lua": 1, "b.lua": 2, "c.lua": 3, "d.xml": 4, "e.lua": 5}, {"REWARDS"}
+_text = {"a.lua": 'APIDocumentation:AddDocumentationTable({ Namespace = "C_Map", Functions = { { Name = "GetMapInfo", '
+                  'SecretWhenInCombat = true, Returns = { { Name = "x", Type = "bool" } } } } })',
+         "b.lua": "C_Map.GetMapInfo() Shared() f:SetAll()", "c.lua": "Shared()", "d.xml": '<Font name="SomeFont"/>', "e.lua": "Unasked()"}
+_client.text = _text.get
+_client._read(["a.lua"], ["b.lua", "c.lua", "d.xml", "e.lua"])
+_asked = dict({k: {} for k in gf.KINDS}, functions={"C_Map.GetMapInfo": 1, "Shared": 1, "REWARDS": 1, "Gone": 1}, methods={"SetAll": 1},
+              templates={"SomeFont": 1})
+check_eq(_client.answering_files(_asked), {"docs": [1], "lua": [2], "xml": [4]},
+         "quick: the documentation of every function asked for, then the fewest files; none for a name nobody has")
+_few = FACTS["files"]
+check(sorted(_few) == ["docs", "lua", "xml"] and all(type(n) is int for v in _few.values() for n in v) and 50 < sum(map(len, _few.values())) < 300,
+      "quick: the facts hold those files' numbers, no names", {k: len(v) for k, v in _few.items()})
+
+
+def looked_up(quick_has, all_have):
+    """The exit code of "quick" and which clients it asked, with a stand-in for each"""
+    asked, was = [], (gf.Client, gf.look)
+    gf.Client = lambda version, few=None: asked.append("few" if few else "all") or (quick_has if few else all_have)
+    gf.look = lambda client, *_: ({"client": "1.60.1.1"}, [] if client else ["X.lua:1: Gone"])
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return gf.main(["quick", "--client", "1.60.1.1"]), asked
+    finally:
+        gf.Client, gf.look = was
+
+
+check_eq([looked_up(True, True), looked_up(False, True), looked_up(False, False)], [(0, ["few"]), (0, ["few", "all"]), (1, ["few", "all"])],
+         "quick: a name those files lack is looked up in all of them before it counts as gone")
+
 # A server that says "too many requests" is waited for (wago.tools did on the first run on GitHub), any other fault
 # six times, longer each time
-import io  # noqa: E402
 import urllib.error  # noqa: E402
 
 try:
