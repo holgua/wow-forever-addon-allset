@@ -395,7 +395,7 @@ def collect(state, out):
 SUBJECTS = [
     ("messages from other players", ["*.lua"]),
     ("workflows and downloads", [".github/*", ".pkgmeta", "scripts/*"]),
-    ("the website", ["docs/site/*", "docs/readiness/*"]),
+    ("the website", ["docs/site/*", "docs/readiness/*", "docs/climb/*"]),
     ("pictures", ["curseforge/images/*", "docs/*.png", "tests/visual/golden/*"]),
     ("what it shares", ["Items.lua", "Messages.lua", "README.md", "docs/PROTOCOL.md", "curseforge/description.md",
                         "docs/site/*"]),

@@ -538,3 +538,24 @@ start = len(c17.sent)
 c17.run(10)
 check(queued > 0 and gc17.PR.QueueSize() == 0 and not [m for s_, m, _ in c17.sent[start:] if s_ == CIRA],
       "send queue: out of the group, the messages waiting in it are let go, none sent (%d were waiting)" % queued)
+
+# A player's rows come only from their own AllSet: a message whose sender is another member is ignored; a sender's name
+# that is nobody's in the group (the game words it its own way) decides nothing
+c18 = World([p for p in party() if p["name"] in (LEAD, BORIN, CIRA)])
+c18.slash(LEAD, ""); c18.run(8)
+gl18 = c18.g(LEAD)
+bid18, borin18 = c18.guid(BORIN)[-8:], c18.guid(BORIN)
+def said18(sender, points):
+    c18.fire(LEAD, "CHAT_MSG_ADDON", "AllSet", "F;3;%s;t=%d" % (bid18, points), "PARTY", sender)
+    return gl18.PR.Get(borin18, "unspentTalentPoints")
+check_eq([said18(BORIN, 7), said18(CIRA, 8), said18("Somebody Else", 9), said18(BORIN, 5), said18(CIRA, 6)], [7, 7, 9, 5, 5],
+         "sender: a message about a player counts from that player, not from another member")
+
+# A query's id goes back in its answer: one longer than any AllSet makes gets none, and the queue goes on
+start = len(c18.sent)
+for text in ("Q;3;%s;%s;;" % (bid18, "1" * 230), "Q;4;%s;%s;;" % (bid18, "1" * 230), "H;3;%s;%s;1;" % (bid18, "1" * 230)):
+    c18.fire(LEAD, "CHAT_MSG_ADDON", "AllSet", text, "PARTY", BORIN)
+c18.run(3)
+check(not [m for s_, m, _ in c18.sent[start:] if s_ == LEAD and "1" * 21 in m], "a query with a check's id too long gets no answer")
+c18.fire(LEAD, "CHAT_MSG_ADDON", "AllSet", "Q;3;%s;77;;" % bid18, "PARTY", BORIN); c18.run(3)
+check([m for s_, m, _ in c18.sent[start:] if s_ == LEAD and m.split(";")[3:4] == ["77"]], "and the next query is answered")
