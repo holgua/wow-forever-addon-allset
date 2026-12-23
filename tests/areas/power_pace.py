@@ -39,11 +39,10 @@ ALLOWED = {
                    "4": "the quest section's counts", "8": "the quest section's counts",
                    "1000": "the place of a dungeon off the list"},
     "Readiness.lua": {"3": "the stamp's base", "1000": "the stamp's base", "0.5": "rounding"},
-    "Rules.lua": {"10": "PR.POTION_MIN_SHARE", "15": "PR.FOOD_LEVEL_WINDOW", "20": "PR.PET_FOOD_LEVEL_WINDOW", "0.5": "rounding"},
-    "Wear.lua": {"3": "slot and curve indexes, PR.RELIC_LIFE", "4": "slot numbers", "5": "slot numbers, PR.PAWN_WARN",
-                 "6": "slot numbers", "7": "slot numbers, an Heirloom's quality", "8": "slot numbers", "10": "PR.PAWN_RED, the age limit's level",
-                 "15": "PR.SLOT_FIRST_LEVEL", "20": "PR.PAWN_MAX", "40": "PR.SLOT_FIRST_LEVEL", "60": "the age limit's level",
-                 "0.75": "PR.RARITY_LIFE", "1.5": "PR.RARITY_LIFE", "18": "the Ranged slot"},
+    "Rules.lua": {"0.5": "rounding"},
+    "Wear.lua": {"3": "slot and curve indexes", "4": "slot numbers", "5": "slot numbers, a quality",
+                 "6": "slot numbers", "7": "slot numbers, an Heirloom's quality", "8": "slot numbers", "10": "the age limit's level",
+                 "15": "slot numbers", "60": "the age limit's level", "18": "the Ranged slot"},
     "DungeonRating.lua": {"0.75": "a healer's part of the party's strength", "3": "the level curve", "1.5": "the pull's score",
                           "50": "the pull's score", "80": "the pull's score", "5": "a party's seats", "0.5": "rounding",
                           "0.7": "a missing tank or healer", "60": "the pull's score",
@@ -90,17 +89,22 @@ SIGNALS = list(SCALES)
 # the page's 17 slots (SL) as the game numbers them, and which of them can break
 SLOTS = [16, 17, 1, 5, 7, 3, 10, 6, 8, 13, 14, 2, 15, 9, 11, 12, 18]
 BREAKS = {16, 17, 1, 5, 7, 3, 10, 6, 8, 9, 18}
-RARITY = {0: 0.75, 1: 0.9, 2: 1, 3: 1.25, 4: 1.5, 5: 1.75}         # PR.RARITY_LIFE, not on the page
+RELIC_CLASSES = ("PALADIN", "DRUID", "SHAMAN")          # their ranged slot holds a relic: few exist, an empty one never counts
 LEVELS = {"Unspent talent points": SPEC["talentPoints"]["fromLevel"], "Weapon poison": SPEC["weaponPoison"]["fromLevel"],
           "Healing potions": SPEC["healingPotions"]["fromLevel"], "Mana potions": SPEC["manaPotions"]["fromLevel"],
           "Buff food": SPEC["buffFood"]["fromLevel"], "Soul Shards": SPEC["soulShards"]["fromLevel"]}
 
 
 def best(cls="WARRIOR", level=60, **more):
-    """A player with nothing to improve; more: other facts (None: not known)"""
+    """A player with nothing to improve; more: other facts (None: not known). health, mana, drinks: how many that count,
+    or kit: every potion and drink as it is, (kind, level it needs, what it restores or None, how many), judged against
+    maxima, the full health and mana (None: not known). petFood: the same, or petItems: (item level, how many) for a pet
+    of petLevel. slots: levels behind, rarity, durability. pawn: the slots with a better item in the bags and by how many
+    percent (None: its scales disagree); relic: the ranged slot holds one"""
     p = dict(cls=cls, role="DAMAGER", level=level, tree=2, net=(40, 60), fps=60, points=0, buff=10, health=5, mana=5,
              drinks=20, reagent=1000, learned=True, poison=(True, True), stones=(False, False), pet=True, petFood=20,
-             free=40, missing=0, slots={s: (0, 2, 100) for s in SLOTS})
+             free=40, missing=0, slots={s: (0, 2, 100) for s in SLOTS}, kit=None, maxima=None, petLevel=None,
+             petItems=None, pawn={}, relic=False)
     p.update(more)
     return p
 
@@ -130,19 +134,31 @@ def applies(p, s):
     return True
 
 
-def readings(p, fill):
-    """The page's readings (V), the signals that wait (WAITS), and the player's own slots (OWN); fill: the empty slots the
-    player could fill, as the add-on says"""
+def kit(p):
+    """The potions and drinks a player carries: (kind, level, restores, count)"""
+    return p["kit"] if p["kit"] is not None else [(k, p["level"], None, p[f]) for k, f in
+                                                  (("health", "health"), ("mana", "mana"), ("drink", "drinks"))]
+
+
+def pet_food(p):
+    """The pet's level and the food for it: (item level, count)"""
+    lv = p["petLevel"] or p["level"]
+    return lv, p["petItems"] if p["petItems"] is not None else [(lv, p["petFood"])]
+
+
+def readings(p):
+    """The page's readings (V), the signals that wait (WAITS), and what the page's own math judges: every potion, drink
+    and pet food (food, pet) and the player's own slots (OWN)"""
     lv, slots = p["level"], p["slots"] or {}
     durs = [x[2] for x in slots.values() if x and x[2] is not None]
     hand = lambda x: 1 if x in (True, "none") else 0
     v = {"Network": p["net"], "Framerate": (p["fps"],), "Unspent talent points": (p["points"],),
-         "Healing potions": (p["health"],), "Mana potions": (p["mana"],), "Buff food": (p["buff"],), "Pet food": (p["petFood"],),
+         "Healing potions": (0,), "Mana potions": (0,), "Buff food": (p["buff"],), "Pet food": p["petFood"] is not None and (0,) or None,
          "Ammo": (p["reagent"],), "Rebirth seeds": (p["reagent"],), "Ankh": (p["reagent"],),
          "Weapon poison": p["poison"] and tuple(map(hand, p["poison"])),
          "Soul Shards": (p["reagent"],) + (tuple(map(int, p["stones"])) if p["stones"] else (0, 0)),
          "Durability": (min(durs) if durs else 100, 0, 0, 0, 0, 0, 0),
-         "Drinks": (p["drinks"], int(p["cls"] == "MAGE" and lv >= SPEC["drinks"]["mageFromLevel"])),
+         "Drinks": (0, int(p["cls"] == "MAGE" and lv >= SPEC["drinks"]["mageFromLevel"])),
          "Bags": (p["free"], lv), "AddOns": (p["missing"],), "Fit": (lv, kind(p), 0, 0, 0, 0, 0)}
     if p["buff"] is None:           # food, drinks and potions are one row
         v.update({"Healing potions": None, "Mana potions": None, "Drinks": None})
@@ -158,20 +174,27 @@ def readings(p, fill):
     if "Soul Shards" not in waits and applies(p, "Soul Shards") and not p["stones"] and p["reagent"] < 3:
         waits.append("Soul Shards")         # stones not known, and the shards don't cover them all
         v["Soul Shards"] = None
-    items = [{"age": x[0], "rarity": RARITY[x[1]], "broken": x[2] == 0} if x else {"fill": s in fill}
+    items = [dict({"up": s in p["pawn"], "better": p["pawn"].get(s), "relic": s == 18 and p["relic"]},
+                  **({"behind": x[0], "rarity": x[1], "broken": x[2] == 0} if x else
+                     {"empty": p["slots"] is not None, "can": s != 18 or p["cls"] not in RELIC_CLASSES}))
              for s, x in ((s, slots.get(s)) for s in SLOTS)]
-    if p["slots"] is not None and not any(x.get("fill") or "age" in x for x in items):
-        waits.append("Fit")
-    return {"v": v, "waits": waits, "items": items, "level": lv}
+    pet, food = pet_food(p)
+    return {"v": v, "waits": waits, "items": items, "level": lv, "kit": kit(p), "max": p["maxima"] or (None, None),
+            "pet": pet, "petFood": food}
 
 
 JS = """const M=%s,P=%s;{%s
 const N=Object.fromEntries(S.map((q,i)=>[q[0],i])),B=best();
-console.log(JSON.stringify(P.map(p=>{V=best();for(const s in p.v)if(p.v[s])V[N[s]]=p.v[s];
+const sum=(l,f)=>l.reduce((n,x)=>n+(f(x)?x[x.length-1]:0),0);
+console.log(JSON.stringify(P.map(p=>{V=best();
+const c={"Healing potions":sum(p.kit,([k,l,r])=>k=="health"&&potionCounts(l,p.level,r,p.max[0])),"Mana potions":sum(p.kit,([k,l,r])=>k=="mana"&&potionCounts(l,p.level,r,p.max[1])),
+Drinks:sum(p.kit,([k,l])=>k=="drink"&&foodCounts(l,p.level)),"Pet food":sum(p.petFood,([l])=>petEats(l,p.pet))};
+for(const s in p.v)if(p.v[s])V[N[s]]=s in c?[c[s],...p.v[s].slice(1)]:p.v[s];
 WAITS.clear();p.waits.forEach(s=>WAITS.add(N[s]));
-OWN={wear:p.items.map(x=>x.age!=null?wear(x.age,limit(p.level)*x.rarity):x.fill?100:null),broken:p.items.map(x=>!!x.broken)};
-const m=mix(),color={};for(const s in p.v)if(p.v[s])color[s]=colorOf(N[s]);
-return{...m,color,power1:S.map((q,i)=>q[3]?both(i):cost(i)),minutes1:S.map((q,i)=>q[3]?cost(i):0)}})))}"""
+OWN={wear:p.items.map((x,i)=>x.behind!=null?itemWear(x,p.level):x.empty&&(x.can||x.up)&&slotCounts(SL[i][2],p.level,x.up)?100:null),broken:p.items.map(x=>!!x.broken)};
+if(OWN.wear.every(x=>x==null))WAITS.add(N.Fit);
+const m=mix(),color={},waits=S.map(q=>q[0]).filter(s=>WAITS.has(N[s]));for(const s in p.v)if(p.v[s]&&!WAITS.has(N[s]))color[s]=colorOf(N[s]);
+return{...m,color,waits,power1:S.map((q,i)=>q[3]?both(i):cost(i)),minutes1:S.map((q,i)=>q[3]?cost(i):0)}})))}"""
 NODE = shutil.which("node")
 check(NODE is not None, "spec: node runs the page's math (missing: the add-on's math can't be compared with its spec)")
 
@@ -208,11 +231,15 @@ function SET_PLAYER(guid, p)
     Row(guid, "framerate", p.fps and { known = true, min = p.fps, avg = p.fps, max = p.fps, minutes = 15 })
     Row(guid, "unspentTalentPoints", p.points)
     local mana = p.cls ~= "WARRIOR" and p.cls ~= "ROGUE"
-    Row(guid, "food", p.buff and { known = true, mana = mana, entries = {
-        { buff = true, level = 1, count = p.buff }, { health = true, potion = true, level = p.level, count = p.health },
-        { mana = true, potion = true, level = p.level, count = p.mana }, { drink = true, level = p.level, count = p.drinks } } })
+    local food = { { buff = true, level = 1, count = p.buff } }
+    for _, x in ipairs(p.kit) do
+        food[#food + 1] = { [x.kind] = true, potion = x.kind ~= "drink" or nil, level = x.level, amount = x.restores, count = x.count }
+    end
+    Row(guid, "food", p.buff and { known = true, mana = mana, entries = food })
+    Row(guid, "maxima", p.fullHealth and { known = true, health = p.fullHealth, mana = p.fullMana })
     Row(guid, "reagents", p.reagent and { known = true, learned = p.learned, count = p.learned and p.reagent or nil })
-    Row(guid, "petFood", p.petFood and { known = true, pet = p.pet, level = 1, items = { { itemLevel = 1, count = p.petFood } } })
+    Row(guid, "petFood", p.petFood and { known = true, pet = p.pet, level = p.petLevel, items = p.petItems })
+    Row(guid, "pawn", p.pawnSlots and { known = true, pawn = true, scales = 1, slots = p.pawnSlots, agree = {}, percent = p.pawnPercent })
     Row(guid, "space", p.free and { known = true, free = p.free, total = 100, types = {} })
     local has = { allset = "L" }
     for i, name in ipairs(p.missing and { "need one", "need two", "need three" } or {}) do
@@ -221,7 +248,8 @@ function SET_PLAYER(guid, p)
     Row(guid, "addons", p.missing and { byName = has, groups = {} })
     local items, slots, dur = {}, {}, {}
     for slot, x in pairs(p.slots or {}) do
-        items[slot] = { name = "Item", requiredLevel = p.level - x[1], quality = x[2], equipLoc = "INVTYPE_WEAPON" }
+        items[slot] = { name = "Item", requiredLevel = p.level - x[1], quality = x[2],
+                        equipLoc = slot == 18 and p.relic and "INVTYPE_RELIC" or "INVTYPE_WEAPON" }
         slots[slot] = { slot = slot, name = "Slot", itemID = slot, itemLevel = 10 }
         if x[3] then dur[slot] = { x[3], 100 } end
     end
@@ -236,19 +264,24 @@ function PLAYER_SAYS(guid)
     for _, c in ipairs(PR.CHECKS) do color[c.id] = tostring(PR.CheckGrade(guid, c.id)) end
     return x, power, minutes, PR.Readiness(guid), color, PR.Power(guid)
 end
-function FILL(guid)
-    local out = {}
-    for slot = 1, 19 do if PR.FillableSlot(guid, slot) then out[#out + 1] = slot end end
-    return out
-end
 """)
 GUID = "Player-9-POWER"
 CHAR = {True: "1", False: "0", "none": "-", None: "?"}
 
 
 def put(p):
-    """The player into the add-on's cache; what readings() needs back (the empty slots to fill)"""
-    f = {k: v for k, v in p.items() if v is not None and k not in ("net", "poison", "stones", "tree", "slots")}
+    """The player into the add-on's cache"""
+    table = client.table_from
+    f = {k: v for k, v in p.items() if v is not None and k not in ("net", "poison", "stones", "tree", "slots", "kit", "maxima",
+                                                                    "petLevel", "petItems", "pawn")}
+    f["kit"] = table([table({k: v for k, v in zip(("kind", "level", "restores", "count"), x) if v is not None}) for x in kit(p)])
+    if p["maxima"]:
+        f["fullHealth"], f["fullMana"] = p["maxima"]
+    pet, food = pet_food(p)
+    f["petLevel"], f["petItems"] = pet, table([table(dict(itemLevel=x[0], count=x[1])) for x in food])
+    if p["pawn"]:
+        f["pawnSlots"] = table({s: 1 for s in p["pawn"]})
+        f["pawnPercent"] = table({s: n for s, n in p["pawn"].items() if n is not None})
     f["fight"] = (("?" if p["tree"] is None else str(p["tree"])) + "".join(CHAR[x] for x in p["poison"] or (None, None))
                   + "".join(CHAR[x] for x in p["stones"] or (None, None))) if p["poison"] or p["stones"] or p["tree"] else None
     if p["net"]:
@@ -256,13 +289,12 @@ def put(p):
     if p["slots"] is not None:
         f["slots"] = client.table_from({s: client.table_from([x for x in v if x is not None]) for s, v in p["slots"].items() if v})
     g.SET_PLAYER(GUID, client.table_from({k: v for k, v in f.items() if v is not None}))
-    return set(g.FILL(GUID).values())
 
 
 def says(p):
-    fill = put(p)
+    put(p)
     x, power, minutes, shown, color, dungeon = g.PLAYER_SAYS(GUID)
-    return dict(readiness=x, power=power, minutes=minutes, shown=shown, color=dict(color.items()), dungeon=dungeon, fill=fill)
+    return dict(readiness=x, power=power, minutes=minutes, shown=shown, color=dict(color.items()), dungeon=dungeon)
 
 
 COLOR = {0: "good", 1: "warn", 2: "bad"}
@@ -271,17 +303,17 @@ COLOR = {0: "good", 1: "warn", 2: "bad"}
 def compare(players, label):
     """The page and the add-on on the same players: the differences, as text"""
     ours = [says(p) for p in players]
-    rows = [readings(p, o["fill"]) for p, o in zip(players, ours)]
+    rows = [readings(p) for p in players]
     theirs, bad, most = page(rows), [], 0.0
-    for p, o, r, t in zip(players, ours, rows, theirs):
+    for p, o, t in zip(players, ours, theirs):
         d = max(abs(o[k] - t[k]) for k in ("power", "minutes", "readiness"))
         most = max(most, d)
         color = {s: (o["color"][CHECK[s]], COLOR.get(c)) for s, c in t["color"].items() if o["color"][CHECK[s]] != COLOR.get(c)}
-        color.update({s: (o["color"][CHECK[s]], "none") for s in r["waits"] if o["color"][CHECK[s]] not in ("nil", "false")})
+        color.update({s: (o["color"][CHECK[s]], "none") for s in t["waits"] if applies(p, s) and o["color"][CHECK[s]] not in ("nil", "false")})
         if d > 0.001 or o["shown"] != t["shown"] or color or o["dungeon"] != o["power"]:
             bad.append("%s\n    add-on %s\n    page %s colors %s waits %s" % (
                 p, {k: o[k] for k in ("power", "minutes", "readiness", "shown")}, {k: t[k] for k in ("power", "minutes", "readiness", "shown")},
-                color, r["waits"]))
+                color, t["waits"]))
     check(len(theirs) == len(players) and not bad, "%s: %d players, the add-on and the page agree to 0.001 (largest difference %.6f)%s"
           % (label, len(players), most, "".join("\n  " + b for b in bad[:3])))
     return theirs
@@ -324,6 +356,27 @@ edges["Fit by class and tree"] = [best(cls=c, tree=t, role=r, slots={**best()["s
 edges["Durability"] = [whole(3, d) for d in around("durability", "Durability") if d <= 100]
 edges["Broken"] = [best(cls=c, role=r, slots={**whole(8)["slots"], s: (8, 2, 0)}) for s in sorted(BREAKS)
                    for c, r in (("ROGUE", "DAMAGER"), ("WARRIOR", "TANK"), ("MAGE", "DAMAGER"), ("HUNTER", "DAMAGER"))]
+# Which potion, drink, pet food and empty slot counts, and one item's Fit by rarity, Pawn and as a relic: on and beside
+# every number the page has for it
+least, window, pets = SPEC["potions"]["leastPercent"], SPEC["food"]["levelsBelow"], SPEC["petFood"]["levelsBelow"]
+edges["Potions, what one restores"] = [
+    best("PRIEST", 40, kit=[("health", need, amount, 3), ("mana", need, amount, 3), ("drink", 40, None, 20)], maxima=(full, full + 50))
+    for full in (300, 944, 3000) for amount in {round(full * (least + d) / 100) for d in (-2, -1, -0.5, 0, 0.5, 1, 30)} for need in (1, 40, 41)]
+edges["Potions, full health not known"] = [best("PRIEST", 40, kit=[("health", 40 + d, 500, 3), ("mana", 40 + d, None, 3), ("drink", 40, None, 20)])
+                                           for d in (-window - 1, -window, 0, 1)]
+edges["Drinks by level"] = [best("PRIEST", lv, kit=[("health", lv, None, 3), ("mana", lv, None, 3), ("drink", lv + d, None, 20)])
+                            for lv in (20, 40, 60) for d in (-window - 1, -window, -1, 0, 1)]
+edges["Pet food by level"] = [best("HUNTER", 60, petLevel=lv, petItems=[(max(1, lv + d), 20)]) for lv in (22, 40, 60)
+                              for d in (-pets - 1, -pets, -1, 0, 5)]
+opens = sorted({n + d for n in list(SPEC["gear"]["slotFromLevel"].values()) + [SPEC["gear"]["emptyFromLevel"]] for d in (-1, 0)})
+edges["Empty slots by level"] = [best(c, lv, slots={**best()["slots"], s: None}, pawn=up) for lv in opens for s in SLOTS
+                                 for c in ("ROGUE", "DRUID") for up in ({}, {s: 12})]
+edges["Every slot empty"] = [best(level=lv, slots={}) for lv in opens]
+steps = SPEC["itemAge"]["pawnBetter"]
+edges["Pawn"] = [best(slots={**best()["slots"], 16: (behind, q, 100)}, pawn={16: n}) for behind in (0, 2, 5, 12) for q in (0, 2, 5)
+                 for n in sorted({1, 999, *steps, *(x - 1 for x in steps), *(x + 1 for x in steps)}) + [None]]
+edges["Relics"] = [best(c, lv, tree=1, relic=True, slots={**best()["slots"], 18: (behind, q, None)}, pawn=up) for c in RELIC_CLASSES
+                   for lv in (30, 60) for behind in range(0, lv, 2) for q in (0, 2, 4) for up in ({}, {18: None}, {18: steps[1]})]
 single = {}
 for name, players in edges.items():
     single[name] = compare(players, "edges, " + name)
@@ -376,7 +429,18 @@ def player():
                 reagent=some(0.05, n(1000) if cls == "HUNTER" else n(4)), learned=R.random() < 0.9,
                 poison=some(0.1, (R.choice([True, False]), R.choice([True, False]))),
                 stones=some(0.1, (R.random() < 0.5, R.random() < 0.5)), pet=R.random() < 0.8, petFood=some(0.05, n(12)),
-                free=some(0.05, n(30)), missing=some(0.05, R.choice([0, 0, 1, 3])), slots=some(0.03, gear))
+                free=some(0.05, n(30)), missing=some(0.05, R.choice([0, 0, 1, 3])), slots=some(0.03, gear), **bags(cls, lv))
+
+
+def bags(cls, lv):
+    """What a random player carries, as it is, and what Pawn finds"""
+    full = R.randint(100, 4000)
+    carried = lambda k: (k, max(1, lv + R.randint(-25, 3)), some(0.1, R.randint(10, 900)) if k != "drink" else None, R.randint(1, 8))
+    return dict(maxima=some(0.2, (full, R.randint(100, 5000))), petLevel=max(1, lv - R.randint(0, 5)),
+                kit=some(0.2, [carried(R.choice(["health", "mana", "drink"])) for _ in range(R.randint(0, 6))]),
+                petItems=some(0.2, [(R.randint(1, 60), R.randint(1, 8)) for _ in range(R.randint(0, 3))]),
+                pawn={s: some(0.2, R.randint(1, 30)) for s in SLOTS if R.random() < 0.1},
+                relic=cls in RELIC_CLASSES)
 
 
 crowd = [player() for _ in range(500)]

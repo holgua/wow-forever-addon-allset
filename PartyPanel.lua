@@ -542,10 +542,10 @@ function FOLD.Part(at, box)
     if at[1] == "h" then return halves[at[2]], half end
     return 0, box
 end
--- An offline player's skeleton (Holger, 20 Dec 2026): a grey dotted outline, dots of 2 with 2 between them, in the
--- place of a cell (c.skel, made the first time it is needed), of Others and of the quest sections together. Each side
--- is one texture, Media\Dots (a 2 by 2 dot in a 4 by 4 tile) repeated along it: four textures an outline, not a
--- texture a dot
+-- The skeleton of a player who is offline (Holger, 20 Dec 2026) or has no AllSet (23 Dec 2026): a grey dotted outline,
+-- dots of 2 with 2 between them, in the place of a cell (c.skel, made the first time it is needed), of Others, of the
+-- quest sections together and of a folded category's lamps (FOLD.PlaceOutlines). Each side is one texture, Media\Dots
+-- (a 2 by 2 dot in a 4 by 4 tile) repeated along it: four textures an outline, not a texture a dot
 FOLD.DOTS, FOLD.dotStep, FOLD.dotColor = "Interface\\AddOns\\AllSet\\Media\\Dots", 4, { 0.36, 0.35, 0.33 }
 function FOLD.Skel(parent)
     local s = CreateFrame("Frame", nil, parent)
@@ -586,6 +586,7 @@ function FOLD.ApplyDots(s, w, h)
     s.sides[3]:SetTexCoord(0, row, 0, h / n)
     s.sides[4]:SetTexCoord(0, row, 0, h / n)
 end
+function FOLD.ApplyDotsOf(s) FOLD.ApplyDots(s, s:GetWidth(), s:GetHeight()) end
 -- The folded Quests' lamp (Holger, 20 Dec 2026, folded Quests A): one lamp across the column, filled like the quest
 -- log's bar: the quests ready to turn in green, the rest of the log grey, the free places dark; no words, its numbers in
 -- its hover (FOLD.LogTooltip)
@@ -740,12 +741,12 @@ local function Slot(doll, slot)
     c.idx = FOLD.slotIndex[slot]                    -- its place on its side, from the top (the weapons: from the left)
     return c
 end
--- The doll at slots of s (Holger, 20 Dec 2026: 37, 31, 27, 24, 22 by the party's size, 14 squeezed; PartyLayout.lua),
--- in a content box box wide: the gap between two slots, the weapons' top and the doll's height
+-- The doll at slots of s (by the party's size, 14 in a narrow column: PartyLayout.lua), in a content box box wide: the
+-- gap between two slots, the weapons' top and the doll's height
 function FOLD.SlotGap(s) return math.max(SLOT_GAP, math.floor(SLOT_GAP * s / SLOT + 0.5)) end
 function FOLD.DollH(s) return 8 * (s + FOLD.SlotGap(s)) + 6 + s end
 -- Every slot, the crest and the figure at the doll's slot size and width as drawn (col.drawSlot, col.drawBox: they glide
--- when the party or the focus changes)
+-- when the party changes)
 function FOLD.ApplyDoll(col)
     local d, s = col.doll, col.drawSlot or SLOT
     local box = col.drawBox or DOLL_W
@@ -842,12 +843,6 @@ local function NewColumn()
         return Mark(Cell(" " .. name, 10, 10, hc))
     end)
     col.head = { col.hd.hover, col.hd.invite }
-    -- the header's focus click (Holger, 20 Dec 2026, focus A): lit under the pointer, pressed 1 down (FOLD.HeadLight)
-    local hv = col.hd.hover
-    hv:HookScript("OnEnter", function() FOLD.HeadLight(col, true) end)
-    hv:HookScript("OnLeave", function() FOLD.HeadLight(col, false); FOLD.Press(col, false) end)
-    hv:HookScript("OnMouseDown", function(_, button) FOLD.Press(col, button == "LeftButton") end)
-    hv:HookScript("OnMouseUp", function() FOLD.Press(col, false) end)
     local third = GRID.third
     col.addons = Mark(BarCell("AddOns bar", third, cf))
     col.addons.band = "system"
@@ -911,13 +906,14 @@ local function NewColumn()
     col.qlamp = Mark(FOLD.LogLamp(cf))
     col.qlamp.cat, col.qlamp.column = "quests", col
     col.numWord = WordCell(cf)          -- the folded Quests row's "Checking..."
-    -- an offline player's skeleton (Holger, 20 Dec 2026): a dotted outline in the place of each cell, of Others and of
-    -- every quest section together (FOLD.Skel)
+    -- the skeleton (FOLD.Skel): a dotted outline in the place of each cell, of Others and of every quest section
+    -- together
     col.otherSkel = FOLD.Skel(cf)
     col.otherSkel.at, col.otherSkel.band = FOLD.BOX, "others"
     col.questSkel = FOLD.Skel(cf)
     col.questSkel.cat, col.questSkel.column = "quests", col
-    col.questSkel.Inner = function(s) FOLD.ApplyDots(s, s:GetWidth(), s:GetHeight()) end
+    col.questSkel.Inner = FOLD.ApplyDotsOf
+    col.outlines = {}          -- [category] = the outlines of its folded lamps (FOLD.PlaceOutlines)
     col.fixedCells = { col.addons, col.fps, col.ms, col.unspent, col.spells, col.weapons, col.bags, col.food[1],
                        col.food[2], col.food[3], col.food[4] }
     col.status = {}            -- a quest section's "Checking..." or "None"
@@ -1004,7 +1000,7 @@ end
 local function ApplyColumnX(col, x)
     col.drawX = x
     local box = col.drawBox or GRID.box
-    ApplyAt(col.hdClip, "head", x, 0, col.pressY or 0)
+    ApplyAt(col.hdClip, "head", x, 0, 0)
     FOLD.ApplyHead(col)
     for _, c in ipairs(col.fixedCells) do FOLD.ApplyCell(c, c.band, x, box) end
     for _, c in ipairs(col.equip) do FOLD.ApplyCell(c, c.band, x, box) end
@@ -1022,15 +1018,9 @@ local function ApplyColumnX(col, x)
     for _, l in ipairs(col.lamps) do FOLD.ApplyPlace(l) end
     FOLD.ApplyPlace(col.qlamp)
     FOLD.ApplyPlace(col.questSkel)
+    for _, list in pairs(col.outlines) do for _, s in ipairs(list) do FOLD.ApplyPlace(s) end end
     ApplyAt(col.numWord, "quests", x, 0, nil, true)
     col.numWord:SetWidth(box); col.numWord.text:SetWidth(box)
-end
--- A header pressed (1 down while the button is held on a header that takes the focus click) or let go
-function FOLD.Press(col, on)
-    local y = (on and col.hd.hover.click ~= nil) and 1 or 0
-    if (col.pressY or 0) == y then return end
-    col.pressY = y
-    if col.drawX then ApplyColumnX(col, col.drawX) end
 end
 -- The column's content box as drawn (it glides to its new width: PartyLayout.lua), every cell with it
 function FOLD.ApplyBox(col, box)
@@ -1128,17 +1118,6 @@ QuestLine = function(col)
     q.glow:SetPoint("TOPLEFT", q, "TOPLEFT", -2, 0)
     q.glow:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", 2, 0)
     q.glow:Hide()
-    -- a squeezed column's stub (Holger, 20 Dec 2026, flat): 3 high across the line's middle, a black edge round it
-    q.stubEdge = q:CreateTexture(nil, "ARTWORK", nil, 1)
-    q.stubEdge:SetColorTexture(0, 0, 0, 1)
-    q.stubEdge:SetPoint("LEFT", q, "LEFT", -1, 0)
-    q.stubEdge:SetPoint("RIGHT", q, "RIGHT", 1, 0)
-    q.stubEdge:SetHeight(5)
-    q.stub = q:CreateTexture(nil, "ARTWORK", nil, 2)
-    q.stub:SetPoint("LEFT", q, "LEFT", 0, 0)
-    q.stub:SetPoint("RIGHT", q, "RIGHT", 0, 0)
-    q.stub:SetHeight(3)
-    q.stub:Hide(); q.stubEdge:Hide()
     return q
 end
 ReleaseLine = function(q)
@@ -1147,7 +1126,6 @@ ReleaseLine = function(q)
     q.pointLight:Hide()
     q.selLight:Hide()
     q.selEdge:Hide()
-    q.stub:Hide(); q.stubEdge:Hide(); q.text:Show()
     q.quest, q.lit, q.sec, q.leaving, q.drawY = nil, nil, nil, nil, nil
 end
 
@@ -1180,7 +1158,6 @@ local function Snapshot(col, guid)
     col.unit = m.unit
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
     local state = PR.State(guid)
-    col.state = state
     col.stateText = PR.HeaderStateText(guid)
     if state == "offline" then col.zone = nil end
     if state ~= "installed" then                       -- no AllSet, offline, not known yet: none of the three
@@ -1237,8 +1214,7 @@ function FOLD.Alpha(r, k, a)
     Motion.To(f, k, "alpha", a, "fade", FOLD.ApplyAlpha, r)
 end
 local function Show(c, k, a, noMouse)
-    -- a squeezed column (PartyLayout.lua) shows the lamp of a cell in its place (FOLD.PlaceLamps)
-    local off = FOLD.Off(c.band) or (c.at ~= nil and c.col ~= nil and c.col.lampMode == true)
+    local off = FOLD.Off(c.band)
     c.folded = off or nil
     if not noMouse then c:EnableMouse(not off) end
     if not off then c:Show() end
@@ -1293,7 +1269,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     return H(words)
 end
 
--- An offline player's cell (Holger, 20 Dec 2026): its dotted outline in its place, nothing to hover
+-- A cell of a skeleton (Holger, 20 Dec 2026): its dotted outline in its place, nothing to hover
 function FOLD.SkelCell(col, c, name)
     c.bar:Hide()
     if c.text then c.text:Hide() end
@@ -1423,7 +1399,7 @@ local function LineText(e)
     return t
 end
 
--- An offline player's slot: dashed, empty, nothing to hover (the skeleton)
+-- A skeleton's slot: dashed, empty, nothing to hover
 FOLD.skelSlot = { 0.30, 0.29, 0.27 }
 function FOLD.SkelSlot(c)
     c.icon:SetTexture(nil)
@@ -1518,13 +1494,6 @@ function FOLD.LogFill(col, content, why, guid)
     local word = col.guid and content and not known and (r and r.text or why or "Unknown") or nil
     Word(col.numWord, Key(col, "quest count status"), word, STATE_GREY, not folded.quests)
 end
--- A quest line as a squeezed column's stub (c: its quest's colour; false: the line's words)
-function FOLD.Stub(q, c)
-    q.text:SetShown(not c)
-    q.stub:SetShown(c and true or false)
-    q.stubEdge:SetShown(c and true or false)
-    if c then q.stub:SetColorTexture(c[1] * 0.55, c[2] * 0.55, c[3] * 0.55, 1) end   -- snap: the stub's colour, its quest's
-end
 
 -- One column, drawn from what Snapshot copied; returns the heights its cells need in each band
 local need = {}
@@ -1543,9 +1512,8 @@ local function DrawColumn(col, now)
 
     local content = not col.stateText
     col.content = content
-    col.lampMode = geo.lamp and content           -- squeezed: lamps in the cells' places (FOLD.PlaceLamps)
-    -- offline: the skeleton (Holger, 20 Dec 2026), every cell's dotted outline in its place
-    local skel = geo.offline and col.state == "offline"
+    -- offline (Holger, 20 Dec 2026) or no AllSet (23 Dec 2026): the skeleton, every cell's dotted outline in its place
+    local skel = geo.skeleton
     local function Shown(c)
         if content then return true end
         if skel then FOLD.SkelCell(col, c, c.at[1] .. c.at[#c.at] .. c.band)
@@ -1613,8 +1581,7 @@ local function DrawColumn(col, now)
     end
     col.otherList:End()
     if nOther > 0 then othersWord = nil end
-    -- squeezed: no words (the Others lamp stands in their place)
-    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, FOLD.Off("others") or col.lampMode)
+    Word(col.otherNone, Key(col, "Others none"), othersWord, PR.WORDS_GREY, FOLD.Off("others"))
     if skel then
         col.otherSkel:Show()
         Show(col.otherSkel, Key(col, "skeleton others"), 1, true)
@@ -1635,9 +1602,8 @@ local function DrawColumn(col, now)
     end
     local d = col.doll
     if (content and col.dollPass == pass) or skel then
-        -- the 3D figure only in a normal or focused column; a squeezed one, and an offline one, the crest (Holger, 20
-        -- Dec 2026), the offline one's greyed: the medallion
-        local unit = content and geo.figure and col.figureUnit
+        -- the 3D figure; a skeleton has the class crest, greyed: the medallion (Holger, 20 Dec 2026)
+        local unit = content and col.figureUnit
         local ch = d.figure
         if unit then
             if ch.guidShown ~= guid or ch.unitShown ~= unit or ch.gearShown ~= col.figureGear or not ch:IsShown() then
@@ -1661,7 +1627,7 @@ local function DrawColumn(col, now)
                 if tc then d.crest:SetTexCoord(tc[1], tc[2], tc[3], tc[4]) end
                 d.crest:SetShown(tc ~= nil)
             end
-            d.crest:SetDesaturated(col.state == "offline")
+            d.crest:SetDesaturated(skel)
         end
         local S = geo.slot
         for slot, c in pairs(d.slots) do
@@ -1750,9 +1716,7 @@ local function DrawColumn(col, now)
             Say(q.text, qk, LineText(e), "text", c)
             q.color = c                                             -- its light's colour (Mouse.lua)
             q.guid, q.quest, q.sec = guid, e.id, sec
-            -- a squeezed column: one stub per quest, a line high, in 55% of its colour (FOLD.Stub)
-            FOLD.Stub(q, geo.lamp and c)
-            local h = geo.lamp and GRID.unit or Steps(H(q.text)) * GRID.unit   -- whole steps of the grid
+            local h = Steps(H(q.text)) * GRID.unit                  -- whole steps of the grid
             q:SetHeight(h)                                          -- snap: the hover's height, not drawn
             q.dy = y + QUEST_Y                                      -- its place in its section (Layout: the band's)
             if not FOLD.Off(sec) then q:Show() end                       -- folded: QuestAlphas fades it out
@@ -1803,26 +1767,6 @@ end
 -- Placing the bands, the headers' lines across the columns, the dimming and the pointing of quests
 ---------------------------------------------------------------------------
 local nCols, nPlaced = 0, 0    -- the columns shown; and placed, with those that leave
--- The focus (Holger, 20 Dec 2026, focus A, refine/single-player-panel/task.md): in a group a click anywhere on a header
--- focuses that player (the setting partyFocus: "me" for you, else their GUID), a click on the focused one focuses no one
--- ("none"); a player offline or without AllSet takes no focus click. Saved once per account; PartyLayout.lua sizes the
--- columns by it.
-function FOLD.Focusable(col)
-    return nCols > 1 and col.guid ~= nil and col.state ~= "offline" and col.state ~= "missing"
-end
-function FOLD.FocusClick(guid)
-    local now = PR.Setting("partyFocus")
-    local mine = guid == PR.myGUID
-    if (mine and now == "me") or now == guid then PR.SetSetting("partyFocus", "none")
-    else PR.SetSetting("partyFocus", mine and "me" or guid) end
-end
-function FOLD.Focused(guid) return f.focused ~= nil and f.focused == guid end
--- The header lit: under the pointer while it takes the focus click, and while its column is in focus
-function FOLD.HeadLight(col, pointed)
-    if pointed ~= nil then col.pointed = pointed end
-    local state = (col.pointed and col.hd.hover.click) and "point" or (col.focused and nCols > 1) and "focus" or nil
-    if col.hd.lightState ~= state then PR.HeaderLight(col.hd, state) end
-end
 -- Alone (Holger, 20 Dec 2026, portrait A): your round portrait in the window's top left corner over the title bar (the
 -- template's, else one of its own in a gold ring), the envelope on its edge while you have mail; in a group none
 FOLD.PORTRAIT, FOLD.PORTRAIT_OUT = 62, 7
@@ -1864,17 +1808,12 @@ function FOLD.Portrait(col)
     elseif not on then P.guid = nil end
 end
 -- What the header shows that the party panel decides: your gold pip in a group; alone, no envelope (Holger, 20 Dec 2026:
--- not needed on the window's portrait); the focus click and its light
+-- not needed on the window's portrait)
 function FOLD.HeadModel(col)
     local hm = col.headModel
-    local group = nCols > 1
-    hm.me = group and col.guid == PR.myGUID or nil
+    hm.me = nCols > 1 and col.guid == PR.myGUID or nil
     hm.mail = nil                       -- no envelope in the party panel (Holger, 20 Dec 2026: not needed)
     hm.oneLine = col.drawBox ~= nil and col.drawBox ~= col.box or nil   -- gliding: one line each (Header.lua)
-    local hv = col.hd.hover
-    hv.click = FOLD.Focusable(col) and FOLD.FocusClick or nil
-    hv.selected = group and FOLD.Focused or nil
-    FOLD.HeadLight(col)
 end
 local bandTop = {}             -- each band's top, where it goes
 local guids = {}               -- the players shown, in column order
@@ -1889,8 +1828,9 @@ local function ApplyWidth(_, w)
         if b.rule then FOLD.ApplyRule(b.rule, w - 2 * KEY_X) end
     end
 end
--- A window taller than the room above its middle (a player in focus may make it taller than the screen: Holger's pick,
--- 20 Dec 2026) keeps its title bar on the screen: its top goes to the screen's top, it grows down
+-- A window taller than the room above its middle (the big paper dolls of a party of two to four may make it taller than
+-- the screen; Holger's pick, 20 Dec 2026) keeps its title bar on the screen: its top goes to the screen's top, it grows
+-- down
 local function ApplyHeight(_, h)
     f.body:SetHeight(h)
     f:SetHeight(TOP + h + PAD)
@@ -1972,13 +1912,45 @@ function FOLD.To(l, k, x, y, w, h, a)
     Motion.To(f, k, "h", h, "layout", FOLD.ApplyH, l)
     FOLD.Alpha(l, k, a)
 end
+-- A lamp (or its outline) back into the cell it stands for (src; Others: the whole row), faded out; top: its category's
+function FOLD.InCell(l, k, src, key, top, box)
+    local x, w = FOLD.Part(key == "Others" and FOLD.BOX or src.at or FOLD.BOX, box)
+    local h = src:GetHeight()
+    FOLD.To(l, k, x, bandTop[src.band] - top + math.floor(((BAND[src.band].height or 0) - h) / 2), w, h, 0)
+end
+-- The folded rows of a skeleton (Holger, 23 Dec 2026): a dotted outline for each lamp of a category (seven, five, two;
+-- the Quests' one is the quests' own outline), made the first time a skeleton is folded; they move as the lamps do
+function FOLD.PlaceOutlines(col, skel, box)
+    for cat, keys in pairs(FOLD.lamps) do
+        local shut = skel and folded[cat] == true
+        local list = col.outlines[cat]
+        if shut and not list then
+            list = {}
+            for i, key in ipairs(keys) do
+                local s = FOLD.Skel(col.frame)
+                s.cat, s.column, s.lamp, s.Inner = cat, col, key, FOLD.ApplyDotsOf
+                s.src = col.src[key] or col.otherSkel
+                list[i] = s
+            end
+            col.outlines[cat] = list
+        end
+        for i = 1, list and #list or 0 do
+            local s = list[i]
+            local k = Key(col, s.lamp .. " outline")
+            if shut then
+                s:Show()
+                local x, w = FOLD.Place(i, #list, box)
+                FOLD.To(s, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, 1)
+            else FOLD.InCell(s, k, s.src, s.lamp, bandTop[cat], box) end
+        end
+    end
+end
 -- Where a column's lamps and numbers go: folded, on their category's line, lit (a green lamp dimmed as its cell, the
 -- numbers never) and taking the mouse; open, back into the cell each stands for (the first quest line's place for the
 -- numbers), faded out, taking none. Once faded out they hide. Called by Layout, which knows where the rows are
 function FOLD.PlaceLamps(col)
     local live = col.content and not col.leaving
     local box = col.geo and col.geo.box or GRID.box
-    local squeezed = col.lampMode and live
     for cat, lit in pairs(col.lit) do
         local shut, top = folded[cat] == true, bandTop[cat]
         for i, l in ipairs(lit) do
@@ -1989,15 +1961,9 @@ function FOLD.PlaceLamps(col)
                 local x, w = FOLD.Place(i, #lit, box)
                 FOLD.To(l, k, x, BAND[cat].above + FOLD.top, w, FOLD.h, 1)     -- a green lamp is unlit, not dimmed
             else
-                -- open: in the cell it stands for, faded out; a squeezed column (Holger, 20 Dec 2026): lit there, in
-                -- the place of the cell (Others: the whole row), FOLD.h high in the middle of its row
-                local src = l.src
-                local b = BAND[src.band]
-                local x, w = FOLD.Part(l.lamp == "Others" and FOLD.BOX or src.at or FOLD.BOX, box)
-                local h = squeezed and FOLD.h or src:GetHeight()
-                l:EnableMouse(squeezed)
-                if squeezed then l:Show() end
-                FOLD.To(l, k, x, bandTop[src.band] - top + math.floor(((b.height or 0) - h) / 2), w, h, squeezed and 1 or 0)
+                -- open: in the cell it stands for, faded out
+                l:EnableMouse(false)
+                FOLD.InCell(l, k, l.src, l.lamp, top, box)
             end
         end
     end
@@ -2015,13 +1981,16 @@ function FOLD.PlaceLamps(col)
     local key = Key(col, "quest log lamp place")
     if shut then FOLD.To(q, key, 0, BAND.quests.above + FOLD.top, box, FOLD.h, 1)
     else FOLD.To(q, key, 0, bandTop.ready - bandTop.quests + QUEST_Y, box, LINE_H, 0) end
-    -- an offline player's quests: one dotted outline over every quest section (the skeleton)
-    local s = col.questSkel
-    local skel = col.geo and col.geo.offline and col.state == "offline" and not col.leaving and not folded.quests
-    local last = bandTop.equipment or bandTop.turnedIn
-    local qh = math.max(LINE_H, last - bandTop.ready - 2 * QUEST_Y)
+    -- a skeleton's quests: one dotted outline over every quest section; folded, in the Quests lamp's place
+    local s, k = col.questSkel, Key(col, "quest skeleton")
+    local skel = col.geo ~= nil and col.geo.skeleton and not col.leaving
     if skel then s:Show() end
-    FOLD.To(s, Key(col, "quest skeleton"), 0, bandTop.ready - bandTop.quests + QUEST_Y, box, qh, skel and 1 or 0)
+    if folded.quests then FOLD.To(s, k, 0, BAND.quests.above + FOLD.top, box, FOLD.h, skel and 1 or 0)
+    else
+        local qh = math.max(LINE_H, (bandTop.equipment or bandTop.turnedIn) - bandTop.ready - 2 * QUEST_Y)
+        FOLD.To(s, k, 0, bandTop.ready - bandTop.quests + QUEST_Y, box, qh, skel and 1 or 0)
+    end
+    FOLD.PlaceOutlines(col, skel, box)
 end
 
 local function Layout()
@@ -2183,9 +2152,10 @@ local function ReleaseColumn(col)
     col.qlamp:Hide(); col.qlamp:EnableMouse(false); col.qlamp.guid = nil
     col.numWord:Hide()
     col.otherSkel:Hide(); col.questSkel:Hide()
+    for _, list in pairs(col.outlines) do for _, s in ipairs(list) do s:Hide() end end
     for _, c in ipairs(col.fixedCells) do if c.skel then c.skel:Hide() end end
     for _, c in ipairs(col.equip) do if c.skel then c.skel:Hide() end end
-    col.geo, col.box, col.slot, col.drawBox, col.drawSlot, col.pressY = nil, nil, nil, nil, nil, nil
+    col.geo, col.box, col.slot, col.drawBox, col.drawSlot = nil, nil, nil, nil, nil
     for _, lit in pairs(col.lit) do for k = #lit, 1, -1 do lit[k] = nil end end
     col.logShown = nil
     col.questLines:Clear()
@@ -2206,6 +2176,13 @@ end
 local colList = Motion.List(f, "", NewColumn, ReleaseColumn, "enter", "leave")
 f.columnList = colList
 local placed, leavingCols = {}, {}
+-- A player's state for their column's size: one found without AllSet stays narrow while a later check asks them again
+-- ("Checking..." in the header), so the panel doesn't widen and narrow with every check
+function FOLD.SeatState(guid)
+    local state = PR.State(guid)
+    if state == "checking" and PR.Get(guid, "allset.state") == "no" then return "missing" end
+    return state
+end
 local function ByAt(a, b) return (a.at or 0) < (b.at or 0) end
 local function Redraw(force)
     local list = Players()
@@ -2246,34 +2223,20 @@ local function Redraw(force)
     end
     table.sort(leavingCols, ByAt)
     for _, col in ipairs(leavingCols) do table.insert(placed, math.min(col.at or #placed + 1, #placed + 1), col) end
-    -- each column's size (PartyLayout.lua): the seats, the focus; a focused player who vanished takes the focus with
-    -- them (Holger, 20 Dec 2026: no focus until the leader picks again)
-    -- (worked out again only when a player, a state or the focus changed: PartyLayout makes tables)
+    -- each column's size (PartyLayout.lua), worked out again only when a player or a state changed: it makes tables
     local kp = FOLD.keyParts
     for k = #kp, 1, -1 do kp[k] = nil end
-    for i, guid in ipairs(list) do kp[i] = guid .. PR.State(guid) end
+    for i, guid in ipairs(list) do kp[i] = guid .. FOLD.SeatState(guid) end
     kp[#kp + 1] = #leavingCols                  -- a column that leaves is still a seat until it is gone
-    kp[#kp + 1] = PR.Setting("partyFocus") or ""
     local lkey = table.concat(kp, ",")
     if lkey ~= f.layoutKey then
         local seats = {}
-        for i, guid in ipairs(list) do seats[i] = { guid = guid, me = guid == PR.myGUID, state = PR.State(guid) } end
-        for _ in ipairs(leavingCols) do seats[#seats + 1] = { state = "leaving" } end
-        local lay = PR.PartyLayout(seats, PR.Setting("partyFocus"))
-        if lay.gone then
-            PR.SetSetting("partyFocus", "none")
-            lay = PR.PartyLayout(seats, "none")
-            kp[#kp] = "none"
-            lkey = table.concat(kp, ",")
-        end
-        f.layout, f.layoutKey, f.focused = lay, lkey, lay.focus and list[lay.focus] or nil
+        for i, guid in ipairs(list) do seats[i] = FOLD.SeatState(guid) end
+        for _ in ipairs(leavingCols) do seats[#seats + 1] = "leaving" end
+        f.layout, f.layoutKey = PR.PartyLayout(seats), lkey
         force = true                    -- every column at its new size: its cells, its words' wrap, its doll
     end
-    local lay = f.layout
-    for i = 1, nCols do                          -- (a column that leaves keeps the size it has)
-        columns[i].geo = lay.cols[i]
-        columns[i].focused = lay.focus == i
-    end
+    for i = 1, nCols do columns[i].geo = f.layout[i] end   -- (a column that leaves keeps the size it has)
     local before = nPlaced
     nPlaced = #placed
     local moved = false

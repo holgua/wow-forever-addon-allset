@@ -1,7 +1,9 @@
-# AllSet 352-alpha
+# AllSet 354-alpha
 
 ## Every change since 315
 
+- **One width for every column.** A click on a header in the party panel no longer widens that player's column. The party's size alone sets the width: alone and in a party of two or three the widest columns with the big paper doll, a little narrower with four, narrower with five.
+- **No AllSet looks like offline.** The column of a player without AllSet is narrow now, its rows drawn as grey dotted outlines, and folded categories show the outlines too. A click on "No AllSet" still starts the whisper that invites them.
 - **The AllSet window's side tabs are spaced like the game's.** Party and Dungeons no longer overlap; they sit as far apart as the character sheet's side tabs.
 - **A tidier dungeon hover.** The dungeon tile's hover no longer squeezes "no experience" into your readiness line (the dimmed tile already says it), the chart's top number no longer touches the dungeon's name, and the gap under the chart is as small as between the other sections.
 - **A View menu on the Dungeons tab.** The three-bar View button now sits at the top right of the Dungeons tab too: Expand all opens every level band, Collapse all folds them into lamps.

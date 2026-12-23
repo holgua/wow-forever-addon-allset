@@ -194,11 +194,11 @@ local function Screen(name, frame, also, extra)
 end
 
 -- A frame's texts, bars, textures and same-size neighbours, checked
--- tall: the window may be taller than the screen (the party panel with a player in focus: Holger's pick, 20 Dec 2026,
--- the focused column's 37-unit paper doll over a window that fits); then only its sides and top count
+-- tall: the window may be taller than the screen (the party panel of two to four players, whose big paper dolls may
+-- outgrow it: Holger's pick, 20 Dec 2026); then only its sides and top count
 local function CheckFrame(name, frame, report, tall)
     report = report or Report
-    tall = tall or (frame == Windows.partyPanel and frame.focused ~= nil)
+    tall = tall or (frame == Windows.partyPanel and #frame.columns > 1 and #frame.columns < 5)
     local texts, bars, atlases, frames = {}, {}, {}, {}
     local textFaults, cut, barFaults, colourFaults, atlasFaults, overlaps = {}, {}, {}, {}, {}, {}
     local shapeFaults = {}
@@ -1281,8 +1281,7 @@ PartyStep({ name = "Party panel",
                     local shown = sec ~= "noton" or f.notOnShown
                     if shown and #col.lines[sec] == 0 and not said and not checking then bare = name .. "'s " .. sec end
                 end
-                -- (a squeezed column, 20 Dec 2026, shows its Others lamp in their place, or nothing: no words fit it)
-                if #col.others == 0 and not col.otherNone:IsShown() and not col.lampMode then bare = name .. "'s Others" end
+                if #col.others == 0 and not col.otherNone:IsShown() then bare = name .. "'s Others" end
             end
         end
         Report(bare == nil, bare and ("Party panel: nothing beside " .. bare)
@@ -1936,6 +1935,22 @@ PartyStep({ name = "Party panel folded",
                        and ("Party panel folded: %d lamps and %d Quests lamps on their categories' lines, inside their "
                             .. "columns, apart"):format(lamps, nums)
                        or ("Party panel folded: %s"):format(#off > 0 and List(off) or "no lamp shown"))
+                -- the narrow columns' lamps as dotted outlines, seven, five and two (Holger, 23 Dec 2026)
+                local bare, short = 0, {}
+                for _, col in ipairs(f.columns) do
+                    if col.guid and col.geo.skeleton then
+                        bare = bare + 1
+                        local n = col.questSkel:IsVisible() and 1 or 0
+                        for _, list in pairs(col.outlines) do
+                            for _, s in ipairs(list) do if s:IsVisible() then n = n + 1 end end
+                        end
+                        if n ~= 15 then short[#short + 1] = ("%s %d of 15"):format(col.name or "?", n) end
+                    end
+                end
+                if bare > 0 then
+                    Report(#short == 0, ("Party panel folded: a narrow column's lamps are dotted outlines%s"):format(
+                           #short > 0 and (" (not: " .. table.concat(short, ", ") .. ")") or ""))
+                end
                 CheckFrame("Party panel folded", f)
                 Tests.PartyHeaders(f, Report, "Party panel folded")
                 Screen("Party panel, folded", f)
@@ -1974,119 +1989,66 @@ PartyStep({ name = "Party panel folded",
         Windows.HidePartyPanel()
     end })
 
--- The single-player features (Holger, 20 Dec 2026, refine/single-player-panel/task.md): alone, one column 284 wide
--- with your portrait in the corner; in a party a click on a header focuses that player (284 wide, the others 115) and
--- is saved, a click on it again focuses no one (every column its party size); an offline player's column 115 with its
--- grey dotted skeleton; a special bag under its own heading in the party Bags hover and the bag window. The focus
--- you had is put back after
+-- The columns' widths (Holger, 23 Dec 2026, refine/remove-focus-mode/brief.md): the party's size alone gives them, 284
+-- wide for one to three players, 219 for four, 175 for five; alone with your portrait in the corner; a header takes no
+-- click. A player who is offline or has no AllSet: a column 115 wide with its grey dotted skeleton
+local PARTY_WIDTH, PARTY_SLOT = { 284, 284, 284, 219, 175 }, { 37, 37, 37, 28, 22 }
 local function Columns(f)
     local out = {}
     for _, col in ipairs(f.columns) do if col.guid and col.geo then out[#out + 1] = col end end
     return out
 end
-local function Widths(cols)
-    local w = {}
-    for _, col in ipairs(cols) do w[#w + 1] = ("%d"):format(col.geo.w) end
-    return table.concat(w, ", ")
-end
-local function HeaderClick(col)
-    local hv = col.hd.hover
-    if hv:GetScript("OnMouseDown") then hv:GetScript("OnMouseDown")(hv, "LeftButton") end
-    hv:GetScript("OnMouseUp")(hv, "LeftButton")
-end
-PartyStep({ name = "Party panel focus",
-    prepare = function()
-        run.focusWas = Session.Setting("partyFocus")
-        PartyPanelAlone()
-    end,
+PartyStep({ name = "Party panel widths",
     check = function()
         local f = Windows.partyPanel
         local cols = Columns(f)
-        if #cols == 1 then
-            local col = cols[1]
-            Report(col.geo.w == 284 and col.geo.slot == 37 and f.portraitShown == true,
-                   ("Party panel alone: one column %d wide, its slots %d, %s"):format(col.geo.w, col.geo.slot,
-                   f.portraitShown and "your portrait in the corner" or "no portrait"))
-            return Skip("Party panel focus: alone, no header to focus")
-        end
-        Report(not f.portraitShown, ("Party panel focus: in a party %s"):format(f.portraitShown
-               and "the portrait shows in the corner" or "no portrait in the corner"))
-        -- your own header (the panel opens with you in focus), else the first that takes the click
-        local pick
+        local n = #cols
+        local widths, off, clicks = {}, {}, {}
         for _, col in ipairs(cols) do
-            if col.hd.hover.click and (not pick or col.guid == Session.myGUID) then pick = col end
+            widths[#widths + 1] = ("%d"):format(col.geo.w)
+            local state = Checks.State(col.guid)
+            local bare = state == "offline" or state == "missing"
+            -- (one without AllSet, asked again by a check, stays narrow: "Checking..." can be either)
+            if state ~= "checking" and (col.geo.w ~= (bare and 115 or PARTY_WIDTH[n])
+                                        or col.geo.slot ~= (bare and 14 or PARTY_SLOT[n])) then
+                off[#off + 1] = col.name or "?"
+            end
+            if col.hd.hover.click then clicks[#clicks + 1] = col.name or "?" end
         end
-        if not pick then return Skip("Party panel focus: no player who can be in focus") end
-        if Session.Setting("partyFocus") == (pick.guid == Session.myGUID and "me" or pick.guid) then HeaderClick(pick) end
-        HeaderClick(pick)
-        run.focusAt = GetTime()
-        -- while the columns glide (Holger, 22 Dec 2026, Fix C): each header is clipped to its column as drawn and its
-        -- centre is the column's centre, so no text jumps and none sticks out
-        Queue({ name = "Party panel focus gliding",
-            ready = function() return GetTime() - run.focusAt >= 0.25 end,
-            check = function()
-                local off, s = {}, f.GetEffectiveScale and f:GetEffectiveScale() or 1
-                for _, col in ipairs(Columns(f)) do
-                    local c, h = col.hdClip and Rect(col.hdClip), Rect(col.hd.hover)
-                    if c and h and math.abs((c[1] + c[3]) / 2 - (h[1] + h[3]) / 2) > 1 * s then
-                        off[#off + 1] = col.name or "?"
-                    end
-                end
-                Report(#off == 0, ("Party panel focus: mid-move every header is centred on its column as drawn%s")
-                       :format(#off > 0 and (" (not: " .. table.concat(off, ", ") .. ")") or ""))
-            end })
-        Queue({ name = "Party panel focus settled",
-            ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
-            check = function()
-                local now, want = Session.Setting("partyFocus"), pick.guid == Session.myGUID and "me" or pick.guid
-                local narrow = true
-                for _, col in ipairs(Columns(f)) do
-                    if col ~= pick and col.geo.w ~= 115 then narrow = false end
-                end
-                Report(now == want and pick.geo.w == 284 and narrow,
-                       ("Party panel focus: a click on a header focuses that player, saved, 284 wide, the others 115 "
-                        .. "(%s)"):format(Widths(Columns(f))))
-                CheckFrame("Party panel focus", f, nil, true)
-                Screen("Party panel, a player in focus", f)
-                HeaderClick(pick)
-                run.focusAt = GetTime()
-                Queue({ name = "Party panel focus cleared",
-                    ready = function() return GetTime() - run.focusAt >= 0.8 and Windows.MotionIdle() end,
-                    check = function()
-                        local same, w = true, nil
-                        for _, col in ipairs(Columns(f)) do
-                            if not col.geo.offline then
-                                w = w or col.geo.w
-                                if col.geo.w ~= w or col.geo.lamp then same = false end
-                            end
-                        end
-                        Report(Session.Setting("partyFocus") == "none" and same,
-                               ("Party panel focus: a click on the focused header focuses no one, every column its "
-                                .. "party size (%s)"):format(Widths(Columns(f))))
-                    end })
-            end })
-    end,
-    after = function()
-        if run.focusWas ~= nil then Session.SetSetting("partyFocus", run.focusWas) end
-        run.focusWas = nil
-        Windows.HidePartyPanel()
-    end })
-PartyStep({ name = "Party panel offline",
-    check = function()
-        local f = Windows.partyPanel
-        local off
-        for _, col in ipairs(Columns(f)) do if not off and col.geo.offline then off = col end end
-        if not off then return Skip("Party panel offline: no party member offline") end
-        run.offlineMet = true
-        local dotted = 0
-        for _, c in ipairs(off.fixedCells or {}) do if c.skel and c.skel:IsVisible() then dotted = dotted + 1 end end
-        Report(off.geo.w == 115 and not off.geo.figure and dotted > 0 and not off.hd.hover.click,
-               ("Party panel offline: the offline column %d wide, %d cells as dotted outlines, %s, %s"):format(
-               off.geo.w, dotted, off.geo.figure and "the 3D figure" or "no 3D figure",
-               off.hd.hover.click and "its header takes the focus click" or "no focus click"))
-        Screen("Party panel, an offline player", f)
+        Report(#off == 0, ("Party panel widths: %d %s, %s wide%s"):format(n, n == 1 and "player" or "players",
+               table.concat(widths, ", "), #off > 0 and (" (wrong: " .. table.concat(off, ", ") .. ")") or ""))
+        Report(#clicks == 0, #clicks == 0 and "Party panel widths: no header takes a click"
+               or ("Party panel widths: a header takes a click (%s)"):format(table.concat(clicks, ", ")))
+        Report((f.portraitShown == true) == (n == 1), ("Party panel widths: %s, %s"):format(n == 1 and "alone" or "in a party",
+               f.portraitShown and "your portrait in the corner" or "no portrait in the corner"))
     end,
     after = function() Windows.HidePartyPanel() end })
+-- The skeleton of the first column whose player is in this state: narrow, dotted outlines, the class medallion and no
+-- 3D figure; a screenshot of it. met: the run's flag for what the screen needs
+local function SkeletonStep(step, state, who, met, screen)
+    PartyStep({ name = step,
+        check = function()
+            local f = Windows.partyPanel
+            local col
+            for _, c in ipairs(Columns(f)) do if not col and Checks.State(c.guid) == state then col = c end end
+            if not col then return Skip(("%s: no party member %s"):format(step, who)) end
+            run[met] = true
+            local dotted, cells = 0, 0
+            for _, c in ipairs(col.fixedCells) do
+                cells = cells + 1
+                if c.skel and c.skel:IsVisible() then dotted = dotted + 1 end
+            end
+            local figure, crest = col.doll.figure:IsShown(), col.doll.crest:IsShown()
+            Report(col.geo.w == 115 and dotted == cells and crest and not figure,
+                   ("%s: the column %d wide, %d of %d cells as dotted outlines, %s, %s"):format(step, col.geo.w, dotted,
+                   cells, crest and "the class medallion" or "no class medallion", figure and "the 3D figure" or "no 3D figure"))
+            Screen(screen, f)
+        end,
+        after = function() Windows.HidePartyPanel() end })
+end
+SkeletonStep("Party panel offline", "offline", "offline", "offlineMet", "Party panel, an offline player")
+SkeletonStep("Party panel without AllSet", "missing", "without AllSet", "missingMet", "Party panel, a player without AllSet")
+-- A special bag under its own heading in the party Bags hover and the bag window (20 Dec 2026)
 PartyStep({ name = "Party panel special bags",
     check = function()
         local f = Windows.partyPanel
@@ -3260,7 +3222,8 @@ end
 -- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
 -- should have taken is a Fail), and the states on the list no screenshot met
 local MET_BY = { character = "characterOpen", mail = "mailMet", worn = "wornMet", quest = "questMet",
-                 questOther = "questOtherMet", offline = "offlineMet", specialBag = "specialMet" }     -- the run's flags
+                 questOther = "questOtherMet", offline = "offlineMet", missing = "missingMet",
+                 specialBag = "specialMet" }     -- the run's flags
 local function NeedsMet(needs)
     if needs == "groupFrames" then return IsInGroup and IsInGroup() or false end
     if needs == "party" then
