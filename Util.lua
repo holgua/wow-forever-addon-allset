@@ -35,6 +35,14 @@ PR.NOT_GIVEN = "Unknown, the game didn't say"
 PR.MEASURING, PR.LOADING = "Measuring...", "Loading..."
 -- A text as the game draws it: without colour codes (moved here from ScreenChecks.lua, review F9)
 function PR.PlainText(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- A text another player's AllSet sent, as plain words: none of the game's "|" codes (colours, textures, links, whose
+-- words stay) and no control characters, so it can't draw anything but its own letters
+function PR.SafeText(t)
+    if not t:find("[|%c]") then return t end
+    t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:|]*:", ""):gsub("|T.-|t", ""):gsub("|A.-|a", "")
+    t = t:gsub("|H.-|h", ""):gsub("|K.-|k", ""):gsub("|n", " "):gsub("|[rhWw]", ""):gsub("%c+", " ")
+    return (t:gsub("|", ""))
+end
 
 function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. tostring(msg)) end
 

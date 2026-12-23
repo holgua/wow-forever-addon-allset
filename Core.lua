@@ -62,7 +62,7 @@ function PR.OnSeen(guid, version, checkId)
     if not PR.HasPlayer(guid) then PR.QueueRosterScan() end
     local before = PR.Get(guid, "allset.state")
     PR.Put(guid, "allset.state", "yes", "network")
-    if version and version ~= "" then PR.Put(guid, "allset.version", version, "network") end
+    if version and version ~= "" then PR.Put(guid, "allset.version", PR.SafeText(version), "network") end
     if before ~= "yes" then PR.Put(guid, "check.badgeSince", GetTime(), "local") end
     local check = PR.check
     if check and check.pending[guid] then

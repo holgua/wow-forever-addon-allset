@@ -405,7 +405,7 @@ local function OwnPage(me, id)
     if not PR.QuestInLog(id) then page = nil
     elseif not page then                                  -- read once while the quest is in the log
         local raw = PR.ReadQuestPage(id)
-        page = raw and PR.DecodeQuestPage(raw) or nil
+        page = raw and PR.DecodeQuestPage(raw, true) or nil
         if page and not page.known then page = nil end
     end
     local tracked, shareable = page and PR.QuestTracked(id) or nil, page and PR.QuestShareable(id) or false

@@ -329,6 +329,21 @@ check(ga_.PR.IsLibraryAddOn("LibStub") and ga_.PR.IsLibraryAddOn("!LibX") and ga
       and ga_.PR.IsLibraryAddOn("Helpers", "Library") and not ga_.PR.IsLibraryAddOn("Liberty")
       and not ga_.PR.IsLibraryAddOn("Questie", "Quests"), "addons: libraries by name or X-Category, Liberty isn't one")
 
+# A changed AllSet sends titles and versions with the game's codes: the leader's hover shows only the words
+wx_ = World(addon_party()[:2])
+gx_ = wx_.g("Borin Stonehand")
+gx_.PR.ITEM_BY_NAME.addons.read = wx_.clients["Borin Stonehand"].eval(
+    r'function() return "AllSet:L,Bagnon:L=|cffff00001.0|r:Bag|TInterface\\Icons\\x:400|tnon |Hplayer:x|hhere|h" end')
+gx_.PR.VERSION = "9|TInterface\\Icons\\x:400|t"
+wx_.fire("Borin Stonehand", "PLAYER_ENTERING_WORLD", True, False); wx_.run(4)
+wx_.check(LEAD); wx_.run(4)
+wx_.open(LEAD, "Borin Stonehand")
+t_ = wx_.hover(LEAD, "System/AddOns", 0)
+check(t_ is not None and any("Bagnon here" in l for l in t_[0]) and not any("Interface" in l or "|" in l for l in t_[0]),
+      "another player's add-on titles and versions reach the hover as plain words", t_ and t_[0])
+check_eq(wx_.g(LEAD).PR.Get(wx_.guid("Borin Stonehand"), "allset.version"), "9",
+         "another player's AllSet version is plain words too")
+
 # The AddOns list cleaned up (Holger's screenshot, 4 Dec 2026, his pick C: short names): parts named after their main
 # add-on with a capital letter after it (QuestieDB, MacroManagerData) belong to it, versions in titles go to the
 # tooltip, and each add-on is listed by its short name

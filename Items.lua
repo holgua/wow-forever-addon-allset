@@ -141,8 +141,10 @@ PR.IndexItems()
 -- reason not in it (a newer AllSet's) reads like plain "unknown".
 PR.UNKNOWN_WHY = { [""] = "the game didn't say", api = "the game has no API for it", secret = "secret value",
                    locale = "game not in English or German" }
--- The decoded value, and why it is unknown ("" when the reason isn't given) or nil when it isn't
+-- The decoded value, and why it is unknown ("" when the reason isn't given) or nil when it isn't. No row has a "|" or
+-- a control character of its own, so whatever comes with one is read as plain words (PR.SafeText).
 function PR.DecodeRow(item, raw)
+    if type(raw) == "string" then raw = PR.SafeText(raw) end
     local why = type(raw) == "string" and raw:match("^unknown%-?([%w]*)$")
     if why then return item.decode("unknown"), why end
     return item.decode(raw), nil
