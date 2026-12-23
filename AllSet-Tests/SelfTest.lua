@@ -1271,8 +1271,8 @@ PartyStep({ name = "Party panel",
         for _, col in ipairs(f.columns) do
             if col.guid and col.content then
                 local name = col.hd.name:GetText() or "?"
-                local first = col.status.turnedIn
-                local checking = first:IsShown() and first.text:GetText() ~= "None"   -- the list on its way
+                local first = col.status.ready
+                local checking = first:IsShown() and not first.count and first.text:GetText() ~= "None"   -- the list on its way
                 for _, sec in ipairs(QUEST_SECTIONS) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
@@ -1988,6 +1988,76 @@ PartyStep({ name = "Party panel folded",
         Windows.HidePartyPanel()
     end })
 
+-- The quest sections (Holger, 23 Dec 2026, quest-sections-fold/ in the project files): each folded by a click on its name:
+-- a player's lines gone, a count that is as many as they were (or "None", "-") in the column; a screenshot of the four
+-- folded and one of a count's hover (compared with the lines: `agree`); then each section as it was
+local function PartsNow(f)
+    local was = {}
+    for _, b in ipairs(f.bands) do
+        if b.part then was[b.part] = Places.mouseListed[b.part].state(b.part) and true or false end
+    end
+    return was
+end
+local function PartsBack(was)
+    for part, on in pairs(was or {}) do
+        if (Places.mouseListed[part].state(part) and true or false) ~= on then Click(part) end
+    end
+end
+PartyStep({ name = "Party panel quest sections",
+    check = function()
+        local f = Windows.partyPanel
+        run.parts = PartsNow(f)
+        for part, on in pairs(run.parts) do if not on then Click(part) end end
+        run.partsAt = GetTime()
+        Queue({ name = "Party panel quest sections settled",
+            ready = function() return GetTime() - run.partsAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                local off, counts, first = {}, 0, nil
+                for _, col in ipairs(f.columns) do
+                    if col.guid and col.content then
+                        for _, sec in ipairs(QUEST_SECTIONS) do
+                            local w, n = col.status[sec], #col.lines[sec]
+                            local text = w:IsVisible() and w.text:GetText() or ""
+                            for _, q in ipairs(col.lines[sec]) do
+                                if q:IsVisible() then off[#off + 1] = ("%s's %s shows a line"):format(col.name or "?", sec); break end
+                            end
+                            if n > 0 then
+                                counts = counts + 1
+                                if text ~= n .. (n == 1 and " quest" or " quests") then
+                                    off[#off + 1] = ("%s's %s says \"%s\" for %d"):format(col.name or "?", sec, text, n)
+                                end
+                                first = first or (w.guid and w)
+                            end
+                        end
+                    end
+                end
+                Report(#off == 0, #off == 0 and ("Party panel quest sections: folded, %d counts as many as the quests"):format(counts)
+                       or ("Party panel quest sections: %s"):format(List(off)))
+                CheckFrame("Party panel quest sections", f)
+                Tests.PartyHeaders(f, Report, "Party panel quest sections")
+                Screen("Party panel, quest sections folded", f)
+                local name = "Party panel, a folded section's hover"
+                Queue({ name = name, check = function()
+                    if not (first and Visible(first)) then return Skip(name .. ": no player has a quest") end
+                    Places.HideTips()
+                    first:GetScript("OnEnter")(first)
+                    if not Places.TipOwnedBy(first) then return Report(false, name .. ": no tooltip") end
+                    local faults = {}
+                    Tests.TooltipAgreeFaults(Places.mouseListed[first].agree(first), name, faults)
+                    Report(#faults == 0, #faults == 0 and name .. ": it lists what the count counts" or List(faults))
+                    Screen(name, f, { Places.ShownTip() }, { tip = true, place = first })
+                end, after = function()
+                    if first and first:GetScript("OnLeave") then first:GetScript("OnLeave")(first) end
+                    Places.HideTips()
+                end })
+            end })
+    end,
+    after = function()
+        PartsBack(run.parts)
+        run.parts = nil
+        Windows.HidePartyPanel()
+    end })
+
 -- The columns' widths (Holger, 23 Dec 2026, refine/remove-focus-mode/brief.md): the party's size alone gives them, 284
 -- wide for one to three players, 219 for four, 175 for five; alone with your portrait in the corner; a header takes no
 -- click. A player who is offline or has no AllSet: a column 115 wide with its grey dotted skeleton
@@ -2167,7 +2237,7 @@ end
 PartyStep({ name = "Party panel View menu",
     check = function()
         local f = Windows.partyPanel
-        run.viewWas = { bands = {} }
+        run.viewWas = { bands = {}, parts = PartsNow(f) }    -- (Expand all opens the quest sections too)
         for _, b in ipairs(f.bands) do
             local spec = b.toggle and Places.mouseListed[b.toggle]
             if spec then run.viewWas.bands[b.toggle] = spec.state(b.toggle) and true or false end
@@ -2180,6 +2250,7 @@ PartyStep({ name = "Party panel View menu",
             for t, on in pairs(was.bands) do
                 if (Places.mouseListed[t].state(t) and true or false) ~= on then Click(t) end
             end
+            PartsBack(was.parts)
             run.viewWas = nil
         end
         Windows.partyPanel.viewMenu:Hide()
@@ -2426,7 +2497,7 @@ PartyStep({ name = "Party panel motion",
     check = function()
         local f = Windows.partyPanel
         local folded = FoldedNow()
-        run.motion = { frames = 0, longest = 0, expand = folded == 4 }
+        run.motion = { frames = 0, longest = 0, expand = folded == 4, parts = PartsNow(f) }
         if not ClickFold(f, run.motion.expand) then
             return Report(false, "Party panel motion: no Collapse all or Expand all in the View menu to click")
         end
@@ -2472,6 +2543,7 @@ PartyStep({ name = "Party panel motion",
         motionFrames:SetScript("OnUpdate", nil)
         if run and run.motion and run.motion.at then
             ClickFold(Windows.partyPanel, not run.motion.expand)
+            PartsBack(run.motion.parts)
         end
         Windows.HidePartyPanel()
     end })

@@ -1149,6 +1149,12 @@ def kinds_sent(w, start, item=None):
     return [m for _, m, _ in w.sent[start:] if item is None or wire(m)[1].get("item") == item]
 
 
+def open_turned_in(w, name=None):
+    """The party panel's Turned in open, for the tests of its lines (folded at first since 23 Dec 2026; party_fold.py)"""
+    name = name or LEAD
+    w.g(name).PR.SetSetting("questSections", w.clients[name].table_from({"turnedIn": False}))
+
+
 def play(w, viewer, seconds, step=0.25):
     """Time passes as in the game: timers, messages, the open details, party and dungeon panels' OnUpdate and the motion
     driver's (Motion.lua, while something moves) every frame (step s)"""

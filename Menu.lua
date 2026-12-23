@@ -269,7 +269,8 @@ end
 -- live command does it and closes the menu (22 Dec 2026); a click on a grey one leaves it open; a click on View
 -- again, a press anywhere else or Esc (closing the window) closes it.
 --   PR.NewViewMenu(win, cfg): win has titleLayer and close; cfg = { name (the menu's frame name), setting, ids() (the
---   groups' ids now shown), refresh() (draws the window again), hint (the button's hover footer) }.
+--   groups' ids now shown), refresh() (draws the window again), hint (the button's hover footer),
+---   partFolded() and openParts() (smaller parts Expand all opens too; Collapse all leaves them) }.
 --   Returns { button, menu, Paint }; the menu has the lines expand and collapse; Paint draws it again after a redraw.
 ---------------------------------------------------------------------------
 local VIEW = { icon = 18, gap = 2, down = 0, minW = 120 }
@@ -321,12 +322,14 @@ function PR.NewViewMenu(win, cfg)
         for _, k in ipairs(cfg.ids()) do
             if type(saved) == "table" and saved[k] == true then any = true else open = true end
         end
+        if cfg.partFolded and cfg.partFolded() then any = true end
         return any, open
     end
     local function FoldAll(on)
         local out
         if on then out = {}; for _, k in ipairs(cfg.ids()) do out[k] = true end end
         PR.SetSetting(cfg.setting, out)
+        if not on and cfg.openParts then cfg.openParts() end
         cfg.refresh()
     end
     -- a command line: grey and no click while it would change nothing
