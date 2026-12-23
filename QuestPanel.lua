@@ -1,8 +1,8 @@
 -- Layer: presentation
 -- AllSet: the quest panel (Holger, 11 Dec 2026, refine/quest-panel/task.md in the project files; the look: the mock-up's
 -- last round, https://claude.ai/artifact/Wbnu9LioeHCmHeWRYDgZpA). A click on any quest line of the party panel opens it
--- right of the party panel (left of it when the screen has no room on the right), top edges level, 2 apart: that quest
--- as the world map's quest details show it, drawn by AllSet on the game's parchment. The title; the objectives summary;
+-- right of the party panel (left of it when the screen has no room on the right), top edges level, 4 apart (2 until 23 Dec 2026):
+-- that quest as the world map's quest details show it, drawn by AllSet on the game's parchment. The title; the objectives summary;
 -- per objective its line ("10× Red Silk Bandana") and one line per player with the quest in their log, in the party
 -- panel's order: name, a bar, "6/10", dimmed once that player is done with it; one block below, a line per state with
 -- the names in party order ("Turned in: Aldric, Brakka", "Not on quest: Seren", "Offline: Seren", "No AllSet: Dax"),
@@ -32,7 +32,7 @@ local TEXT_W = SHEET_W - 2 * IN
 local NAME_W, COUNT_W, BAR_H = 140, 50, 6   -- a player's line: the name (a first and a last name), the bar, the count
                                             -- ("Checking..." fits)
 local LINE_H = 13                   -- a player's line
-local GAP = 2                       -- the party panel's edge to this window
+local GAP = 4                       -- the party panel's edge to this window (2 until 23 Dec 2026, Holger: 2 px more)
 local BUTTON_H, BUTTON_GAP = 22, 5
 local BOX_H, BOX_GAP = 26, 4        -- a reward's box: its icon as tall
 local DIM = 0.55                    -- a player done with an objective

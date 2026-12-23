@@ -339,24 +339,6 @@ function PR.QuestFilterSelect(p)
     if not (p and (p.dother or p.dungeons[1])) then for _, d in ipairs(PR.DUNGEONS) do Line("d:" .. d.key) end end
     return ticked and "All" or unticked and "None" or default and "Default" or "Custom"
 end
--- The kinds' lines ticked, when the filter isn't Default, some kind's line is unticked and one or two are ticked (the
--- Quests line's "Only The Deadmines"): a list of line IDs, in the menu's order; nil else
-local VIEW_KINDS = { "classrace", "profession", "other" }
-local viewList = {}
-function PR.QuestFilterView(p)
-    for k = #viewList, 1, -1 do viewList[k] = nil end
-    if PR.QuestFilterSelect(p) == "Default" then return nil end
-    local off = false
-    local function Kind(id)
-        if PR.QuestFilterOn(id) then off = true else viewList[#viewList + 1] = id end
-    end
-    for _, l in ipairs(p and p.dungeons or {}) do Kind(l.id) end
-    if p and p.dother then Kind("dother") end
-    for _, id in ipairs(VIEW_KINDS) do Kind(id) end
-    if off and #viewList >= 1 and #viewList <= 2 then return viewList end
-    return nil
-end
-
 -- The party panel's quests (Holger, 9 Dec 2026): for the players guids (in column order), each quest any of them
 -- has, by quest ID: the section it is in for each player whose quest list is known ("turnedIn", the last five turned in;
 -- "ready", ready to turn in; "open"), its level, its header's place (map, class or prof, from the first list that names

@@ -21,7 +21,7 @@ check(len(tl) == 4 and tl[2].startswith("Left-click") and tl[3].startswith("Righ
 mb.sc.OnLeave(mb)
 g37.AllSet_OnAddonCompartmentEnter(None, None)
 am = [g37.SHOWN_TIP().doubles[i] for i in sorted(g37.SHOWN_TIP().doubles)]
-check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Party panel"),
+check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", "Details"),
                                       ("Right-click", "Dungeons")],
       "minimap: the add-on menu's tooltip: AllSet and the version, the two clicks: %r" % (am,))
 check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.SHOWN_TIP().lines.values()),
@@ -154,31 +154,46 @@ ct.sc.OnEnter(ct)
 check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: tooltip")
 _ln = g37.PR.TooltipLines(g37.SHOWN_TIP())[1]
 check(_ln and _ln.lc and abs(_ln.lc[1] - 1) < 0.01 and abs(_ln.lc[2] - 0.82) < 0.01, "character tab: the tooltip's name is gold, like the game's side tabs'")
+g37.PR.HidePartyPanel()
 g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
-dp37 = g37.AllSetDetailsPanel
-check(dp37.IsShown(dp37) and w37.details(LEAD)["name"] == LEAD and ct.checked and ct.selected.shown and len(w37.sent) == sent37,
-      "character tab: a click opens your own details panel, lights the tab and sends nothing")
-check(dp37.point == "TOPLEFT" and c37.eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs") and dp37.relPoint == "TOPRIGHT",
-      "character tab: the panel opens right of the side tabs, where the character sheet button opens it")
+pp37 = g37.AllSetPartyPanel
+check(pp37.IsShown(pp37) and ct.checked and ct.selected.shown and len(w37.sent) == sent37,
+      "character tab: a click opens the AllSet window on its Details tab (the party's), lights the tab and sends nothing")
+check(not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel),
+      "character tab: a click no longer opens your own details panel (Holger, 23 Dec 2026)")
+_sc0, _w0, _r0 = c37.eval("UIParent:GetWidth()"), pp37.GetWidth(pp37), g37.PR.WindowTabsReach(pp37)
+_x0 = 764 - max(0, 764 + _w0 + _r0 - _sc0)       # the side tabs' top right, as far left as the window's own tabs need
+check((pp37.point, pp37.relPoint, pp37.x, pp37.y) == ("TOPLEFT", "BOTTOMLEFT", _x0, 770) and c37.eval("AllSetPartyPanel.rel == UIParent"),
+      "character tab: the window opens at the side tabs' top right (764, 770), where the details panel opened before: %r"
+      % ((pp37.point, pp37.relPoint, pp37.x, pp37.y, _x0),))
+# a place near the screen's right edge: the window moves left as far as its side tabs need, its top stays
 ct.sc.OnClick(ct, "LeftButton")
-check(not dp37.IsShown(dp37) and not ct.checked and not ct.selected.shown, "character tab: a second click closes it and the tab goes dark")
-g37.PR.ShowOwnDetailsPanel(None, False)
+_scr = c37.eval("UIParent:GetWidth()")
+_w, _reach = pp37.GetWidth(pp37), g37.PR.WindowTabsReach(pp37)
+g37.PR.ShowWindowTab("party", None, c37.eval("{ x = UIParent:GetWidth() - 100, y = 770 }"))
+_want = int(_scr - 100 - ((_scr - 100) + _w + _reach - _scr))
+check(pp37.IsShown(pp37) and _reach > 0 and (pp37.point, pp37.x, pp37.y) == ("TOPLEFT", _want, 770),
+      "character tab: opened near the screen's right edge, the window moves left to keep its side tabs on the screen: %r"
+      % ((pp37.point, pp37.x, pp37.y, _want, _w, _reach, _scr),))
+ct.sc.OnClick(ct, "LeftButton")
+check(not pp37.IsShown(pp37) and not ct.checked and not ct.selected.shown, "character tab: a second click closes it and the tab goes dark")
+g37.PR.ShowPartyPanel(None, None)
 ct.sc.OnUpdate(ct, 0.6)
-check(ct.checked and ct.selected.shown, "character tab: lit while your panel is open, however it was opened")
+check(ct.checked and ct.selected.shown, "character tab: lit while the Details tab shows, however it was opened")
 check(ct.selected.layer == "OVERLAY" and ct.selected.atlasName == "common-sidetab-selected" and ct.icon.layer == "ARTWORK"
       and c37.eval("AllSetCharacterTab:GetCheckedTexture() == nil"),
       "character tab: lit, only the game's selected frame shows over the icon (no checked texture: it went black, "
       "Holger, 4 Dec 2026)")
 # The fake client doesn't run OnShow/OnHide on Show/Hide (the game does): run them as it would
-g37.PR.HideDetailsPanel()
-dp37.sc.OnHide(dp37)
-check(not ct.checked and not ct.selected.shown, "character tab: dark in the same frame the panel closes (no poll)")
-g37.PR.ShowOwnDetailsPanel(None, False)
-dp37.sc.OnShow(dp37)
-check(ct.checked and ct.selected.shown, "character tab: lit in the same frame the panel opens (no poll)")
-g37.PR.HideDetailsPanel()
+g37.PR.HidePartyPanel()
+pp37.sc.OnHide(pp37)
+check(not ct.checked and not ct.selected.shown, "character tab: dark in the same frame the window closes (no poll)")
+g37.PR.ShowPartyPanel(None, None)
+pp37.sc.OnShow(pp37)
+check(ct.checked and ct.selected.shown, "character tab: lit in the same frame the window opens (no poll)")
+g37.PR.HidePartyPanel()
 ct.sc.OnUpdate(ct, 0.6)
 check(not ct.checked, "character tab: dark once it is closed")
 # A side tab added while the window is open (a level-up): AllSet's tab moves below it on its next look, no reopening

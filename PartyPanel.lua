@@ -181,7 +181,7 @@ local function ApplyFunnel(b, t)
     for _, row in ipairs(b.rows) do row:SetColorTexture(r, g, bl, 1) end
     b.gold = t
 end
-local FILTER_GAP, VIEW_GAP = 4, 6        -- the word Quests to the funnel; the funnel to the view's name
+local FILTER_GAP = 4                    -- the word Quests to the funnel
 local BANDS = {
     { id = "head", head = true },                             -- header A (Header.lua)
     { id = "basics", cat = "Basics" },
@@ -328,15 +328,13 @@ for i, b in ipairs(BANDS) do
             state = function(self) return folded[self.band.id] == true end,
             name = function(self) return self.band.cat .. " category" end })
         if b.id == "quests" then
-            -- the quest filter: the funnel right after the word, its middle on the word's middle, and the view's name
-            -- after it ("Only The Deadmines")
+            -- the quest filter: the funnel right after the word, its middle on the word's middle (no view's name after
+            -- it: "Only The Deadmines" went 23 Dec 2026, Holger: not needed)
             b.filter = CreateFrame("Button", nil, b.row)
             b.filter:SetSize(FILTER, FILTER)
             b.filter:SetPoint("LEFT", b.label, "RIGHT", FILTER_GAP, 0)
             DrawFunnel(b.filter)
             ApplyFunnel(b.filter, 0)
-            b.view = Text(b.row, "GameFontHighlightSmall")
-            b.view:SetPoint("LEFT", b.filter, "RIGHT", VIEW_GAP, 0)
         end
     end
     b.index = i
@@ -2395,8 +2393,8 @@ end)
 ---------------------------------------------------------------------------
 -- The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md; with dungeon quests, 20 Dec 2026,
 -- refine/quest-filters/brief.md; on AllSet's own menu, Menu.lua, since 22 Dec 2026, refine/own-filter-menu/brief.md: the
--- game's came up empty or not at all): the funnel after the word Quests, then the view's name ("Only The Deadmines",
--- when one or two kinds are ticked); no reset cross (Holger, 22 Dec 2026: "dont do the red x"), Select has Default. A
+-- game's came up empty or not at all): the funnel after the word Quests, and no name after it (it read "Only The
+-- Deadmines" until 23 Dec 2026, Holger: not needed); no reset cross (Holger, 22 Dec 2026: "dont do the red x"), Select has Default. A
 -- click on the funnel opens the menu, a tick shows:
 --   Select: All | None | Default | Custom          flies out to All, None and Default
 --   ----
@@ -2444,7 +2442,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
                            red = "Red for Someone", grey = "Grey for All" }
     local SELECT = { "All", "None", "Default" }
     f.filter = BAND.quests.filter
-    f.filterView = BAND.quests.view
 
     local function CountText(n) return n > 0 and ("Hidden: " .. Quests(n)) or "No quests hidden" end
     local NO_PARTY = { dungeons = {}, hidden = {}, quests = {} }
@@ -2453,14 +2450,6 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
     local function LineName(id)
         for _, l in ipairs(Party().dungeons) do if l.id == id then return l.name end end
         return FILTER_LABEL[id] or id
-    end
-    -- The view's name: "Only The Deadmines", "Only The Deadmines, Other Quests"; "" else
-    local function ViewText()
-        local v = PR.QuestFilterView(Party())
-        if not v then return "" end
-        local names = {}
-        for i, id in ipairs(v) do names[i] = LineName(id) end
-        return "Only " .. table.concat(names, ", ")
     end
 
     -- The hidden quests, by level, then title
@@ -2552,9 +2541,8 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
                          tip = NO_MENU_TIP, state = function() return f.filterMenu:IsShown() end,
                          clickable = function() return folded.quests ~= true end,
                          name = function() return "the quest filter" end })
-    -- The view's name, the funnel and the open menu, after every redraw
+    -- The funnel and the open menu, after every redraw
     function f.PaintFilter()
-        Say(f.filterView, "filter view", ViewText(), "text", WHITE)
         -- no funnel while the Quests are folded (Holger, 20 Dec 2026): fades out and takes no mouse, closes its menu
         local off = folded.quests == true
         if f.filter.funnelOff ~= off then       -- only when the fold changes: an idle tick makes no widget call
@@ -2568,10 +2556,10 @@ local function Quests(n) return n .. (n == 1 and " quest" or " quests") end
         Motion.To(f, "funnel", "gold", any and 1 or 0, "color", ApplyFunnel, f.filter)
         f.filterMenu.Paint()
     end
-    -- The filter as it reads now, for the tests: Select's name, the view, the lines in the menu's order
+    -- The filter as it reads now, for the tests: Select's name, the lines in the menu's order
     -- with their ticks (Dungeon Quests "some" while only some are), the hidden quests as the menu lists them
     function f.FilterState()
-        local out = { select = PR.QuestFilterSelect(Party()), view = ViewText(), lines = {}, hidden = HiddenLines(),
+        local out = { select = PR.QuestFilterSelect(Party()), lines = {}, hidden = HiddenLines(),
                       count = HiddenWords(), dungeons = DungeonState() }
         for _, id in ipairs(DungeonLines()) do out.lines[#out.lines + 1] = LineName(id) .. "=" .. tostring(Ticked(id)) end
         for _, id in ipairs(PR.QUEST_FILTERS) do
