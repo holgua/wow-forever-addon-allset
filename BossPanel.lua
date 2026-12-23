@@ -35,7 +35,7 @@ local MARK_W, MARK_H = 2, 12
 local ICON, ROW_GAP, HEAD_H = 28, S.BOX_GAP, 30
 local ROW_W, CHANCE_W = SHEET_W - 12, 36
 local DROP_W = ROW_W - ICON - 7 - CHANCE_W - 6
-local SCROLL_W, THUMB_MIN, WHEEL = 6, 24, 40
+local SCROLL_W, THUMB_MIN, WHEEL = 8, 24, 40
 local SMALL = "GameFontHighlightSmall"
 local GOLD, WHITE, MUTED = { 1, 0.82, 0 }, { 1, 1, 1 }, PR.HOVER.MUTED
 local GREY, GREY_CODE = { 0.66, 0.66, 0.66 }, "|cffa8a8a8"
@@ -203,8 +203,8 @@ f.content:SetSize(SHEET_W, 100)
 f.scroll:SetScrollChild(f.content)
 f.bar = CreateFrame("Slider", nil, f)
 f.bar:SetOrientation("VERTICAL")
-f.bar:SetPoint("TOPLEFT", f.scroll, "TOPRIGHT", 1, 0)
-f.bar:SetPoint("BOTTOMLEFT", f.scroll, "BOTTOMRIGHT", 1, 0)
+f.bar:SetPoint("TOPLEFT", f.scroll, "TOPRIGHT", -1, 0)       -- 8 wide, 1 over the parchment: 3 short of the border
+f.bar:SetPoint("BOTTOMLEFT", f.scroll, "BOTTOMRIGHT", -1, 0)
 f.bar:SetWidth(SCROLL_W)
 f.bar:EnableMouse(true)
 f.bar.track = f.bar:CreateTexture(nil, "BACKGROUND")

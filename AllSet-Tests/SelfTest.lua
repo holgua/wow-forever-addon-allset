@@ -1216,6 +1216,25 @@ local function PartyStep(s)
     Step(s)
 end
 
+-- A party panel step that needs the party's quests drawn: the party panel open with the quest filters off, put back by
+-- QuestFiltersBack (Holger's run, 23 Dec 2026: at level 25 the grey filter hid all 39 quests of the simulated party, so
+-- the steps that point at a quest or fold a section found none; what a step meets must not depend on the viewer's level)
+local function QuestFiltersOff()
+    PartyPanelAlone()
+    run.filtersOff = run.filtersOff or {}
+    for _, id in ipairs(Checks.QUEST_FILTERS) do
+        if run.filtersOff[id] == nil and Checks.QuestFilterOn(id) then
+            run.filtersOff[id] = true
+            Checks.SetQuestFilter(id, false)
+        end
+    end
+    Windows.RefreshPartyPanel()
+end
+local function QuestFiltersBack()
+    for id in pairs(run and run.filtersOff or {}) do Checks.SetQuestFilter(id, true) end
+    if run then run.filtersOff = nil end
+end
+
 -- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
 PartyStep({ name = "Party panel",
@@ -1526,9 +1545,11 @@ local function FirstQuestLine(f)
     end
 end
 PartyStep({ name = "Party panel quest pointed",
+    prepare = QuestFiltersOff,
     check = function()
         local f = Windows.partyPanel
         local q = FirstQuestLine(f)
+        run.partyQuestMet = run.partyQuestMet or q ~= nil
         if not q then return Report(true, "Party panel quest pointed: no quest in the party, nothing to point at") end
         Places.HideTips()
         run.pointedWords = Tests.StageWords(f)
@@ -1581,6 +1602,7 @@ PartyStep({ name = "Party panel quest pointed",
     after = function()
         local p = run and run.pointed
         if p and p.line and p.line:GetScript("OnLeave") then p.line:GetScript("OnLeave")(p.line) end
+        QuestFiltersBack()
         Windows.HidePartyPanel()
     end })
 
@@ -1653,6 +1675,7 @@ local function QuestButtons(qp, on)
     return qp.abandon:IsEnabled() == on and qp.track:IsEnabled() == on and (on or not qp.share:IsEnabled())
 end
 PartyStep({ name = "Quest panel",
+    prepare = QuestFiltersOff,
     check = function()
         local pp, qp = Windows.partyPanel, Windows.questPanel
         local q, other = QuestLineOf(pp, true), QuestLineOf(pp, false)
@@ -1710,6 +1733,7 @@ PartyStep({ name = "Quest panel",
     end,
     after = function()
         if Windows.QuestPanelShows() then Windows.questPanel:Hide() end
+        QuestFiltersBack()
         Windows.HidePartyPanel()
     end })
 
@@ -2004,6 +2028,7 @@ local function PartsBack(was)
     end
 end
 PartyStep({ name = "Party panel quest sections",
+    prepare = QuestFiltersOff,
     check = function()
         local f = Windows.partyPanel
         run.parts = PartsNow(f)
@@ -2039,6 +2064,7 @@ PartyStep({ name = "Party panel quest sections",
                 local name = "Party panel, a folded section's hover"
                 Queue({ name = name, check = function()
                     if not (first and Visible(first)) then return Skip(name .. ": no player has a quest") end
+                    run.partyQuestMet = true
                     Places.HideTips()
                     first:GetScript("OnEnter")(first)
                     if not Places.TipOwnedBy(first) then return Report(false, name .. ": no tooltip") end
@@ -2055,6 +2081,7 @@ PartyStep({ name = "Party panel quest sections",
     after = function()
         PartsBack(run.parts)
         run.parts = nil
+        QuestFiltersBack()
         Windows.HidePartyPanel()
     end })
 
@@ -3565,7 +3592,7 @@ end
 -- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
 -- should have taken is a Fail), and the states on the list no screenshot met
 local MET_BY = { character = "characterOpen", mail = "mailMet", worn = "wornMet", quest = "questMet",
-                 questOther = "questOtherMet", offline = "offlineMet", missing = "missingMet",
+                 questOther = "questOtherMet", partyQuest = "partyQuestMet", offline = "offlineMet", missing = "missingMet",
                  specialBag = "specialMet" }     -- the run's flags
 local function NeedsMet(needs)
     if needs == "groupFrames" then return IsInGroup and IsInGroup() or false end

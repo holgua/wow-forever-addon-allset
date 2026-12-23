@@ -346,6 +346,10 @@ check(bp.GetHeight(bp) == f.GetHeight(f) - 28 and bar.shown and bar.max == bp.co
 UI.w = 3000
 PR.RefreshBossPanel()
 check_eq((bp.GetHeight(bp), 10 + 172 + bp.scroll.GetHeight(bp.scroll) + 10), (f.GetHeight(f),) * 2, "scroll: beside the window as high as it")
+# the bar is wide enough to point at on a small UI scale (the self test's sweep wants 4 on screen: at 0.64 the 6 it was
+# came to 3.8), and stays inside the window's border (the sheet's edge is 10 from the window's, the border takes 3)
+check(bar.GetWidth(bar) * 0.64 >= 4 and bar.GetWidth(bar) <= 10 - 3 + 1,
+      "scroll: the bar is at least 4 wide at a UI scale of 0.64 and inside the border", bar.GetWidth(bar))
 bp.scroll.sc.OnMouseWheel(bp.scroll, -1)
 check_eq((bp.scroll.GetVerticalScroll(bp.scroll), bar.GetValue(bar)), (40, 40), "scroll: the wheel moves it, the bar with it")
 for _ in range(40):

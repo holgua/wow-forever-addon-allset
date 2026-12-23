@@ -1018,7 +1018,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
     # /allset-tests in the test client: everything passes; with AllSet's tab or button gone it says so. Its results
     # go to its own window, not to chat (Holger, 6 Dec 2026), and to the saved variable AllSetTests
-    def selftest(world=None, who=None, secs=300):
+    def selftest(world=None, who=None, secs=330):
         world, who = world or w, who or LEAD
         gg = world.g(who)
         gg.LOAD_TESTS().selfTest = None
@@ -1215,7 +1215,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # buttons of every window are on its screenshots as they are in the game (3703 KB)
     # 4 MB since the quest sections fold (23 Dec 2026): their step's two screenshots, the four sections folded and a count's
     # hover, and three more arrows on every party panel screenshot (208 screenshots, 263 s and 3958 KB)
-    ok(t_[-1] - t_[0] < 265 and size_ < 4000000,
+    # 269 s since the quest steps run with the quest filters off (23 Dec 2026): the party's quests are drawn and fly in for
+    # the pointed quest, the quest panel and the folded sections, three screenshots wait about a second longer (208
+    # screenshots, 266 s and 3959 KB); the run's own limit went from 300 to 330 s with it
+    ok(t_[-1] - t_[0] < 270 and size_ < 4000000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
@@ -1679,7 +1682,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(not okk and "overlapping" in t for okk, t in res),
        "screen checks: the same text with nothing clipping it is an overlap %r" % res)
 
-    # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre, its
+    # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre or beside what covers it, its
     # tooltip shown and readable, its click doing what it should; each way to fail, on frames built to fail it
     c.execute("""
         local f = CreateFrame("Frame", nil, UIParent); f:SetSize(300, 200); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 400, -10)
@@ -1713,6 +1716,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             thumb:EnableMouse(true); thumb:SetFrameLevel(track:GetFrameLevel() + 2)
             PR.Mouse(thumb, { does = "drag", tip = function() return false end, name = function() return "Thumb " .. i end })
         end
+        -- a wide row with something small over its middle (a folded band's header and its lamps): reached beside it
+        local band = CreateFrame("Frame", nil, f); band:SetSize(120, 20); band:SetPoint("TOPLEFT", 0, -180); band:EnableMouse(true)
+        PR.Mouse(band, { enter = function() end, tip = function() return false end, name = function() return "Band" end })
+        local bead = CreateFrame("Frame", nil, f); bead:SetSize(30, 20); bead:SetPoint("TOPLEFT", 45, -180); bead:EnableMouse(true)
+        bead:SetFrameLevel(band:GetFrameLevel() + 5)
+        PR.Mouse(bead, { does = "drag", dragStart = function() end, tip = function() return false end,
+                         name = function() return "Bead" end })
         -- each way the sweep's own hover and click can fail (test coverage audit, 9 Dec 2026: none was ever planted)
         local nowhere = CreateFrame("Frame", nil, f); nowhere:SetSize(40, 20); nowhere:EnableMouse(true)
         PR.Mouse(nowhere, { enter = function() end, tip = function() return false end, name = function() return "Nowhere" end })
@@ -1735,6 +1745,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "hovers and clicks: a frame that takes the mouse and isn't on the list is a fault naming its type, place and size %r"
        % faults)
     ok(any("Under is under Lid" in t for t in faults), "hovers and clicks: a frame covered by another one is a fault %r" % faults)
+    ok(not any(t.startswith("Band is under") for t in faults),
+       "hovers and clicks: a row covered in its middle only is reached beside the cover, no fault %r" % faults)
     ok(not any("Track 1 is under" in t for t in faults) and any("Track 2 is under Thumb 2" in t for t in faults),
        "hovers and clicks: a scroll bar's track under its own thumb is no fault, under another frame it is %r" % faults)
     ok(any("Mute: no tooltip on hover" in t for t in faults), "hovers and clicks: a hover that shows no tooltip is a fault")

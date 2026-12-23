@@ -151,13 +151,27 @@ function Tests.MouseSweep(root, opts)
                 local s, l = Order(f)
                 -- a window is dragged by any free spot of it: its centre is under its rows, as it should be; a
                 -- frame pressed anywhere (a scroll bar's track) may be under its own child (its thumb), never another
-                for _, t in ipairs(spec.does == "drag" and {} or takers) do
-                    if t.f ~= f and Inside(x, y, t.r) and (t.s > s or (t.s == s and t.l > l))
-                        and not (spec.anywhere and t.f:GetParent() == f) then
-                        Fault(("%s is under %s"):format(name, Name(t.f, listed[t.f])))
-                        break
+                -- a place only partly covered (a folded band's header with its lamps in the middle) is still
+                -- reached: it is a fault only when no point of it is free, the first cover found named
+                local function Cover(px, py)
+                    for _, t in ipairs(spec.does == "drag" and {} or takers) do
+                        if t.f ~= f and Inside(px, py, t.r) and (t.s > s or (t.s == s and t.l > l))
+                            and not (spec.anywhere and t.f:GetParent() == f) then
+                            return t
+                        end
                     end
                 end
+                local cover = Cover(x, y)
+                if cover then
+                    for row = 1, 3 do
+                        for col = 1, 9 do
+                            if cover and not Cover(r[1] + (r[3] - r[1]) * col / 10, r[2] + (r[4] - r[2]) * row / 4) then
+                                cover = nil
+                            end
+                        end
+                    end
+                end
+                if cover then Fault(("%s is under %s"):format(name, Name(cover.f, listed[cover.f]))) end
                 -- its hover: a tooltip owned by it, every line readable; gone again on leave
                 local enter, leave = f:GetScript("OnEnter"), f:GetScript("OnLeave")
                 -- its own hover (the pointer's light gives every clickable an OnEnter of its own, Mouse.lua)
