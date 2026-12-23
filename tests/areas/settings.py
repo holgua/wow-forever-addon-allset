@@ -50,14 +50,6 @@ check(P51.SetSetting("detailsPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
       "settings: a window place is x and y on the screen, nothing more")
 check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
       and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
-# the party panel's focus (20 Dec 2026): "me" (the default, never saved), "none" or a player's GUID
-check(setting51("partyFocus") == "me" and P51.SetSetting("partyFocus", "none") and setting51("partyFocus") == "none"
-      and P51.SetSetting("partyFocus", "Player-1234-0ABCDEF1") and setting51("partyFocus") == "Player-1234-0ABCDEF1"
-      and not P51.SetSetting("partyFocus", "Creature-0-1") and not P51.SetSetting("partyFocus", "Player-" + "x" * 100)
-      and not P51.SetSetting("partyFocus", 5) and not P51.SetSetting("partyFocus", "")
-      and setting51("partyFocus") == "Player-1234-0ABCDEF1"
-      and P51.SetSetting("partyFocus", "me") and saved(g51, "partyFocus") is None,
-      "settings: the party focus is me, none or a player's GUID; me, the default, is never saved")
 check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
       "settings: the default value is never saved")
 for k, v in [("detailsPos", "x" * 101), ("trainer", "x")]:
@@ -93,11 +85,12 @@ for raw, how in [("nil", "started empty"), ('"x"', "not a table, started empty")
     check(P51.settingsMode == "normal" and P51.settingsLoad == how and setting51("durabilityMin") == 30
           and lua_list(P51.Required()) == ["Pawn", "Questie"] and g51.AllSetDB.format == 1,
           "settings: %s: %s, the defaults, written as format 1 (%s)" % (raw, how, P51.settingsLoad))
-load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network", detailsCollapsed = { Bags = true } } }')
+load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network", partyFocus = "Player-1-0A2B3C4D", detailsCollapsed = { Bags = true } } }')
 check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("detailsPos").x == 5
+      and "partyFocus" not in dict(g51.AllSetDB.window.items())
       and "debugTab" not in dict(g51.AllSetDB.window.items()) and "detailsCollapsed" not in dict(g51.AllSetDB.window.items())
       and dict(P51.settingsDropped.items()) == {},
-      "settings: the current format loads as saved; keys AllSet no longer has (the debug panel's, the closed categories) are left out quietly")
+      "settings: the current format loads as saved; keys AllSet no longer has (the debug panel's, the closed categories, the party panel's focus) are left out quietly")
 
 # unit: a file from a newer AllSet is read, never written
 c51.execute('NEWER51 = { format = 99, settings = { durabilityMin = 50, futureKey = { 1, 2 } }, future = true }')
