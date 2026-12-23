@@ -91,8 +91,8 @@ end
 
 -- d: the dungeon; players: the players rated (guids), in the panel's order. Returns { name, levels, zone, bars (the
 -- chart's, each { label, name, level, value, warn, color, nameColor }), at (the dashed line's level), players = { { name,
--- nameColor, text, color } }, bosses = { { place (in PR.DungeonDetails's list), level, name, npc, color, tags, adds, drops = { { id, chance } } } }, quests = { { id,
--- level, xp } }, none (the words when there is no quest) }
+-- nameColor, text, color } }, bosses = { { place (in PR.DungeonDetails's list), level, name, npc, color, tags, adds,
+-- drops = { { id, chance } } } }, quests = { { id, level, xp } }, none (the words when there is no quest) }
 function PR.DungeonDetailsModel(d, players, members)
     local ch = PR.DungeonChart(d, players, members)
     local m = { name = d.name, levels = d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last), zone = d.zone,
