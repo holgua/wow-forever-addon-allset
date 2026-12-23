@@ -188,7 +188,7 @@ check("upload-artifact" not in _flow and "actions/cache" not in _flow, "daily ch
 check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0], "daily check: the job that opens the issue runs no script")
 
 # A server that says "too many requests" is waited for (wago.tools did on the first run on GitHub), any other fault
-# three times
+# six times, longer each time
 import io  # noqa: E402
 import urllib.error  # noqa: E402
 
@@ -223,10 +223,10 @@ def fetched(*answers):
 
 
 if tp:
-    check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 10),
-              fetched((502, None), "a"), fetched(*[(502, None)] * 3), fetched((404, None))],
-             [(b"a", 0), (b"a", 67), (b"a", 300), (429, 18), (b"a", 5), (502, 10), (b"", 0)],
-             "fetch: waits as long as the server asks, gives up after ten such answers or three faults, no file is nothing")
+    check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 20),
+              fetched((502, None), "a"), fetched(*[(502, None)] * 6), fetched((404, None))],
+             [(b"a", 0), (b"a", 67), (b"a", 300), (429, 38), (b"a", 5), (502, 135), (b"", 0)],
+             "fetch: waits as long as the server asks, gives up after 20 such answers or six faults, no file is nothing")
 
 # The fake client pretends nothing the game's files deny, but for the names on the list with their reasons
 _has = World(details_party()).clients[LEAD].eval("""function(name)

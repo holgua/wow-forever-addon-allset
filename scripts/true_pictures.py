@@ -163,8 +163,8 @@ class GameFiles:
         return im, (int(r["OverrideWidth"]) or im.width / k, int(r["OverrideHeight"]) or im.height / k)
 
 
-PAUSE, ASKS = 60, 10                # seconds to wait when the server says "too many requests" without saying how long; tries
-_hold = 0.0                         # nobody asks before this time.monotonic(), whichever thread was told to wait
+PAUSE, ASKS, FAULTS = 60, 20, 6     # seconds to wait when the server says "too many requests" without saying how long; how
+_hold = 0.0                         # often to try then, and after a fault. Nobody asks before _hold (time.monotonic())
 
 
 def wait_for(headers):
@@ -191,16 +191,19 @@ def fetch(url):
             if e.code == 429:
                 if ask == ASKS - 1:
                     raise
-                _hold = max(_hold, time.monotonic() + wait_for(e.headers))
+                pause = wait_for(e.headers)
+                if time.monotonic() >= _hold:
+                    print("The server asks for a pause: %d s" % pause, file=sys.stderr, flush=True)
+                _hold = max(_hold, time.monotonic() + pause)
                 continue
             broken += 1
-            if broken == 3:
+            if broken == FAULTS:
                 raise
-        except OSError:
+        except OSError:                             # no answer in time too
             broken += 1
-            if broken == 3:
+            if broken == FAULTS:
                 raise
-        time.sleep(5)
+        time.sleep(min(60, 5 * 2 ** (broken - 1)))
 
 
 def picture(path):
