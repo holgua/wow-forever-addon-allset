@@ -2,7 +2,7 @@
 <!-- The Dungeon Climb page's look and code. Its facts and words are put in by scripts/climb.py (docs/climb/README.md). -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dungeon Climb, Lvl 13–60</title>
-<meta name="claude:search" content="A level 13 to 60 ladder for a five-player group in a fantasy game, for either faction (Alliance or Horde): each dungeon with the level range a typical group clears all of it, how many runs it takes, its bosses with their drops and its quests with giver, place and rewards. Hover a range for how it was worked out; switch between the factions and between English and German.">
+<meta name="claude:search" content="A level 13 to 60 ladder for a five-player group in a fantasy game, for either faction (Alliance or Horde): each dungeon with the level range a typical group clears all of it, how many runs it takes, its bosses with their story, how they fight, where they are and their drops, and its quests with giver, place and rewards. Hover a range for how it was worked out; switch between the factions and between English and German.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -67,7 +67,7 @@ header.horde{background:linear-gradient(160deg,#5c1a1a,#0f141f 70%)}
 </main>
 <script>
 {
-// Everything the page says and shows, written by scripts/climb.py: { ladders, dungeons, sources, names, texts, tips }
+// Everything the page says and shows, written by scripts/climb.py: { ladders, dungeons, sources, names, texts, bosses, tips }
 const D = "@CLIMB@";
 const SOURCES = { qz: ["Questie's WoW Forever data", "https://github.com/Questie/QuestieDB"], wk: ["Warcraft Wiki", "https://warcraft.wiki.gg/"], iv: ["Icy Veins", "https://www.icy-veins.com/wow-forever/dungeons-overview"], wt: ["Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/dungeons/"] };
 const saved = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -86,7 +86,8 @@ const name = (kind, id) => (D.names.de[kind][id] != null && L === "de" ? D.names
 const text = (kind, id) => D.texts[L][kind][id] || {};
 const list = v => Array.isArray(v) ? v : [v];
 const bossName = b => b.group ? name("group", b.group) : list(b.npc).map(i => name("npc", i)).reduce((a, c) => say("pair", { a, b: c }));
-const bossText = b => D.texts[L].boss[b.group || list(b.npc)[0]] || "";
+const bossKey = b => b.group || list(b.npc)[0];
+const bossText = b => D.texts[L].boss[bossKey(b)] || "";
 const bossLevel = b => b.level == null ? "?" : list(b.level).join("–");
 const adds = b => b.adds == null ? say("addsUnknown") : b.more ? say("addsMore", { n: b.adds }) : b.adds ? say("adds", { n: b.adds }) : say("addsNone");
 const questText = (q, d) => D.texts[L].quest[q.id + "@" + d] || text("quest", q.id);
@@ -124,16 +125,21 @@ const miss = t => `<div class="miss">${t}</div>`;
 const dot = " · ";
 function open(title, sub, blocks, source) {
   dlg.innerHTML = `<button class="x" aria-label="${say("close")}">×</button><div class="dh"><h2>${esc(title)}</h2><div class="m">${esc(sub.join(dot))}</div></div><div class="db">${blocks.join("")}<div class="src">${source}</div></div>`;
-  dlg.showModal(); dlg.querySelector(".x").onclick = () => dlg.close();
+  dlg.showModal(); dlg.scrollTop = 0; dlg.querySelector(".x").onclick = () => dlg.close();
 }
 // An item as the game's tooltip, with the chance this boss drops it (when that isn't known, or
 // for a reward, without the lines of the boss Wowhead names); its name where there is no tooltip or a note goes with it
 const tip = (t, c) => c == null ? t.replace(/<div class="whtt-extra whtt-drop(?:pedby|chance)">.*?<\/div>/g, "") : fill(t, { chance: c.toFixed(2) });
 const item = (id, note, c) => D.tips[L][id] && !note ? `<div class="tt">${tip(D.tips[L][id], c)}</div>` : `<span>${esc(name("item", id) + (note ? ` (${note})` : ""))}</span>`;
 const items = x => `<div class="rw">${x.join("")}</div>`;
+// What the boss window of the add-on tells of him: his title, story, fight and place, each only where it is known. The
+// fight says whom to kill first, so the count of his adds is there only for a boss without one
 function openBoss(d, b) {
-  open(bossName(b), [(b.level == null ? say("bossLevelUnknown") : say("bossLevel", { n: bossLevel(b) })) + (b.kind ? ", " + say(b.kind) : ""), name("dungeon", d)], [
-    block("w", "⚔", say("fightsWith"), adds(b).replace(/^./, c => c.toUpperCase()) + (bossText(b) ? miss(esc(bossText(b))) : "")),
+  const t = D.bosses[L][bossKey(b)] || {}, told = (c, ic, label, body) => body ? [block(c, ic, label, esc(body))] : [];
+  open(bossName(b), [...(t.title ? [t.title] : []), (b.level == null ? say("bossLevelUnknown") : say("bossLevel", { n: bossLevel(b) })) + (b.kind ? ", " + say(b.kind) : ""), name("dungeon", d)], [
+    ...told("g", "❝", say("story"), t.story),
+    ...(t.fight ? told("w", "⚔", say("fight"), t.fight) : [block("w", "⚔", say("fightsWith"), adds(b).replace(/^./, c => c.toUpperCase()) + (bossText(b) ? miss(esc(bossText(b))) : ""))]),
+    ...told("w", "⌖", say("where", { who: t.pronoun }), t.place),
     block("r", "★", say("drops", { n: b.drops.length || 1 }), b.drops.length ? items(b.drops.map(([i, c]) => item(i, "", c))) : miss(say("noDrops")))], say("lootSource"));
 }
 function openQuest(d, q) {

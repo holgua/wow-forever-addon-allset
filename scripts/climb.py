@@ -3,7 +3,8 @@ the add-on's own math (Holger, 23 Dec 2026: "build it").
 
 Every fact on the page comes from docs/dungeons/ (scripts/dungeons.py), every start level and percentage from
 DungeonRating.lua, run here as the game runs it. docs/climb/ has what is the page's own: its look and code (page.html), its
-sentences by ID (texts.en.json, texts.de.json), the German names, the item tooltips and where each quest was found. The page
+sentences by ID (texts.en.json, texts.de.json), the bosses' texts in German (bosses.de.json; the English ones are the
+add-on's own, docs/dungeons/bosses.json), the German names, the item tooltips and where each quest was found. The page
 itself is never committed: it is built, the same bytes from the same files, so nothing can differ from them.
 tests/areas/climb.py builds it and checks the words against the facts; the code janitor compares the public copy every night.
 
@@ -30,14 +31,17 @@ TOP = 60                                        # the highest level: no experien
 KILLS = (0.8, 1.25)                             # how far the kills of a run may be off, down and up
 PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
 SPLIT_AT = '"@CLIMB@"'
+BOSS_FIELDS = ("title", "pronoun") + dungeons.TEXT_FIELDS       # what the page takes of a boss's texts
+WHO = ("ihn", "sie", "es")                      # the German pronouns: "Wo Ihr ihn findet"
 ENEMIES = {"split": "hoverEnemiesSplit", "sightings": "hoverEnemiesSightings", "wiki": "hoverEnemiesWiki"}
 
 
 def load():
-    """The page's own files: { texts, names (German), tips, sources }"""
+    """The page's words: { texts, names (German), bosses (their texts by text_key), tips, sources }"""
     def read(name):
         return json.load(open(os.path.join(DIR, name), encoding="utf-8"))
     return {"texts": {k: read("texts.%s.json" % k) for k in LANGS}, "names": read("names.de.json"),
+            "bosses": {"en": dungeons.load_texts(), "de": read("bosses.de.json")},
             "tips": {k: read("tooltips.%s.json" % k) for k in LANGS}, "sources": read("sources.json")}
 
 
@@ -153,6 +157,7 @@ def data(facts=None, names=None, own=None):
             "names": {"en": english, "de": {k: own["names"].get(k, {}) for k in english}},
             "texts": {k: dict(own["texts"][k], page={n: t for n, t in own["texts"][k]["page"].items()
                                                      if not n.startswith("hover")}) for k in LANGS},
+            "bosses": {k: {i: {f: t[f] for f in BOSS_FIELDS if f in t} for i, t in own["bosses"][k].items()} for k in LANGS},
             "tips": own["tips"]}
 
 
@@ -218,6 +223,19 @@ def faults(facts=None, names=None, own=None):
             notes = set(text.get("rewardNotes", {})) - {str(r) for r in q["rewards"] or []}
             if notes:
                 out.append(name + ": a note for %s, which it doesn't give" % ", ".join(sorted(notes)))
+
+    # The bosses' texts: each English one (scripts/dungeons.py checks those) has its German one, and nothing is left over
+    english, german = (own["bosses"][k] for k in LANGS)
+    for i in sorted(set(english) | set(german)):
+        en, de = set(english.get(i, {})) - {"sources"}, german.get(i, {})
+        name = "bosses.de: boss %s (%s)" % (i, names["group"].get(i) or names["npc"].get(i))
+        out += ["%s has no German %s" % (name, f) for f in sorted(en - set(de))]
+        out += ["%s: its %s has no English one" % (name, f) for f in sorted(set(de) - en)]
+        if "pronoun" in de and de["pronoun"] not in WHO:
+            out.append("%s: pronoun %s, not one of %s" % (name, de["pronoun"], ", ".join(WHO)))
+        for f in dungeons.TEXT_FIELDS:
+            if f in de and (de[f] != " ".join(de[f].split()) or de[f][-1:] not in (".", "!", "?")):
+                out.append("%s: its %s isn't a text of whole sentences" % (name, f))
 
     # The names and the tooltips: only for IDs the facts have
     for kind, ids in own["names"].items():
