@@ -1751,7 +1751,7 @@ check(shown_ == {FA: [101, 102, 103, 114, 116], FM: [101, 102, 111, 112, 114], F
       "filter: the columns leave the hidden quests out (Brakka's three are all hidden): %r" % shown_)
 check(all(not c["quests"]["noton"] for c in fs.values()) and FPF.notOnShown is False,
       "filter: Brakka finished the party's quests long ago: no Not on for him, and so no Not on row")
-# A chain's steps share a title and level (Holger, 11 Dec 2026: Ronock showed "[14] Call of Fire" twice): Aldric turned in
+# A chain's steps share a title and level (Holger, 11 Dec 2026: Rook showed "[14] Call of Fire" twice): Aldric turned in
 # 116 and 112, both "The Coastal Menace" at 18; one line, the latest
 check(116 in shown_[FA] and 112 not in shown_[FA],
       "chain: two turn-ins of one title and level are one line in the column: %r" % shown_[FA])

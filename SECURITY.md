@@ -17,4 +17,5 @@ Only the newest version is fixed; there are no fixes for older versions.
   for the workflows and the Python scripts.
 - Every action in `.github/workflows` is pinned to a commit SHA.
 - `tests/areas/repo_checks.py` fails on personal data in committed files: email addresses, local user folders,
-  saved variables, tokens, and character names in the tests that aren't on its list of made-up names.
+  saved variables, tokens, real player IDs, and character names in the tests and their data that aren't on its list
+  of made-up names.
