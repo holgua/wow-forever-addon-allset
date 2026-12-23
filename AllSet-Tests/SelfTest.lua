@@ -77,13 +77,12 @@ local function Walk(frame, onFrame, onRegion)
     if not Visible(frame) then return end
     onFrame(frame)
     if frame.GetRegions then
-        for i = 1, select("#", frame:GetRegions()) do
-            local r = select(i, frame:GetRegions())
+        for _, r in ipairs({ frame:GetRegions() }) do
             if Visible(r) then onRegion(r, frame) end
         end
     end
     if frame.GetChildren then
-        for i = 1, select("#", frame:GetChildren()) do Walk(select(i, frame:GetChildren()), onFrame, onRegion) end
+        for _, c in ipairs({ frame:GetChildren() }) do Walk(c, onFrame, onRegion) end
     end
 end
 

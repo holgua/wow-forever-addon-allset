@@ -25,6 +25,8 @@ ROOT = os.path.dirname(HERE)
 VIS = os.path.join(HERE, "visual")
 OUT = os.path.join(VIS, "out")
 GOLDEN = os.path.join(VIS, "golden")
+with open(os.path.join(HERE, "game_sizes.json"), encoding="utf-8") as _f:
+    SIZES = json.load(_f)   # the game's letter widths and art sizes, which the test client laid the screens out by
 S = 2                       # pixels per game unit: text stays legible
 MARGIN = 8
 
@@ -71,6 +73,7 @@ class Canvas:
         h = self.y1 - (min(r[1] for r in rects) - MARGIN)
         self.img = Image.new("RGBA", (max(1, round(w * S)), max(1, round(h * S))), (34, 36, 42, 255))
         self.unknown = set()
+        self.scratch, self.near = None, (0, 0) + self.img.size
 
     def box(self, r):
         L, B, R, T = r
@@ -78,14 +81,30 @@ class Canvas:
                 round((self.y1 - B) * S) - 1]
 
     def layer(self, fn, alpha=1.0):
-        """Draw fn(draw) on a layer of its own, laid over with the node's alpha"""
-        lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
-        fn(ImageDraw.Draw(lay))
+        """Draw fn(draw) on a layer of its own, laid over with the node's alpha: one scratch layer for the whole
+        picture, of which only the node's surroundings are laid over and wiped"""
+        if self.scratch is None:
+            self.scratch = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
+            self.pen = ImageDraw.Draw(self.scratch)
+        fn(self.pen)
+        self.over(self.scratch.crop(self.near), self.near, alpha)
+        self.scratch.paste((0, 0, 0, 0), self.near)
+
+    def over(self, im, at, alpha=1.0):
+        """Lays a picture over what is drawn, its top left at `at`, cut to the canvas"""
         if alpha < 1:
-            lay.putalpha(lay.getchannel("A").point(lambda a: round(a * alpha)))
-        bb = lay.getbbox(alpha_only=True)
-        if bb:
-            self.img.alpha_composite(lay.crop(bb), dest=bb[:2])
+            im.putalpha(im.getchannel("A").point(lambda a: round(a * alpha)))
+        x, y = max(0, at[0]), max(0, at[1])
+        if (x, y) != tuple(at[:2]):
+            im = im.crop((x - at[0], y - at[1], im.width, im.height))
+        if im.width > 0 and im.height > 0 and x < self.img.width and y < self.img.height:
+            self.img.alpha_composite(im, dest=(x, y))
+
+    def around(self, r):
+        """The pixels a node may draw on: its box and 12 units around it, inside the canvas"""
+        b, pad = self.box(r), 12 * S
+        x, y = min(max(0, b[0] - pad), self.img.width - 1), min(max(0, b[1] - pad), self.img.height - 1)
+        return x, y, max(x + 1, min(self.img.width, b[2] + pad)), max(y + 1, min(self.img.height, b[3] + pad))
 
     def paste(self, im, r, alpha=1.0, round_mask=False):
         b = self.box(r)
@@ -97,32 +116,16 @@ class Canvas:
             m = Image.new("L", (w, h), 0)
             ImageDraw.Draw(m).ellipse([0, 0, w - 1, h - 1], fill=255)
             im.putalpha(ImageChops.multiply(im.getchannel("A"), m))
-        if alpha < 1:
-            im.putalpha(im.getchannel("A").point(lambda a: round(a * alpha)))
-        lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
-        lay.paste(im, (b[0], b[1]))
-        bb = lay.getbbox(alpha_only=True)
-        if bb:
-            self.img.alpha_composite(lay.crop(bb), dest=bb[:2])
+        self.over(im, b, alpha)
 
     # --- the node types
     def frame(self, n):
         b, a = self.box(n["rect"]), n.get("alpha", 1)
         tpl = n.get("template")
-        if tpl == "ButtonFrameTemplate":
-            self.layer(lambda d: d.rectangle(b, fill=(28, 20, 14, 245), outline=(120, 100, 70), width=3 * S // 2), a)
-        elif tpl == "UIPanelCloseButton" or n["name"].endswith(".CloseButton"):
-            def x(d):
-                d.rectangle(b, fill=(150, 20, 15), outline=(220, 180, 60), width=S)
-                d.line([b[0] + 3 * S, b[1] + 3 * S, b[2] - 3 * S, b[3] - 3 * S], fill=WHITE, width=S)
-                d.line([b[0] + 3 * S, b[3] - 3 * S, b[2] - 3 * S, b[1] + 3 * S], fill=WHITE, width=S)
-            self.layer(x, a)
-        elif tpl == "UIPanelButtonTemplate":          # the game's red button with a gold rim (grey when off)
+        if tpl == "UIPanelButtonTemplate":          # the game's red button with a gold rim (grey when off)
             on = not n.get("disabled")
             self.layer(lambda d: d.rounded_rectangle(b, 3 * S, fill=(128, 18, 12) if on else (70, 66, 62),
                                                      outline=(200, 160, 60) if on else (120, 112, 100), width=S), a)
-        elif n["name"].endswith(".ScrollBar"):          # the game's scroll bar (UIPanelScrollFrameTemplate): its track
-            self.layer(lambda d: d.rectangle(b, fill=(20, 18, 16, 230), outline=(70, 60, 45), width=S // 2 or 1), a)
         elif n["name"].endswith((".ScrollUpButton", ".ScrollDownButton")):     # its buttons: a gold arrow
             up = n["name"].endswith(".ScrollUpButton")
 
@@ -132,8 +135,6 @@ class Canvas:
                 tip, base = (cy - r, cy + r) if up else (cy + r, cy - r)
                 d.polygon([(cx, tip), (cx - r - S, base), (cx + r + S, base)], fill=GOLD)
             self.layer(arrow, a)
-        elif n["name"].endswith(".Inset") or n.get("template") == "InsetFrameTemplate":
-            self.layer(lambda d: d.rectangle(b, fill=(14, 12, 10, 220), outline=(70, 60, 45), width=S), a)
         elif n.get("kind") == "PlayerModel" and n.get("modelUnit"):
             def fig(d):
                 cx, w = (b[0] + b[2]) // 2, (b[2] - b[0])
@@ -273,9 +274,30 @@ class Canvas:
                                               b_.point(lambda v: v * vert[2] // 255), a_))
                 self.paste(im, n["rect"], a, n.get("masked"))
                 return
-        if "white8x8" in low:
+        if low.lstrip("_!").startswith("ui-frame-"):
+            self.border(n, low, b, a)
+        elif "ui-background-rock" in low or "ui-background-marble" in low:      # the window's ground, its darker inset's
+            self.layer(lambda d: d.rectangle(b, fill=(44, 38, 32) if "rock" in low else (20, 18, 16)), a)
+        elif "redbutton-exit" in low:
+            def x(d):
+                m = 3 * S
+                d.rectangle([b[0] + m, b[1] + m, b[2] - m, b[3] - m], fill=(150, 20, 15), outline=(220, 180, 60), width=S)
+                d.line([b[0] + 3 * m, b[1] + 3 * m, b[2] - 3 * m, b[3] - 3 * m], fill=WHITE, width=S)
+                d.line([b[0] + 3 * m, b[3] - 3 * m, b[2] - 3 * m, b[1] + 3 * m], fill=WHITE, width=S)
+            self.layer(x, a)
+        elif "ui-panel-button-up" in low or "ui-scrollbar-scroll" in low:
+            pass                                    # drawn by their buttons here
+        elif "ui-scrollbar-knob" in low:
+            self.layer(lambda d: d.rounded_rectangle(b, 3 * S, fill=(110, 92, 60), outline=(40, 32, 22), width=S), a)
+        elif "common-sidetab" in low:
+            def tab(d):
+                for x_, y_, w_, h_ in SIZES["atlases"][name]["solid"]:
+                    bx = [b[0] + x_ * S, b[1] + y_ * S, b[0] + (x_ + w_) * S - 1, b[1] + (y_ + h_) * S - 1]
+                    d.rectangle(bx, fill=(230, 190, 90) if "selected" in low else (58, 48, 38))
+            self.layer(tab, a)
+        elif "white8x8" in low:
             self.layer(lambda d: d.rectangle(b, fill=vert or WHITE), a)
-        elif "char-paperdoll-parts" in low:
+        elif "char-paperdoll-parts" in low or "ui-character-info-gearslot" in low:
             self.layer(lambda d: d.rectangle(b, fill=(58, 56, 54), outline=(30, 28, 26), width=S), a)
         elif "ui-quickslot2" in low:
             pass                                    # the slot button's ring: drawn by the slot frame here
@@ -304,11 +326,7 @@ class Canvas:
                 m = Image.new("L", im.size, 0)
                 ImageDraw.Draw(m).ellipse([0, 0, im.width - 1, im.height - 1], fill=255)
                 im.putalpha(m)
-                lay = Image.new("RGBA", self.img.size, (0, 0, 0, 0))
-                lay.paste(im, (b[0], b[1]))
-                if a < 1:
-                    lay.putalpha(lay.getchannel("A").point(lambda v: round(v * a)))
-                self.img.alpha_composite(lay)
+                self.over(im, b, a)
             else:
                 self.layer(icon, a)
         elif "waypoint-mappin" in low:             # header A's map pin: a gold drop
@@ -384,70 +402,54 @@ class Canvas:
         if vert and name and "white8x8" not in low and "whiteiconframe" not in low:
             pass
 
+    def border(self, n, low, b, a):
+        """A piece of a window's border: its solid boxes, a tiled one's from end to end"""
+        def boxes(d):
+            for x, y, w, h in SIZES["atlases"][n["atlas"]]["solid"] if "streaks" not in low else ():
+                bx = [b[0] + x * S, b[1] + y * S, b[0] + (x + w) * S - 1, b[1] + (y + h) * S - 1]
+                if low[0] == "_":
+                    bx[0], bx[2] = b[0], b[2]
+                elif low[0] == "!":
+                    bx[1], bx[3] = b[1], b[3]
+                d.rectangle(bx, fill=(74, 60, 44))
+        self.layer(boxes, a)
+
+    # --- texts: each letter where the game's font puts it (tests/game_sizes.json), in a font of our own
+    def letter(self, d, xy, t, fill, face, size, outline, shadow):
+        d.text(xy, t, fill=fill, font=font(round(size * S)), stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
+
     def text(self, n):
-        L, B, R, T = n["rect"]
-        size = float(n.get("size") or 12)
-        f = font(round(size * S))
+        size, face = float(n.get("size") or 12), n.get("face") or "FRIZQT__"
         base = rgb(n.get("color")) if n.get("color") else FONT_COLOR.get(n.get("font") or "", WHITE)
         just = n.get("justify") or "CENTER"
-        width = (R - L) * S
-        # colour codes into runs, then words into lines no wider than the frame
-        runs, col = [], base
-        for part in re.split(r"(\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t)", n["text"]):
-            if part.startswith("|T"):          # an inline texture: one token as wide as its height, drawn as an icon
-                parts_ = part[2:-2].split(":")
-                h_ = parts_[1] if len(parts_) > 1 else "0"
-                w_ = parts_[2] if len(parts_) > 2 and parts_[2] else h_
-                runs.append((ICON + parts_[0] + ICON_H + h_ + ICON_H + w_, col))
-            elif part.startswith("|c") and len(part) == 10:
-                col = tuple(int(part[i:i + 2], 16) for i in (4, 6, 8))
-            elif part == "|r":
-                col = base
-            elif part:
-                runs.append((part, col))
-        lines, cur, curw = [], [], 0.0
-        space = f.getlength(" ")
-        for para_i, para in enumerate(_split_lines(runs)):
-            cur, curw = [], 0.0
-            for word in para:
-                ww = sum(tw(f, t, size) for t, _ in word)
-                if cur and n.get("width") and curw + space + ww > width + 1:
-                    lines.append(cur)
-                    cur, curw = [], 0.0
-                cur.append(word)
-                curw += (space if len(cur) > 1 else 0) + ww
-            lines.append(cur)
-        # leading spaces indent the first line, as the game draws them (a tooltip's child rows, "    Durability")
-        lead = f.getlength(" " * (len(n["text"]) - len(n["text"].lstrip(" "))))
+        lines = text_lines(n["text"], base, n.get("breaks"))
         lh = round(size * S) + 2 * S
-        total = lh * len(lines) - 2 * S
         b = self.box(n["rect"])
-        y = b[1] if n.get("valign") == "TOP" else (b[1] + b[3]) / 2 - total / 2
+        y = b[1] if n.get("valign") == "TOP" else (b[1] + b[3]) / 2 - (lh * len(lines) - 2 * S) / 2
         outline = n.get("outline") and "OUTLINE" in str(n.get("outline"))
 
         def draw(d):
             yy = y
-            for li, line in enumerate(lines):
-                lw = sum(tw(f, t, size) for w in line for t, _ in w) + space * max(0, len(line) - 1)
-                lw += lead if li == 0 else 0
-                x = b[0] if just == "LEFT" else (b[2] - lw if just == "RIGHT" else (b[0] + b[2]) / 2 - lw / 2)
-                x += lead if li == 0 else 0
-                for word in line:
-                    for t, c in word:      # a word in several colours ("|cff40e640AllSet|r,"): its parts side by side
-                        if t.startswith(ICON) and "spacer" in t.lower():
-                            pass               # the game's empty texture: only its width
-                        elif t.startswith(ICON):
-                            h = float(t.split(ICON_H)[1]) * S
-                            ib = [x, yy + lh / 2 - h / 2 - S, x + h, yy + lh / 2 + h / 2 - S]
-                            ic = hashed(t[1:].split(ICON_H)[0])
-                            d.rectangle(ib, fill=ic)
-                            d.polygon([(ib[0], ib[3]), (ib[2], ib[1]), (ib[2], ib[3])], fill=tuple(v // 2 for v in ic))
-                        else:
-                            d.text((x, yy), t, fill=c, font=f, stroke_width=S if outline else 0, stroke_fill=(0, 0, 0))
-                        x += tw(f, t, size)
-                    x += space
+            for line in lines:
+                placed, lw = place(line, face, size)
+                x = b[0] if just == "LEFT" else (b[2] + 1 - lw * S if just == "RIGHT" else (b[0] + b[2] + 1 - lw * S) / 2)
+                for at, t, c in placed:
+                    if isinstance(t, tuple):        # an inline picture: (file, height, width)
+                        self.inline(d, t, x + at * S, yy + lh / 2 - S)
+                    elif t != " ":
+                        self.letter(d, (x + at * S, yy), t, c, face, size, outline, n.get("shadow"))
                 yy += lh
+        self.near = self.around([n["rect"][0] - size, n["rect"][1] - size, n["rect"][2] + size, n["rect"][3] + size])
         self.layer(draw, n.get("alpha", 1))
+
+    def inline(self, d, t, x, middle):
+        """A picture inside a text (|T...|t), its left edge at x, level with the line"""
+        name, h, _ = t
+        if "spacer" in name.lower():
+            return                                  # the game's empty texture: only its width
+        ib, ic = [x, middle - h * S / 2, x + h * S, middle + h * S / 2], hashed(name)
+        d.rectangle(ib, fill=ic)
+        d.polygon([(ib[0], ib[3]), (ib[2], ib[1]), (ib[2], ib[3])], fill=tuple(v // 2 for v in ic))
 
     def line(self, n):
         (x1, y1), (x2, y2) = n["p1"], n["p2"]
@@ -465,38 +467,68 @@ class Canvas:
             r = n.get("rect")
             if not r or r[2] - r[0] < 0.5 or r[3] - r[1] < 0.5:
                 continue
+            self.near = self.around(r)
             getattr(self, n["t"])(n)
         return self.img.convert("RGB")
 
 
-ICON, ICON_H = "\x01", "\x02"      # an inline texture's token in a text's runs: ICON, file, ICON_H, height, ICON_H, width
+def text_lines(text, base, breaks=None):
+    """A text with its colour codes as the lines the test client broke it into (breaks: how many words each has; none:
+    a line a paragraph): each a list of (letter, colour), an inline picture's letter as (file, height, width)"""
+    lines, col, para = [], base, []
+    paras = [para]
+    for part in re.split(r"(\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t|\n)", text):
+        if part.startswith("|T") and part.endswith("|t"):
+            f, h, w = (part[2:-2].split(":") + ["", ""])[:3]
+            para.append(((f, float(h or 0), float(w or h or 0)), col))
+        elif re.fullmatch(r"\|c[0-9a-fA-F]{8}", part):
+            col = tuple(int(part[i:i + 2], 16) for i in (4, 6, 8))
+        elif part == "|r":
+            col = base
+        elif part == "\n":
+            para = []
+            paras.append(para)
+        else:
+            para.extend((t, col) for t in part)
+    left = [int(n) for n in breaks or ()]
+    for para in paras:
+        words, was = [], True                       # where each word starts and ends
+        for i, (t, _) in enumerate(para):
+            space = t in (" ", "\t")
+            if not space and was:
+                words.append([i, i + 1])
+            elif not space:
+                words[-1][1] = i + 1
+            was = space
+        start = 0
+        first = left.pop(0) if left else len(words)
+        while True:
+            of = words[start:start + first]
+            if not of:
+                lines.append([])
+            else:                                   # the first line keeps the spaces before it
+                lines.append(para[0 if start == 0 else of[0][0]:of[-1][1]])
+            start += first
+            if start >= len(words) or not left:
+                break
+            first = left.pop(0)
+    return lines
 
 
-def tw(f, t, size):
-    """A token's width: an inline texture's, a text's as the font measures it"""
-    if t.startswith(ICON):
-        return float(t.split(ICON_H)[2] or size) * S
-    return f.getlength(t)
-
-
-def _split_lines(runs):
-    """Runs of (text, colour) into paragraphs of words, split at line breaks; a word is a list of (text, colour), as a
-    colour code inside a word doesn't break it ("|cff40e640AllSet|r," is one word in two colours)"""
-    paras, cur, glued = [], [], False
-    for text, c in runs:
-        pieces = text.split("\n")
-        for i, piece in enumerate(pieces):
-            if i > 0:
-                paras.append(cur)
-                cur, glued = [], False
-            for j, w in enumerate(piece.split()):
-                if j == 0 and glued and cur and piece[:1] not in (" ", "\t"):
-                    cur[-1].append((w, c))
-                else:
-                    cur.append([(w, c)])
-            glued = bool(piece) and piece[-1] not in (" ", "\t")
-    paras.append(cur)
-    return paras
+def place(line, face, size):
+    """Where the game puts each letter of a line, in game units from its left end: [(x, letter, colour)], and the
+    line's width"""
+    face, out, x, prev = SIZES["faces"][face], [], 0.0, None
+    for t, c in line:
+        if isinstance(t, tuple):
+            out.append((x, t, c))
+            x, prev = x + t[2], None
+            continue
+        if prev is not None:
+            x += face["pairs"].get("%d,%d" % (prev, ord(t)), 0) * size
+        out.append((x, t, c))
+        x, prev = x + face["widths"].get(str(ord(t)), 0.55) * size, ord(t)
+    return out, x
 
 
 def render(nodes):

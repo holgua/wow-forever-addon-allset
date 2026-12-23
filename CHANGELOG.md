@@ -1,5 +1,10 @@
 # AllSet
 
+## 364-alpha
+
+- **Side tabs stay put.** The AllSet window's side tabs no longer jump to the right once you have opened the character window, and the bag and talent windows open beside them, not on top.
+- **The changelog's minus button.** "Every change" under a stable version shows a clear minus button while it is open, not a yellow block.
+
 ## 363-alpha
 
 - **The bosses tell their story.** Click a boss of The Deadmines in the Dungeons tab: under its level the window now tells who the boss is, how the fight goes and where in the mine to find it. More dungeons follow.

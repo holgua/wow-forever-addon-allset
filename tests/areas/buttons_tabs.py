@@ -129,9 +129,9 @@ check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6
 check(g37.PR.CharacterTab() is None and g37.AllSetCharacterTab is None, "character tab: made only when the window first opens")
 c37.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 ct = g37.PR.CharacterTab()
-check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 44 and ct.h == 50
+check(ct is not None and c37.eval("AllSetCharacterTab.parent == CharacterFrame") and ct.w == 55 and ct.h == 55
       and ct.level > c37.eval("CharacterFrame:GetFrameLevel()"),
-      "character tab: as big as Forever's side tabs (44 x 50, not 32 px; Holger, 4 Dec 2026), on the character window "
+      "character tab: as big as Forever's side tabs (55 x 55, not 32 px; Holger, 4 Dec 2026), on the character window "
       "(not in the tabs' clipping column), above it")
 check(ct.point == "TOPLEFT" and c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]")
       and ct.relPoint == "BOTTOMLEFT" and ct.x == 0 and ct.y == -2,
@@ -142,13 +142,13 @@ check(ct.bg.atlasName == "common-sidetab" and ct.selected.atlasName == "common-s
       and c37.eval("rawget(AllSetCharacterTab, 'highlight') == nil and rawget(AllSetCharacterTab, 'checkedTex') == nil"),
       "character tab: Forever's side tab art (background, selected, hover), AllSet's icon cut by its mask")
 check(ct.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and ct.icon.w == 50 and ct.icon.h == 50
-      and ct.icon.point == "CENTER" and ct.icon.x == -3 and ct.icon.y == 0 and abs(ct.icon.tcL - 0.03125) < 1e-9
+      and ct.icon.point == "CENTER" and ct.icon.x == -4 and ct.icon.y == 0 and abs(ct.icon.tcL - 0.03125) < 1e-9
       and abs(ct.icon.tcB - 0.96875) < 1e-9,
-      "character tab: the icon inset like Forever's: 50 px, its edge trimmed, 3 px left of the centre")
+      "character tab: the icon inset like Forever's: 50 px, its edge trimmed, 4 px left of the centre")
 ct.sc.OnMouseDown(ct, "LeftButton")
 _pressed = (ct.icon.x, ct.icon.y)
 ct.sc.OnMouseUp(ct, "LeftButton")
-check(_pressed == (-2, -1) and (ct.icon.x, ct.icon.y) == (-3, 0), "character tab: the icon moves 1 px while pressed, like theirs")
+check(_pressed == (-3, -1) and (ct.icon.x, ct.icon.y) == (-4, 0), "character tab: the icon moves 1 px while pressed, like theirs")
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6, "character tab: its own tab isn't taken for a side tab")
 ct.sc.OnEnter(ct)
 check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: tooltip")
