@@ -41,7 +41,8 @@ end
 -- The member's unit now: the one cached at the last roster scan, or found again if the group was reordered
 local function UnitOf(guid)
     local unit = PR.Get(guid, "game.unit")
-    if unit and PR.GameAPI.UnitGUID(unit) == guid then return unit end
+    local g = unit and PR.GameAPI.UnitGUID(unit)
+    if not Secret(g) and g == guid then return unit end
     return PR.UnitForGUID(guid)
 end
 
@@ -348,7 +349,9 @@ local function MapName(id)
     local info = MapInfo(id)
     return info and Name(info.name) or nil
 end
-local DUNGEON_MAP = 4                   -- Enum.UIMapType.Dungeon
+-- Enum.UIMapType.Dungeon. WoW Forever has no dungeon maps (client 1.60.1, 23 Dec 2026: its 62 maps are the world, the
+-- continents, the zones and six old ones): a dungeon quest is known by its ID alone (PR.DUNGEON_OF_QUEST, GameData.lua)
+local DUNGEON_MAP = 4
 local function QuestPlace(mapID)
     local zone, continent = PR.MapPlace(mapID)
     if not zone then return nil end

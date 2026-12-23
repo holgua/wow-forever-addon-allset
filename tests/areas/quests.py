@@ -290,17 +290,21 @@ gh.PR.ForgetQuestHeaders()
 gh.PR.RefreshOwnRows("questList")
 check(gh.PR.OwnRow("questList").value == "o5921.16:c11", "headers: a female class name (Druidin) places a class quest too: %s"
       % gh.PR.OwnRow("questList").value)
-# a profession only the player's own skill window names (no C_TradeSkillUI): ":p", no skill line
+# a profession only the player's own skill window names (no C_TradeSkillUI): its skill line, ":p" when the game gives none
 gh.C_TradeSkillUI = None
-gh.GetNumSkillLines = wh.clients[C].eval("function() return 2 end")
-gh.GetSkillLineInfo = wh.clients[C].eval("""function(i)
-    if i == 1 then return "Professions", true end
-    return "Kochkunst", false, false, 1, 0, 0, 75, true end""")
+gh.C_SkillInfo = wh.clients[C].eval("""{ GetNumSkillLines = function() return 2 end, GetSkillLineInfo = function(i)
+    if i == 1 then return { name = "Professions", isHeader = true, isAbandonable = false, skillID = 11 } end
+    return { name = "Kochkunst", isHeader = false, isAbandonable = true, skillID = COOKING } end }""")
 gh.QUESTS = wh.clients[C].table_from([wh.clients[C].table_from({"header": "Kochkunst"}),
                                       wh.clients[C].table_from({"id": 1102, "level": 26, "ready": False})])
 gh.PR.ForgetQuestHeaders()
 gh.PR.RefreshOwnRows("questList")
 check(gh.PR.OwnRow("questList").value == "o1102.26:p", "headers: a profession only the skill window names: \":p\": %s"
+      % gh.PR.OwnRow("questList").value)
+gh.COOKING = 185
+gh.PR.ForgetQuestHeaders()
+gh.PR.RefreshOwnRows("questList")
+check(gh.PR.OwnRow("questList").value == "o1102.26:p185", "headers: the skill window's own skill line: %s"
       % gh.PR.OwnRow("questList").value)
 
 dq = P.DecodeQuestList("o176.18@1436,r5921.16:c11,o1102.26:p185,o12.?:p,o7.3,t65.17.1796428860,o8.4:x9")

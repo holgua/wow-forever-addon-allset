@@ -86,6 +86,13 @@ n2 = gb.PR.PerfReport().kept
 w.run(5)
 check(gb.PR.PerfReport().kept == n2 and gb.PR.PerfReport().skipped.afk >= 4, "perf: AFK time doesn't count")
 w.members[1]["afk"] = False; w.sync_roster(frames=False)
+# Inside a dungeon the game keeps away a secret, about yourself too, and testing a secret yes or no is an error (the
+# fake client can't raise it: tests/areas/game_facts.py reads the code for it). Every second threw one until 364-alpha
+w.clients[B].execute("AFK_BEFORE = PR.GameAPI.UnitIsAFK; PR.GameAPI.UnitIsAFK = function() return SECRET_BOOL end")
+n2 = gb.PR.PerfReport().kept
+w.run(5)
+check(gb.PR.PerfReport().kept == n2 + 5, "perf: away kept secret, inside a dungeon: the samples count")
+w.clients[B].execute("PR.GameAPI.UnitIsAFK = AFK_BEFORE")
 w.run(1)
 n1 = gb.PR.PerfReport().kept - 5
 w.fire(B, "LOADING_SCREEN_ENABLED"); w.run(5)

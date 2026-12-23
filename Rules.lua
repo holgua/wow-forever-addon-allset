@@ -371,7 +371,8 @@ function PR.FoodFit(e, level, healthMax, manaMax)
     if e.stone then return "s", nil end
     if level and e.level > level then return "h", nil end
     if e.potion then
-        local max = e.health and healthMax or manaMax
+        local max = manaMax
+        if e.health then max = healthMax end            -- unknown stays unknown, never judged by the mana
         local share = e.amount and max and math.floor(e.amount * 100 / max + 0.5) or nil
         if share then return share < PR.POTION_MIN_SHARE and "w" or nil, share end
     elseif e.buff then return nil, nil end
