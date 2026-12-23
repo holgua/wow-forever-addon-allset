@@ -1,5 +1,9 @@
 # AllSet
 
+## 354-alpha
+
+- No change for players.
+
 ## 353-alpha
 
 - **One width for every column.** A click on a header in the party panel no longer widens that player's column. The party's size alone sets the width: alone and in a party of two or three the widest columns with the big paper doll, a little narrower with four, narrower with five.
