@@ -330,7 +330,7 @@ PR.DUNGEON_DETAILS = {
           { 10410, 30.24 } } },
         { name = "Deviate Faerie Dragon", npc = 5912, level = 20, adds = 0, kind = "rare", drops = { { 6632, 43.62 },
           { 5243, 41.19 } } },
-        { name = "Mad Magglish", npc = 3655, level = 18, adds = 0, kind = "rare", drops = {} },
+        { name = "Mad Magglish", npc = 3655, level = 18, adds = 0, kind = "optional", drops = {} },
       },
       quests = {
         { id = 6981, level = 26, from = 15, giver = "Glowing Shard", zone = "Wailing Caverns", xp = 2650,
@@ -423,7 +423,7 @@ PR.DUNGEON_DETAILS = {
       } } end,
     ["Blackfathom Deeps"] = function() return {
       bosses = {
-        { name = "Baron Aquanis", npc = 12876, level = 28, adds = 0, drops = { { 252456 } } },
+        { name = "Baron Aquanis", npc = 12876, level = 28, adds = 0, kind = "optional", drops = { { 252456 } } },
         { name = "Aku'mai", npc = 4829, level = 28, adds = 0, drops = { { 6909, 33.76 }, { 6911, 29.99 },
           { 6910, 29.46 }, { 252455 }, { 252456 } } },
         { name = "Twilight Lord Kelris", npc = 4832, level = 27, adds = 0, drops = { { 1155, 19.94 },
