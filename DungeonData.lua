@@ -797,6 +797,7 @@ PR.DUNGEON_DETAILS = {
           { 274997, 33.41 }, { 274996, 30.97 } } },
         { name = "Bossman Toof", npc = 264773, level = 42, adds = 2, more = true, drops = { { 286430, 35.32 },
           { 286429, 32.81 }, { 286428, 31.85 } } },
+        { name = "Kroog", npc = 262716, adds = 0, kind = "rare", drops = { { 279863, 52.87 }, { 279857, 46.5 } } },
       },
       quests = {
         { id = 96771, faction = "Alliance", level = 45, from = 37, giver = "Ranath Nightstride",
@@ -967,10 +968,11 @@ PR.DUNGEON_DETAILS = {
           { 10795 } } },
         { name = "The six troll minibosses", npc = 5713, level = "50-52", adds = 0, drops = {} },
         { name = "Spawn of Hakkar", npc = 5708, level = 51, adds = 0, drops = { { 10801, 49.08 } } },
-        { name = "Atal'alarion", npc = 8580, level = 50, adds = 0, drops = { { 10799, 31.85 }, { 10800, 29.42 },
-          { 10798, 28.87 } } },
-        { name = "Avatar of Hakkar", npc = 8443, level = 50, adds = 0, drops = { { 12462, 1.93 }, { 10844, 30.35 },
-          { 10842, 30.09 }, { 10838, 29.94 }, { 10843, 29.82 }, { 10846, 28.23 }, { 10845, 28.02 } } },
+        { name = "Atal'alarion", npc = 8580, level = 50, adds = 0, kind = "optional", drops = { { 10799, 31.85 },
+          { 10800, 29.42 }, { 10798, 28.87 } } },
+        { name = "Avatar of Hakkar", npc = 8443, level = 50, adds = 0, kind = "optional", drops = { { 12462, 1.93 },
+          { 10844, 30.35 }, { 10842, 30.09 }, { 10838, 29.94 }, { 10843, 29.82 }, { 10846, 28.23 },
+          { 10845, 28.02 } } },
       },
       quests = {
         { id = 3373, level = 55, from = 48, giver = "Essence of Eranikus", zone = "The Temple of Atal'Hakkar",
