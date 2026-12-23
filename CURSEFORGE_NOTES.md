@@ -1,7 +1,9 @@
-# AllSet 362-alpha
+# AllSet 363-alpha
 
 ## Every change since 315
 
+- **The bosses tell their story.** Click a boss of The Deadmines in the Dungeons tab: under its level the window now tells who the boss is, how the fight goes and where in the mine to find it. More dungeons follow.
+- **A second folder, AllSet_Bosses, comes with AllSet.** It holds the bosses' texts, and the game loads it only when you click a boss, so it costs no memory before.
 - **A window for every boss.** Click a boss in the Dungeons tab: a window beside it, like a quest's, shows the boss in 3D (drag to turn it), the level it needs next to your party's, and everything blue or better it drops, with the chance and who in your party each piece is for.
 - **Every drop of every boss.** Click a boss in the Dungeons tab: it lists every blue or better weapon and armor piece the boss drops, not only the best three, purple first, then by chance.
 - **Click a dungeon to see everything about it.** The Dungeons tab has a panel beside its list, always open: the dungeon's level range and zone, the chart of your party against its hardest pull and highest boss, each player's readiness, its bosses with their adds, and your faction's quests with their experience. Click a boss for its drops and their chances, a quest to read who gives it, where, and what you can choose from. The hover over a dungeon is gone.

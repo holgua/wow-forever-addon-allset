@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "363-alpha", {
+        { "The bosses tell their story.", "Click a boss of The Deadmines in the Dungeons tab: under its level the window now tells who the boss is, how the fight goes and where in the mine to find it. More dungeons follow." },
+        { "A second folder, AllSet_Bosses, comes with AllSet.", "It holds the bosses' texts, and the game loads it only when you click a boss, so it costs no memory before." },
+    } },
     { "362-alpha", {
         { "A window for every boss.", "Click a boss in the Dungeons tab: a window beside it, like a quest's, shows the boss in 3D (drag to turn it), the level it needs next to your party's, and everything blue or better it drops, with the chance and who in your party each piece is for." },
     } },
