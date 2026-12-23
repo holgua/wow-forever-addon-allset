@@ -2803,8 +2803,8 @@ Step({ name = "Dungeons tab quest",
     after = function() if Windows.QuestPanelShows() then Windows.questPanel:Hide() end end })
 
 -- Every dungeon selected once (Holger, 23 Dec 2026: the self test finds out how it looks in the game, not he): its side panel
--- as its tile, no text over another or cut short in the game's own font, its quests named by this game, every drop of its bosses a weapon or
--- armor this game knows; no screenshots
+-- as its tile, no text over another or cut short in the game's own font, its quests named by this game, every
+-- drop of its bosses a weapon or armor this game knows; no screenshots
 Step({ name = "Dungeons tab, every dungeon",
     prepare = function() Windows.ShowWindowTab("dungeons") end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
