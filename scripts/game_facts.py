@@ -4,6 +4,8 @@
                                                tests/game_facts.json and prints what is missing
   python scripts/game_facts.py --client V      another client than the newest WoW Forever one
   python scripts/game_facts.py names           every game name in the code with where it stands (no network)
+  python scripts/game_facts.py new             the newest client and whether it came out in the last two days: client=,
+                                               new= (for GITHUB_OUTPUT; the daily Game client check, client-check.yml)
 
 Run it when AllSet uses a new name of the game (tests/areas/game_facts.py fails until then) or a new client is out. The
 first run fetches about 3,000 files from wago.tools, 2 to 3 minutes, and keeps them in ~/.cache/allset-game-files
@@ -24,6 +26,7 @@ Blizzard's files goes into it.
 import argparse
 import bisect
 import concurrent.futures
+import datetime
 import glob
 import html
 import json
@@ -626,7 +629,7 @@ class Client:
         self.files = true_pictures.GameFiles(version)
         listing = os.path.join(self.files.folder, "interface-files.json")
         if not os.path.exists(listing):
-            print("Listing the window code's files ...", flush=True)
+            print("Listing the window code's files ...", file=sys.stderr, flush=True)
             first = self._page(1)
             pages = [first] + _at_once(self._page, range(2, first["last_page"] + 1))
             with open(listing, "w") as f:
@@ -638,7 +641,7 @@ class Client:
         self._have(docs + lists)
         code = loaded({n: self.text(n) for n in lists}, self.ids)
         self._have(code)
-        print("Reading %d files of the documentation and %d of the window code ..." % (len(docs), len(code)), flush=True)
+        print("Reading %d files of the documentation and %d of the window code ..." % (len(docs), len(code)), file=sys.stderr, flush=True)
         self.docs = documentation([self.text(n) for n in docs])
         self.words, self.members, self.xml = window_code([(n, self.text(n)) for n in code])
         self.texts = {r["BaseTag"] for r in self.files.table("GlobalStrings")}
@@ -654,7 +657,7 @@ class Client:
     def _have(self, names_):
         missing = [n for n in names_ if not os.path.exists(os.path.join(self.files.folder, str(self.ids[n])))]
         if missing:
-            print("Fetching %d files ..." % len(missing), flush=True)
+            print("Fetching %d files ..." % len(missing), file=sys.stderr, flush=True)
             _at_once(lambda n: self.files.file(self.ids[n]), missing)
 
     def text(self, name):
@@ -781,19 +784,40 @@ ONE = {"functions": "function or global", "methods": "method", "events": "event"
        "templates": "template or font", "atlases": "atlas", "textures": "texture"}
 
 
+NEW_FOR = datetime.timedelta(days=2)       # two daily runs see each client, so one missed run misses nothing
+
+
 def newest():
-    """The newest WoW Forever client wago.tools has"""
+    """The newest WoW Forever client wago.tools has, and when it came out (UTC)"""
     sys.path.insert(0, os.path.join(REPO, "scripts"))
     import true_pictures
-    return json.loads(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))["wowf"]["version"]
+    return latest(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))
+
+
+def latest(answer):
+    """The client and its time in wago.tools' answer; an error when it can't be read"""
+    build = json.loads(answer)["wowf"]
+    if not re.fullmatch(r"\d+(\.\d+){3}", build["version"]):
+        raise ValueError("wago.tools names no client: %r" % build["version"])
+    return build["version"], datetime.datetime.strptime(build["created_at"], "%Y-%m-%d %H:%M:%S")
+
+
+def is_new(came, now):
+    """Whether a client that came out then is still to be looked at by the daily check"""
+    return now - came < NEW_FOR
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", nargs="?", choices=["names"])
+    parser.add_argument("what", nargs="?", choices=["names", "new"])
     parser.add_argument("--client")
     parser.add_argument("--repo", default=REPO, help="another copy of AllSet's code, an older version's")
     args = parser.parse_args(argv)
+    if args.what == "new":
+        client, came = newest()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+        print("client=%s\nnew=%s" % (client, "yes" if is_new(came, now) else "no"))
+        return 0
     sources = lua_files(args.repo)
     found, unread = names(sources, globals_of(args.repo))
     if args.what == "names":
@@ -801,7 +825,7 @@ def main(argv=None):
             for name, where in sorted(found[kind].items()):
                 print("%-10s %-55s %s" % (kind, name, ", ".join(where[:4])))
         return 0
-    client = Client(args.client or newest())
+    client = Client(args.client or newest()[0])
     facts = {"client": client.files.client}
     for kind in KINDS:
         asked = sorted(found[kind])

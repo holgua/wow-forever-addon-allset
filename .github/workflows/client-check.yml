@@ -10,6 +10,14 @@
 #      AllSet.toc has the number (an issue closed without that doesn't silence it)
 # A version service that can't be read fails the run too.
 #
+# Since 23 Dec 2026 (Holger's yes on a decision card) it also looks up every name of the game AllSet's code uses in a
+# new client's own files (scripts/game_facts.py, on wago.tools), a new build of the same version included: in the two
+# days after a client came out, and on every run started by hand. A name that is gone, or a value that is newly kept
+# secret, opens an issue "WoW Forever 1.60.1.71700: AllSet's game names" (once while one is open) and fails the run.
+# It reads Blizzard's files in a job that may write nothing; they stay on the runner and are uploaded nowhere, and the
+# issue holds only AllSet's own names and where they stand. The run turns green again two days later; the open issue
+# is what remains.
+#
 # To follow it: change AllSet.toc and `## Interface` in a pull request (scripts/client_check.py bump <interface>
 # <client> does it, with the changelog fragment), as for any change; the release is the usual one.
 # Actions → "Game client check" → Run workflow runs it now.
@@ -27,6 +35,10 @@ permissions:
 concurrency:
   group: client-check
   cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash    # with pipefail: a script that breaks off before "| tee" fails its step
 
 jobs:
   check:
@@ -64,4 +76,74 @@ jobs:
             echo "The issue is open already: $title"
           fi
           echo "::error::$title; AllSet.toc says $OURS. Nothing was changed or released."
+          exit 1
+
+  names:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      client: ${{ steps.newest.outputs.client }}
+      wrong: ${{ steps.look.outputs.wrong }}
+      report: ${{ steps.look.outputs.report }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - run: pip install lupa==2.8 pillow==13.0.0
+
+      - name: Ask for the newest client
+        id: newest
+        run: python scripts/game_facts.py new | tee -a "$GITHUB_OUTPUT"
+
+      - name: Look up AllSet's game names in its files
+        id: look
+        if: steps.newest.outputs.new == 'yes' || github.event_name == 'workflow_dispatch'
+        env:
+          CLIENT: ${{ steps.newest.outputs.client }}
+        run: |
+          if python scripts/game_facts.py --client "$CLIENT" > report.txt; then
+            cat report.txt
+            exit 0
+          fi
+          cat report.txt
+          # The last line counts the names; without it the script broke off
+          tail -n 1 report.txt | grep -q ' to look at$'
+          end="end-$(openssl rand -hex 8)"
+          { echo "wrong=yes"; echo "report<<$end"; head -c 20000 report.txt; echo; echo "$end"; } >> "$GITHUB_OUTPUT"
+
+  report-names:
+    needs: names
+    if: needs.names.outputs.wrong == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write    # open the issue
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Warn about names the client no longer has
+        env:
+          CLIENT: ${{ needs.names.outputs.client }}
+          REPORT: ${{ needs.names.outputs.report }}
+        run: |
+          title="WoW Forever $CLIENT: AllSet's game names"
+          open=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f state=open -f per_page=100 \
+                   --jq "[.[] | select(.title == \"$title\")] | length")
+          if [ "$open" = "0" ]; then
+            printf '%s\n\n```\n%s\n```\n\n%s\n' \
+              "AllSet's code asks WoW Forever $CLIENT for names its files don't have, or uses a value they now keep secret:" \
+              "$REPORT" \
+              "Nothing was changed or released. To follow it: \`python scripts/game_facts.py\` in a pull request (docs/TESTING.md, \"The game's own files\"). Opened by the Game client check workflow." > body.md
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@body.md > /dev/null
+            echo "Opened the issue: $title"
+          else
+            echo "The issue is open already: $title"
+          fi
+          echo "::error::$title: see the issue. Nothing was changed or released."
           exit 1

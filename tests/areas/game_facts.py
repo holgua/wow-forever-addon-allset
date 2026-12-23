@@ -4,6 +4,7 @@ secret is asked about before it is used. No network here: a name the facts don't
 
 Run alone: python tests/run_tests.py game_facts   (the harness: tests/harness.py)
 """
+import datetime
 import json
 
 from harness import *  # noqa: F401,F403
@@ -163,6 +164,28 @@ check(set(FACTS) == {"client", "secret"} | set(gf.KINDS)
 # ---------------------------------------------------------------------------
 BO = "Borin Stonehand"
 
+
+# ---------------------------------------------------------------------------
+# The daily check (.github/workflows/client-check.yml): the newest client, looked up in the two days after it came out
+# ---------------------------------------------------------------------------
+_answer = '{"wow": {"version": "12.0.1.1"}, "wowf": {"version": "1.60.1.71619", "created_at": "2026-12-22 22:01:07"}}'
+_client, _came = gf.latest(_answer)
+_day = datetime.timedelta(days=1)
+check((_client, str(_came)) == ("1.60.1.71619", "2026-12-22 22:01:07"), "daily check: the newest client and its time", _client)
+check([gf.is_new(_came, _came + n * _day) for n in (0, 1, 1.9, 2, 30)] == [True, True, True, False, False],
+      "daily check: a client is new for two days, so two daily runs see it")
+for _bad in ('{"wowf": {"version": "1.60.1.71619\\nnew=yes", "created_at": "2026-12-22 22:01:07"}}', "{}", ""):
+    try:
+        gf.latest(_bad)
+        check(False, "daily check: an answer it can't read is an error: %r" % _bad)
+    except (ValueError, KeyError):
+        check(True, "daily check: an answer it can't read is an error: %r" % _bad)
+_flow = open(os.path.join(REPO, ".github", "workflows", "client-check.yml"), encoding="utf-8").read()
+_names, _report = _flow[_flow.index("\n  names:\n"):].split("\n  report-names:\n")
+check("contents: read" in _names and "write" not in _names and "GITHUB_TOKEN" not in _names,
+      "daily check: the job that reads the game's files may write nothing and holds no token")
+check("upload-artifact" not in _flow and "actions/cache" not in _flow, "daily check: the game's files are kept nowhere")
+check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0], "daily check: the job that opens the issue runs no script")
 
 # The fake client pretends nothing the game's files deny, but for the names on the list with their reasons
 _has = World(details_party()).clients[LEAD].eval("""function(name)
