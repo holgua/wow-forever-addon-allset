@@ -66,6 +66,7 @@ MISTAKES = [
     ("a missing ID", lambda f: vc(f)["drops"].append([None, 5]), None, "an ID that isn't one"),
     ("a drop chance over 100%", lambda f: vc(f)["drops"][0].__setitem__(1, 207), None, "a drop chance outside"),
     ("a boss of an unknown kind", lambda f: vc(f).update(kind="elite"), None, "a boss of kind elite"),
+    ("adds that join later without a count", lambda f: vc(f).update(later="two"), None, "later two"),
     ("a quest from a level above its own", lambda f: bandanas(f).update({"from": 40}), None, "level 17, from 40"),
     ("an unknown faction", lambda f: bandanas(f).update(faction="both"), None, "quest 214: faction both"),
     ("runs missing for a faction", lambda f: dungeon(f, "deadmines")["runs"].pop("Horde"), None, "runs for Alliance"),
@@ -123,6 +124,32 @@ dungeon(facts, "deadmines")["pull"]["parts"][0][0] = 22
 line = dungeons.lua(facts, NAMES)
 check("bossLevel = 22" in line.split('"The Deadmines"')[1].split("name = ")[0],
       "dungeon data: a boss's level changed once changes the highest boss the add-on gets")
+
+# The side panel's bosses and quests (23 Dec 2026): every one of the file's, by the names of its IDs, the highest level first
+check_eq([e["n"] for e in dungeons.highest_first([dict(n=1, level=20), dict(n=2, level=[52, 53]), dict(n=3, level=None),
+                                                  dict(n=4, level=53), dict(n=5, level=20)])], [4, 2, 1, 5, 3],
+         "dungeon details: the highest level first, a group by its highest, unknown last, the file's order among equals")
+bad, n_quests = [], 0
+for d in FACTS["dungeons"]:
+    got = PR.DungeonDetails(NAMES["dungeon"][d["id"]])
+    want = [(dungeons.who(NAMES, b), b["adds"], b.get("later"), b.get("kind"), [tuple(x)[0] for x in b["drops"]])
+            for b in dungeons.highest_first(d["bosses"])]
+    have = [(b.name, b.adds, b.later, b.kind, [x[1] for x in b.drops.values()]) for b in got.bosses.values()]
+    if have != want:
+        bad.append((d["id"], "bosses"))
+    want = [(q["id"], q.get("faction"), q["level"] or None, dungeons.giver(NAMES, q), NAMES["zone"][str(q["zone"])], q["xp"] or None,
+             list(q["rewards"] or [])) for q in dungeons.highest_first(d["quests"])]
+    have = [(q.id, q.faction, q.level, q.giver, q.zone, q.xp, list(q.rewards.values())) for q in got.quests.values()]
+    n_quests += len(have)
+    if have != want:
+        bad.append((d["id"], "quests"))
+check_eq(bad, [], "dungeon details: every dungeon's bosses and quests as the file has them")
+check(n_quests > 200, "dungeon details: every quest that sends you into a dungeon", n_quests)
+vc_ = PR.DungeonDetails("The Deadmines")
+check(vc_.bosses[1].name == "Edwin VanCleef" and vc_.bosses[1].adds == 2 and vc_.bosses[1].later == 2,
+      "dungeon details: VanCleef's two adds and the two that join later")
+check(PR.DungeonQuest(214).giver == "Scout Riell" and PR.DungeonQuest(1) is None and PR.DungeonDetails("Nowhere") is None,
+      "dungeon details: a quest found by its ID, none for another quest or dungeon")
 
 # ---------------------------------------------------------------------------------------------------------------------
 # 4. The quest filter's list: the quests of a dungeon's parts and its other quests, without those marked

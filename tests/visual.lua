@@ -38,7 +38,9 @@ end
 function FONT_OF(fs)
     local fo = rawget(fs, "fontObject")
     if type(fo) == "table" then return rawget(fs, "fontSize") or fo.fontSize or FONT_SIZE[fo.name or ""] or 12 end
-    local size = rawget(fs, "fontSize") or FONT_SIZE[fo or ""] or 12
+    -- a font object by its name: the game's sizes above, else AllSet's own (CreateFont)
+    local own = fo and not FONT_SIZE[fo] and _G[fo]
+    local size = rawget(fs, "fontSize") or FONT_SIZE[fo or ""] or type(own) == "table" and own.fontSize or 12
     return size
 end
 -- Lines a text takes at a width (nil: one line), wrapping between words

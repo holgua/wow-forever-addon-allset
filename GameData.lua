@@ -148,3 +148,27 @@ for i, d in ipairs(PR.DUNGEONS) do
     if d.map then PR.DUNGEON_BY_MAP[d.map] = d end
     for _, id in ipairs(d.quests) do PR.DUNGEON_OF_QUEST[id] = d end
 end
+
+-- A dungeon's bosses and quests (PR.DUNGEON_DETAILS, DungeonData.lua), for the Dungeons tab's side panel and the quest
+-- panel: made when asked for, only the last one kept
+local detailsOf, details
+function PR.DungeonDetails(name)
+    if detailsOf ~= name then
+        local make = PR.DUNGEON_DETAILS[name]
+        detailsOf, details = name, make and make() or nil
+    end
+    return details
+end
+-- A quest that sends you into a dungeon: { id, faction, level, from, giver, zone, x, y, xp, rewards }, or nil; the last one
+-- asked for is kept
+local questID, quest
+function PR.DungeonQuest(id)
+    if questID ~= id then
+        questID, quest = id, nil
+        for _, make in pairs(PR.DUNGEON_DETAILS) do
+            for _, q in ipairs(make().quests) do if q.id == id then quest = q; break end end
+            if quest then break end
+        end
+    end
+    return quest
+end

@@ -352,3 +352,27 @@ def session(motion):
 on, off = session(True), session(False)
 check(on == off and on.count("#") > 5, "motion on and motion off end the same %r"
       % ([x for x in on.split("#") if x not in off.split("#")][:3],))
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A dungeon's quest shows its quest giver, whichever window opened it (23 Dec 2026); a reward the game hasn't loaded reads
+# "Loading..." until it has its name (until 356-alpha an equippable one, whose slot is known at once, stayed "Loading..."
+# for the session)
+# ---------------------------------------------------------------------------------------------------------------------
+w = world()
+g = w.g(LEAD)
+g.NAMED_ITEMS[2000] = w.clients[LEAD].table_from(["Defias Boots", 2, "INVTYPE_FEET", 4, 2, "Leather"])
+g.NAMED_LATE[2000] = True
+g.PR.ShowPartyPanel()
+w.run(1)
+g.PR.ToggleQuestPanel(135)
+w.run(1)
+check_eq(model(w, 135).choices[1].name, "Loading...", "rewards: an item the game hasn't loaded reads Loading...")
+g.NAMED_LATE[2000] = None
+g.PR.RefreshQuestPanel()
+check_eq(model(w, 135).choices[1].name, "Defias Boots", "rewards: named once the game has loaded it")
+check(model(w, 135).giver is None, "quest giver: none for a quest that isn't a dungeon's")
+check_eq(list(model(w, 214).giver.values())[0], "Scout Riell", "quest giver: a dungeon's quest from the party panel says who gives it")
+check(g.PR.QuestPanelShows() == 135 and g.PR.QuestPanelShows(g.AllSetPartyPanel) == 135 and g.PR.QuestPanelShows(g.AllSetDungeonPanel) is None,
+      "quest panel: opened from the party panel, not the Dungeons tab")
+g.PR.CloseQuestPanel(g.AllSetDungeonPanel)
+check_eq(g.PR.QuestPanelShows(), 135, "quest panel: the Dungeons tab closes only its own")

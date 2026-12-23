@@ -68,12 +68,19 @@ QUEST = {                      # the quest panel (11 Dec 2026), beside the party
     "factories": set(),
 }
 DUNGEON = {                    # the Dungeons tab (20 Dec 2026): the header, the bands that fold, the tiles
-    "builders": {"MakeTile", "Bar", "Edge", "Arrow", "Rule", "Lamp", "MakeBand"},
+    "builders": {"MakeTile", "Bar", "Edge", "Rim", "Painting", "f.Fade", "Arrow", "Rule", "Lamp", "MakeBand"},
     "exempt": {"Layout": "where each dungeon's tile and lamp sit in their band: laid out once for the faction, never move",
                "PR.ShowDungeonPanel": "where the window opens"},
     "factories": set(),
 }
-MOVING = {"PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
+DUNGEON_SIDE = {               # its side panel (23 Dec 2026): the dungeon's details, the chart, the bosses that open in place
+    "builders": {"Block", "NewRow", "PartyRow", "NewHead", "ChartText", "ChartBar", "DropRow", "NewLine"},
+    "exempt": {"Measure": "measures a text on a hidden font string of its own; draws nothing",
+               "s.SetRoom": "the panel's height, by the screen's alone"},
+    "factories": set(),
+}
+MOVING = {"PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "DungeonDetails.lua": DUNGEON_SIDE,
+          "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
           "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"

@@ -92,13 +92,15 @@ Tests.SCREENS = {
       visual = { "panels-overlap-party-front" } },
     { name = "Party panel moving", step = "Party panel motion", visual = {} },
     { name = "Party panel settled", step = "Party panel motion", visual = {} },
-    -- the AllSet window's Dungeons tab (20 Dec 2026): the header, the bands, the tiles, a dungeon's hover with its chart;
-    -- a band folded; the side tabs (the Party tab is the party panel's screens)
+    -- the AllSet window's Dungeons tab (20 Dec 2026): the header, the bands, the tiles, the side panel with the dungeon
+    -- selected (23 Dec 2026), a boss open, a drop's hover, a quest in the quest panel; a band folded; the side tabs
+    -- (the Details tab is the party panel's screens)
     { name = "Dungeons tab", step = "Dungeons tab",
       visual = { "dungeon-panel", "dungeon-panel-three", "solo-dungeon-panel" } },
-    { name = "Dungeons tab hover", mouse = "hover", step = "Dungeons tab",
-      visual = { "tooltip-dungeon", "tooltip-dungeon-orange", "tooltip-dungeon-red", "tooltip-dungeon-solo" } },
     { name = "Dungeons tab click", mouse = "click", step = "Dungeons tab", visual = {} },
+    { name = "Dungeons tab, a boss open", step = "Dungeons tab boss", visual = { "dungeon-panel-boss" } },
+    { name = "Dungeons tab hover", mouse = "hover", step = "Dungeons tab boss", visual = {} },
+    { name = "Dungeons tab, a quest open", step = "Dungeons tab quest", visual = { "dungeon-quest" } },
     { name = "Dungeons tab folded", step = "Dungeons tab folded", visual = { "dungeon-panel-folded" } },
     { name = "Dungeons tab, View menu", step = "Dungeons tab View menu", visual = { "dungeon-panel-view-menu" } },
     { name = "Changelog window", step = "Changelog window", visual = { "changelog" } },

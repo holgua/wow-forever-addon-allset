@@ -585,58 +585,62 @@ function agree.header(ctx, Fault)
     if full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
 end
 
--- A dungeon tile's hover (the Dungeons tab, 20 Dec 2026): its title the tile's name, its Suggested level range the
--- tile's levels, its chart drawn: Your party in the tile's own colour, and a column of zones per fight (one when
--- the hardest pull and the highest boss are the same enemy), each with its level ("lvl 12.2"), the scale ending in
--- whole levels with room under and over every bar, the dashed line crossing each fight's own colour, its row under The
--- fights in that colour too; and a red tile (somebody gets experience there) shows why: a fight or a player that isn't green
-function agree.dungeon(ctx, Fault)
-    local lines = ctx.lines
-    if not (lines[1] and lines[1].left == ctx.name) then
-        Fault(('the title is "%s", the tile "%s"'):format(lines[1] and lines[1].left or "", ctx.name))
+-- The Dungeons tab's side panel against the tile it is about (no tooltip any more, 23 Dec 2026): faults, a list of texts.
+-- Its dungeon the tile's, its Suggested level range the tile's levels; its chart: Your party in the tile's own colour, and a
+-- column of zones per fight (one when the hardest pull and the highest boss are the same enemy), each with the level it
+-- needs, the scale ending in whole levels with room under and over every bar, the dashed line crossing each fight's own
+-- colour; the bosses and the quests as many as their headings say, the highest level first
+function Tests.DungeonSideFaults(d, tile, rating)
+    local out = {}
+    local function Fault(text) out[#out + 1] = text end
+    if d.dungeon ~= tile.d.name then Fault(('it shows "%s", the tile "%s"'):format(d.dungeon or "", tile.d.name)) end
+    if d.facts.range.value:GetText() ~= tile.range:GetText() then
+        Fault(('Suggested level range says "%s", the tile "%s"'):format(d.facts.range.value:GetText() or "",
+                                                                       tile.range:GetText() or ""))
     end
-    local range
-    for _, ln in ipairs(lines) do if ln.left == "Suggested level range" then range = ln end end
-    if not (range and range.right == ctx.levels) then
-        Fault(('Suggested level range says "%s", the tile "%s"'):format(range and range.right or "", ctx.levels or ""))
-    end
-    local chart = Places.HoverChartDrawn()
-    local list = chart and chart.list or {}
-    local want = ctx.fights == 1 and { "Your party", "Pull and boss" }
+    local chart = d.chart
+    local list = chart.list or {}
+    local want = tile.d.pull == tile.d.boss and { "Your party", "Pull and boss" }
         or { "Your party", "Hardest pull", "Highest boss" }
     if #list ~= #want then Fault(("a chart of %d bars, not %d"):format(#list, #want)) end
     for i, label in ipairs(want) do
         local b = list[i]
         if b then
             if b.label ~= label then Fault(('the chart\'s bar %d says "%s", not "%s"'):format(i, b.label or "", label)) end
-            if not (b.level or ""):find("^lvl %d+%.%d$") then Fault(('the bar "%s" has no level'):format(label)) end
-            local row = i > 1 and Find(lines, label)
-            if i > 1 and not (row and lines[row].rc and GradeOf(lines[row].rc) == GradeOf(b.nameColor)) then
-                Fault(('the row "%s" isn\'t in its bar\'s colour'):format(label))
+            if not b.level:find(i == 1 and "^lvl %d+%.%d$" or "^needs lvl %d+%.%d$") then
+                Fault(('the bar "%s" has no level'):format(label))
             end
-            if i > 1 and list[1] then
+            if i > 1 then
                 local v = list[1].value + 1e-6
-                local zone = b.warn and (v >= b.value and "good" or v >= b.warn and "warn" or "bad")
+                local zone = v >= b.value and "good" or v >= b.warn and "warn" or "bad"
                 if zone ~= GradeOf(b.nameColor) then Fault(('Your party\'s line crosses "%s" in another colour'):format(label)) end
             end
-            if chart and not (chart.lo < (b.warn or b.value) and chart.hi > b.value) then
+            if not (chart.lo < (b.warn or b.value) and chart.hi > b.value) then
                 Fault(('the bar "%s" is cut off by the scale'):format(label))
             end
         end
     end
-    if list[1] and GradeOf(list[1].nameColor) ~= ctx.grade then Fault("Your party's bar isn't in the tile's colour") end
-    if chart and not (chart.lo == math.floor(chart.lo) and chart.hi == math.floor(chart.hi) and chart.hi > chart.lo) then
+    if list[1] and rating and GradeOf(list[1].nameColor) ~= rating.grade then
+        Fault("Your party's bar isn't in the tile's colour")
+    end
+    if list[1] and not (chart.lo == math.floor(chart.lo) and chart.hi == math.floor(chart.hi) and chart.hi > chart.lo) then
         Fault("the chart's scale doesn't end in whole levels")
     end
-    if ctx.grade == "bad" and not ctx.nobodyXp then
-        local why = false
-        local at = Find(lines, ctx.solo and "Your own readiness" or "The party")
-        for i = (at or 1) + (ctx.solo and 0 or 1), #lines do
-            local g = lines[i].right and GradeOf(lines[i].rc)
-            if g and g ~= "good" then why = true end
+    for _, kind in ipairs({ "bosses", "quests" }) do
+        local n, before = 0, math.huge
+        for _, line in ipairs(d[kind]) do
+            if line:IsShown() then
+                n = n + 1
+                local level = tonumber((line.lvl:GetText() or ""):match("%d+$")) or 0       -- "52-53": its highest
+                if level > before then Fault(("%s: level %d below level %d"):format(kind, level, before)) end
+                before = level
+            end
         end
-        if not why then Fault("the tile is red, but every fight and every player reads green") end
+        if tostring(n) ~= d.heads[kind].count:GetText() then
+            Fault(("%d %s listed, the heading says %s"):format(n, kind, d.heads[kind].count:GetText() or "nothing"))
+        end
     end
+    return out
 end
 
 -- The tooltip shown now against its window: ctx = { kind, lines (Places.TooltipLines), row (the row hovered, as drawn:

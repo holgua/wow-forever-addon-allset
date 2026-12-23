@@ -2646,9 +2646,10 @@ Step({ name = "Panels overlapping",
     end })
 
 -- The changelog window (/allset changelog): opened for a moment, left as it was
--- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Party tab, its side tabs): the
--- header's count, the faction's dungeons in level bands, each with a readiness bar; a dungeon's hover (its chart agreed
--- with its tile, TooltipChecks.lua) and the click that selects it; then a band folded (its lamps), and
+-- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Details tab, its side tabs): the
+-- header's count, the faction's dungeons in level bands, each with a readiness bar, the click that selects one, and the side
+-- panel with its details (agreed with its tile, TooltipChecks.lua, Tests.DungeonSideFaults); then a boss open with its
+-- drops, a quest open in the quest panel, a band folded (its lamps), and
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
 Step({ name = "Dungeons tab",
     prepare = function()
@@ -2687,7 +2688,7 @@ Step({ name = "Dungeons tab",
                 if not t.art:GetTexture() then bare[#bare + 1] = name end
                 if t.copy:IsShown() and t.copy:GetBlendMode() == "ADD" then lifted = lifted + 1 end
                 -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
-                local a = Windows.DungeonTileAgree(t)
+                local a = Windows.DungeonTileRating(t)
                 if a then
                     local isRed = a.grade == "bad" and not a.nobodyXp
                     if isRed then red = red + 1 end
@@ -2710,15 +2711,96 @@ Step({ name = "Dungeons tab",
         end
         Report(#cut == 0, "Dungeons tab: room for the selection's rim beside every tile"
                .. (cut[1] and (", but not " .. table.concat(cut, ", ")) or ""))
-        -- as high as its open bands, or as the screen allows and then with a scroll bar (22 Dec 2026)
+        local d = Windows.DungeonDetailsDrawn()
+        local tile = Windows.DungeonPanelTiles()[Windows.DungeonPanelSelected() or ""]
+        local faults = tile and Tests.DungeonSideFaults(d, tile, Windows.DungeonTileRating(tile)) or { "no dungeon selected" }
+        Report(#faults == 0, "Dungeons tab, side panel: " .. (faults[1] and table.concat(faults, "; ")
+               or ("%s, its chart as its tile, %s bosses, %s quests"):format(d.dungeon, d.heads.bosses.count:GetText(),
+                                                                          d.heads.quests.count:GetText())))
+        Report(tile ~= nil and tile.rim[1]:IsShown(), "Dungeons tab: the gold rim on the dungeon the side panel shows")
+        -- as high as the window's fixed size or the screen allows, with a scroll bar when more is there (23 Dec 2026)
         local body, all, bar = f.scroll:GetHeight(), f.content:GetHeight(), f.scroll.ScrollBar
-        Report((body >= all - 1 or f:GetHeight() >= UIParent:GetHeight() - 45) and (not bar or bar:IsShown() == (body < all - 1)),
+        Report(math.abs(f:GetHeight() - math.min(752, UIParent:GetHeight() - 40)) < 1
+               and (not bar or bar:IsShown() == (body < all - 1)),
                ("Dungeons tab: %d of its %d shown, the window %d high on a screen of %d, the scroll bar %s"):format(body, all,
                 f:GetHeight(), UIParent:GetHeight(), bar and bar:IsShown() and "shown" or "hidden"))
         Screen("Dungeons tab", f)
         CheckMouse("Dungeons tab", f)
         MouseShots("Dungeons tab", { f }, f, "party")
     end })
+
+-- A boss of the side panel open: its drops as this game names them, each with the game's own hover; closed again
+Step({ name = "Dungeons tab boss", limit = 10,
+    prepare = function()
+        Windows.ShowWindowTab("dungeons")
+        local line = Windows.DungeonDetailsDrawn().bosses[1]
+        if Windows.DungeonDetailsDrawn().open ~= 1 then Click(line.click) end
+    end,
+    ready = function()
+        if not (Visible(Windows.dungeonPanel) and Windows.MotionIdle()) then return false end
+        for _, r in ipairs(Windows.DungeonDetailsDrawn().bosses[1].more.drops) do
+            if r:IsShown() and Plain(r.text:GetText() or ""):find("^Loading") then return false end
+        end
+        return true
+    end,
+    timeout = function() Report(false, "Dungeons tab boss: its drops still loading after 10 s") end,
+    check = function()
+        local f, d = Windows.dungeonPanel, Windows.DungeonDetailsDrawn()
+        local line, n, icons = d.bosses[1], 0, 0
+        for _, r in ipairs(line.more.drops) do
+            if r:IsShown() then
+                n = n + 1
+                if r.icon:GetTexture() then icons = icons + 1 end
+            end
+        end
+        Report(d.open == 1 and (n > 0 or line.more.none:IsShown()) and icons == n,
+               ("Dungeons tab boss: %s open, %d drops with their icons"):format(Plain(line.name:GetText() or ""), n))
+        CheckFrame("Dungeons tab boss", f)
+        Screen("Dungeons tab, a boss open", f)
+        MouseShots("Dungeons tab", { line.more }, f, "party")
+        Queue({ name = "Dungeons tab boss closed", check = function()
+            if Windows.DungeonDetailsDrawn().open == 1 then Click(line.click) end
+            Report(Windows.DungeonDetailsDrawn().open == nil, "Dungeons tab boss: a second click closes it")
+        end })
+    end,
+    after = function()
+        local d = Windows.DungeonDetailsDrawn()
+        if d.open then Click(d.bosses[d.open].click) end
+    end })
+
+-- A quest of the side panel: a click opens it in the quest panel, beside the window or over its list, never over the side
+-- panel; its line lit; a second click closes it
+Step({ name = "Dungeons tab quest",
+    prepare = function()
+        Windows.ShowWindowTab("dungeons")
+        run.sideQuest = nil
+        for _, line in ipairs(Windows.DungeonDetailsDrawn().quests) do
+            if line:IsShown() then run.sideQuest = line; break end
+        end
+        if run.sideQuest and not Windows.QuestPanelShows() then Click(run.sideQuest.click) end
+    end,
+    ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() end,
+    timeout = function() Report(false, "Dungeons tab quest: didn't settle") end,
+    check = function()
+        local f, qp, line = Windows.dungeonPanel, Windows.questPanel, run.sideQuest
+        if not line then return Skip("Dungeons tab quest: no quest sends you into this dungeon") end
+        Report(Windows.QuestPanelShows() == line.click.quest and Visible(qp) and line.on:IsShown(),
+               ("Dungeons tab quest: a click opens quest %d in the quest panel, its line lit"):format(line.click.quest))
+        local q, w, side = Rect(qp), Rect(f), Rect(f.side)
+        local beside, over = q and w and q[1] >= w[3], q and side and q[3] <= side[1] + 1 and q[1] >= w[1]
+        Report(beside or over or false, "Dungeons tab quest: the quest panel " .. (beside and "right of the window"
+               or over and "over the list, the side panel clear" or "covers the side panel"))
+        Report(not over or qp:GetFrameLevel() > f.scroll:GetFrameLevel() + 30, "Dungeons tab quest: the quest panel in front of the list")
+        local lines = QuestLinesFault(qp)
+        Report(not lines, "Dungeons tab quest: " .. (lines or "no line over another"))
+        CheckFrame("Dungeons tab quest", qp)
+        Screen("Dungeons tab, a quest open", f, { qp })
+        Queue({ name = "Dungeons tab quest closed", check = function()
+            Click(line.click)
+            Report(not Windows.QuestPanelShows(), "Dungeons tab quest: a click on the same line closes it")
+        end })
+    end,
+    after = function() if Windows.QuestPanelShows() then Windows.questPanel:Hide() end end })
 
 -- A band folded: a lamp per dungeon on its header row, the bands below up; opened again as it was
 Step({ name = "Dungeons tab folded",

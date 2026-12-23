@@ -44,6 +44,7 @@ PR.KEYS = {
     ["game.mapID"] = "Game.lua", ["game.continent"] = "Game.lua",   -- your own zone (a dungeon's entrance zone), continent
     ["game.questPlaces"] = "Game.lua", ["game.professionNames"] = "Game.lua",
     ["game.questPage"] = "Game.lua", ["game.questCounts"] = "Game.lua",   -- the quest panel: your own page and counts
+    ["game.dungeonQuests"] = "Game.lua", ["game.dungeonItems"] = "Game.lua",      -- the Dungeons tab's side panel
     ["game.rewardItems"] = "Game.lua",      -- the quest panel's reward items, named in this client's language
     ["allset.state"] = "Core.lua",          -- "yes" | "no"
     ["allset.version"] = "Core.lua",

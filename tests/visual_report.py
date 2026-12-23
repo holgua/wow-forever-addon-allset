@@ -132,7 +132,7 @@ class Canvas:
                 tip, base = (cy - r, cy + r) if up else (cy + r, cy - r)
                 d.polygon([(cx, tip), (cx - r - S, base), (cx + r + S, base)], fill=GOLD)
             self.layer(arrow, a)
-        elif n["name"].endswith(".Inset"):
+        elif n["name"].endswith(".Inset") or n.get("template") == "InsetFrameTemplate":
             self.layer(lambda d: d.rectangle(b, fill=(14, 12, 10, 220), outline=(70, 60, 45), width=S), a)
         elif n.get("kind") == "PlayerModel" and n.get("modelUnit"):
             def fig(d):
@@ -216,6 +216,8 @@ class Canvas:
         color = n.get("color")
         name = str(atlas or tex or "")
         low = name.lower()
+        if n.get("gradient") and low.endswith("white8x8"):      # the game's plain white under a gradient: a colour
+            tex, color = None, color or [1, 1, 1, 1]
         if color is not None and not tex and not atlas:
             ca = color[3] if len(color) > 3 and color[3] is not None else 1
             fill = rgb(color) + (round(255 * float(ca)),)
@@ -223,9 +225,14 @@ class Canvas:
             if gr and len(gr) > 3:                  # a colour running across it (the party panel's rule's ends):
                 k = [x / 255 for x in rgb(gr[3])]   # the texture's colour times the gradient's, its alpha from one
                 c_ = tuple(round(x * y) for x, y in zip(rgb(color), k))   # end's to the other's, column by column
-                w_ = max(1, b[2] - b[0])
+                w_, h_ = max(1, b[2] - b[0]), max(1, b[3] - b[1])
 
                 def across(d):
+                    if gr[0] == "VERTICAL":         # from the bottom's alpha to the top's, row by row
+                        for i in range(b[1], b[3] + 1):
+                            f_ = float(ca) * (gr[1] + (gr[2] - gr[1]) * (b[3] - i) / h_)
+                            d.line([b[0], i, b[2], i], fill=c_ + (round(255 * f_),))
+                        return
                     for i in range(b[0], b[2] + 1):
                         f_ = float(ca) * (gr[1] + (gr[2] - gr[1]) * (i - b[0]) / w_)
                         d.line([i, b[1], i, b[3]], fill=c_ + (round(255 * f_),))

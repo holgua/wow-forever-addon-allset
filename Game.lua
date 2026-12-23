@@ -414,6 +414,14 @@ local function OwnPage(me, id)
     end
     return page
 end
+-- An item as the game names it; nil until it has loaded it (an equippable one has its slot at once, its name later)
+local function NamedItem(id)
+    local item = ReadItem(id)
+    return item and item.name and item or nil
+end
+local function LoadItem(id)
+    if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+end
 function PR.RefreshQuestPage(id, page)
     local me = PR.myGUID
     if not (me and id) then return end
@@ -432,9 +440,40 @@ function PR.RefreshQuestPage(id, page)
             for _, it in ipairs(list) do ids[it.id] = true end
         end
     end
-    RefreshMap(me, "game.rewardItems", ReadItem, function(item)
-        if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
-    end)
+    RefreshMap(me, "game.rewardItems", NamedItem, LoadItem)
+end
+
+-- The Dungeons tab's side panel (Holger, 23 Dec 2026): what this client's game calls the quests listed there (quests: { {
+-- id } }) and the drops of the boss that is open (drops: { { item ID } }, nil: none open), on this player's own entry:
+--   game.dungeonQuests { [quest ID] = title }
+--   game.dungeonItems  { [item ID] = { name, quality, icon, slot } }: slot in the game's words: a weapon's and a shield's
+--                      kind ("Two-Handed Swords", "Shields"), armour's place and material ("Legs Leather"), else the place
+--                      ("Finger"); nil for what isn't worn
+local WEAPON, ARMOUR, MATERIALS, SHIELD = 2, 4, 4, 6         -- the game's item classes; cloth to plate are armour's 1 to 4
+local function SlotWords(id)
+    local get = C_Item and C_Item.GetItemInfoInstant
+    if not get then return nil end
+    local _, _, kind, loc, _, class, sub = get(id)
+    kind, loc = Name(kind), Name(loc)
+    local place = loc and loc ~= "" and Name(_G[loc]) or nil
+    if class == WEAPON or (class == ARMOUR and sub == SHIELD) then return kind end
+    if class == ARMOUR and place and kind and Number(sub) and sub >= 1 and sub <= MATERIALS then return place .. " " .. kind end
+    return place
+end
+local function DropItem(id)
+    local item = NamedItem(id)
+    if item then item.slot = SlotWords(id) end
+    return item
+end
+function PR.RefreshDungeonNames(quests, drops)
+    local me = PR.myGUID
+    if not me then return end
+    ClearIDs()
+    for _, q in ipairs(quests) do ids[q.id] = true end
+    RefreshMap(me, "game.dungeonQuests", QuestTitle, LoadQuest)
+    ClearIDs()
+    for _, d in ipairs(drops or NONE) do ids[d[1]] = true end
+    RefreshMap(me, "game.dungeonItems", DropItem, LoadItem)
 end
 
 -- A flag event (AFK, DND, dead, ghost) for one unit: only its status

@@ -4,6 +4,7 @@ files share. tests/run_tests.py runs each file in tests/areas/ (and the unit tes
 """
 import heapq
 import importlib.util
+import json
 import math
 import os
 import random
@@ -155,6 +156,23 @@ def check_all(name, **parts):
 # travels in place of its fingerprint, unknown values as ? (unknown), ?a (api), ?s (secret), ?l (locale).
 # ---------------------------------------------------------------------------
 # Quest titles as an English client's game knows them (the quest log tests)
+def dungeon_names(lua):
+    """Gives a player's fake game the names of the dungeons' quests, drops and rewards (docs/dungeons/names.json), the items
+    in turn legs, a two-handed sword, a ring, a shield and a robe, Uncommon, Rare and Epic"""
+    g = lua.globals()
+    with open(os.path.join(REPO, "docs", "dungeons", "names.json"), encoding="utf-8") as fh:
+        names = json.load(fh)
+    for i, n in names["quest"].items():
+        if g.QUEST_TITLES[int(i)] is None:
+            g.QUEST_TITLES[int(i)] = n
+    kinds = [("INVTYPE_LEGS", 4, 2, "Leather"), ("INVTYPE_2HWEAPON", 2, 8, "Two-Handed Swords"),
+             ("INVTYPE_FINGER", 4, 0, "Miscellaneous"), ("INVTYPE_SHIELD", 4, 6, "Shields"), ("INVTYPE_CHEST", 4, 1, "Cloth")]
+    g.INVTYPE_LEGS, g.INVTYPE_FINGER, g.INVTYPE_CHEST = "Legs", "Finger", "Chest"
+    for k, (i, n) in enumerate(names["item"].items()):
+        loc, cls, sub, word = kinds[k % 5]
+        g.NAMED_ITEMS[int(i)] = lua.table_from([n, 2 + k % 3, loc, cls, sub, word])
+
+
 QUEST_DB = {176: "Wanted: \"Hogger\"", 65: "The Defias Brotherhood", 153: "Red Leather Bandanas", 12: "The People's Militia",
             102: "Patrolling Westfall", 151: "Poor Old Blanchy", 103: "Keeper of the Flame", 22: "Goretusk Liver Pie",
             38: "Westfall Stew", 9: "The Killing Fields", 135: "The Defias Brotherhood", 147: "The Collector",
@@ -465,6 +483,8 @@ class World:
             g.BYTECODE = lua.table_from(bytecode())
         lua.execute(MOCK)
         lua.execute(LOAD_CHARACTER)
+        if m.get("record"):
+            dungeon_names(lua)
         if "lua" in m:                      # more of the game or other add-ons, for this client only (Pawn)
             lua.execute(m["lua"])
         return lua

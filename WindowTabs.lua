@@ -28,7 +28,8 @@ local frames = { party = PR.partyPanel, dungeons = PR.dungeonPanel }
 local show = { party = PR.ShowPartyPanel, dungeons = PR.ShowDungeonPanel }
 local hide = { party = PR.HidePartyPanel, dungeons = PR.HideDungeonPanel }
 -- What fades in when a tab opens from the other: the tab's content, not its frame or its tabs
-local content = { party = { PR.partyPanel.body }, dungeons = { PR.dungeonPanel.header, PR.dungeonPanel.scroll } }
+local content = { party = { PR.partyPanel.body },
+                  dungeons = { PR.dungeonPanel.header, PR.dungeonPanel.scroll, PR.dungeonPanel.side } }
 
 -- The tab the window shows, or nil when it is closed
 function PR.WindowTab()
