@@ -15,11 +15,14 @@ local PR = ns.PR
 -- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
 -- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
 -- below that level says when it can first be filled. The other slots have items from level 1.
-PR.SLOT_FIRST_LEVEL = { [1] = 25, [2] = 25, [3] = 15, [11] = 15, [12] = 15, [13] = 40, [14] = 40, [15] = 3 }
+-- The levels are the double pyramid's (ReadinessSpec.lua; Holger, 23 Dec 2026).
+local SPEC = PR.SPEC
+local FROM = SPEC.gear.slotFromLevel
+PR.SLOT_FIRST_LEVEL = { [1] = FROM.head, [2] = FROM.neck, [3] = FROM.shoulders, [11] = FROM.ring, [12] = FROM.ring,
+                        [13] = FROM.trinket, [14] = FROM.trinket, [15] = FROM.back }
 local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
 -- No empty slot counts before level 10 (Holger, 7 Dec 2026): a level 6 character in its starting gear, with no gloves,
 -- belt, bracers or cloak yet, was at 17%; gear from quests comes in from about level 10.
-local SPEC = PR.SPEC
 PR.EMPTY_SLOTS_FROM = SPEC.gear.emptyFromLevel
 -- The off hand of a class that fills it only with a shield or a second weapon (Holger, 7 Dec 2026): the skills that make
 -- it usable (a Rogue learns Dual Wield at 10, a Hunter at 20). The other classes hold off-hand items without a skill.
@@ -37,7 +40,8 @@ local WEAR_YELLOW, WEAR_RED, WEAR_MAX = AGE.wear[2][2], AGE.wear[3][2], AGE.wear
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
 -- 0.75, Common 0.9, Uncommon 1, Rare 1.25, Epic 1.5, Legendary and Artifact 1.75 (Holger, 4 Dec 2026; an Heirloom is
 -- always new, see ItemAge).
-PR.RARITY_LIFE = { [0] = 0.75, 0.9, 1, 1.25, 1.5, 1.75 }
+local LIFE = AGE.rarityLife
+PR.RARITY_LIFE = { [0] = LIFE.poor, LIFE.common, LIFE.uncommon, LIFE.rare, LIFE.epic, LIFE.legendary }
 local LIMIT = { { 10, AGE.limitAt10 }, { 60, AGE.limitAt60 } }
 function PR.AgeLimit(level, quality)
     local n = level and PR.Curve(LIMIT, level) or AGE.limitAt10
@@ -53,7 +57,7 @@ function PR.AgeWear(age, limit) return PR.Curve(AGE.wear, age / limit) end
 -- itself. An item that is Pawn's best never gets a share; without Pawn none does.
 -- At 6 levels behind (level 31, Uncommon) age's share equals Pawn's at about 8% better: a bigger upgrade makes the
 -- item worn now rate lower than the older, better one would.
-PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = 5, 10, 20
+PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = AGE.pawnBetter[1], AGE.pawnBetter[2], AGE.pawnBetter[3]
 local PAWN = { { 0, 0 }, { PR.PAWN_WARN, WEAR_YELLOW }, { PR.PAWN_RED, WEAR_RED }, { PR.PAWN_MAX, WEAR_MAX } }
 function PR.PawnWear(pct) return PR.Curve(PAWN, pct or 0) end
 -- An item's durability left in percent, exact (another player's 5% step as its percent), nil for an item with no
@@ -82,7 +86,7 @@ end
 -- few, none at low level, kept for their effect for dozens of levels, so their item level says little about whether a
 -- better one exists. A relic (equipLoc INVTYPE_RELIC) ages PR.RELIC_LIFE times slower, and age alone takes it no
 -- further than Worn (half its age limit) while no Pawn upgrade for its slot is in the bags; with one there it ages in full.
-PR.RELIC_LIFE = 3
+PR.RELIC_LIFE = AGE.relicLife
 local function IsRelic(it) return it ~= nil and it.equipLoc == "INVTYPE_RELIC" end
 -- A relic's age share: held at half its age limit's while no upgrade is in the bags; and whether the floor held it
 local function RelicAge(a, upgrade)

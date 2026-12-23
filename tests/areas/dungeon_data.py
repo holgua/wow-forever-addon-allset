@@ -121,7 +121,7 @@ facts = copy.deepcopy(FACTS)
 vc(facts).update(level=22)
 dungeon(facts, "deadmines")["pull"]["parts"][0][0] = 22
 line = dungeons.lua(facts, NAMES)
-check("bossLevel = 22" in line.split('name = "The Deadmines"')[1].split('name = "')[0],
+check("bossLevel = 22" in line.split('"The Deadmines"')[1].split("name = ")[0],
       "dungeon data: a boss's level changed once changes the highest boss the add-on gets")
 
 # ---------------------------------------------------------------------------------------------------------------------

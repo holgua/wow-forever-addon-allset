@@ -203,18 +203,20 @@ for cls, key in (("WARLOCK", "soulShards"), ("ROGUE", "weaponPoison")):
     check(below(cls, from_ - 1) is True and below(cls, from_) is False,
           "level gates: a %s's row counts from level %d, not at %d" % (cls, from_, from_ - 1))
 
-# 5. Consumables: a potion's share rounds to the nearest percent (9.5% counts, 9.4% doesn't); pet food counts down to
-# exactly 20 levels below the pet
+# 5. Consumables: a potion's share rounds to the nearest percent (9.5% counts as 10%, 9.4% doesn't); pet food counts
+# down to exactly as many levels below the pet as the pyramid says
 fit = w.clients[LEAD].eval("""function(amount)
     local why, share = PR.FoodFit({ potion = true, health = true, amount = amount, level = 1 }, 22, 1000, nil)
     return (why or "counts") .. " " .. tostring(share) end""")
-check([fit(95), fit(94)] == ["counts 10", "w 9"], "potions: 9.5%% of the maximum rounds to 10 and counts, 9.4%% doesn't: %r"
-      % [fit(95), fit(94)])
+least = SPEC["potions"]["leastPercent"]
+check([fit(least * 10 - 5), fit(least * 10 - 6)] == ["counts %d" % least, "w %d" % (least - 1)],
+      "potions: half a percent below %d%% rounds up and counts, 0.6%% below doesn't: %r" % (least, [fit(least * 10 - 5), fit(least * 10 - 6)]))
 pet = w.clients[LEAD].eval("""function(level)
     return PR.PetFoodCount({ known = true, pet = true, level = level,
                              items = { { itemLevel = 20, count = 3 }, { itemLevel = 19, count = 5 } } }) end""")
-check([pet(40), pet(39), pet(41)] == [3, 8, 0],
-      "pet food: an item exactly 20 levels below the pet counts, 21 below doesn't: %r" % [pet(40), pet(39), pet(41)])
+far = 20 + SPEC["petFood"]["levelsBelow"]           # the pet's level at which the item of level 20 still counts
+check([pet(far), pet(far - 1), pet(far + 1)] == [3, 8, 0],
+      "pet food: an item exactly %d levels below the pet counts, one more doesn't: %r" % (far - 20, [pet(far), pet(far - 1), pet(far + 1)]))
 
 # 6. Durability left: an item with no durability points (0 / 0) has none; 45 of 50 is 90%
 check(g.PR.DurabilityLeft(w.clients[LEAD].eval("{0, 0}")) is None
