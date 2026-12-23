@@ -821,6 +821,7 @@ ONE = {"functions": "function or global", "methods": "method", "events": "event"
        "templates": "template or font", "atlases": "atlas", "textures": "texture"}
 
 
+ASK_AGAIN = (30, 60, 120, 240, 0)          # seconds between the tries when wago.tools gives no client to read
 NEW_FOR = datetime.timedelta(days=2)       # two daily runs see each client, so one missed run misses nothing
 
 
@@ -828,7 +829,14 @@ def newest():
     """The newest WoW Forever client wago.tools has, and when it came out (UTC)"""
     sys.path.insert(0, os.path.join(REPO, "scripts"))
     import true_pictures
-    return latest(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))
+    for wait in ASK_AGAIN:
+        try:
+            return latest(true_pictures.fetch(true_pictures.WAGO + "/api/builds/latest"))
+        except (ValueError, KeyError) as e:                 # an error page, or nothing
+            if not wait:
+                raise SystemExit("wago.tools doesn't say which client is the newest: %r" % e)
+            print("wago.tools gave no client, asking again in %d s" % wait, file=sys.stderr, flush=True)
+            time.sleep(wait)
 
 
 def latest(answer):
@@ -869,7 +877,15 @@ def main(argv=None):
         facts, wrong = look(Client(version, few), sources, found, unread)
         if wrong:
             print("%d to look at by the files that answered last time: asking all of them ..." % len(wrong), file=sys.stderr, flush=True)
-            facts, wrong = look(Client(version), sources, found, unread)
+            client = Client(version)
+            facts, wrong = look(client, sources, found, unread)
+            if wrong:
+                # The server answers the same for a file it lacks and for a fault of its own: a name counts as gone when
+                # it is missing twice and the server still answers after that
+                client.files.forget_missing()
+                facts, wrong = look(Client(version), sources, found, unread)
+                if wrong:
+                    newest()
     else:
         client = Client(version)
         facts, wrong = look(client, sources, found, unread)
