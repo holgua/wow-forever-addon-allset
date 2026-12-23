@@ -91,7 +91,7 @@ end
 
 -- d: the dungeon; players: the players rated (guids), in the panel's order. Returns { name, levels, zone, bars (the
 -- chart's, each { label, name, level, value, warn, color, nameColor }), at (the dashed line's level), players = { { name,
--- nameColor, text, color } }, bosses = { { level, name, npc, color, tags, adds, drops = { { id, chance } } } }, quests = { { id,
+-- nameColor, text, color } }, bosses = { { place (in PR.DungeonDetails's list), level, name, npc, color, tags, adds, drops = { { id, chance } } } }, quests = { { id,
 -- level, xp } }, none (the words when there is no quest) }
 function PR.DungeonDetailsModel(d, players, members)
     local ch = PR.DungeonChart(d, players, members)
@@ -114,7 +114,8 @@ function PR.DungeonDetailsModel(d, players, members)
         m.players[i] = { name = PR.FirstName(guid), nameColor = PR.ClassRGB(guid), text = text, color = c }
     end
     local details = PR.DungeonDetails(d.name) or { bosses = {}, quests = {} }
-    for i, b in ipairs(details.bosses) do
+    for i, place in ipairs(PR.DungeonBossOrder(d)) do
+        local b = details.bosses[place]
         local tags, c = {}, WHITE
         if b.kind then tags[1] = b.kind end
         for _, x in ipairs(fights) do
@@ -123,7 +124,7 @@ function PR.DungeonDetailsModel(d, players, members)
                 c = x[3] and PR.GRADE_TEXT[x[3].grade] or c
             end
         end
-        m.bosses[i] = { level = b.level and tostring(b.level) or "?", name = b.name, npc = b.npc, color = c,
+        m.bosses[i] = { place = place, level = b.level and tostring(b.level) or "?", name = b.name, npc = b.npc, color = c,
                         tags = table.concat(tags, ", "), adds = PR.DungeonAddsText(b), drops = b.drops }
     end
     local faction = PR.myGUID and PR.Get(PR.myGUID, "game.faction")
@@ -525,9 +526,9 @@ function s.Draw(d, players, members, still)
     for i, b in ipairs(m.bosses) do
         local r, key = bosses[i] or NewLine("boss"), "boss:" .. i
         bosses[i] = r
-        r.click.boss = i
+        r.click.boss = b.place
         local h = DrawLine(r, key, b.level, b.name .. (b.tags ~= "" and (" " .. GREY_CODE .. b.tags .. "|r") or ""), b.adds, b.color)
-        r.on:SetShown(open == i)
+        r.on:SetShown(open == b.place)
         SetBlock(r, key, h)
     end
     for i = #m.bosses + 1, #bosses do bosses[i]:Hide() end

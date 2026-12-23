@@ -2005,7 +2005,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                  for i, b in gd_.PR.DungeonDetails(d.name).bosses.items()), key=lambda x: x[0])
     long_ = gd_.PR.DungeonPanelTiles()[most_[1]]
     long_.sc.OnClick(long_, "LeftButton")
-    dd_.bosses[most_[2]].click.sc.OnClick(dd_.bosses[most_[2]].click, "LeftButton")
+    line_ = next(l for l in dd_.bosses.values() if l.shown and l.click.boss == most_[2])     # the lines go by difficulty
+    line_.click.sc.OnClick(line_.click, "LeftButton")
     land(w, LEAD)
     ok(bp_.bar.shown and bp_.GetHeight(bp_) <= dp_.GetHeight(dp_), "dungeons tab: a long list of drops scrolls in the boss window")
     add("dungeon-boss-scrolls", "Boss window with the longest list of drops: as high as the AllSet window, its bar at the edge",

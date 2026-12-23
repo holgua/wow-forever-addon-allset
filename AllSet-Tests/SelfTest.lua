@@ -2806,14 +2806,15 @@ Step({ name = "Dungeons tab boss", limit = 10,
     prepare = function()
         Windows.ShowWindowTab("dungeons")
         textsBefore = TextsLoaded()
-        if Windows.BossPanelShows() ~= 1 then Click(Windows.DungeonDetailsDrawn().bosses[1].click) end
+        local first = Windows.DungeonDetailsDrawn().model.bosses[1]           -- the hardest, its place in the dungeon's list
+        if Windows.BossPanelShows() ~= first.place then Click(Windows.DungeonDetailsDrawn().bosses[1].click) end
     end,
     ready = function() return Visible(Windows.dungeonPanel) and Windows.MotionIdle() and not BossLoading() end,
     timeout = function() Report(false, ("Dungeons tab boss: %s after 10 s"):format(BossLoading() or "still moving")) end,
     check = function()
         local f, bp, d = Windows.dungeonPanel, Windows.bossPanel, Windows.DungeonDetailsDrawn()
         local line = d.bosses[1]
-        Report(Windows.BossPanelShows() == 1 and Visible(bp) and line.on:IsShown(),
+        Report(Windows.BossPanelShows() == d.model.bosses[1].place and Visible(bp) and line.on:IsShown(),
                "Dungeons tab boss: a click opens the boss window, its line lit")
         if textsBefore then
             Skip("Dungeons tab boss: the bosses' texts were loaded before this run, /reload and run it again to see them wait")
@@ -2867,7 +2868,7 @@ Step({ name = "Boss window models",
             for _, name in ipairs(names) do
                 if Windows.DungeonPanelSelected() ~= name then Click(tiles[name]) end
                 for i, b in ipairs(Windows.DungeonDetailsDrawn().model.bosses) do
-                    if b.name:find(boss, 1, true) then return name, i end
+                    if b.name:find(boss, 1, true) then return name, i, b.place end
                 end
             end
         end
@@ -2875,9 +2876,9 @@ Step({ name = "Boss window models",
             local found
             Queue({ name = "Boss window, " .. want[1], limit = 10,
                 prepare = function()
-                    local name, i = Find(want[2], want[3])
+                    local name, i, place = Find(want[2], want[3])
                     found = name ~= nil
-                    if found and Windows.BossPanelShows() ~= i then Click(Windows.DungeonDetailsDrawn().bosses[i].click) end
+                    if found and Windows.BossPanelShows() ~= place then Click(Windows.DungeonDetailsDrawn().bosses[i].click) end
                 end,
                 ready = function() return not found or Windows.MotionIdle() and not BossLoading() end,
                 timeout = function() Report(false, ("Boss window, %s: %s after 10 s"):format(want[1], BossLoading() or "still moving")) end,
