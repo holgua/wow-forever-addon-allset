@@ -4,8 +4,8 @@
 -- https://claude.ai/artifact/4c2d3f6JTkvsNjjeAbEjmt). A click on a boss of the Dungeons tab's side panel
 -- (DungeonDetails.lua) opens it where the quest panel opens, as wide, on the same parchment (PR.SideWindow, QuestPanel.lua).
 -- Never both: opening one closes the other. From the top:
---   the banner: the dungeon's painting, darker; at its foot on the left the boss's name and "Level 21 Defias Kingpin, optional", the game's own title; right of
---   them its 3D model, drawn by the game from its NPC ID (a pair's or group's first), which a drag turns. A game that
+--   the banner: the dungeon's painting, darker; at its foot on the left the boss's name and "Level 21 Defias Kingpin",
+--   the game's own title, and "optional" or "rare"; right of them its 3D model, drawn by the game from its NPC ID (a pair's or group's first), which a drag turns. A game that
 --   draws no model leaves the painting. The names have their column, the model its own: neither covers the other;
 --   under it, scrolling where it would be higher than the AllSet window:
 --   the parchment: how many adds, unless the fight's text names them; "Needs lvl 20.0" and your party's level on a strip

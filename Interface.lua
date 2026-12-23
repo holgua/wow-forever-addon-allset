@@ -71,7 +71,8 @@ local groups = {
     Performance = Group({ "PerfReport" }),
     -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, who sends a fight row, the game's
     -- slot frames; the bosses' texts handed over (AllSet_Bosses, loaded on demand)
-    Data = Group({ "SetBossTexts", "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "FIGHT_CLASSES", "GAME_SLOT", "GEAR_SLOT_ATLAS" }),
+    Data = Group({ "SetBossTexts", "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "FIGHT_CLASSES", "GAME_SLOT",
+                   "GEAR_SLOT_ATLAS" }),
 }
 
 local groupNames = { "Version" }

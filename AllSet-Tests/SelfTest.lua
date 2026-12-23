@@ -2741,14 +2741,18 @@ local function TextFaults(bp, Fault)
     local last, sheet = nil, Rect(bp.sheet)
     for k, line in ipairs(bp.sheet.texts) do
         local part = bp.model.texts[k]
-        if line.head:IsShown() ~= (part ~= nil) or line.body:IsShown() ~= (part ~= nil) then Fault("text " .. k .. (part and " missing" or " left over")) end
+        if line.head:IsShown() ~= (part ~= nil) or line.body:IsShown() ~= (part ~= nil) then
+            Fault("text " .. k .. (part and " missing" or " left over"))
+        end
         if part and line.head:IsShown() and line.body:IsShown() then
             if line.head:GetText() ~= part[1] or line.body:GetText() ~= part[2] then Fault("the text under " .. part[1]) end
             for _, fs in ipairs({ line.head, line.body }) do
                 local r = Rect(fs)
                 if fs.IsTruncated and fs:IsTruncated() then Fault(part[1] .. " cut short") end
                 if r and last and r[4] > last + 1 then Fault(part[1] .. " over the text above") end
-                if r and sheet and (r[1] < sheet[1] - 1 or r[3] > sheet[3] + 1 or r[2] < sheet[2] - 1) then Fault(part[1] .. " past the parchment") end
+                if r and sheet and (r[1] < sheet[1] - 1 or r[3] > sheet[3] + 1 or r[2] < sheet[2] - 1) then
+                    Fault(part[1] .. " past the parchment")
+                end
                 last = r and r[2] or last
             end
         end
