@@ -1027,6 +1027,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: its header says your level and class from a cold cache %r" % lines[1:2])
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset-tests: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
+    ok(any("Dungeons tab, every dungeon: 36 side panels" in l for l in lines)
+       and any("the game names all " in l for l in lines),
+       "/allset-tests: every dungeon's side panel is checked, its quests named")
     said_ = plain_chat(list(g.PRINTS.values())[n_chat:])
     c_ = counts(lines) or (0, 0, 0)
     took_ = said_[9] if len(said_) > 9 else ""
@@ -1179,7 +1182,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # 3.7 MB since the Dungeons tab's side panel (23 Dec 2026): the chosen dungeon's chart, players, bosses and quests are
     # on every screenshot of the tab, and its steps for a boss and a quest open came, the tile's hovers went (204
     # screenshots, 238 s and 3609 KB)
-    ok(t_[-1] - t_[0] < 245 and size_ < 3700000,
+    # 258 s since the self test selects every dungeon (23 Dec 2026, Holger: the tests find out how it looks in the game,
+    # not he): 36 side panels checked, about half a second each, no screenshots
+    ok(t_[-1] - t_[0] < 265 and size_ < 3700000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
