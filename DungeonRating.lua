@@ -256,11 +256,10 @@ function PR.DungeonChart(d, guids, members)
     if d.pull == d.boss then out.one = out.pull.green >= out.boss.green and out.pull or out.boss end
     return out
 end
--- Any boss of the dungeon (b, an entry of PR.DungeonDetails) for the players guids, in the chart's levels (the boss window,
--- Holger, 23 Dec 2026): { green, warn (the levels it needs), atLeast (true: its adds aren't known, so it may need more),
--- party (the party's level, the chart's; nil when no level is known), grade (the party's on this boss) }; a fight of the
--- chart has the chart's numbers, any other boss its level and its adds, weighed as the highest boss; nil without a level
-function PR.DungeonBossFight(d, b, guids, members)
+-- The levels any boss of the dungeon (b, an entry of PR.DungeonDetails) needs, in the chart's levels: { green, warn, atLeast
+-- (true: its adds aren't known, so it may need more) }; a fight of the chart has the chart's numbers, any other boss its level
+-- and its adds, weighed as the highest boss; nil without a level
+local function BossNeed(d, b)
     local level = tonumber(tostring(b.level or ""):match("(%d+)$"))
     if not level then return nil end
     local W = PR.DUNGEON_WEIGHTS
@@ -276,9 +275,41 @@ function PR.DungeonBossFight(d, b, guids, members)
         out = Need(parts)
     end
     out.atLeast = b.adds == nil
+    return out
+end
+-- Any boss of the dungeon for the players guids (the boss window, Holger, 23 Dec 2026): BossNeed's, with party (the party's
+-- level, the chart's; nil when no level is known) and grade (the party's on this boss); nil without a level
+function PR.DungeonBossFight(d, b, guids, members)
+    local out = BossNeed(d, b)
+    if not out then return nil end
     out.party = PartyLevel(d, Seated(members or Members(guids)))
     out.grade = out.party and FightGrade(out.party, out) or nil
     return out
+end
+-- The places of a dungeon's bosses (PR.DungeonDetails) in the order the side panel lists them (Holger, 23 Dec 2026: "needs be
+-- sorted by difficulty to kill"): the level each needs, the highest first (a pull's adds and the weights count, so a boss
+-- of a lower level with many adds comes before one of a higher level with none), then by level, a boss with no level last,
+-- the rest as the dungeon's file has them. The same for every party, so made once per dungeon shown
+local orderOf, order
+function PR.DungeonBossOrder(d)
+    local bosses = (PR.DungeonDetails(d.name) or { bosses = {} }).bosses
+    if orderOf ~= bosses then
+        local key = {}
+        order = {}
+        for i, b in ipairs(bosses) do
+            local need = BossNeed(d, b)
+            key[i] = { need and need.green or -1, tonumber(tostring(b.level or ""):match("(%d+)$")) or -1 }
+            order[i] = i
+        end
+        table.sort(order, function(x, y)
+            local a, b = key[x], key[y]
+            if a[1] ~= b[1] then return a[1] > b[1] end
+            if a[2] ~= b[2] then return a[2] > b[2] end
+            return x < y
+        end)
+        orderOf = bosses
+    end
+    return order
 end
 
 -- A dungeon's runs and quest count for a faction ("Horde" takes hordeRuns and hordeQuests where a dungeon has them)

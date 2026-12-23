@@ -28,6 +28,12 @@ def click(line):
     line.click.sc.OnClick(line.click, "LeftButton")
 
 
+def line_of(g_, place):
+    """The line of the side panel that shows the boss at that place of the dungeon's list (the lines go by difficulty, the
+    places by the dungeon's file)"""
+    return next(l for l in g_.PR.DungeonDetailsDrawn().bosses.values() if l.shown and l.click.boss == place)
+
+
 def select(g, name):
     t = g.PR.DungeonPanelTiles()[name]
     t.sc.OnClick(t, "LeftButton")
@@ -183,7 +189,7 @@ play(w, LEAD, 1)
 click(l2); play(w, LEAD, 1)
 check_eq(len(g.LOADED_ON_DEMAND), 1, "boss texts: another boss loads nothing again")
 miner = next(i for i, b in PR.DungeonDetails("The Deadmines").bosses.items() if b.npc == 3586)
-click(side().bosses[miner]); play(w, LEAD, 1)
+click(line_of(g, miner)); play(w, LEAD, 1)
 check_eq((plain(bp.front.sub), [t[0] for t in told(bp)]), ("Level 19, rare", ["The fight", "Where to find him"]),
          "boss texts: no title and no story known: neither is shown")
 check("AllSet_Bosses" not in row_before and PR.ReadAddOns() == row_before, "boss texts: loading them changes nothing in the addons row", row_before)
@@ -251,7 +257,7 @@ bp.banner.sc.OnDragStop(bp.banner)
 check(bp.banner.sc.OnUpdate is None, "model: let go, it stays")
 click(l2)
 play(w, LEAD, 1)
-check_eq((fig.modelNpc, fig.facing, PR.BossPanelShows()), (642, 0, 2), "model: another boss's, facing you again")
+check_eq((fig.modelNpc, fig.facing, PR.BossPanelShows()), (647, 0, 5), "model: another boss's (the second line, Captain Greenskin), facing you again")
 lua.execute("NO_CREATURE_MODEL = { [639] = true }")
 asks = fig.creatureAsks
 click(l1)
@@ -273,7 +279,7 @@ lua.execute("NO_CREATURE_MODEL = nil")
 pair = next((d, i, b) for d in PR.DungeonsFor("Alliance").values() for i, b in PR.DungeonDetails(d.name).bosses.items() if " and " in b.name)
 select(g, pair[0].name)
 check(not bp.shown, "boss window: another dungeon selected closes it")
-click(side().bosses[pair[1]])
+click(line_of(g, pair[1]))
 check_eq((fig.modelNpc, plain(bp.front.name)), (pair[2].npc, pair[2].name), "model: a pair's first, its name both")
 select(g, "The Deadmines")
 play(w, LEAD, 1)
@@ -331,7 +337,7 @@ most = max(((len(list(b.drops.values())), d.name, i) for d in PR.DungeonsFor("Al
             for i, b in PR.DungeonDetails(d.name).bosses.items()), key=lambda x_: x_[0])
 check(most[0] >= 20, "scroll: the longest list has 20 drops or more", most)
 select(g, most[1])
-click(side().bosses[most[2]])
+click(line_of(g, most[2]))
 play(w, LEAD, 1)
 bar = bp.bar
 check(len(drops(bp)) == most[0] and not any("Loading" in n for n, _, _ in drops(bp)), "scroll: the longest list, every drop named")
@@ -345,7 +351,7 @@ check_eq((bp.scroll.GetVerticalScroll(bp.scroll), bar.GetValue(bar)), (40, 40), 
 for _ in range(40):
     bp.scroll.sc.OnMouseWheel(bp.scroll, -1)
 check_eq(bp.scroll.GetVerticalScroll(bp.scroll), bar.max, "scroll: down to its end, no further")
-click(side().bosses[1 if most[2] != 1 else 2])
+click(line_of(g, 1 if most[2] != 1 else 2))
 check_eq((bp.scroll.GetVerticalScroll(bp.scroll), bar.GetValue(bar)), (0, 0), "scroll: another boss starts at its top")
 UI.w = wide
 lua.execute("AllSetDungeonPanel.GetRect = nil")
@@ -428,7 +434,7 @@ def walk(w_, g_, names):
     for name in names:
         select(g_, name)
         for i, b in PR_of(g_).DungeonDetails(name).bosses.items():
-            click(PR_of(g_).DungeonDetailsDrawn().bosses[i])
+            click(line_of(g_, i))
             n += 1
             if bp_.figure.modelNpc != b.npc:
                 bad.append((name, b.name, "model"))
@@ -482,7 +488,7 @@ play(w, LEAD, 1)
 late = PR.DungeonDetails("The Deadmines").bosses[3].drops[1][1]
 g.NAMED_LATE[late] = True
 asked = len(g.LOAD_REQUESTS)
-click(side().bosses[3])
+click(line_of(g, 3))
 play(w, LEAD, 1)
 check(drops(bp)[0][:2] == ("Loading...", "") and late in list(g.LOAD_REQUESTS.values())[asked:], "loading: a drop not here yet reads Loading..., the game is asked for it", drops(bp))
 g.NAMED_LATE[late] = None

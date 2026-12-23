@@ -589,7 +589,8 @@ end
 -- Its dungeon the tile's, its Suggested level range the tile's levels; its chart: Your party in the tile's own colour, and a
 -- column of zones per fight (one when the hardest pull and the highest boss are the same enemy), each with the level it
 -- needs, the scale ending in whole levels with room under and over every bar, the dashed line crossing each fight's own
--- colour; the bosses and the quests as many as their headings say, the highest level first
+-- colour; the bosses and the quests as many as their headings say, the quests the highest level first (the bosses go by how
+-- hard they are to kill, DungeonRating.lua's `DungeonBossOrder`, which the tests check)
 function Tests.DungeonSideFaults(d, tile, rating)
     local out = {}
     local function Fault(text) out[#out + 1] = text end
@@ -632,7 +633,7 @@ function Tests.DungeonSideFaults(d, tile, rating)
             if line:IsShown() then
                 n = n + 1
                 local level = tonumber((line.lvl:GetText() or ""):match("%d+$")) or 0       -- "52-53": its highest
-                if level > before then Fault(("%s: level %d below level %d"):format(kind, level, before)) end
+                if kind == "quests" and level > before then Fault(("%s: level %d below level %d"):format(kind, level, before)) end
                 before = level
             end
         end

@@ -527,8 +527,8 @@ check(all(p is None or p == r_[1] for p, r_ in zip(phrases, got)) and got[3][1] 
       "side panel: Readiness: each player's own phrase, No AllSet for Dax", (got, phrases))
 check_eq([text(side().heads[k].text) for k in ("party", "bosses", "quests")], ["Readiness", "Bosses", "Quests"],
          "side panel: its sections")
-# The bosses, the highest level first, with what they bring
-check_eq(rows_of(side().bosses)[:4], [("21", "Edwin VanCleef pull and boss", "2 adds, 2 later"), ("20", "Sneed's Shredder", "1 add later"),
+# The bosses, the hardest to kill first (Holger, 23 Dec 2026), with what they bring
+check_eq(rows_of(side().bosses)[:4], [("21", "Edwin VanCleef pull and boss", "2 adds, 2 later"), ("20", "Captain Greenskin", "3 adds"),
                                       ("20", "Gilnid", "2 or more adds"), ("20", "Mr. Smite", "2 adds")],
          "side panel: bosses: level, name, what the fight is, how many adds and how many later")
 check(("20", "Cookie optional", "no adds") in rows_of(side().bosses) and ("19", "Miner Johnson rare", "adds unknown") in rows_of(side().bosses),
@@ -614,10 +614,15 @@ for d_ in PR.DungeonsFor(faction).values():
     t_.sc.OnClick(t_, "LeftButton")
     play(w, LEAD, 1, step=0.25)
     out = chart_faults()
+    hard = g.PR.DungeonBossOrder(d_)
+    need = [g.PR.DungeonBossFight(d_, g.PR.DungeonDetails(d_.name).bosses[i], g.PR.DungeonPanelPlayers()) for i in hard.values()]
+    greens = [x_.green if x_ else -1 for x_ in need]
+    if greens != sorted(greens, reverse=True) or sorted(hard.values()) != list(range(1, len(hard) + 1)):
+        out.append(("bosses", "not by difficulty", greens))
     for kind in ("bosses", "quests"):
         rows_ = rows_of(side()[kind])
         lv = [int(re.findall(r"\d+", x[0])[-1]) if x[0] != "?" else 0 for x in rows_]
-        if lv != sorted(lv, reverse=True) or str(len(rows_)) != text(side().heads[kind].count):
+        if (kind == "quests" and lv != sorted(lv, reverse=True)) or str(len(rows_)) != text(side().heads[kind].count):
             out.append((kind, lv))
         out += [(kind, x) for x in rows_ if "Loading" in x[1] or not x[1]]
         for l in side()[kind].values():
@@ -630,6 +635,12 @@ for d_ in PR.DungeonsFor(faction).values():
     if out:
         bad.append((d_.name, out))
 check_eq(bad, [], "side panel: every dungeon of the Alliance drawn right")
+# Holger's screenshot, 23 Dec 2026: Durgen Dirgehammer (pull and boss, two adds or more) sat third under two level 16 bosses
+t_ = tile(g, "Hall of Thanes")
+t_.sc.OnClick(t_, "LeftButton")
+play(w, LEAD, 1, step=0.25)
+check_eq([x[1].split(" pull")[0] for x in rows_of(side().bosses)][0], "Durgen Dirgehammer",
+         "side panel: bosses: the hardest to kill on top, a pull and boss over bosses of its level with fewer adds")
 dm.sc.OnClick(dm, "LeftButton")
 play(w, LEAD, 2)
 check(w.tests(LEAD).GameNames()["Oh Brother..."], "self test: a dungeon quest's own title keeps its dots, it isn't a text cut short")
