@@ -53,7 +53,7 @@ Then open with **"What I think you mean"**: three lines (the goal, who it is for
 
 ### 2. Data
 
-For every value it shows: where it comes from (game API, event, saved data), whether the game shows it for other players or only the player's own client (then it needs a shared row), whether it can be secret (in combat, encounters), how often it changes, and what to show while it is unknown. Everything only the real game can answer goes into the task's in-game list, never a guess.
+For every value it shows: where it comes from (game API, event, saved data), whether the game shows it for other players or only the player's own client (then it needs a shared row), whether it can be secret (in combat, encounters), how often it changes, and what to show while it is unknown. Everything only the real game can answer goes into the task's in-game list, never a guess, each with the self test's probe or check that will answer it, never as something for Holger to try.
 
 ### 3. Look and interaction
 
@@ -89,7 +89,7 @@ Don't ask "ready" to find out what's missing. When Holger asks what is left, and
 - Every step was gone through with Holger: every section is agreed, or says "Not needed because …" and Holger saw why.
 - Nothing in the file steers the build or a later agent the wrong way (anchoring): no lists of past bugs, examples or rules handed to a reviewer or judge that should look with fresh eyes, no dropped plans left in, no example that would be copied instead of thought about.
 - The look has a picked, rendered variant and its states.
-- Every acceptance sentence can be checked by a test or is on the in-game list.
+- Every acceptance sentence can be checked by a test, or by the self test (the in-game list). None needs Holger to look in the game.
 - No open question blocks building (open ones say why they don't).
 - Nothing in it breaks a rule in `CLAUDE.md`, or the break is Holger's dated decision.
 - Holger says "ready" in this thread (ask with a `request_decision` card, "Ready to build" / "One more round", only after the list above is all done and in its own reply, never in the reply that changes the task).
