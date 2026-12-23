@@ -123,8 +123,8 @@ function PR.DungeonDetailsModel(d, players, members)
                 c = x[3] and PR.GRADE_TEXT[x[3].grade] or c
             end
         end
-        m.bosses[i] = { level = b.level and tostring(b.level) or "?", name = b.name, npc = b.npc, color = c, tags = table.concat(tags, ", "),
-                        adds = PR.DungeonAddsText(b), drops = b.drops }
+        m.bosses[i] = { level = b.level and tostring(b.level) or "?", name = b.name, npc = b.npc, color = c,
+                        tags = table.concat(tags, ", "), adds = PR.DungeonAddsText(b), drops = b.drops }
     end
     local faction = PR.myGUID and PR.Get(PR.myGUID, "game.faction")
     if faction ~= "Alliance" and faction ~= "Horde" then faction = nil end

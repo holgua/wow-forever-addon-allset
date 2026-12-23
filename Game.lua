@@ -457,7 +457,8 @@ local function SlotWords(id)
     kind, loc = Name(kind), Name(loc)
     local place = loc and loc ~= "" and Name(_G[loc]) or nil
     if class == WEAPON or (class == ARMOUR and sub == SHIELD) then return kind end
-    if class == ARMOUR and loc ~= "INVTYPE_CLOAK" and place and kind and Number(sub) and sub >= 1 and sub <= MATERIALS then return place .. " " .. kind end
+    local material = class == ARMOUR and loc ~= "INVTYPE_CLOAK" and Number(sub) and sub >= 1 and sub <= MATERIALS
+    if material and place and kind then return place .. " " .. kind end
     return place
 end
 local function DropItem(id)
