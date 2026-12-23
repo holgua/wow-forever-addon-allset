@@ -975,12 +975,12 @@ def head_drawn(h):
 
 
 def V(o, path):
-    """A row's value on the details panel (w.open, w.details): V(o, "Bags/Bags") -> "12 / 36 free" """
+    """A row's value on the details panel (w.open, w.details): V(o, "Bags/Bags") -> "24 / 36 used" """
     return o["rows"].get(path)
 
 
 def G(o, name):
-    """A category of the details panel as drawn: "Bags: Bags = 12 / 36 free; Reagent Bag = 4 / 6 free" """
+    """A category of the details panel as drawn: "Bags: Bags = 24 / 36 used; Reagent Bag = 2 / 6 used" """
     for x in o["groups"]:
         if x == name or x.startswith(name + ":"):
             return x

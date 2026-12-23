@@ -333,7 +333,7 @@ function agree.counts(ctx, Fault)
     if shown and shown ~= n then Fault(("the badge says %d, the row says %s"):format(n, ctx.row.text)) end
 end
 
--- Bags: each bag's "a / b free" adds up to the row's "N / M free"
+-- Bags: each bag's "a / b free" adds up to the row's "N / M used" (the free ones are its total less the used ones)
 function agree.bags(ctx, Fault)
     local free, total, any = 0, 0, false
     for i, ln in ipairs(ctx.lines) do
@@ -343,8 +343,8 @@ function agree.bags(ctx, Fault)
         local a, b = (ln.right or ""):match("^(%d+)/(%d+) free$")
         if a then free, total, any = free + tonumber(a), total + tonumber(b), true end
     end
-    local rf, rt = (ctx.row and ctx.row.text or ""):match("(%d+)/(%d+) free")
-    if any and rf and (tonumber(rf) ~= free or tonumber(rt) ~= total) then
+    local ru, rt = (ctx.row and ctx.row.text or ""):match("(%d+)/(%d+) used")
+    if any and ru and (tonumber(rt) - tonumber(ru) ~= free or tonumber(rt) ~= total) then
         Fault(("the bags add up to %d/%d free, the row says %s"):format(free, total, ctx.row.text))
     end
 end

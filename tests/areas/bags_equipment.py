@@ -94,7 +94,7 @@ check("space" in fps_of(answer), "bag space: its fingerprint travels in the answ
 rows = [m for s_, m, _ in w34.sent if is_kind(m, "I", "space") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
-check(G(o, "Bags") == "Bags: Bags = 12/36 free; Soul Bag = 10/36 free; Quiver = 18/18 free; Reagent Bag = 29/30 free",
+check(G(o, "Bags") == "Bags: Bags = 24/36 used; Soul Bag = 26/36 used; Quiver = 0/18 used; Reagent Bag = 1/30 used",
       "panel: one row per kind of bag, two soul bags added up, no row per bag: " + G(o, "Bags"))
 check(rows[0].endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") or any(m.endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") for m in rows),
       "bag space: added up on the sender, one total per kind of bag: %r" % rows)
@@ -103,7 +103,7 @@ check(G(o, "Bags") == "Bags: Bags = Unknown, the game didn't say", "panel: a cli
 o = w34.open(LEAD, "Dax Ironfoot")
 check(G(o, "Bags") == "Bags: Bags = Unknown", "panel: no AllSet: Unknown: %r" % G(o, "Bags"))
 o = w34.open(LEAD, LEAD)
-check(G(o, "Bags") == "Bags: Bags = 14/30 free", "panel: yourself, no special bags: %r" % G(o, "Bags"))
+check(G(o, "Bags") == "Bags: Bags = 16/30 used", "panel: yourself, no special bags: %r" % G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
 w34b.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'space' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")

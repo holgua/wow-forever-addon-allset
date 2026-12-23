@@ -746,10 +746,10 @@ w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)
-bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0/99 free")
+bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0/99 used")
 sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
 faults = list(sw.agreeFaults.values())
-check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0/99 free" in t and BORIN.split()[0] in t
+check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0/99 used" in t and BORIN.split()[0] in t
           for t in faults),
       "party panel tooltips: a Bags bar that disagrees with its tooltip is a fault naming the player %r" % faults)
 bcol.bags.bar.text.SetText(bcol.bags.bar.text, was)
@@ -1161,7 +1161,7 @@ check(len(waiting_) >= 8 and all(x["box"] <= 0 or x["w"] * 1.07 <= x["box"] + 0.
       "waiting words: every one on Borin's column fits its box, none wraps: %d found, %r" % (len(waiting_),
       [(x["text"], round(x["w"], 1), x["box"]) for x in waiting_ if x["box"] > 0 and x["w"] * 1.07 > x["box"] + 0.01]))
 cw.resume(BORIN); play(cw, LEAD, 5)
-check(bcol.bags.bar.shown and not bcol.bags.text.shown and "free" in bcol.bags.bar.text.GetText(bcol.bags.bar.text),
+check(bcol.bags.bar.shown and not bcol.bags.text.shown and "used" in bcol.bags.bar.text.GetText(bcol.bags.bar.text),
       "rows on their way: once here, the bar in its place and the words gone")
 
 # A player leaves: the panel is one column narrower, the leaver's column (keyed by GUID) released with all its cells

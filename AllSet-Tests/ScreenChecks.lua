@@ -82,7 +82,7 @@ function Tests.CenterFault(bottom, top, bandBottom, bandTop)
     if off < -1.01 then return ("%.1f px too low"):format(-off) end
 end
 
--- How full a bar must be for the text on it, as a share from 0 to 1: "8/54 free" (filled by what is used), "2/7"
+-- How full a bar must be for the text on it, as a share from 0 to 1: "46/54 used" (filled by what it names), "2/7"
 -- (filled by the first number; the Quest log's "12/35": the quests ready to turn in and the bar's tail, the rest of the
 -- log, together), "3 left" (by what is left, up to the bar's maximum), "76%", "Broken" (Durability at 0: empty), "less
 -- than 5%" (Durability's lowest step: "less", any fill under 5%). A full bar behind a plain
@@ -91,8 +91,8 @@ end
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
 function Tests.BarShare(text, hi, value)
     local t = Plain(text)
-    local free, total = t:match("^(%d+)/(%d+) free$")
-    if free then return total + 0 > 0 and (total - free) / total or 0 end
+    local used, total = t:match("^(%d+)/(%d+) used$")
+    if used then return total + 0 > 0 and used / total or 0 end
     local have, of = t:match("^(%d+)/(%d+)$")
     if have then return of + 0 > 0 and math.min(have + 0, of + 0) / of or 0 end
     if t == "Broken" then return 0 end

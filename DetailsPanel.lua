@@ -9,8 +9,9 @@
 --   Talents    Unspent talent points: "None" in green or "2 unspent" in red; Spells to learn: "None" in green, the
 --              number, or "7, 2 new" when spells came in after the last class trainer visit; a tooltip lists them;
 --              Weapon skills: a bar "5/14", always green, a tooltip with where to learn the rest
---   Bags       Bags: a bar "8/54 free" (free slots of the backpack and every normal bag together), one per type of
---              special bag ("Reagent Bag: 4/6 free"), filled by used slots: green, yellow, red.
+--   Bags       Bags: a bar "46/54 used" (used slots of the backpack and every normal bag together), one per type of
+--              special bag ("Reagent Bag: 2/6 used"), filled by used slots, the number its text names (Holger, 23 Dec 2026):
+--              green, yellow, red by the free slots a run needs.
 --   Consumables  Buff food, Drinks, Healing potions and Mana potions each a bar "3 left" (Drinks
 --              and Mana potions only with mana), filled by what is left: green, yellow, red; the class reagent
 --              (Ammo, Soul Shard, Ankh, Rebirth seeds) for a class that has one: "12 left" in green, "None" in red.
@@ -318,8 +319,8 @@ local function TalentsGroup(guid)
 end
 
 -- A fuller bar is more of the thing: a fuller bag, or more food left (Holger's user test, 3 Dec 2026: players read a
--- short bag bar as an empty bag). Bags: filled by used slots, the text the free ones, "8/54 free"; coloured by the free
--- slots a run needs at the player's level (the "bags" grade).
+-- short bag bar as an empty bag). Bags: filled by used slots and the text names them, "46/54 used" (Holger, 23 Dec 2026: the text said
+-- free ones under a bar of used ones); coloured by the free slots a run needs at the player's level (the "bags" grade).
 local texts = {}            -- [kind][number(s)] = text: made once, not on every redraw
 function Text(kind, fmt, a, b)
     local t = texts[kind]
@@ -331,7 +332,7 @@ function Text(kind, fmt, a, b)
 end
 local function Fullness(rows, key, free, total, tip, color)
     local used = math.max(0, total - free)
-    pool.KeyTip(Bar(rows, key, Text("free", "%d/%d free", free, total), used, total, color), tip)  -- filled by what is used
+    pool.KeyTip(Bar(rows, key, Text("used", "%d/%d used", used, total), used, total, color), tip)  -- filled by what is used
 end
 
 -- Buff food and drinks: filled by what is left (full at 10 Buff food, 20 drinks: PR.GradeFull), "3 left", in the
@@ -630,7 +631,7 @@ PR.FIT_VERBS = { "Replace", "Fill", "Equip" }
 
 -- The phrase's tooltip (Holger's pick, 6 Dec 2026; the panel's rows, his pick A, 7 Dec 2026; one hover, 13 Dec 2026):
 -- the phrase in its grade's colour as the title, the score on a badge of the same colour; then every counted check that
--- isn't green as the panel shows it, its value in its grade's colour ("Bags  1/36 free"), its key as the panel's row
+-- isn't green as the panel shows it, its value in its grade's colour ("Bags  35/36 used"), its key as the panel's row
 -- says it, or as the hover says it (labels: "Required AddOns  2 missing", "Talent points  2 unspent",
 -- "Repair All Items  10%"); last, in the footer, what Readiness is. Above or beside the window, never
 -- over its header (TreePanel.lua).
@@ -775,6 +776,11 @@ end
 -- The header's number: the row's value on a badge of its grade's colour, while the row shows one
 local function Badge(d, guid, tip, m)
     local text, grade = RowOf(guid, tip, m)
+    -- the bags' hover counts free slots (its rows, its scale), so its number does too, whatever the bar's text says
+    if text and tip.item == "bagList" then
+        local used, total = text:match("^(%d+)/(%d+) used$")
+        if used then text = ("%d/%d free"):format(total - used, total) end
+    end
     if text and text ~= "" then d:Number(text, grade) end
     return d
 end
@@ -894,9 +900,10 @@ EQUIP_TIP.FIT_ORDER = { "Fill", "Replace", "Equip" }
 
 local function Level(req) return req and req > 0 and ("Level " .. req) or (req == 0 and "No level" or "Level unknown") end
 local WHY = { l = "too low", h = "too high", w = "too little" }
--- Bags: each bag of the hovered kind with its free slots; while a newer bag list is on its way (TIP.stale) each bag's
--- free slots wait ("Checking..."): those are the last list's and would not add up to the row (223-alpha in game:
--- "23/42 free" in the tooltip, "7/42 free" on the row)
+-- Bags: each bag of the hovered kind with its free slots (the scale under them counts free slots too, so the hover
+-- says free whatever the bar's text says, Holger, 23 Dec 2026); while a newer bag list is on its way (TIP.stale) each
+-- bag's free slots wait ("Checking..."): those are the last list's and would not add up to the row (223-alpha in game:
+-- "23/42 free" in the tooltip, "35/42 used" on the row)
 -- The party panel's Bags hover (Holger, 20 Dec 2026, special bags A; its window has no special bag rows): the normal
 -- bags, then a gold heading per special type with its bags (the details panel keeps its own rows, so none there)
 local function BagsTooltip(d, guid, tip, list, all)
