@@ -97,7 +97,7 @@ for what, code, wrong in (
         ("tested in place", 'if PR.GameAPI.UnitIsAFK("player") then x() end', 1),
         ("tested in place, behind its check", 'local idle = a or (PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player"))\nif idle then x() end', 1),
         ("handed to a guard", 'if PR.GameAPI.UnitIsAFK and Yes(PR.GameAPI.UnitIsAFK("player")) then x() end', 0),
-        ("handed to one that tests it first (Performance.lua until 365-alpha)", 'if Bad(PR.GameAPI.UnitIsAFK("player")) then x() end', 1),
+        ("handed to one that tests it first (Performance.lua until 366-alpha)", 'if Bad(PR.GameAPI.UnitIsAFK("player")) then x() end', 1),
         ("the function handed to a guard", "local a = Flag(PR.GameAPI.UnitIsAFK, unit)", 0),
         ("the function handed to anything else", "local a = Ask(PR.GameAPI.UnitIsAFK, unit)", 1),
         ("a local, asked about first", 'local a = PR.GameAPI.UnitIsAFK("player")\nif PR.Secret(a) then return end\nif a then x() end', 0),
