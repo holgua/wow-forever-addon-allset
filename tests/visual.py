@@ -1037,6 +1037,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and any(int(n) > 900 for l in lines for n in re.findall(r"^Pass .* the game knows all (\d+) drops as weapons and armor$", l)),
        "/allset-tests: every dungeon's side panel is checked, its quests named, its bosses' drops known %r"
        % [l for l in lines if "every dungeon" in l])
+    ok(all("Pass " + l in lines for l in (
+           "Dungeons tab boss: the bosses' texts not loaded before the first boss",
+           "Dungeons tab boss: AllSet_Bosses loaded by the first boss", "Boss window, a small boss: its texts show"))
+       and any(re.match(r"Pass Boss window, a small boss: Cookie, 3 texts, \d+ drops ", l) for l in lines),
+       "/allset-tests: the bosses' texts wait for the first boss, then show %r" % [l for l in lines if "boss" in l])
     said_ = plain_chat(list(g.PRINTS.values())[n_chat:])
     c_ = counts(lines) or (0, 0, 0)
     took_ = said_[9] if len(said_) > 9 else ""
@@ -1994,7 +1999,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     bp_ = gd_.AllSetBossPanel
     ok(gd_.PR.BossPanelShows() == 1 and dd_.bosses[1].on.shown, "dungeons tab: a click on a boss opens the boss window, its line lit")
     add("dungeon-boss", "Boss window from the Dungeons tab: Edwin VanCleef's name and level on the painting (his model is the "
-        "game's: not drawn here), the level he needs with the party's on the strip, his drops and who each is for", dump(w, LEAD, bp_))
+        "game's: not drawn here), the level he needs with the party's on the strip, his story, his fight and where to find "
+        "him, his drops and who each is for", dump(w, LEAD, bp_))
     most_ = max(((len(list(b.drops.values())), d.name, i) for d in gd_.PR.DungeonsFor("Alliance").values()
                  for i, b in gd_.PR.DungeonDetails(d.name).bosses.items()), key=lambda x: x[0])
     long_ = gd_.PR.DungeonPanelTiles()[most_[1]]

@@ -199,6 +199,12 @@ function PR.DungeonDetails(name)
     end
     return details
 end
+-- What the boss window tells of a boss, by NPC ID: { title, who ("her"; none: "him"), story, fight, place }, each only
+-- where it is known; nil before the add-on that holds them, AllSet_Bosses, has handed them over (PR.LoadBossTexts,
+-- AddOns.lua), or without it
+local bossTexts
+function PR.SetBossTexts(texts) bossTexts = texts end
+function PR.BossText(npc) return bossTexts and bossTexts[npc] end
 -- A quest that sends you into a dungeon: { id, faction, level, from, giver, zone, x, y, xp, rewards }, or nil; the last one
 -- asked for is kept
 local questID, quest

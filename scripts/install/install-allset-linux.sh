@@ -17,14 +17,22 @@ fail() { echo "Error: $*" >&2; exit 1; }
 # The only place a download may come from: this repository's GitHub Releases, AllSet's zip or AllSet-Tests'.
 DOWNLOAD_URL_PATTERN='^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet(-Tests)?-[0-9A-Za-z._-]+-forever\.zip$'
 
-# What an unpacked download may contain: one folder, the add-on's ($2: AllSet or AllSet-Tests), with plain add-on
+# The folders add-on $1's zip may hold: its own, and in AllSet's AllSet_Bosses (the bosses' texts, which the game loads
+# when needed; since 23 Dec 2026, a version before has none).
+zip_folders() { if [ "$1" = AllSet ]; then echo "AllSet AllSet_Bosses"; else echo "$1"; fi; }
+zip_may_hold() { local f; for f in $(zip_folders "$1"); do if [ "$f" = "$2" ]; then return 0; fi; done; return 1; }
+
+# What an unpacked download may contain: the add-on's folders ($2: AllSet or AllSet-Tests), with plain add-on
 # files. No links, no hidden files, nothing a computer would run outside the game.
 check_package() {
-  local dir="$1" addon="${2:-AllSet}" entry rel
+  local dir="$1" addon="${2:-AllSet}" entry rel name
   [ -f "$dir/$addon/$addon.toc" ] || fail "The download doesn't contain $addon/$addon.toc. Nothing was changed."
   for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
     [ -e "$entry" ] || [ -L "$entry" ] || continue
-    [ "$entry" = "$dir/$addon" ] || fail "The download contains something besides the $addon folder ($(basename "$entry")). Nothing was changed."
+    name=$(basename "$entry")
+    zip_may_hold "$addon" "$name" || fail "The download contains something besides the $addon folder ($name). Nothing was changed."
+    if [ -L "$entry" ]; then fail "The download contains a link ($name). Nothing was changed."; fi
+    [ -f "$entry/$name.toc" ] || fail "The download doesn't contain $name/$name.toc. Nothing was changed."
   done
   while IFS= read -r -d '' entry; do
     rel=${entry#"$dir"/}
@@ -39,7 +47,7 @@ check_package() {
       *.lua|*.toc|*.xml|*.tga|*.blp|*.ttf|*.ogg|*.mp3|*.txt|*.md|LICENSE) ;;
       *) fail "The download contains a file AllSet never ships ($rel). Nothing was changed." ;;
     esac
-  done < <(find "$dir/$addon" -mindepth 1 -print0)
+  done < <(find "$dir" -mindepth 2 -print0)
 }
 
 # Reads the repository's tag list and prints its versions, highest first: 126, 125-beta, 124-alpha, 0.12-alpha, 0.9-alpha
@@ -103,7 +111,7 @@ fi
 # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
 # so only for a whole copy of this script (first line, its own address, no syntax error) and only once a run; where it
 # can't (a folder it may not write to), it stops, changes nothing and says how to download the new one.
-SCRIPT_VERSION=8
+SCRIPT_VERSION=9
 SCRIPT_URL="https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-linux.sh"
 [ -n "$DOWNLOADER" ] || fail "Needs curl or wget to download AllSet. Install one (sudo apt install curl) and run again. Nothing was changed."
 if [ -n "${ALLSET_LATEST_SCRIPT_FILE:-}" ]; then
@@ -351,8 +359,8 @@ download_zip() {
 }
 
 # Both add-ons of one version, every run (8 Dec 2026): AllSet and AllSet-Tests, the self test's add-on for testers.
-# Each is staged next to the old copy, then both are swapped in, so a failure never leaves either half installed.
-ADDON_NAMES="AllSet AllSet-Tests"
+# Each of their folders is staged next to the old copy, then all are swapped in, so a failure never leaves a part installed.
+ADDON_NAMES="AllSet AllSet_Bosses AllSet-Tests"
 cleanup() {
   local a
   rm -rf "$tmp"
@@ -412,10 +420,10 @@ echo "Downloaded AllSet-$new_version-forever.zip and AllSet-Tests-$new_version-f
 unpack() {
   local a="$1" names name
   if command -v unzip >/dev/null 2>&1; then
-    # Look inside before unpacking: only paths under its own folder, no "..", no links.
+    # Look inside before unpacking: only paths under its own folders, no "..", no links.
     names=$(unzip -Z1 "$tmp/$a.zip" 2>/dev/null) || fail "The download is damaged. Try again. Nothing was changed."
     while IFS= read -r name; do
-      case "$name" in "$a"/*) ;; *) fail "The download contains something outside the $a folder ($name). Nothing was changed." ;; esac
+      zip_may_hold "$a" "${name%%/*}" || fail "The download contains something outside the $a folder ($name). Nothing was changed."
       case "$name" in *..*|*\\*) fail "The download contains an unsafe path ($name). Nothing was changed." ;; esac
     done <<< "$names"
     if unzip -Z "$tmp/$a.zip" 2>/dev/null | grep -q '^l'; then
@@ -432,10 +440,14 @@ unpack() {
 unpack AllSet
 unpack AllSet-Tests
 
-# Copy each next to its old copy first, then swap both; a failed swap puts every old copy back (both or neither).
-for a in $ADDON_NAMES; do
-  cp -R "$tmp/$a/$a" "$ADDONS/.$a-new.$$" 2>/dev/null \
-    || fail "Couldn't copy the new version into $ADDONS. $NO_PERMISSION_HINT Nothing was changed."
+# Copy each folder next to its old copy first, then swap all; a failed swap puts every old copy back (all or none). A
+# folder the new version doesn't have goes with the old one.
+for z in AllSet AllSet-Tests; do
+  for a in $(zip_folders "$z"); do
+    [ -d "$tmp/$z/$a" ] || continue
+    cp -R "$tmp/$z/$a" "$ADDONS/.$a-new.$$" 2>/dev/null \
+      || fail "Couldn't copy the new version into $ADDONS. $NO_PERMISSION_HINT Nothing was changed."
+  done
 done
 swapped=""
 rollback() {
@@ -450,6 +462,7 @@ for a in $ADDON_NAMES; do
     mv "$ADDONS/$a" "$ADDONS/.$a-old.$$" 2>/dev/null \
       || { rollback; fail "Couldn't replace $ADDONS/$a. $NO_PERMISSION_HINT Nothing was changed."; }
   fi
+  [ -d "$ADDONS/.$a-new.$$" ] || continue
   mv "$ADDONS/.$a-new.$$" "$ADDONS/$a" 2>/dev/null \
     || { rollback; fail "Couldn't install into $ADDONS/$a. $NO_PERMISSION_HINT The old version was kept."; }
   swapped="$swapped $a"

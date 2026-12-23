@@ -16,6 +16,8 @@ import sys
 
 OPT_OUT = "no-tests-needed"
 UI_OPT_OUT = "no-screenshot-needed"
+# The bosses' texts, written from docs/dungeons/bosses.json: prose, no code (dungeon_data and boss_panel read every one)
+TEXTS = "AllSet_Bosses/BossTexts.lua"
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -25,7 +27,7 @@ def is_test(path):
 
 def is_code(path):
     """What players get or what runs AllSet's automation: changes here need a test change."""
-    if is_test(path):
+    if is_test(path) or path == TEXTS:
         return False
     if path.endswith(".lua") or path.endswith(".toc") or path.startswith("Media/"):
         return True

@@ -1,6 +1,7 @@
 """AllSet-Tests' zip (the self test's add-on, for testers, 8 Dec 2026): built by the Release workflow next to AllSet's,
 the same version, into the same GitHub release, never to CurseForge. And the check that each zip holds only its own
-add-on (guard 4 of refine/selftest-addon/task.md).
+add-on (guard 4 of refine/selftest-addon/task.md): AllSet's AllSet/ and AllSet_Bosses/, the bosses' texts the game loads on
+demand (23 Dec 2026), AllSet-Tests' its own folder.
 
 Run:  python scripts/tests_zip.py build <version> [--out DIR]   DIR/AllSet-Tests/ and DIR/AllSet-Tests-<version>-forever.zip
       python scripts/tests_zip.py check <AllSet zip> <AllSet-Tests zip> <version>   fails on a file in the wrong zip
@@ -21,16 +22,17 @@ import zip_names  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = "AllSet-Tests"
 TOC = FOLDER + ".toc"
+BOSSES = zip_names.BOSSES
 
 
 def zip_name(version):
     return "%s-%s-forever.zip" % (FOLDER, version)
 
 
-def files(src=os.path.join(ROOT, FOLDER)):
+def files(src=os.path.join(ROOT, FOLDER), toc=TOC):
     """The toc and the Lua files it names, in its order"""
-    out = [TOC]
-    for line in open(os.path.join(src, TOC), encoding="utf-8"):
+    out = [toc]
+    for line in open(os.path.join(src, toc), encoding="utf-8"):
         f = line.strip()
         if f.endswith(".lua") and not f.startswith("#"):
             out.append(f)
@@ -57,7 +59,7 @@ def build(version, out, src=os.path.join(ROOT, FOLDER)):
 
 
 def problems(allset_zip, tests_zip, version):
-    """What is wrong with the two zips of one release: each holds only its own add-on's folder, AllSet's no file of
+    """What is wrong with the two zips of one release: each holds only its own add-on's folders, AllSet's no file of
     AllSet-Tests' and nothing naming it, both say the version, neither names the maintainer (scripts/zip_names.py)"""
     out = []
     for path in (allset_zip, tests_zip):
@@ -67,7 +69,14 @@ def problems(allset_zip, tests_zip, version):
                     for at in zip_names.named(z.read(n).decode("utf-8", "replace"))[:1]]
     with zipfile.ZipFile(allset_zip) as z:
         names = z.namelist()
-        out += ["AllSet's zip holds %s, outside AllSet/" % n for n in names if not n.startswith("AllSet/")]
+        out += ["AllSet's zip holds %s, outside AllSet/ and %s/" % (n, BOSSES) for n in names
+                if not n.startswith(("AllSet/", BOSSES + "/"))]
+        want = sorted(BOSSES + "/" + f for f in files(os.path.join(ROOT, BOSSES), BOSSES + ".toc"))
+        have = sorted(n for n in names if n.startswith(BOSSES + "/") and not n.endswith("/"))
+        if have != want:
+            out.append("AllSet's zip holds %s of %s, not %s" % (have, BOSSES, want))
+        elif not re.search(r"^## Version: %s\r?$" % re.escape(version), z.read(want[0]).decode("utf-8"), re.M):
+            out.append("AllSet's zip: %s.toc doesn't say ## Version: %s" % (BOSSES, version))
         theirs = set(files())
         out += ["AllSet's zip holds %s, a file of AllSet-Tests'" % n for n in names
                 if n.startswith("AllSet/") and n.split("/", 1)[1] in theirs]

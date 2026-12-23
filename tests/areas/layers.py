@@ -19,7 +19,9 @@ from harness import *  # noqa: F401,F403
 # everything going; interface: Interface.lua, _G.AllSet, the one door into AllSet for code outside it (Holger, 8 Dec
 # 2026), which may forward to every layer below; tools: the self test and its report, which reach AllSet only through
 # the interface.
-LAYERS = ("shared", "cache", "game", "network", "rules", "presentation", "wiring", "interface", "tools")
+# texts: AllSet_Bosses, the texts the game loads on demand (Holger, 23 Dec 2026), which hand themselves over through the
+# interface.
+LAYERS = ("shared", "cache", "game", "network", "rules", "presentation", "wiring", "interface", "tools", "texts")
 ALLOWED = {
     "shared": {"shared"},
     "cache": {"cache", "shared"},
@@ -27,8 +29,9 @@ ALLOWED = {
     "network": {"network", "cache", "shared"},
     "rules": {"rules", "cache", "shared"},
     "presentation": {"presentation", "rules", "cache", "shared"},
-    "wiring": set(LAYERS) - {"interface", "tools"},
-    "interface": set(LAYERS) - {"tools"},
+    "wiring": set(LAYERS) - {"interface", "tools", "texts"},
+    "interface": set(LAYERS) - {"tools", "texts"},
+    "texts": {"interface"},
     "tools": {"tools", "interface"},
 }
 # The names of a game file that read only the cache or static data (decoded rows, their views, slot and state
@@ -62,6 +65,8 @@ DOORS = {
     # the Dungeons tab's side panel (23 Dec 2026): the titles of its quests and the names of the open boss's drops
     ("Game.lua", "RefreshDungeonNames"): {"presentation"},
     ("Game.lua", "RefreshDropNames"): {"presentation"},
+    # the boss window has the game load the add-on with the bosses' texts, right before it looks for one
+    ("AddOns.lua", "LoadBossTexts"): {"presentation"},
     ("Quests.lua", "AbandonQuest"): {"presentation"},
     ("Quests.lua", "ShareQuest"): {"presentation"},
     ("Quests.lua", "TrackQuest"): {"presentation"},
@@ -106,7 +111,9 @@ def toc_files(toc, folder=""):
 # AllSet's files, then AllSet-Tests' (the self test's add-on, its own folder since 8 Dec 2026), each in its toc's order
 ALLSET_TOC = toc_files("AllSet.toc")
 TESTS_TOC = toc_files(os.path.join("AllSet-Tests", "AllSet-Tests.toc"), "AllSet-Tests/")
-TOC = ALLSET_TOC + TESTS_TOC
+# and AllSet_Bosses', in AllSet's zip, loaded on demand (23 Dec 2026)
+TEXTS_TOC = toc_files(os.path.join("AllSet_Bosses", "AllSet_Bosses.toc"), "AllSet_Bosses/")
+TOC = ALLSET_TOC + TESTS_TOC + TEXTS_TOC
 SRC = {f: open(os.path.join(REPO, f), encoding="utf-8").read() for f in TOC}
 CODE = {f: code_of(s) for f, s in SRC.items()}
 
@@ -227,13 +234,17 @@ _lua_on_disk = sorted(f for f in os.listdir(REPO) if f.endswith(".lua"))
 check_eq(sorted(set(_lua_on_disk) - set(ALLSET_TOC)), [], "layers: every Lua file in AllSet's folder is in AllSet.toc")
 _tests_on_disk = sorted("AllSet-Tests/" + f for f in os.listdir(os.path.join(REPO, "AllSet-Tests")) if f.endswith(".lua"))
 check_eq(sorted(set(_tests_on_disk) - set(TESTS_TOC)), [], "layers: every Lua file in AllSet-Tests' folder is in its toc")
+_texts_on_disk = sorted("AllSet_Bosses/" + f for f in os.listdir(os.path.join(REPO, "AllSet_Bosses")) if f.endswith(".lua"))
+check_eq((TEXTS_TOC, _texts_on_disk), (["AllSet_Bosses/BossTexts.lua"],) * 2, "layers: AllSet_Bosses is one file, the bosses' texts")
+check_eq([[l.split("(")[0] for l in CODE[f] if l and l[0] not in " })"] for f in TEXTS_TOC], [["AllSet.Data.SetBossTexts"]],
+         "layers: the bosses' texts are one call of the interface, no global of their own")
 _assigned_anywhere = set(re.findall(r"\bPR\.(\w+)\s*=(?!=)", "\n".join("\n".join(CODE[f]) for f in TOC if layer[f] != "tools")))
 check_eq(sorted("%s.%s" % (g, n) for g, names in GROUPS.items() for n in names
                 if n not in _assigned_anywhere and n not in owner), [],
          "layers: every name the interface lists is one AllSet defines")
 TOOL_FILES = [f for f in TOC if layer[f] == "tools"]
 _bad = []
-for f in TOOL_FILES:
+for f in TOOL_FILES + TEXTS_TOC:
     for i, line in enumerate(CODE[f], 1):
         if re.search(r"\bPR\b", line):
             _bad.append("%s:%d names PR" % (f, i))
@@ -247,7 +258,7 @@ for f in TOOL_FILES:
             if g in GROUPS and n not in GROUPS[g]:
                 _bad.append("%s:%d AllSet.%s.%s is not on the interface's list" % (f, i, g, n))
 check_eq(_bad, [], "layers: the tools reach AllSet only through its interface (AllSet.<group>.<listed name>), never PR")
-check_eq(sorted(f for f in TOC if layer[f] != "tools" and f != "Interface.lua" and any("AllSet." in l for l in CODE[f])), [],
+check_eq(sorted(f for f in TOC if layer[f] not in ("tools", "texts") and f != "Interface.lua" and any("AllSet." in l for l in CODE[f])), [],
          "layers: AllSet's own files use PR, not its interface")
 check_eq(sorted(f for f in TOC if layer[f] != "interface" and any(re.search(r"_G\.AllSet\b", l) for l in CODE[f])), [],
          "layers: only Interface.lua makes the global AllSet")

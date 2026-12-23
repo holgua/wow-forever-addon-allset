@@ -37,3 +37,19 @@ check(_t.replace("## Interface: 16100", "") == re.sub(r"^## Interface:.*$", "", 
       "client check: the bump changes nothing else in AllSet.toc")
 check(_name == "interface-16100.md" and _frag == "- Works with WoW Forever 1.61.0.\n\nNotes: reread\n",
       "client check: the bump writes a changelog fragment, not CHANGELOG.md (%s: %r)" % (_name, _frag))
+
+# "bump" on a copy of the repository's three tocs: AllSet's, AllSet-Tests' and AllSet_Bosses' get the number (23 Dec 2026)
+import shutil as _sh
+import tempfile as _tf
+
+with _tf.TemporaryDirectory() as _d:
+    _tocs = ["AllSet.toc", "AllSet-Tests/AllSet-Tests.toc", "AllSet_Bosses/AllSet_Bosses.toc"]
+    for _p in _tocs:
+        os.makedirs(os.path.dirname(os.path.join(_d, _p)), exist_ok=True)
+        _sh.copy(os.path.join(REPO, _p), os.path.join(_d, _p))
+    _root, cc.ROOT = cc.ROOT, _d
+    _code = cc.main(["bump", "16100", "1.61.0"])
+    cc.ROOT = _root
+    check(_code == 0 and [cc.toc_interface(open(os.path.join(_d, _p), encoding="utf-8").read()) for _p in _tocs] == [16100] * 3
+          and os.listdir(os.path.join(_d, "changes")) == ["interface-16100.md"],
+          "client check: the bump writes the number into all three tocs, and the fragment")

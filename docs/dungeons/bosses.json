@@ -1,0 +1,131 @@
+{
+ "644": {
+  "title": "The Foreman",
+  "pronoun": "him",
+  "story": "VanCleef pays his foreman well. Under the ogre's eye the Defias dig and haul for the great work that waits at the heart of these mines.",
+  "fight": "Two Defias Watchmen stand guard beside him. Draw them off and cut them down first. Then beware his slam: it stuns whoever he is fighting for three seconds, and your healer must be ready for it.",
+  "place": "He bars the first door of the mine. No one goes deeper until he falls.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/644",
+   "https://nether.wowhead.com/forever/tooltip/spell/6304",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "3586": {
+  "pronoun": "him",
+  "fight": "Defias Miners swarm around him. Leave them be and bring Johnson down first. His blows pierce your tank's armor, and your healer must make up for it.",
+  "place": "Past Rhahk'Zor's door the tunnel forks. On some days Johnson digs in the side tunnel on the left. On most he is nowhere to be found.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/3586",
+   "https://nether.wowhead.com/forever/tooltip/spell/6016",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "642": {
+  "title": "Lumbermaster",
+  "pronoun": "him",
+  "story": "Every plank of VanCleef's ship has passed under Sneed's saws. The goblin works from the seat of his shredder, and he will not leave it willingly.",
+  "fight": "Clear the Goblin Woodcarvers out of the mill before you touch the machine, for it sends one of you running in terror. When the shredder breaks, Sneed climbs out and fights on. He strikes the weapon from your tank's hands, and your tank must win his attention anew.",
+  "place": "The lumber mill lies beyond the first tunnels. The door behind it opens only once Sneed is dead.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/642",
+   "https://nether.wowhead.com/forever/tooltip/npc/643",
+   "https://nether.wowhead.com/forever/tooltip/spell/7399",
+   "https://nether.wowhead.com/forever/tooltip/spell/6713",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "1763": {
+  "title": "The Smelter",
+  "pronoun": "him",
+  "story": "Booty Bay cast Gilnid out, and VanCleef gave him a foundry. Now the goblin smelts the fittings and the guns of the Defias ship, and builds machines besides.",
+  "fight": "A Goblin Craftsman and a Goblin Engineer work at his side, and more of them fill the room. Take the Engineer first, or its machines will join the fight. Gilnid hurls molten metal that burns your tank and slows every step and swing.",
+  "place": "Past the lumber mill a ramp leads down into the foundry. You will find him among the furnaces.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/1763",
+   "https://nether.wowhead.com/forever/tooltip/spell/5213",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "646": {
+  "title": "The Ship's First Mate",
+  "pronoun": "him",
+  "story": "A tauren among pirates, Mr. Smite keeps order on the Defias ship. No one comes aboard without his leave.",
+  "fight": "Two Defias Blackguards wait unseen at his side. Kill them before he has lost a third of his health. Then, and again when only a third is left, he stomps the deck, stuns everyone near him and changes his weapons. Keep your tank's strongest defense for what follows.",
+  "place": "Load the cannon with Defias Gunpowder and blast open the great door. Behind it lies a hidden cove, and in it the ship. Mr. Smite guards the way aboard.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/646",
+   "https://nether.wowhead.com/forever/tooltip/spell/6432",
+   "https://nether.wowhead.com/forever/tooltip/spell/6435",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "647": {
+  "pronoun": "him",
+  "story": "VanCleef built the ship, and he hired Greenskin to sail it. The goblin walks his deck and waits for the day she puts to sea against Stormwind.",
+  "fight": "A Squallshaper, a pirate and a Defias Companion walk with him. Bring down the Squallshaper first, before its frost holds you to the deck. Greenskin's cleave cuts down everyone in front of him, so let only your tank stand there. His harpoon is poisoned.",
+  "place": "He patrols the upper deck of the ship.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/647",
+   "https://nether.wowhead.com/forever/tooltip/spell/5208",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "645": {
+  "title": "The Ship's Cook",
+  "pronoun": "him",
+  "story": "Even pirates must eat, and here a murloc does the cooking. It is best not to ask what is in the pot.",
+  "fight": "His cooking heals him, so interrupt it every time. The acid he throws keeps burning whoever it hits. Draw him away from the ship, and no one else will join him.",
+  "place": "Look for him on the lower deck, at the back of the ship. Most parties come for him last, on their way out.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/645",
+   "https://nether.wowhead.com/forever/tooltip/spell/5174",
+   "https://nether.wowhead.com/forever/tooltip/spell/6306",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ },
+ "639": {
+  "title": "Defias Kingpin",
+  "pronoun": "him",
+  "story": "Edwin VanCleef led the Stonemasons who rebuilt Stormwind from its ashes. They were never paid. Their protest ended in riot and exile, and the masons became the Defias Brotherhood. Deep in these mines VanCleef builds the ship that will carry his answer to the city.",
+  "fight": "Two Defias Blackguards leap from the shadows when you strike. Kill them quickly, for at half his health VanCleef calls two more. His blades often strike twice before you can answer. The fight is a long one, so let your healer save mana.",
+  "place": "He waits in the captain's cabin at the top of the ship. Captain Greenskin stands between you and its door.",
+  "sources": [
+   "https://nether.wowhead.com/forever/tooltip/npc/639",
+   "https://nether.wowhead.com/forever/tooltip/spell/3391",
+   "https://nether.wowhead.com/forever/tooltip/spell/5200",
+   "https://www.icy-veins.com/wow-forever/deadmines-guide",
+   "https://www.warcrafttavern.com/forever/guides/the-deadmines/",
+   "https://www.method.gg/wow-forever/dungeons/the-deadmines",
+   "https://www.warcrafttavern.com/wow-classic/guides/dungeon-lore-compendium/",
+   "https://warcraft.wiki.gg/wiki/The_Deadmines_walkthrough"
+  ]
+ }
+}
