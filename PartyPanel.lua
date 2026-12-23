@@ -2806,7 +2806,8 @@ function FOLD.LogTooltip(self, T)
         end
         table.sort(why)
         if n > 0 then
-            who[#who + 1] = ("%s the quest filter hides%s"):format(FOLD.Quests(n), #why > 0 and (" (" .. table.concat(why, ", ") .. ")") or "")
+            who[#who + 1] = ("%s the quest filter hides%s"):format(FOLD.Quests(n),
+                #why > 0 and (" (" .. table.concat(why, ", ") .. ")") or "")
         end
         if #who > 0 then d:Foot("Not counted: " .. table.concat(who, ", ") .. ".") end
     end
