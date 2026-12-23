@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "376-alpha", {
+        { "", "The boss window's scroll bar is a little wider, so it is easier to grab." },
+    } },
     { "375-alpha", {
         { "The Bags bar says what it shows.", "The bar fills with the slots in use, but its text counted free ones (\"18/44 free\" under a bar 59% full). It now reads \"26/44 used\"; the hover and the bag window still count free slots, and the colours stay." },
     } },

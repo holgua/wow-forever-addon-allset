@@ -1,7 +1,8 @@
-# AllSet 375-alpha
+# AllSet 376-alpha
 
 ## Every change since 315
 
+- The boss window's scroll bar is a little wider, so it is easier to grab.
 - **The Bags bar says what it shows.** The bar fills with the slots in use, but its text counted free ones ("18/44 free" under a bar 59% full). It now reads *"26/44 used"*; the hover and the bag window still count free slots, and the colours stay.
 - **Fold the quest sections.** In the AllSet window's Details tab, click Ready to turn in, Open, Not on or Turned in to fold it into a count per player ("2 quests"); point at a count for its quests. Each section stays as you left it.
 - **"Recently turned in" is now "Turned in".** It starts folded, so the quests still to do stand out.
