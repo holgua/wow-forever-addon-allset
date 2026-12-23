@@ -1028,8 +1028,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(counts(lines) and counts(lines)[0] > 30 and counts(lines)[1] == 0 and not fails(lines),
        "/allset-tests: every check passes on the test client's screens %s" % (fails(lines) or lines[:1]))
     ok(any("Dungeons tab, every dungeon: 36 side panels" in l for l in lines)
-       and any("the game names all " in l for l in lines),
-       "/allset-tests: every dungeon's side panel is checked, its quests named")
+       and any("the game names all " in l for l in lines)
+       and any(int(n) > 900 for l in lines for n in re.findall(r"^Pass .* the game knows all (\d+) drops as weapons and armor$", l)),
+       "/allset-tests: every dungeon's side panel is checked, its quests named, its bosses' drops known %r"
+       % [l for l in lines if "every dungeon" in l])
     said_ = plain_chat(list(g.PRINTS.values())[n_chat:])
     c_ = counts(lines) or (0, 0, 0)
     took_ = said_[9] if len(said_) > 9 else ""
