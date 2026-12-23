@@ -111,8 +111,8 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
                 "tests_zip.py": "tests_zip_tests", "zip_names.py": "tests_zip_tests", "site.py": "site_tests",
                 "security_janitor.py": "security_janitor_tests",
-                "readiness_spec.py": ("power_pace", "site_tests"),
-                "dungeons.py": ("dungeon_data", "dungeon_panel"),
+                "readiness_spec.py": ("power_pace", "site_tests", "climb"),
+                "dungeons.py": ("dungeon_data", "dungeon_panel", "climb"), "climb.py": "climb",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
 # The website (docs/site/, scripts/site.py) and what it is built from besides Lua: the gallery cards, the logo, page.json
 SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/page.json")
@@ -121,6 +121,8 @@ SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/p
 SPEC = "docs/readiness/"
 # The central dungeon file and its names, against DungeonData.lua
 DUNGEONS = "docs/dungeons/"
+# The Dungeon Climb page's own files, against the central dungeon file
+CLIMB = "docs/climb/"
 SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
 # What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
 # A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as
@@ -148,6 +150,8 @@ def fitting_files(changed):
             need.update(SCRIPT_TESTS["readiness_spec.py"])
         elif f.startswith(DUNGEONS):
             need.update(SCRIPT_TESTS["dungeons.py"])
+        elif f.startswith(CLIMB):
+            need.add("climb")
         elif (f.startswith(("tests/", ".github/", "Media/")) or f == ".pkgmeta" or f.endswith((".lua", ".toc"))
               or (f.startswith("scripts/") and os.path.basename(f) not in SCRIPT_TESTS
                   and not f.startswith("scripts/install/"))):

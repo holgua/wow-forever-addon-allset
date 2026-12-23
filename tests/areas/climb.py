@@ -1,0 +1,225 @@
+"""The Dungeon Climb page (Holger, 23 Dec 2026: written from the central dungeon file, so page and add-on never differ):
+scripts/climb.py builds it from docs/dungeons/, the add-on's own rating and docs/climb/. Every sentence, name and tooltip
+its facts need is there in both languages, each mistake planted in a copy is found, the levels and percentages are the
+add-on's as the game works them out, a fact changed once changes on the page, and the built page, run in node on a small
+stand-in for a browser, shows every dungeon, boss and quest of both factions in both languages with no gap and no ID.
+
+Run alone: python tests/run_tests.py climb   (the harness: tests/harness.py; needs node)
+"""
+import copy
+import io
+import json
+import re
+import subprocess
+import tempfile
+from contextlib import redirect_stdout
+
+from harness import *  # noqa: F401,F403
+
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+import climb  # noqa: E402
+import dungeons  # noqa: E402
+
+FACTS, NAMES = dungeons.load()
+OWN = climb.load()
+
+
+def dungeon(facts, key):
+    return next(d for d in facts["dungeons"] if d["id"] == key)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 1. The files as they are, and every kind of mistake in them
+out = io.StringIO()
+with redirect_stdout(out):
+    code = climb.main(["check"])
+check(code == 0, "climb: every sentence, name and tooltip the facts need (python scripts/climb.py check)", out.getvalue())
+
+
+def boss_of(facts, npc=639):
+    return next(b for b in dungeon(facts, "deadmines")["bosses"] if b["npc"] == npc)
+
+
+def quest_of(facts, i=214):
+    return next(q for q in dungeon(facts, "deadmines")["quests"] if q["id"] == i)
+
+
+def new_quest(facts, names, own):
+    dungeon(facts, "deadmines")["quests"].append(dict(quest_of(facts), id=999999))
+    names["quest"]["999999"] = "A New Quest"
+
+
+def new_drop(facts, names, own):
+    boss_of(facts)["drops"].append([999999, 12.5])
+    names["item"]["999999"] = "A New Sword"
+
+
+MISTAKES = [
+    ("a new quest without a sentence", new_quest, "quest 999999 (A New Quest) has no sentence"),
+    ("a new drop without a tooltip", new_drop, "item 999999 (A New Sword), a drop, has none"),
+    ("a quest that went, its sentence left", lambda f, n, o: dungeon(f, "deadmines")["quests"].remove(quest_of(f)),
+     "quest 214 isn't in the central file any more"),
+    ("a boss that went, his adds left", lambda f, n, o: dungeon(f, "deadmines")["bosses"].remove(boss_of(f)),
+     "boss 639 isn't in the central file any more"),
+    ("a drop that went, its tooltip left", lambda f, n, o: boss_of(f)["drops"].pop(0), "item 5191 isn't a drop"),
+    ("a sentence in one language only", lambda f, n, o: o["texts"]["de"]["quest"].pop("214"), "quest 214 is in one language"),
+    ("a value the German sentence leaves out", lambda f, n, o: o["texts"]["de"]["page"].update(xp="Erfahrung"),
+     "page xp takes other values"),
+    ("a quest without coordinates or a place", lambda f, n, o: quest_of(f).pop("at"), "quest 214 (Red Silk Bandanas) has no coord"),
+    ("a zone typed into a place", lambda f, n, o: o["texts"]["en"]["quest"]["214"].update(place="Westfall, {at}"),
+     "its place doesn't start with {zone}"),
+    ("a note on an item the quest doesn't give", lambda f, n, o: o["texts"]["en"]["quest"]["214"].update(rewardNotes={"5191": "x"}),
+     "a note for 5191"),
+    ("a German name nothing uses", lambda f, n, o: o["names"]["npc"].update({"999999": "Niemand"}), "npc 999999 isn't in names.json"),
+    ("a drop chance typed into a tooltip", lambda f, n, o: o["tips"]["en"].update(
+        {"5191": o["tips"]["en"]["5191"].replace("{chance}", "20.70")}), "item 5191 has its drop chance typed"),
+    ("a chance no longer known, its line left", lambda f, n, o: boss_of(f)["drops"][0].__setitem__(1, None),
+     "its line for the drop chance doesn't fit"),
+    ("a quest found in two places", lambda f, n, o: o["sources"]["quests"]["wt"].append(214), "quest 214 isn't in the central file once"),
+    ("a dungeon nobody knows", lambda f, n, o: o["sources"]["enemies"]["wiki"].append("mines"), "no dungeon mines"),
+]
+check_eq(climb.faults(FACTS, NAMES, OWN), [], "climb: no fault as it is")
+check(boss_of(FACTS)["drops"][0][0] == 5191, "climb: Cruel Barb is VanCleef's first drop (the mistakes below use it)")
+for what, change, want in MISTAKES:
+    files = copy.deepcopy((FACTS, NAMES, OWN))
+    change(*files)
+    found = climb.faults(*files)
+    check(any(want in f for f in found), "climb: %s is found" % what, found)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 2. The add-on's numbers: the same dungeons, order, levels and percentages as in the game, by the whole add-on
+DATA = climb.data(FACTS, NAMES, OWN)
+w = World(party())
+PR = w.g(LEAD).PR
+ID = {n: i for i, n in NAMES["dungeon"].items()}
+for side in climb.SIDES:
+    mine = [(r["id"], r["start"], r["last"]) for r in DATA["ladders"][side]]
+    check_eq(mine, [(ID[d.name], d.start, d.last) for d in PR.DungeonsFor(side).values()],
+             "climb: %s has the dungeon panel's dungeons, in its order, with its levels" % side)
+rating, _, limit = climb.ratings(FACTS, NAMES)
+green = PR.READINESS_GRADES[1].min
+check_eq(PR.DungeonPullScore(limit / 100), green, "climb: up to %d%% a party is ready, where the add-on's score turns green" % limit)
+wrong = []
+chart_of = w.clients[LEAD].eval("""function(d, level, ...)
+    local party = {}
+    for i = 1, select("#", ...) do party[i] = { level = level, role = (select(i, ...)) } end
+    return PR.DungeonChart(d, {}, party)
+end""")
+for d in PR.DUNGEON_RANGES.values():
+    r = rating[ID[d.name]]
+    chart = chart_of(d, d.start, *climb.PARTY)
+    # The add-on's own chart: a standard party of the start level reaches both fights' green levels, one level lower not
+    if not (chart.pull.green <= d.start + 0.02 and chart.boss.green <= d.start + 0.02 and max(r["pull"], r["boss"]) <= limit):
+        wrong.append((d.name, "not ready at its start", d.start, chart.pull.green, chart.boss.green, r))
+    if max(chart.pull.green, chart.boss.green) <= d.start - 1:
+        wrong.append((d.name, "ready a level lower", d.start, chart.pull.green, chart.boss.green))
+check_eq(wrong, [], "climb: the party behind the percentages is the add-on's standard party: ready at each start, not a level lower")
+
+# One fact changed once moves everything that follows from it
+facts = copy.deepcopy(FACTS)
+boss_of(facts).update(level=22)
+dungeon(facts, "deadmines")["pull"]["parts"][0][0] = 22
+then = next(r for r in climb.data(facts, NAMES, OWN)["ladders"]["Alliance"] if r["id"] == "deadmines")
+now = next(r for r in DATA["ladders"]["Alliance"] if r["id"] == "deadmines")
+check((now["start"], then["start"]) == (20, 21) and "Edwin VanCleef (22), is at" in then["hover"]["en"][0]
+      and "Edwin van Cleef (22), liegt bei" in then["hover"]["de"][0],
+      "climb: VanCleef one level higher moves the start level and both languages' sentences", (now, then))
+
+
+def hovers(key, lang="en", side="Alliance"):
+    return next(r for r in DATA["ladders"][side] if r["id"] == key)["hover"][lang]
+
+
+check_eq([hovers("deadmines")[1], hovers("shadowfang-back")[1], hovers("scholomance")[1]],
+         ["Up to 24: until then at least 90% of the kills give experience (91% at 24, 68% at 25).",
+          "Up to 27: until then at least 90% of the kills give experience (78% at 28).",
+          "Up to 60: kills give experience until then; at 60, the highest level, experience no longer counts."],
+         "climb: until which level the kills count: with both shares, with the later one only, up to the highest level")
+check("a pack of four Ghouls" in hovers("lordaeron")[0] and "ein Rudel aus vier Ghulen" in hovers("lordaeron", "de")[0]
+      and "Weaver and Dreamscythe" not in hovers("lordaeron")[0], "climb: a pack by name in both languages")
+check("Its adds count at their own level" in hovers("wailing")[0] + hovers("ragefire", side="Horde")[0]
+      and "Its adds count" not in hovers("deadmines")[0], "climb: adds at their own level are said only where there are any")
+check("13,300 experience" in hovers("thanes")[2] and "13.300 Erfahrung" in hovers("thanes", "de")[2],
+      "climb: the quests' experience adds up, each language with its own thousands")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 3. The page itself
+PAGE = climb.html(FACTS, NAMES, OWN)
+check(PAGE == climb.html(), "climb: the same files give the same bytes, so its checksum tells whether the public copy is this one")
+check(climb.SPLIT_AT not in PAGE and PAGE.count("</script>") == 1, "climb: nothing in the data ends the page's script")
+
+# A stand-in for a browser: the elements the page asks for, and a click with the data a button carries
+BROWSER = r"""
+const el = () => ({ innerHTML: "", textContent: "", dataset: {}, classList: { toggle() {} }, setAttribute() {}, appendChild() {},
+  addEventListener() {}, showModal() {}, close() {}, querySelector: () => el() });
+const byId = { ladder: el(), intro: el(), foot: el() }, title = el(), dialog = el();
+let click;
+globalThis.document = { documentElement: {}, body: el(), createElement: () => dialog, getElementById: i => byId[i],
+  querySelector: s => s === "header h1" ? title : el(), querySelectorAll: () => [], addEventListener: (_, f) => click = f };
+globalThis.location = { search: "" };
+globalThis.localStorage = { getItem: () => null, setItem() {} };
+const press = (kind, dataset) => click({ target: { closest: s => s.startsWith(kind) ? { dataset } : null } });
+require(process.argv[2]);
+const plain = h => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim(), out = {};
+for (const f of ["alliance", "horde"]) for (const l of ["en", "de"]) {
+  press(".fac", { f }); press(".lang", { l });
+  const page = byId.ladder.innerHTML, dialogs = {};
+  for (const [, d, k, i] of page.matchAll(/data-d="([^"]*)" data-([bq])="(\d+)"/g)) {
+    press(".qb", { d, [k]: i });
+    dialogs[d + " " + k + i] = dialog.innerHTML;
+  }
+  out[f + " " + l] = { head: [title.textContent, byId.intro.textContent, byId.foot.innerHTML], page, plain: plain(page), dialogs };
+}
+console.log(JSON.stringify(out));
+"""
+with tempfile.TemporaryDirectory() as tmp:
+    script, runner = os.path.join(tmp, "page.js"), os.path.join(tmp, "browser.js")
+    open(script, "w", encoding="utf-8").write(PAGE.split("<script>\n")[1].split("</script>")[0])
+    open(runner, "w", encoding="utf-8").write(BROWSER)
+    run = subprocess.run(["node", runner, script], capture_output=True, text=True, encoding="utf-8")
+check(run.returncode == 0, "climb: the page's script runs without an error in every view", run.stderr[-800:])
+SHOWN = json.loads(run.stdout) if run.returncode == 0 else {}
+check_eq(sorted(SHOWN), ["alliance de", "alliance en", "horde de", "horde en"], "climb: both factions in both languages")
+
+for view, shown in SHOWN.items():
+    side = view.split()[0].capitalize()
+    here = [d for d in FACTS["dungeons"] if d["faction"] in ("both", side)]
+    boss_count = sum(len(d["bosses"]) for d in here)
+    quest_count = sum(len(dungeons.quests_of(d, side)) for d in here)
+    check_eq([len(re.findall(p, shown["page"])) for p in ('class="rung"', "data-b=", "data-q=")] + [len(shown["dialogs"])],
+             [len(here), boss_count, quest_count, boss_count + quest_count],
+             "climb, %s: every dungeon, boss and quest is on the page, each with its window" % view)
+    texts = dict(shown["dialogs"], page=shown["page"], head=" ".join(shown["head"]))
+    gaps = {k: re.findall(r".{0,40}(?:undefined|null|NaN|\{\w+\}).{0,20}", t)[:2] for k, t in texts.items()}
+    check_eq({k: g for k, g in gaps.items() if g}, {}, "climb, %s: no value is missing anywhere" % view)
+    # An ID is five digits or more, or a quest's or an NPC's number; the page's own large numbers have separators
+    check_eq(re.findall(r"(?<![\d.,])\d{5,}", shown["plain"]), [], "climb, %s: no ID in what a visitor reads" % view)
+
+if SHOWN:
+    def window(view, key, kind, i):
+        """The window of a boss (its place in the file) or a quest (its ID), as text"""
+        d, side = dungeon(FACTS, key), view.split()[0].capitalize()
+        if kind == "q":
+            order = sorted(dungeons.quests_of(d, side), key=lambda q: q["level"] or 0)
+            i = [q["id"] for q in order].index(i)
+        return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", SHOWN[view]["dialogs"]["%s %s%d" % (key, kind, i)]))
+
+    vc = [b["npc"] for b in dungeon(FACTS, "deadmines")["bosses"]].index(639)
+    en, de = window("alliance en", "deadmines", "b", vc), window("alliance de", "deadmines", "b", vc)
+    check(all(t in en for t in ("Edwin VanCleef", "Level 21 boss · The Deadmines", "2 adds", "Drop Chance: 20.70%"))
+          and all(t in de for t in ("Edwin van Cleef", "Boss der Stufe 21 · Die Todesminen", "2 Adds", "Dropchance: 20.70%")),
+          "climb: a boss's window has his level, his adds and each drop's chance from the central file", (en[:300], de[:300]))
+    q = window("alliance en", "deadmines", "q", 214)
+    check(all(t in q for t in ("Red Silk Bandanas", "Level 17 quest, from level 14 · Alliance", "Scout Riell",
+                               "Westfall, Sentinel Hill tower, 56.6 47.4", "Defias Blackguard, level 20 (the highest of 10)",
+                               "1,250 experience", "Solid Shortblade")),
+          "climb: a quest's window has its giver, place, target, experience and rewards", q[:600])
+    q = window("horde en", "diremaul-east", "q", 7489)
+    check("Talo Thornhoof" in q and "Camp Mojache" in q and "Latronicus" not in "".join(SHOWN["horde en"]["dialogs"].values()),
+          "climb: the Horde's Lethtendris's Web is its own, not the Alliance's too", q[:400])
+    q = [window("alliance en", d, "q", 1740) for d in ("blackfathom", "shadowfang-back")]
+    check("Twilight Acolyte, level 25" in q[0] and "Shadowfang Darksoul, level 21" in q[1],
+          "climb: a quest of two dungeons says in each what to do there", [x[:400] for x in q])
+    q = [window("alliance en", "kroldok", "q", 94983), window("alliance en", "stockade", "q", 387)]
+    check("Not in my source" in q[0] and "No item reward" in q[1],
+          "climb: rewards not known and no reward read differently", [x[-300:] for x in q])
