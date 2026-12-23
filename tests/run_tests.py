@@ -44,14 +44,15 @@ FIRST = MOVEMENTS + SLOW + ["screens", "badges", "addons", "group_check", "detai
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
                  "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in SLOW]
-# Seconds each file takes alone (measured 8 Dec 2026; a file not named here counts 1 s). GitHub runs the tests as
+# Seconds each file takes alone (measured 8 Dec 2026; a file not named here counts 1 s; the movements
+# count twice, 23 Dec 2026: they keep a core busy all the time, and GitHub's runners are slower with four files at once). GitHub runs the tests as
 # parts side by side (--shard i/n, the matrix in .github/workflows/test.yml, Holger, 8 Dec 2026: CI from 57 s to
 # about 35 s on the free runners); each part runs its files several at once, so a part takes about as long as its
 # longest file. screens always goes into the last part with the visual report's time added (the workflow draws the
 # pictures there); the others go, the longest first, to the part with the least time so far.
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
-        "network": 1.8, "motion_mutations": 3.1, "movements_party": 20.0, "movements_windows": 14.0, "movements_mutations": 5.0,
+        "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
          "boss_panel": 2.0, "game_facts": 4.5}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",

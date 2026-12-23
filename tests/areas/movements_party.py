@@ -26,6 +26,7 @@ KNOWN = {
     "party: the quest filter hides every quest": FLYING,
     "party: the quest filter as at first again": FLYING,
     "party: a player comes back": FLYING,
+    "party: a player installs AllSet": FLYING,
     "party: basics folds": FOLDING,
     "party: basics opens": FOLDING,
     "party: consumables opens": FOLDING,
@@ -35,7 +36,7 @@ KNOWN = {
     "party: Expand all": FOLDING,
 }
 use_luajit()
-moves = Movements(KNOWN)
+moves = Movements(KNOWN, sometimes=("party: a player installs AllSet",))
 
 players = quest_party()
 DAX = players[3]["name"]

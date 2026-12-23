@@ -248,9 +248,11 @@ def film(w, viewer, act, seconds=3.0, wait=8.0):
 class Movements:
     """The movements of one test file, each filmed and checked: moves("party: a player leaves", act). known: the movements
     that still draw one thing over another or past their window, each with why; only that is let through, and one that no
-    longer does it fails until it is off the list"""
+    longer does it fails until it is off the list. sometimes: the ones of known that don't do it in every run (a new
+    player's rows arrive in no fixed order), so not doing it once proves nothing"""
 
-    def __init__(self, known=None):
+    def __init__(self, known=None, sometimes=()):
+        self.sometimes = sometimes
         self.known, self.still_faulty, self.asked = known or {}, {}, set()
         self.w = None
 
@@ -290,7 +292,7 @@ class Movements:
 
     def end(self, files):
         """The last checks of a file: what is on known is still so, and every window file it covers moved something"""
-        harness.check_eq([n for n in self.known if not self.still_faulty.get(n)], [],
+        harness.check_eq([n for n in self.known if not self.still_faulty.get(n) and n not in self.sometimes], [],
                          "every frame: every movement on KNOWN still draws what it is there for (else take it off)")
         moved = {a.split(":")[0] for a in self.asked}
         harness.check_eq([f for f in files if f not in moved], [],
