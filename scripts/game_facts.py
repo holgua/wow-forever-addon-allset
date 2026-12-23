@@ -615,7 +615,7 @@ NOT_YOURS = {"SecretWhenUnitIdentityRestricted", "SecretWhenUnitNameIdentityRest
 
 
 def _at_once(what, over):
-    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
         return list(pool.map(what, over))
 
 

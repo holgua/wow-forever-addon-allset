@@ -163,9 +163,24 @@ class GameFiles:
         return im, (int(r["OverrideWidth"]) or im.width / k, int(r["OverrideHeight"]) or im.height / k)
 
 
+PAUSE, ASKS = 60, 10                # seconds to wait when the server says "too many requests" without saying how long; tries
+_hold = 0.0                         # nobody asks before this time.monotonic(), whichever thread was told to wait
+
+
+def wait_for(headers):
+    """The seconds a "too many requests" answer asks for: its Retry-After, at least 1 and at most 5 minutes, else PAUSE"""
+    said = (headers.get("Retry-After") or "").strip()
+    return min(max(int(said), 1), 300) if said.isdigit() else PAUSE
+
+
 def fetch(url):
-    """What an address holds; nothing when it has no such file"""
-    for last in (False, False, True):
+    """What an address holds; nothing when it has no such file. A server that says "too many requests" is left alone as
+    long as it asks, by every thread"""
+    global _hold
+    broken = 0
+    for ask in range(ASKS):
+        while time.monotonic() < _hold:
+            time.sleep(min(1, max(0, _hold - time.monotonic())))
         try:
             request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; true_pictures.py)"})
             with urllib.request.urlopen(request, timeout=60) as answer:
@@ -173,10 +188,17 @@ def fetch(url):
         except urllib.error.HTTPError as e:
             if e.code in (404, 500):
                 return b""
-            if last:
+            if e.code == 429:
+                if ask == ASKS - 1:
+                    raise
+                _hold = max(_hold, time.monotonic() + wait_for(e.headers))
+                continue
+            broken += 1
+            if broken == 3:
                 raise
         except OSError:
-            if last:
+            broken += 1
+            if broken == 3:
                 raise
         time.sleep(5)
 

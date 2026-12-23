@@ -187,6 +187,43 @@ check("contents: read" in _names and "write" not in _names and "GITHUB_TOKEN" no
 check("upload-artifact" not in _flow and "actions/cache" not in _flow, "daily check: the game's files are kept nowhere")
 check("issues: write" in _report and "scripts/" not in _report.split("run: |")[0], "daily check: the job that opens the issue runs no script")
 
+# A server that says "too many requests" is waited for (wago.tools did on the first run on GitHub), any other fault
+# three times
+import io  # noqa: E402
+import urllib.error  # noqa: E402
+
+import true_pictures as tp  # noqa: E402
+
+
+def fetched(*answers):
+    """What fetch gives for these answers in turn (a code with its Retry-After, or a text), and the seconds it waited"""
+    left, waited, clock = list(answers), [], [0.0]
+
+    def urlopen(request, timeout):
+        answer = left.pop(0)
+        if isinstance(answer, str):
+            return io.BytesIO(answer.encode())
+        raise urllib.error.HTTPError("x", answer[0], "x", {"Retry-After": answer[1]} if answer[1] else {}, None)
+
+    def sleep(seconds):
+        waited.append(seconds)
+        clock[0] += seconds
+    was = tp.urllib.request.urlopen, tp.time, tp._hold
+    tp.urllib.request.urlopen, tp._hold = urlopen, 0.0
+    tp.time = type("Clock", (), {"monotonic": staticmethod(lambda: clock[0]), "sleep": staticmethod(sleep)})
+    try:
+        return tp.fetch("x"), round(sum(waited))
+    except urllib.error.HTTPError as e:
+        return e.code, round(sum(waited))
+    finally:
+        tp.urllib.request.urlopen, tp.time, tp._hold = was
+
+
+check_eq([fetched("a"), fetched((429, "7"), (429, None), "a"), fetched((429, "9999"), "a"), fetched(*[(429, "2")] * 10),
+          fetched((502, None), "a"), fetched(*[(502, None)] * 3), fetched((404, None))],
+         [(b"a", 0), (b"a", 67), (b"a", 300), (429, 18), (b"a", 5), (502, 10), (b"", 0)],
+         "fetch: waits as long as the server asks, gives up after ten such answers or three faults, no file is nothing")
+
 # The fake client pretends nothing the game's files deny, but for the names on the list with their reasons
 _has = World(details_party()).clients[LEAD].eval("""function(name)
     local t = _G
