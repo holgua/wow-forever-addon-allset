@@ -22,6 +22,11 @@ ignore:
   - curseforge
   - .claude
 
+# The bosses' texts are an add-on of their own that the game loads on demand (Holger, 23 Dec 2026): a folder beside AllSet's
+# in the same zip
+move-folders:
+  AllSet/AllSet_Bosses: AllSet_Bosses
+
 # CurseForge relations, sent with every file the packager uploads (Holger, 6 Dec 2026: AllSet checks for both).
 # curseforge/page.json's defaultRelations must match (scripts/curseforge_page.py check).
 optional-dependencies:

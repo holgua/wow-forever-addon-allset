@@ -79,6 +79,32 @@ for what, change, names_too, want in MISTAKES:
     found = broken(change, names_too)
     check(any(want in f for f in found), "dungeon file: %s is found" % what, found)
 
+# The bosses' texts (docs/dungeons/bosses.json, 23 Dec 2026): AllSet_Bosses/BossTexts.lua is what they give (1. above)
+TEXTS = dungeons.load_texts()
+
+
+def broken_text(key, **change):
+    texts = copy.deepcopy(TEXTS)
+    texts.setdefault(key, copy.deepcopy(TEXTS["639"])).update(change)
+    return dungeons.text_faults(FACTS, texts)
+
+
+check_eq(dungeons.text_faults(FACTS, TEXTS), [], "boss texts: no fault as they are")
+for what, key, change, want in (
+        ("a text for nobody", "999999", {}, "999999 is no boss"), ("an unknown field", "639", {"lore": "X."}, "no field lore"),
+        ("no pronoun", "639", {"pronoun": None}, "pronoun None"), ("no source", "639", {"sources": []}, "at least one address"),
+        ("an unfinished sentence", "639", {"story": "He waits"}, "story isn't a text"),
+        ("an empty text", "639", {"place": ""}, "place isn't a text"), ("a double space", "639", {"fight": "He  waits."}, "fight isn't a text"),
+        ("jargon", "639", {"fight": "Kill the adds."}, "'adds' isn't in"), ("an ellipsis", "639", {"story": "He waits... long."}, "'...' isn't in")):
+    found = broken_text(key, **change)
+    check(len(found) == 1 and want in found[0], "boss texts: %s is found" % what, found)
+missing = dungeons.missing_texts(FACTS, NAMES, TEXTS)
+check("The Deadmines: Miner Johnson (story)" in missing and len(missing) <= 37, "boss texts: what is missing is named, by dungeon", missing[:3])
+group = dungeons.texts_lua(FACTS, NAMES, {"the-seven": {"title": "The Doomed", "pronoun": "them", "place": "Here."},
+                                          "5720": {"pronoun": "him", "story": "Two."}})
+check('[9035] = { title = "The Doomed",\n      who = "them",\n      place = "Here." },' in group and '[5720] = { story = "Two." },' in group,
+      "boss texts: a group's by its name, a pair's by its first NPC, each under the NPC ID the boss window knows", group[-300:])
+
 # ---------------------------------------------------------------------------------------------------------------------
 # 3. What follows is worked out
 

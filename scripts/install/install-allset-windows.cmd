@@ -24,14 +24,20 @@ function Fail($message) { throw $message }
 $downloadUrlPattern = '^https://github\.com/holgua/wow-forever-addon-allset/releases/download/[0-9A-Za-z._-]+/AllSet(-Tests)?-[0-9A-Za-z._-]+-forever\.zip$'
 $allowedFile = '^(.+\.(lua|toc|xml|tga|blp|ttf|ogg|mp3|txt|md)|LICENSE)$'
 
-# What an unpacked download may contain: one folder, the add-on's ($addon: AllSet or AllSet-Tests), with plain add-on
+# The folders add-on $addon's zip may hold: its own, and in AllSet's AllSet_Bosses (the bosses' texts, which the game loads
+# when needed; since 23 Dec 2026, a version before has none).
+function Get-ZipFolders($addon) { if ($addon -eq 'AllSet') { @('AllSet', 'AllSet_Bosses') } else { @($addon) } }
+
+# What an unpacked download may contain: the add-on's folders ($addon: AllSet or AllSet-Tests), with plain add-on
 # files. No links, no hidden files, nothing a computer would run outside the game.
 function Test-Package($dir, $addon = 'AllSet') {
+  $folders = @(Get-ZipFolders $addon)
   if (-not (Test-Path -LiteralPath (Join-Path $dir "$addon\$addon.toc"))) { Fail "The download doesn't contain $addon\$addon.toc. Nothing was changed." }
   foreach ($e in Get-ChildItem -LiteralPath $dir -Force) {
-    if ($e.Name -ne $addon) { Fail "The download contains something besides the $addon folder ($($e.Name)). Nothing was changed." }
+    if ($folders -cnotcontains $e.Name) { Fail "The download contains something besides the $addon folder ($($e.Name)). Nothing was changed." }
+    if (-not (Test-Path -LiteralPath (Join-Path $e.FullName "$($e.Name).toc"))) { Fail "The download doesn't contain $($e.Name)\$($e.Name).toc. Nothing was changed." }
   }
-  foreach ($e in Get-ChildItem -LiteralPath (Join-Path $dir $addon) -Recurse -Force) {
+  foreach ($e in Get-ChildItem -LiteralPath $dir -Recurse -Force) {
     $rel = $e.FullName.Substring($dir.Length).TrimStart('\')
     if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { Fail "The download contains a link ($rel). Nothing was changed." }
     if ($e.Name.StartsWith('.')) { Fail "The download contains a hidden file ($rel). Nothing was changed." }
@@ -69,7 +75,7 @@ try {
   # the newest copy from main and runs that (Holger, 5 Dec 2026: testers shouldn't have to download it again). It does
   # so only for a whole copy of this script (the same batch part, byte for byte, and its own address) and only once a
   # run; where it can't, it stops, changes nothing and says how to download the new one.
-  $scriptVersion = 8
+  $scriptVersion = 9
   $scriptUrl = 'https://raw.githubusercontent.com/holgua/wow-forever-addon-allset/main/scripts/install/install-allset-windows.cmd'
   $latestScript = ''
   if ($env:ALLSET_LATEST_SCRIPT_FILE) { $latestScript = Get-Content -LiteralPath $env:ALLSET_LATEST_SCRIPT_FILE -Raw }   # the tests use a saved copy
@@ -290,8 +296,8 @@ while ($true) {
   if ($versions.Count -eq 0) { Fail "Couldn't find an AllSet version on GitHub." }
 
   # Both add-ons of one version, every run (8 Dec 2026): AllSet and AllSet-Tests, the self test's add-on for testers.
-  # Each is staged next to the old copy, then both are swapped in, so a failure never leaves either half installed.
-  $addonNames = @('AllSet', 'AllSet-Tests')
+  # Each of their folders is staged next to the old copy, then all are swapped in, so a failure never leaves a part installed.
+  $addonNames = @('AllSet', 'AllSet_Bosses', 'AllSet-Tests')
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("allset-" + [Guid]::NewGuid())
   $upToDate = $false
   $stays = $false
@@ -319,28 +325,29 @@ while ($true) {
       Fail "The download failed. Check your internet connection and try again. Nothing was changed."
     }
   }
-  # Unpacks add-on $addon's zip into $tmp\$addon and checks it; returns the unpacked folder
+  # Unpacks add-on $addon's zip into $tmp\$addon and checks it; returns the folder that holds its folders
   function Expand-Zip($addon) {
     $zip = Join-Path $tmp "$addon.zip"
     if ((Get-Item -LiteralPath $zip).Length -gt 20000000) { Fail "The download is unexpectedly large. Nothing was changed." }
     # .NET directly rather than Expand-Archive, which breaks when started from PowerShell 7
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    # Look inside before unpacking: only paths under its own folder, no "..".
+    # Look inside before unpacking: only paths under its own folders, no "..".
+    $folders = @(Get-ZipFolders $addon)
     try { $archive = [IO.Compression.ZipFile]::OpenRead($zip) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
     try {
       foreach ($entry in $archive.Entries) {
         $name = $entry.FullName
-        if (-not $name.StartsWith("$addon/")) { Fail "The download contains something outside the $addon folder ($name). Nothing was changed." }
+        if (-not $name.Contains('/') -or $folders -cnotcontains ($name -split '/')[0]) { Fail "The download contains something outside the $addon folder ($name). Nothing was changed." }
         if ($name.Contains('..') -or $name.Contains('\') -or $name.Contains(':')) { Fail "The download contains an unsafe path ($name). Nothing was changed." }
       }
     } finally { $archive.Dispose() }
     $out = Join-Path $tmp $addon
     try { [IO.Compression.ZipFile]::ExtractToDirectory($zip, $out) } catch { Fail "The download is damaged. Try again. Nothing was changed." }
     Test-Package $out $addon
-    return (Join-Path $out $addon)
+    return $out
   }
   $swapped = @()
-  # A failed swap puts every old copy back (both or neither)
+  # A failed swap puts every old copy back (all or none)
   function Undo-Swap {
     foreach ($b in $script:swapped) { Remove-Item -LiteralPath (Join-Path $addons $b) -Recurse -Force -ErrorAction SilentlyContinue }
     foreach ($b in $addonNames) {
@@ -369,9 +376,13 @@ while ($true) {
     if (-not $upToDate -and -not $stays) {
       Write-Host "Downloaded AllSet-$newVersion-forever.zip and AllSet-Tests-$newVersion-forever.zip"
       $new = @{}
-      foreach ($a in $addonNames) { $new[$a] = Expand-Zip $a }
-      # Copy each next to its old copy first, then swap both.
+      foreach ($z in 'AllSet', 'AllSet-Tests') {
+        $out = Expand-Zip $z
+        foreach ($a in Get-ZipFolders $z) { if (Test-Path -LiteralPath (Join-Path $out $a)) { $new[$a] = Join-Path $out $a } }
+      }
+      # Copy each folder next to its old copy first, then swap all. A folder the new version doesn't have goes with the old one.
       foreach ($a in $addonNames) {
+        if (-not $new[$a]) { continue }
         try { Copy-Item -LiteralPath $new[$a] -Destination (Join-Path $addons ".$a-new.$PID") -Recurse } catch {
           Fail "Couldn't copy the new version into $addons. $noPermission Nothing was changed."
         }
@@ -384,6 +395,7 @@ while ($true) {
             Fail "Couldn't replace $dest. Close WoW if it is running. $noPermission Nothing was changed."
           }
         }
+        if (-not $new[$a]) { continue }
         try { Rename-Item -LiteralPath (Join-Path $addons ".$a-new.$PID") -NewName $a } catch {
           Undo-Swap
           Fail "Couldn't install into $dest. $noPermission The old version was kept."

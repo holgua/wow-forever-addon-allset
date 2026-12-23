@@ -121,7 +121,7 @@ old23 = cb23.eval("""(function()
     return table.concat(states, ","), calls[1] end)()""")
 check(re.fullmatch(r"Borin Stonehand\|\d+", old23[1] or "") is not None,
       "older client: the global GetAddOnEnableState gets the character, then the add-on's index: %r" % (old23,))
-check(old23[0].split(",")[1:] == ["Aa:L", "Bb:V", "Cc:D", "Dd:B", "Ee:E"],
+check(old23[0].split(",")[1:] == ["AllSet_Bosses:L", "Aa:L", "Bb:V", "Cc:D", "Dd:B", "Ee:E"],
       "older client: the same states as with C_AddOns: %r" % old23[0])
 
 # 24. Ten long folder names in a raid of 40: rows in several parts, nothing cut short

@@ -1,9 +1,11 @@
 """The boss window (BossPanel.lua): a click on a boss of the Dungeons tab's side panel opens it where the quest panel opens,
-never both; the banner with the boss's name and model, the level it needs and the party's on the strip, its drops with
-who each is for
+never both; the banner with the boss's name and model, the level it needs and the party's on the strip, its story, fight and
+place from an add-on of their own that the first click loads, its drops with who each is for
 
 Run alone: python tests/run_tests.py boss_panel   (the harness: tests/harness.py)
 """
+import json
+
 from harness import *  # noqa: F401,F403
 
 # Holger, 23 Dec 2026 (refine/boss-window/brief.md in the project files): "i want them clickable like the quests and show a
@@ -42,6 +44,11 @@ def rows(bp):
 def drops(bp):
     """(name and slot, who it is for, chance) of each drop drawn"""
     return [(plain(r.text), plain(r.who), plain(r.chance)) for r in rows(bp)]
+
+
+def told(bp):
+    """(heading, text) of each text drawn, from the top"""
+    return [(plain(t.head), plain(t.body)) for t in bp.sheet.texts.values() if t.head.shown and t.body.shown]
 
 
 def hide(frame):
@@ -113,14 +120,25 @@ check_eq([PR.ClassUses("armour2", None, 20), PR.ClassUses("armour3", "WARRIOR", 
 # A click opens it: what it says
 # ---------------------------------------------------------------------------------------------------------------------
 l1, l2 = side().bosses[1], side().bosses[2]
+row_before = PR.ReadAddOns()
+check_eq((len(g.LOADED_ON_DEMAND), PR.BossText(639)), (0, None), "boss texts: not loaded at login nor by the Dungeons tab with a dungeon selected")
+q_ = side().quests[1]
+click(q_); play(w, LEAD, 0.5); click(q_)
+check_eq(len(g.LOADED_ON_DEMAND), 0, "boss texts: not loaded by a quest")
 click(l1)
+check_eq((list(g.LOADED_ON_DEMAND.values()), bool(g.C_AddOns.IsAddOnLoaded("AllSet_Bosses"))), (["AllSet_Bosses"], True),
+         "boss texts: the first boss clicked loads them, once")
 check(bp.shown and PR.BossPanelShows() == 1 and l1.on.shown and not l2.on.shown, "boss window: a click opens it, the boss's line lit")
 play(w, LEAD, 1)
-check_eq((bp.GetWidth(bp), plain(bp.front.name), plain(bp.front.sub)), (330, "Edwin VanCleef", "Level 21"),
-         "boss window: as wide as the quest panel, the boss's name, his level")
+check_eq((bp.GetWidth(bp), plain(bp.front.name), plain(bp.front.sub)), (330, "Edwin VanCleef", "Level 21 Defias Kingpin"),
+         "boss window: as wide as the quest panel, the boss's name, his level and title")
 x = PR.DungeonChart(vc, ps)
-check_eq((plain(bp.sheet.adds), plain(bp.sheet.needs), plain(bp.sheet.strip.lvl)),
-         ("2 adds, 2 later", "Needs lvl %.1f" % x.one.green, "lvl %.1f" % x.party), "boss window: his adds, the level he needs, the party's, as the chart says")
+check_eq((bool(bp.sheet.adds.shown), plain(bp.sheet.needs), plain(bp.sheet.strip.lvl)),
+         (False, "Needs lvl %.1f" % x.one.green, "lvl %.1f" % x.party),
+         "boss window: the level he needs, the party's, as the chart says; no count of adds, his fight names them")
+TOLD = json.load(open(os.path.join(REPO, "docs", "dungeons", "bosses.json"), encoding="utf-8"))
+check_eq(told(bp), [("Story", TOLD["639"]["story"]), ("The fight", TOLD["639"]["fight"]), ("Where to find him", TOLD["639"]["place"])],
+         "boss window: his story, the fight and where to find him, whole")
 zones = [z.GetWidth(z) for z in bp.sheet.strip.zones.values()]
 mark = list(bp.sheet.strip.rim.GetPoint(bp.sheet.strip.rim))[3] - 140
 span = x.one.green - x.one.warn + 8
@@ -160,10 +178,65 @@ lua.execute("PR.Put(PR.myGUID, 'game.dungeonItems', nil, 'local')")
 play(w, LEAD, 1)
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Its texts: an add-on of their own, loaded once; no trace of it in what the group sees; without it the rest
+# ---------------------------------------------------------------------------------------------------------------------
+click(l2); play(w, LEAD, 1)
+check_eq(len(g.LOADED_ON_DEMAND), 1, "boss texts: another boss loads nothing again")
+miner = next(i for i, b in PR.DungeonDetails("The Deadmines").bosses.items() if b.npc == 3586)
+click(side().bosses[miner]); play(w, LEAD, 1)
+check_eq((plain(bp.front.sub), [t[0] for t in told(bp)]), ("Level 19, rare", ["The fight", "Where to find him"]),
+         "boss texts: no title and no story known: neither is shown")
+check("AllSet_Bosses" not in row_before and PR.ReadAddOns() == row_before, "boss texts: loading them changes nothing in the addons row", row_before)
+asks = bp.figure.creatureAsks
+click(l1); play(w, LEAD, 1)
+
+
+def first_boss(**member):
+    """A player alone who clicks The Deadmines' first boss: (world, globals, PR, chat lines it wrote)"""
+    w_, g_, PR_ = world([dict(party()[0], **member)])
+    select(g_, "The Deadmines")
+    chat = len(g_.PRINTS)
+    click(PR_.DungeonDetailsDrawn().bosses[1])
+    play(w_, LEAD, 1)
+    return w_, g_, PR_, len(g_.PRINTS) - chat
+
+
+for what, member, asked in (("missing", dict(bosses_state="missing"), 0), ("turned off", dict(bosses_state="disabled"), 1),
+                            ("refused by the game", dict(bosses_state="corrupt"), 1),
+                            ("of another version", dict(bosses_version="0"), 0)):
+    w_, g_, PR_, lines = first_boss(**member)
+    b_ = g_.AllSetBossPanel
+    check_eq((len(g_.LOADED_ON_DEMAND), bool(b_.shown), told(b_), plain(b_.front.sub), plain(b_.sheet.adds), len(drops(b_)), lines),
+             (asked, True, [], "Level 21", "2 adds, 2 later", 4, 0),
+             "boss texts: %s: the window shows the rest, no error, no chat line" % what)
+    check("AllSet_Bosses" not in PR_.ReadAddOns(), "boss texts: %s: not in the addons row" % what)
+    click(PR_.DungeonDetailsDrawn().bosses[2])
+# A pair, a woman, a boss of unknown level, a text without a story: the words around them
+w_, g_, PR_, _ = first_boss()
+model = w_.clients[LEAD].eval("""function(level, kind, title, who, fight, place)
+    PR.SetBossTexts({ [1] = { title = title, who = who, fight = fight, place = place } })
+    local d
+    for _, range in ipairs(PR.DUNGEON_RANGES) do if range.name == "The Deadmines" then d = range end end
+    local bosses = PR.DungeonDetails("The Deadmines").bosses
+    local first = bosses[1]
+    bosses[1] = { name = "X", npc = 1, level = level, kind = kind, adds = 2, drops = {} }
+    local m = PR.BossPanelModel(d, 1, PR.DungeonPanelPlayers())
+    bosses[1] = first
+    local heads = {}
+    for i, t in ipairs(m.texts) do heads[i] = t[1] end
+    return m.sub .. "|" .. (m.adds or "-") .. "|" .. table.concat(heads, ",")
+end""")
+check_eq([model(20, "optional", "The Ship's Cook", "him", "F.", "P."), model("52-53", None, None, "them", None, "P."),
+          model(None, "rare", "The Queen", "her", "F.", "P."), model(None, None, None, "it", None, None)],
+         ["Level 20 Ship's Cook, optional|-|The fight,Where to find him", "Level 52-53|2 adds|Where to find them",
+          "Queen, level unknown, rare|-|The fight,Where to find her", "Level unknown|2 adds|"],
+         "boss texts: the title without its The, him, her, it or them, the adds counted where no fight names them")
+
+# ---------------------------------------------------------------------------------------------------------------------
 # The model: its own column, asked for until the game has it, turned by a drag; the painting alone without one
 # ---------------------------------------------------------------------------------------------------------------------
 fig = bp.figure
-check_eq((fig.modelNpc, bp.ModelDrawn(), fig.creatureAsks), (639, True, 1), "model: Edwin VanCleef's by his NPC ID, asked for once")
+check_eq((fig.modelNpc, bp.ModelDrawn(), fig.creatureAsks - asks), (639, True, 1), "model: Edwin VanCleef's by his NPC ID, asked for once")
 mx, my = list(fig.GetPoint(fig))[3:5]
 check(mx >= 10 + bp.front.name.GetWidth(bp.front.name) and mx + fig.GetWidth(fig) < bp.banner.GetWidth(bp.banner)
       and fig.GetHeight(fig) - my < bp.banner.GetHeight(bp.banner), "model: inside the banner, right of the names' column, whatever the boss", (mx, my))
@@ -284,8 +357,16 @@ def faults(g_, bp_, b, d_name):
     """What is wrong in the window as drawn for the boss b"""
     out, h = [], lambda fs: fs.GetStringHeight(fs)
     fr, sh = bp_.front, bp_.sheet
-    if plain(fr.name) != b.name or plain(fr.sub) != ("Level %s" % b.level if b.level else "Level unknown") + (", " + b.kind if b.kind else ""):
+    t = PR_of(g_).BossText(b.npc) or {}
+    title = re.sub("^The ", "", t["title"]) if t and t["title"] else ""
+    sub = "Level %s %s" % (b.level, title) if b.level else title + ", level unknown" if title else "Level unknown"
+    if plain(fr.name) != b.name or plain(fr.sub) != sub.strip() + (", " + b.kind if b.kind else ""):
         out.append("name or level")
+    if any(word_width(fr.sub, x_) > fr.sub.GetWidth(fr.sub) for x_ in plain(fr.sub).split()):
+        out.append("a word of its title is wider than its column")
+    want_told = [(k, v) for k, v in (("Story", t["story"]), ("The fight", t["fight"]), ("Where to find %s" % (t["who"] or "him"), t["place"])) if v] if t else []
+    if told(bp_) != want_told or bool(sh.adds.shown) != (not t or not t["fight"]):
+        out.append(("texts", told(bp_)))
     if 9 + h(fr.sub) + 2 + h(fr.name) > 172 - 6:
         out.append("its name is higher than the banner")
     widest = max(word_width(fr.name, x_) for x_ in b.name.split())
@@ -293,7 +374,21 @@ def faults(g_, bp_, b, d_name):
         out.append("a word of its name is wider than its column")
     if bool(sh.needs.shown) != (b.level is not None) or bool(sh.strip.shown) != (b.level is not None):
         out.append("level needed")
-    want = 10 + h(sh.adds) + (8 + h(sh.needs) + 2 + 13 if b.level else 0) + 12
+    # From the top: the adds, the level needed with its strip, each text under its heading; one under the other, whole
+    want = 10 + (h(sh.adds) if sh.adds.shown else 0)
+    if b.level:
+        want += (8 if want > 10 else 0)
+        if y_of(sh.needs) != want:
+            out.append("the level needed at %s, not %s" % (y_of(sh.needs), want))
+        want += h(sh.needs) + 2 + 13
+    for line in [x_ for x_ in sh.texts.values() if x_.head.shown]:
+        want += 12 if want > 10 else 0
+        if abs(y_of(line.head) - want) > 2 or abs(y_of(line.body) - want - h(line.head) - 3) > 2:
+            out.append(("a text over another", plain(line.head), y_of(line.head), want))
+        want = y_of(line.body) + h(line.body)
+        if max(word_width(fs, x_) for fs in (line.head, line.body) for x_ in plain(fs).split()) > sh.GetWidth(sh) - 24:
+            out.append(("a word wider than the parchment", plain(line.head)))
+    want += 12
     if abs(sh.GetHeight(sh) - want) > 2:
         out.append("sheet %s, not %s" % (sh.GetHeight(sh), want))
     rs, n = rows(bp_), len(list(b.drops.values()))

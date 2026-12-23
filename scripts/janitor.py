@@ -52,7 +52,7 @@ MAX_CHANGED_LINES = 400
 # against, the recorders the proof stands on (the harness, the fake client, the screens and the runner), the layer
 # guard's lists, the scripts that run releases and CI (nothing here measures them), the changelog, and the janitor
 OFF_LIMITS = [".github/", ".luacheckrc", ".pkgmeta", "AllSet.toc", "Media/", "curseforge/", "CHANGELOG.md",
-              "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "DungeonData.lua",
+              "Changelog.lua", "ReadinessSpec.lua", "docs/readiness/", "DungeonData.lua", "AllSet_Bosses/",
               "docs/dungeons/", "docs/climb/", "tests/visual/", "tests/data/", "tests/harness.py", "tests/mock.lua",
               "tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/run_tests.py",
               "tests/areas/layers.py", "scripts/", "LICENSE", "SECURITY.md", ".claude/", "scripts/janitor.py", "tests/janitor_tests.py",
@@ -95,9 +95,11 @@ def git(*args):
 
 
 def toc_files():
-    """The add-ons' Lua files: AllSet.toc's in its order, then AllSet-Tests' (the self test's add-on, AllSet-Tests/)"""
+    """The add-ons' Lua files: AllSet.toc's in its order, then AllSet-Tests' (the self test's add-on, AllSet-Tests/) and
+    AllSet_Bosses' (the bosses' texts, loaded on demand)"""
     out = []
-    for toc, folder in (("AllSet.toc", ""), ("AllSet-Tests/AllSet-Tests.toc", "AllSet-Tests/")):
+    for toc, folder in (("AllSet.toc", ""), ("AllSet-Tests/AllSet-Tests.toc", "AllSet-Tests/"),
+                        ("AllSet_Bosses/AllSet_Bosses.toc", "AllSet_Bosses/")):
         for line in open(os.path.join(REPO, toc), encoding="utf-8"):
             f = line.strip()
             if f.endswith(".lua") and not f.startswith("#"):
@@ -284,7 +286,7 @@ def lines():
 def addon_digest():
     """One hash of everything players install: the .toc, its Lua files and Media/ (equal: a test run)"""
     h = hashlib.sha256()
-    paths = ["AllSet.toc", "AllSet-Tests/AllSet-Tests.toc"] + toc_files()
+    paths = ["AllSet.toc", "AllSet-Tests/AllSet-Tests.toc", "AllSet_Bosses/AllSet_Bosses.toc"] + toc_files()
     for root, _, names in os.walk(os.path.join(REPO, "Media")):
         paths += sorted(os.path.relpath(os.path.join(root, n), REPO) for n in names)
     for p in paths:

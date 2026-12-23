@@ -4,8 +4,9 @@ Every fact about a dungeon is here once (Holger, 23 Dec 2026). The add-on's list
 
 - **`dungeons.json`**: IDs and numbers only. No names, no sentences, no translations.
 - **`names.json`**: one English name per ID. In the game, quest and item names come from the game itself.
+- **`bosses.json`**: what the boss window tells of a boss, in English sentences of our own. The only file here with sentences.
 
-After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua`, then `python scripts/climb.py check` (a new ID may need a sentence on the climb page), and put what `python scripts/dungeons.py changes` prints into the pull request: it tells the change by name. `python scripts/dungeons.py show deadmines` prints a dungeon with its names. The tests (`tests/areas/dungeon_data.py`) fail on a text in `dungeons.json`, an ID without a name, a name nothing uses, and a `DungeonData.lua` that isn't what the two files give.
+After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` and `AllSet_Bosses/BossTexts.lua`, then `python scripts/climb.py check` (a new ID may need a sentence on the climb page), and put what `python scripts/dungeons.py changes` prints into the pull request: it tells the change by name. `python scripts/dungeons.py show deadmines` prints a dungeon with its names. The tests (`tests/areas/dungeon_data.py`) fail on a text in `dungeons.json`, an ID without a name, a name nothing uses, and a `DungeonData.lua` that isn't what the two files give.
 
 ## dungeons.json
 
@@ -39,6 +40,21 @@ A boss: `npc` (a list for a pair or a group, the first one the boss window's mod
 A quest: `id`, `faction` (left out when everyone who can enter can do it), `level`, `from` (the level it can be taken at), `giver` (an NPC ID, or `{"item": ID}` or `{"object": ID}`), `zone` and `at` (where the giver is: zone ID, map coordinates), `xp`, `rewards` (item IDs; `[]` none, `null` not known), `target` (what it sends you to kill: `npc`, its `level`, the highest `of` so many; the one inside this dungeon), `filter: false` when the quest filter doesn't count it as this dungeon's.
 
 Never typed, because it follows: the order in the dungeon's side panel (highest level first), the highest boss and its weight, how many quests, the quest filter's list (`scripts/dungeons.py`), the start levels and percentages (`DungeonRating.lua`).
+
+## bosses.json
+
+By the boss's NPC ID: a pair's first, a group's name where it has one (`the-seven`), as in `dungeons.json`.
+
+| Field | What it is |
+| --- | --- |
+| `title` | the game's own, under the boss's name ("The Defias Kingpin"); left out when the game has none |
+| `pronoun` | `him`, `her`, `it` or `them`: "Where to find her" |
+| `story` | who the boss is and why they are there |
+| `fight` | whom to kill first, what to look out for; with it the window shows no count of adds |
+| `place` | where in the dungeon the boss is found |
+| `sources` | the pages the texts were checked against, at least one |
+
+A field no source says anything about is left out, and the window leaves its section out. The words are ours, never a guide's; no jargon ("adds", "pull", "aggro"), no ellipsis. `python scripts/dungeons.py texts` lists the bosses still without a text, by dungeon. The texts are kept out of memory until a boss is clicked: `AllSet_Bosses/`, an add-on of its own that the game loads on demand.
 
 ## What the bosses drop
 

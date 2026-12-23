@@ -15,6 +15,8 @@ check(tc.verdict(["DetailsPanel.lua"], ["no-tests-needed"])[0], "tests changed: 
 check(not tc.verdict(["DetailsPanel.lua"], ["documentation"])[0], "tests changed: another label doesn't")
 check(tc.verdict(["CLAUDE.md", "README.md", "CHANGELOG.md", "docs/PROTOCOL.md", "changes/115-bag-window.md"])[0],
       "tests changed: documentation and changelog fragments alone need no test change")
+check(tc.verdict(["docs/dungeons/bosses.json", "AllSet_Bosses/BossTexts.lua"])[0] and not tc.verdict(["AllSet_Bosses/AllSet_Bosses.toc"])[0],
+      "tests changed: the bosses' texts are prose, their add-on's toc counts as code")
 check(tc.verdict([".github/workflows/test.yml"])[0], "tests changed: a workflow alone needs no test change")
 for p in ["AllSet.toc", "Media/AllSet.tga", "scripts/client_check.py", "scripts/install/install-allset-linux.sh"]:
     check(not tc.verdict([p])[0], "tests changed: %s counts as code" % p)

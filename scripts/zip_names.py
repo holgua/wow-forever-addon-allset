@@ -3,7 +3,8 @@ of the download only"; the repository and its commits keep it). The Release, Upl
 run it on their checkout right before the packager copies the files; scripts/tests_zip.py does the same for
 AllSet-Tests' zip and fails a release whose zips still name him.
 
-Run:  python scripts/zip_names.py [FOLDER]   rewrites the folder's add-on files (the repository's by default)
+Run:  python scripts/zip_names.py [FOLDER]   rewrites the folder's add-on files (the repository's by default), and those of
+                                             AllSet_Bosses in it, where a version has one (since 23 Dec 2026)
 
 Only comments change and no line is added or removed, so an error's line number in the game is the repository's. A name
 outside a comment is a text players would read: that is an error, never rewritten.
@@ -14,6 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "Holger"
+BOSSES = "AllSet_Bosses"        # the bosses' texts, the second folder of AllSet's zip
 # "(Holger, 8 Dec 2026)" is "(8 Dec 2026)"; elsewhere the role stands for the name
 SWAPS = [(re.compile(NAME + r", (?=\d)"), ""), (re.compile(NAME), "the maintainer")]
 # Lua's strings and comments, whichever starts first; a comment is the only group
@@ -40,8 +42,10 @@ def named(text):
 
 
 def clean_folder(folder):
-    """Rewrites the add-on files right in the folder; returns the lines that still hold the name"""
+    """Rewrites the add-on files right in the folder and in its AllSet_Bosses; returns the lines that still hold the name"""
     left = []
+    if os.path.isdir(os.path.join(folder, BOSSES)):
+        left = [BOSSES + "/" + line for line in clean_folder(os.path.join(folder, BOSSES))]
     for f in sorted(os.listdir(folder)):
         if f.endswith((".lua", ".toc")):
             path = os.path.join(folder, f)

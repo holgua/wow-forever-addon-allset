@@ -15,10 +15,14 @@ _toc_lua = [l.strip() for l in open(os.path.join(REPO, "AllSet-Tests", "AllSet-T
 check(tz.files() == ["AllSet-Tests.toc"] + _toc_lua, "tests zip: the toc and the Lua files it names, in its order")
 
 
-def _allset_zip(path, version, extra=()):
+def _allset_zip(path, version, extra=(), bosses="240-alpha"):
+    """bosses: the version of AllSet_Bosses, the zip's second folder; None: without it"""
     with _zf.ZipFile(path, "w") as z:
         z.writestr("AllSet/AllSet.toc", "## Title: AllSet\n## Version: %s\n\nCore.lua\n" % version)
         z.writestr("AllSet/Core.lua", "-- Layer: wiring\n")
+        for f in ("AllSet_Bosses.toc", "BossTexts.lua") if bosses else ():
+            with open(os.path.join(REPO, "AllSet_Bosses", f), encoding="utf-8") as fh:
+                z.writestr("AllSet_Bosses/" + f, tz.zip_names.clean(fh.read(), f).replace("@project-version@", bosses))
         for name, text in extra:
             z.writestr(name, text)
 
@@ -40,6 +44,14 @@ with _tf.TemporaryDirectory() as _d:
     check(tz.main(["check", _good, path, "240-alpha"]) == 0, "tests zip: check exits 0 on good zips")
     check(any("doesn't say ## Version: 241-alpha" in p for p in tz.problems(_good, path, "241-alpha")),
           "tests zip: a zip of another version fails the check")
+    # AllSet_Bosses, the bosses' texts the game loads on demand (23 Dec 2026): AllSet's zip holds the whole folder, no more
+    _second = os.path.join(_d, "second.zip")
+    for _what, _kw, _want in (("without the bosses' texts", dict(bosses=None), "holds [] of AllSet_Bosses"),
+                              ("with them of another version", dict(bosses="239-alpha"), "AllSet_Bosses.toc doesn't say ## Version: 240-alpha"),
+                              ("with another file beside them", dict(extra=[("AllSet_Bosses/More.lua", "x")]), "More.lua")):
+        _allset_zip(_second, "240-alpha", **_kw)
+        found = tz.problems(_second, path, "240-alpha")
+        check(len(found) == 1 and _want in found[0], "tests zip: AllSet's zip %s fails the check" % _what, found)
     _bad = os.path.join(_d, "bad.zip")
     _allset_zip(_bad, "240-alpha", [("AllSet/SelfTest.lua", "x"), ("AllSet-Tests/SelfTest.lua", "x"),
                                     ("AllSet/Badges.lua", "-- see /allset-tests")])
@@ -72,6 +84,13 @@ with _tf.TemporaryDirectory() as _d:
         fh.write("local a = 1 -- %s\r\n" % _name)
     check(tz.zip_names.clean_folder(_src) == [] and open(os.path.join(_src, "a.lua"), newline="").read()
           == "local a = 1 -- the maintainer\r\n", "zip names: a folder's files are rewritten, their line ends kept")
+    os.makedirs(os.path.join(_src, "AllSet_Bosses"))
+    _boss = os.path.join(_src, "AllSet_Bosses", "c.lua")
+    with open(_boss, "w") as fh:
+        fh.write("-- %s\nlocal t = '%s'\n" % (_name, _name))
+    check(tz.zip_names.clean_folder(_src) == ["AllSet_Bosses/c.lua:2"] and open(_boss).read().startswith("-- the maintainer\n"),
+          "zip names: the folder of the bosses' texts in it too, a name in one of their texts found")
+    os.remove(_boss)
     with open(os.path.join(_src, "b.lua"), "w") as fh:
         fh.write("print('%s')\n" % _name)
     with _cl.redirect_stdout(_io.StringIO()) as _said:
@@ -81,7 +100,7 @@ with _tf.TemporaryDirectory() as _d:
 # Every file AllSet ships: the name goes, the code and the number of lines stay
 _code_of = lambda t: tz.zip_names.LUA.sub(lambda m: "" if m.group(1) else m.group(0), t)
 _bad = []
-for _f in sorted(f for f in os.listdir(REPO) if f.endswith((".lua", ".toc"))):
+for _f in sorted([f for f in os.listdir(REPO) if f.endswith((".lua", ".toc"))] + ["AllSet_Bosses/AllSet_Bosses.toc", "AllSet_Bosses/BossTexts.lua"]):
     _old = open(os.path.join(REPO, _f), encoding="utf-8").read()
     _new = tz.zip_names.clean(_old, _f)
     if tz.zip_names.named(_new) or _old.count("\n") != _new.count("\n") or (_f.endswith(".lua") and _code_of(_old) != _code_of(_new)):

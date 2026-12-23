@@ -1862,6 +1862,25 @@ C_AddOns.GetAddOnInfo = function(x)
     return a.folder, a.title, "", i[1], i[2], "INSECURE", false
 end
 C_AddOns.IsAddOnLoaded = function(x) local a = FindAddOn(x); return a ~= nil and a.state == "loaded" end
+-- Loads an add-on that waits for it: AllSet_Bosses is the only one with files (BOSSES_DIR). LOADED_ON_DEMAND: every ask, by
+-- name. Gives true, or nil and why not (its state), as the game does
+LOADED_ON_DEMAND = {}
+C_AddOns.LoadAddOn = function(x)
+    LOADED_ON_DEMAND[#LOADED_ON_DEMAND + 1] = x
+    local a = FindAddOn(x)
+    if not a then return nil, "MISSING" end
+    if a.state == "loaded" then return true end
+    if a.state ~= "ondemand" then return nil, INFO[a.state][2] end
+    a.state = "loaded"
+    if a.folder == "AllSet_Bosses" then
+        for line in io.lines(BOSSES_DIR .. "/AllSet_Bosses.toc") do
+            local f = line:match("^%s*([^#%s].-%.lua)%s*$")
+            if f then assert(loadfile(BOSSES_DIR .. "/" .. f))(a.folder, {}) end
+        end
+    end
+    FIRE("ADDON_LOADED", a.folder)
+    return true
+end
 C_AddOns.GetAddOnEnableState = function(x) local a = FindAddOn(x); if not a or a.state == "disabled" then return 0 end; return 2 end
 -- Add-on messages. Modelled on retail (The War Within / Midnight), not yet measured on Forever:
 -- each prefix may send THROTTLE_BURST messages at once and gets one more every THROTTLE_REGEN seconds;
