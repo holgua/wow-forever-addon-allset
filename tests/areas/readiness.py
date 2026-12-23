@@ -527,7 +527,7 @@ for fixture_, name_, rows_, score_, fails_ in [
     ("selftest-201-alpha-paladin.txt", "Thorlas Verringtan",
      {"Talents/Weapon skills": "4/7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
       "Consumables/Drinks": "10 left", "Equipment/Durability": "100%", "Equipment/Fit": "93%",
-      "Bags/Bags": "26/54 free"},
+      "Bags/Bags": "28/54 used"},
      99, [("manaPotions", "warn")]),
     # Level 6 Rogue: no trainer visit seen (unknown), no food at all (buff food and potions count from level 10, a
     # Rogue has no mana): the score held below 100 by the unknown row, never Born ready

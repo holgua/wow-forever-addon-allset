@@ -1834,7 +1834,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local W = { 1, 1, 1 }
         function AGREE(ctx) local out = {}; LOAD_TESTS().TooltipAgreeFaults(ctx, "Built", out); return out end
         local rows = { { key = "AddOns", text = "1/3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
-                       { key = "Bags", text = "12/36 free", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
+                       { key = "Bags", text = "24/36 used", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
                        { key = "Healing potions", text = "2 left", color = G.warn } }
         local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
@@ -1862,7 +1862,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
                 L("Plain food", "17 left"), L(" "), L("Counts"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
                 L(" "), L("Doesn't count"), L("Apple ×20", "level 1, too low") } }),
-            bags = AGREE({ kind = "bags", row = { key = "Bags", text = "12/36 free" }, lines = {
+            bags = AGREE({ kind = "bags", row = { key = "Bags", text = "24/36 used" }, lines = {
                 L("Bags"), L("Backpack", "2/16 free"), L("Bag 1", "3/20 free") } }),
             addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2/3" }, lines = {
                 L("AddOns", "2/3"), L(" "), L("Required"), L("AllSet", "1", W, T.good), L("Pawn", "Missing", W, T.bad),
@@ -1932,7 +1932,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        % A["readiness_badge"])
     ok(A["readiness_tab"] == ['Built tooltip: the phrase "Almost set" is red at 69%, its score\'s colour is yellow'],
        "tooltips agree: a side tab's phrase, the header's line under the name, in its score's colour %r" % A["readiness_tab"])
-    ok(A["bags"] == ["Built tooltip: the bags add up to 5/36 free, the row says 12/36 free"],
+    ok(A["bags"] == ["Built tooltip: the bags add up to 5/36 free, the row says 24/36 used"],
        "tooltips agree: the bags add up to the Bags row %r" % A["bags"])
     ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2/3"],
        "tooltips agree: the AddOns row counts the green required add-ons of its tooltip %r" % A["addons"])

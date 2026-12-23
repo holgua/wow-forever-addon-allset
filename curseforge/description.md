@@ -54,7 +54,7 @@ A player's details panel is laid out like the character window. Its header gives
 - **Talents:** unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.
 - **System:** whether Pawn and Questie are running and what else they use, and their framerate and network latency over the last 15 minutes: lowest, typical and highest.
 - **Consumables:** food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.
-- **Bags:** free slots in each kind of bag. Click to see what's inside.
+- **Bags:** slots used in each kind of bag. Click to see what's inside.
 - **Quests:** how full their quest log is and how many quests are ready to turn in. Point at it for each quest by name, in your language, and the last quests they turned in.
 
 ## A badge on every group frame

@@ -59,7 +59,7 @@ tall_ = w47.clients[LEAD].eval("(function() local n = 0; for _, l in ipairs(AllS
                                "if l.key:IsShown() and (l.rowH or 0) > 12 and not l.bar and not l.doll "
                                "then n = n + 1 end end; return n end)()")
 check(tall_ == 0, "details: every text row of the panel is one line tall, Unspent talent points too: %r rows" % tall_)
-check(dp["groups"][2] == "Bags: Bags = 12/36 free; Reagent Bag = 4/6 free",
+check(dp["groups"][2] == "Bags: Bags = 24/36 used; Reagent Bag = 2/6 used",
       "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
@@ -83,7 +83,7 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
                      "Talents/Unspent talent points": (0, 12, GREEN), "Talents/Spells to learn": (0, 1, NEUTRAL),
                      "System/Framerate": (0, 1, NEUTRAL), "System/Network": (0, 1, NEUTRAL)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
-      "still the free ones; buff food by what is left up to 10, drinks up to 20, potions up to 5; Unspent talent points of the "
+      "the used ones too (23 Dec 2026: it said free under a bar of used); buff food by what is left up to 10, drinks up to 20, potions up to 5; Unspent talent points of the "
       "points the level gives; no trainer visit and Measuring... an empty grey bar: %r" % dp["bars"])
 # The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
 GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
@@ -109,6 +109,10 @@ check([round(l, 2) for l, _ in _bl] == [0.24, 0.62, 0.62, 0.68] and [gr for _, g
 _tr = tuple(round(x, 3) for x in g47.PR.BarTrack(w47.clients[LEAD].table_from([1, 0, 0.5]), 0.5).values())
 check(_tr == (0.521, 0.019, 0.268), "bars: a track is its colour at its light over the ground #0b0a09: %r" % (_tr,))
 _TT = g47.LOAD_TESTS()
+# a Bags bar's text counts what its fill counts: 26 used of 44 is "26/44 used"; the old "18/44 free" text under that bar is a fault
+check(_TT.BarFault("26/44 used", 0, 44, 26) is None and _TT.BarFault("18/44 used", 0, 44, 26) is not None
+      and _TT.BarFault("18/44 free", 0, 44, 26) is not None,
+      "details: a bag bar's fill must be the number its text names, used slots")
 check(_TT.BarFault("41 fps", 0, 60, 41) is None and _TT.BarFault("85 ms", 0, 600, 85) is None
       and _TT.BarFault("700 ms", 0, 600, 600) is None and _TT.BarFault("2 unspent", 0, 11, 2) is None
       and _TT.BarFault("12, 2 new", 0, 10, 10) is None and _TT.BarFault("2", 0, 10, 2) is None
@@ -2230,10 +2234,10 @@ load_character(wbg, LEAD, textbags, GUS)
 gbg, wren, gus = wbg.g(LEAD), wbg.guid(WREN), wbg.guid(GUS)
 wbg.open(LEAD, WREN)
 t = tip_lines(wbg, LEAD, "Bags/Bags")
-check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5/42 free"
+check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "37/42 used"
       and t[:6] == ["Bags  5/42 free", " ", "Backpack  0/20 free", "|cffffffffWhite Leather Bag|r  0/8 free",
                     "|cffffffffWoolen Bag|r  0/8 free", "|cffffffffBook Bag|r  5/6 free"],
-      "stale bags: the list held and the row agree, 5/42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
+      "stale bags: the list held and the row agree, 37/42 used, 5/42 free", [wbg.details(LEAD)["rows"]["Bags/Bags"], t])
 frees = [x for x in t[1:] if x.endswith(" free")]
 check(sum(int(x.split()[-2].split("/")[0]) for x in frees) == 5 and sum(int(x.split()[-2].split("/")[1]) for x in frees) == 42,
       "stale bags: the list held adds up to the row's 5/42 free", t)
