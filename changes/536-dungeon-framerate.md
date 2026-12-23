@@ -1,4 +1,4 @@
-- **Framerate and Network keep measuring inside dungeons.** The game keeps your AFK state hidden in dungeons, and AllSet stopped measuring there. Another player's details panel keeps updating at once there too.
-- **Quests under a profession's heading are recognised in every language.** The party panel's quest filter now finds them by your own professions.
+- **Framerate and Network keep measuring inside dungeons.** The game can keep your AFK state hidden there, which could stop AllSet's measuring and the quick updates of another player's open details panel.
+- **Profession quests are found more surely.** The party panel's quest filter also knows a profession's heading by your own skill list.
 
 Notes: reread
