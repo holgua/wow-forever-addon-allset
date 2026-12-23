@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "374-alpha", {
+        { "Fold the quest sections.", "In the AllSet window's Details tab, click Ready to turn in, Open, Not on or Turned in to fold it into a count per player (\"2 quests\"); point at a count for its quests. Each section stays as you left it." },
+        { "\"Recently turned in\" is now \"Turned in\".", "It starts folded, so the quests still to do stand out." },
+    } },
     { "373-alpha", {
         { "\"Checking...\" no longer breaks in the party panel's narrow cells.", "In the System and Talents cells it wrapped onto a second line that showed a raw colour code; those cells now say \"Soon\" instead, and a waiting word that doesn't fit its space keeps its dots still." },
     } },
