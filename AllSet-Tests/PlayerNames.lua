@@ -136,8 +136,8 @@ local function Find(plain, form, from)
     end
 end
 
--- The names in one FontString: its text holds a member's name, or is the game's shortened form of one ("Erundin
--- Hamm...", or the whole name with IsTruncated). One line: the name's place from the text's widths in its own font;
+-- The names in one FontString: its text holds a member's name, or is the game's shortened form of one ("Wren
+-- Dusk...", or the whole name with IsTruncated). One line: the name's place from the text's widths in its own font;
 -- more than one line: unplaced, unless the whole text is the name (also when the window broke it over lines).
 local function NamesIn(fs, roster, out, unplaced)
     local text = fs.GetText and fs:GetText()

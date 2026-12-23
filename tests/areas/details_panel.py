@@ -2191,19 +2191,19 @@ check(redraws5() == n5, "redraw on change: a closed panel draws nothing")
 with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selftest-223-alpha-party.txt"),
           encoding="utf-8") as fh_:
     text223 = fh_.read()
-RON = "Ronock Rockbiter"
+ROOK = "Rook Blackbriar"
 w223 = World([dict(name=LEAD, cls="WARRIOR", addon=True, role="TANK", level=22, map="Westfall"),
-              character_member(text223, RON)])
+              character_member(text223, ROOK)])
 w223.run(5)
-load_character(w223, LEAD, text223, RON)
-w223.open(LEAD, RON)
-g223, ron = w223.g(LEAD), w223.guid(RON)
+load_character(w223, LEAD, text223, ROOK)
+w223.open(LEAD, ROOK)
+g223, rook = w223.g(LEAD), w223.guid(ROOK)
 t = tip_lines(w223, LEAD, "Consumables/Buff food")
 check(w223.details(LEAD)["rows"]["Consumables/Buff food"] == "18 left" and t[0] == "Buff food  18 left"
       and any("×18" in x for x in t),
       "stale list: the list held and the bar agree, 18: %r" % t)
 # their bags changed: a newer foodList is announced (19 in the list we hold is now the old one)
-g223.PR.SetHeard(ron, "foodList", "newer-fp")
+g223.PR.SetHeard(rook, "foodList", "newer-fp")
 t = tip_lines(w223, LEAD, "Consumables/Buff food")
 check(t and "Counts" in t and not any(x.startswith("Counts:") for x in t) and any("×18" in x for x in t),
       "stale list: the list held stays, no total of its own (the header's is the bar's): %r" % t)
@@ -2221,14 +2221,14 @@ check(w223.clients[LEAD].eval("FIT_CALLS") == 1, "tooltip fit: a hover on the pa
 with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "selftest-223-alpha-bags.txt"),
           encoding="utf-8") as fh_:
     textbags = fh_.read()
-ERU, GON = "Erundin Hammertoe", "Gonntor Blackwalker"
+WREN, GUS = "Wren Duskmantle", "Gus Mudfoot"
 wbg = World([dict(name=LEAD, cls="WARRIOR", addon=True, role="TANK", level=22, map="Westfall"),
-             character_member(textbags, ERU), character_member(textbags, GON)])
+             character_member(textbags, WREN), character_member(textbags, GUS)])
 wbg.run(5)
-load_character(wbg, LEAD, textbags, ERU)
-load_character(wbg, LEAD, textbags, GON)
-gbg, eru, gon = wbg.g(LEAD), wbg.guid(ERU), wbg.guid(GON)
-wbg.open(LEAD, ERU)
+load_character(wbg, LEAD, textbags, WREN)
+load_character(wbg, LEAD, textbags, GUS)
+gbg, wren, gus = wbg.g(LEAD), wbg.guid(WREN), wbg.guid(GUS)
+wbg.open(LEAD, WREN)
 t = tip_lines(wbg, LEAD, "Bags/Bags")
 check(wbg.details(LEAD)["rows"]["Bags/Bags"] == "5/42 free"
       and t[:6] == ["Bags  5/42 free", " ", "Backpack  0/20 free", "|cffffffffWhite Leather Bag|r  0/8 free",
@@ -2239,16 +2239,16 @@ check(sum(int(x.split()[-2].split("/")[0]) for x in frees) == 5 and sum(int(x.sp
       "stale bags: the list held adds up to the row's 5/42 free", t)
 gbg.HIDE_TIPS()
 # their bags changed: a newer bag list is announced, the one held is the old one
-gbg.PR.SetHeard(eru, "bagList", "newer-fp")
+gbg.PR.SetHeard(wren, "bagList", "newer-fp")
 t = tip_lines(wbg, LEAD, "Bags/Bags")
 check(not any("free" in x for x in t[1:]) and sum(1 for x in t if x.endswith("  Checking...")) == 4
       and any(x.startswith("Backpack") and x.endswith("Checking...") for x in t),
       "stale bags: while the new list is on its way, each bag of the list held waits (Checking..., the waiting rule, "
       "13 Dec 2026), never its old free slots", t)
 gbg.HIDE_TIPS()
-# a special bag's row the same (Gonntor's Mining Bag said 4 / 4 free under a row that said 3 / 4 free)
-wbg.open(LEAD, GON)
-gbg.PR.SetHeard(gon, "bagList", "newer-fp")
+# a special bag's row the same (Gus's Mining Bag said 4 / 4 free under a row that said 3 / 4 free)
+wbg.open(LEAD, GUS)
+gbg.PR.SetHeard(gus, "bagList", "newer-fp")
 rows = wbg.details(LEAD)["rows"]
 mining = next((k for k in rows if k.startswith("Bags/") and "Mining" in k), None)
 t = tip_lines(wbg, LEAD, mining) if mining else None

@@ -373,7 +373,7 @@ MADE_UP_NAMES = {
     "Solo Person", "Solo Wanderer", "Bare Slots", "Lia Brightforge", "Nyra Quickstep",
     "Pip Ashwick", "Rook Blackbriar", "Wren Duskmantle", "Hana Swiftwind",
     "Arcane Intellect", "Devotion Aura", "Entangling Roots", "Frost Nova", "Healing Touch", "Heroic Strike",
-    "Ice Barrier", "Righteous Fury", "Turn Undead",
+    "Ice Barrier", "Righteous Fury", "Turn Undead", "Elan Fernsap", "Mara Lowhill",
 }
 # Real characters allowed to stay public (Holger, 6 Dec 2026: Thorlas Verringtan is his, from the self test's probes)
 MADE_UP_NAMES |= {"Thorlas Verringtan"}
@@ -384,6 +384,38 @@ for _path in filter(None, _tracked):
         _test_names |= set(_name_re.findall(open(os.path.join(REPO, _path), encoding="utf-8").read()))
 check(_test_names and _test_names <= MADE_UP_NAMES, "privacy: every character name in the tests is a made-up one",
       "not on MADE_UP_NAMES in tests/areas/repo_checks.py: %s" % sorted(_test_names - MADE_UP_NAMES))
+
+# The self test reports in tests/data hold whole characters, not only in "name =" (23 Dec 2026: real ones slipped through):
+# every character they name is made up too, and no file holds a real player's ID (the game's are "Player-<realm>-<8 hex
+# digits>", real realms have four digits; the made-up ones use a realm below 100, or 1234)
+_character_re = re.compile(r"^Character/([^/=]+?)(?: = |/)", re.M)
+_player_id_re = re.compile(r"Player-(\d{3,})-([0-9A-Fa-f]{8})\b")
+REAL_IDS_OK = {"Player-6937-01F0ADB8"}      # Thorlas Verringtan, Holger's own (above)
+
+
+def character_findings(text):
+    """Characters (names, player IDs) in one file's text that are neither made up nor allowed."""
+    names = {n for n in _character_re.findall(text) if n not in MADE_UP_NAMES}
+    ids = {m.group(0) for m in _player_id_re.finditer(text) if m.group(1) != "1234" and m.group(0) not in REAL_IDS_OK}
+    return sorted(names | ids)
+
+
+_id = "Player-%d-%s"      # put together here, so this file holds no player ID
+check_eq(character_findings('Character/Some Body = {guid="%s",you=false}\nCharacter/Some Body/addons = {}' % (_id % (6000, "0ABCDEF9"))),
+         [_id % (6000, "0ABCDEF9"), "Some Body"], "privacy: a character in a self test report, by name and player ID, is a finding")
+check_eq(character_findings('Character/Gus Mudfoot = {guid="%s"}' % (_id % (1, "00000A05"))), [],
+         "privacy: a made-up character with a made-up ID is not")
+_characters = {}
+for _path in filter(None, _tracked):
+    try:
+        _text = open(os.path.join(REPO, _path), "rb").read()
+    except OSError:
+        continue
+    if b"\0" not in _text:
+        _found = character_findings(_text.decode("utf-8", "replace"))
+        if _found:
+            _characters[_path] = _found
+check(not _characters, "privacy: no real character or player ID in the committed files", _characters)
 
 # The Release workflow tests the changelog the tag will hold (7 Dec 2026: 204-beta was tagged, then its release run's
 # tests failed on its own changelog, so it was tagged but never shipped): its version job writes the release notes,
