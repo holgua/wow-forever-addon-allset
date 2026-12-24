@@ -148,4 +148,4 @@ Every release is installed on testers' computers automatically (CurseForge, inst
 - Settings → Collaborators: only people who should be able to publish.
 - Settings → Actions → General: "Allow holgua, and select non-holgua, actions" with GitHub-created actions and `BigWigsMods/packager` allowed; fork pull request workflows need approval.
 - Every action is pinned to a commit (`uses: owner/action@<commit> # v4`), so a moved tag can't change what runs with the repository's tokens and `CF_API_KEY`; each job asks only for the permissions it needs. To update one, take the commit of its new tag (`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>`). The tests' `lupa` is pinned the same way (2.8 in every workflow).
-- Keep the `CF_API_KEY` token only in the repository secret.
+- Keep the `CF_API_KEY` token only in the repository secret. The workflows give it, and the packager's GitHub login, only to the steps that upload and to the check that it is there (`tests/areas/repo_checks.py`).
