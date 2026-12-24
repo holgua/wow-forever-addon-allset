@@ -56,7 +56,7 @@ Every night, a skipped one too, compare two pages with their copies on claude.ai
 
 When one differs, the final message says so with both checksums; change neither. Without that server, or when it gives no sha256, say that it wasn't compared.
 
-A skip ends the run: no branch, pull request or log; the final message says the skip and why.
+A skip ends the run: no branch, pull request or log.
 
 Then take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`; after a skip for open pull requests this is only the janitor's own):
 
