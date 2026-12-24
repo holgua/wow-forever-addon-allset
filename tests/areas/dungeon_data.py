@@ -61,7 +61,13 @@ MISTAKES = [
     ("a new boss without a name", lambda f: vc(f).update(npc=999999), None, "npc 999999 has no name"),
     ("a new drop without a name", lambda f: vc(f)["drops"].append([999999, 12.5]), None, "item 999999 has no name"),
     ("a name nothing uses", nothing, lambda n: n["npc"].update({"999999": "Nobody"}), "npc 999999 (Nobody) isn't used"),
-    ("a kind of name nobody knows", nothing, lambda n: n.update(spell={"1": "X"}), "no kind of ID: spell"),
+    ("a kind of name nobody knows", nothing, lambda n: n.update(mount={"1": "X"}), "no kind of ID: mount"),
+    ("a spell without a name", lambda f: vc(f)["spells"].append(999999), None, "spell 999999 has no name"),
+    ("a spell twice", lambda f: vc(f)["spells"].append(vc(f)["spells"][0]), None, "boss 639: spells"),
+    ("health without its level", lambda f: vc(f).update(health=[[4168, None]]), None, "boss 639: health [[4168, None]]"),
+    ("health of one enemy too many", lambda f: vc(f)["health"].append([4168, 21]), None, "boss 639: health"),
+    ("health without whose it is", lambda f: vc(f).pop("healthFrom"), None, "health from None"),
+    ("Wowhead's level that is none", lambda f: vc(f).update(wowheadLevel=[21, None]), None, "Wowhead's level [21, None]"),
     ("a dungeon twice", lambda f: f["dungeons"].append(dungeon(f, "deadmines")), None, "dungeon deadmines is there twice"),
     ("a missing ID", lambda f: vc(f)["drops"].append([None, 5]), None, "an ID that isn't one"),
     ("a drop chance over 100%", lambda f: vc(f)["drops"][0].__setitem__(1, 207), None, "a drop chance outside"),
@@ -80,6 +86,28 @@ check_eq(dungeons.faults(FACTS, NAMES), [], "dungeon file: no fault as it is")
 for what, change, names_too, want in MISTAKES:
     found = broken(change, names_too)
     check(any(want in f for f in found), "dungeon file: %s is found" % what, found)
+
+# What the bosses' spells do (docs/dungeons/spells.json, 24 Dec 2026), for the Thunder Dome
+SPELLS = dungeons.load_spells()
+ONE = next(iter(SPELLS["spells"]))
+
+
+def broken_spells(change):
+    spells = copy.deepcopy(SPELLS)
+    change(spells)
+    return dungeons.spell_faults(FACTS, spells)
+
+
+check_eq(dungeons.spell_faults(FACTS, SPELLS), [], "boss spells: no fault as they are")
+for what, change, want in (
+        ("a boss's spell that is missing", lambda s: s["spells"].pop(ONE), "no spell %s, but a boss has it" % ONE),
+        ("a spell nobody has", lambda s: s["spells"].update({"999999": {}}), "no boss has spell 999999"),
+        ("an unknown word for what it does", lambda s: s["spells"][ONE].update(does=["Bores"]), "spell %s: Bores" % ONE),
+        ("an unknown field", lambda s: s["spells"][ONE].update(range=30), "spell %s: range" % ONE),
+        ("a cast time that is none", lambda s: s["spells"][ONE].update(cast="long"), "cast long"),
+        ("a name for nobody's spell", lambda s: s["named"].update({"999999": ["Bite"]}), "999999 is no boss")):
+    found = broken_spells(change)
+    check(len(found) == 1 and want in found[0], "boss spells: %s is found" % what, found)
 
 # The release takes the maintainer's name out of every comment (scripts/zip_names.py): a written file with it in would no
 # longer be what docs/dungeons/ gives

@@ -152,7 +152,8 @@ def data(facts=None, names=None, own=None):
                                                        if i in noted or i not in own["tips"]["en"]})
     keep = ("faction", "zone", "new", "runs", "bosses", "quests")
     return {"ladders": ladders,
-            "dungeons": {d["id"]: {k: d[k] for k in keep if k in d} for d in facts["dungeons"]},
+            "dungeons": {d["id"]: dict({k: d[k] for k in keep if k in d}, bosses=[
+                {k: v for k, v in b.items() if k not in dungeons.FIGHT_FACTS} for b in d["bosses"]]) for d in facts["dungeons"]},
             "sources": {str(q): k for k, ids in own["sources"]["quests"].items() for q in ids},
             "names": {"en": english, "de": {k: own["names"].get(k, {}) for k in english}},
             "texts": {k: dict(own["texts"][k], page={n: t for n, t in own["texts"][k]["page"].items()
