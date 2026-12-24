@@ -3,7 +3,8 @@ Holger, 24 Dec 2026: it "will keep in sync with the code at all times"): the add
 (PR.DUNGEON_SPEC in DungeonData.lua, none typed into DungeonRating.lua), and the page's own math, run in node, agrees with
 the add-on's on random parties with a fixed seed against every dungeon: both fights, the score with its color and phrase,
 the party's level, each dungeon's start and the levels it needs. Then every number of the page is changed in turn: both
-move, and still agree. The page's Pace is off and moves nothing. The expected numbers come from the page at test time.
+move, and still agree. The page's Pace is off and moves nothing. The page's pyramid takes each fight's weight apart: its
+steps add up to the weight the math uses, and it shows every boss and spell the dungeon files know. The expected numbers come from the page at test time.
 
 Run alone: python tests/run_tests.py thunder_dome   (the harness: tests/harness.py; needs node)
 """
@@ -212,3 +213,39 @@ if pages:
     # page with Pace on gives other scores, so it is really off
     check(block(PAGE, "ready")["paceCounts"] == "no" and paced["parties"] != base["parties"] and paced["dungeons"] == base["dungeons"],
           "thunder dome: Pace is ready on the page, off, and moves nothing")
+
+# ------------------------------------------------------------------------------------------------------------------
+# 4. The pyramid: what a fight's weight is made of. Its steps add up to the weight, whichever fight and whichever rule
+STEPS = """const M=%s,PYR=%s,D=%s,TR=%s,OUT={};let RECOUNT=false;
+%s
+%s
+for(const again of[false,true]){RECOUNT=again;for(const d of D)for(const w of['pull','boss']){const s=steps(d,w);
+OUT[[again?'counted again':'as in the add-on',d.id,w]]=[weight(s.q),s.rule,s.o.map(x=>[x.id,x.n,x.each,x.w,x.lv,x.why])]}}
+console.log(JSON.stringify(OUT))"""
+if NODE:
+    pyr = {"split": pyramid["split"], "colors": pyramid["readinessColors"], "phrases": pyramid["phrases"]}
+    js = STEPS % (json.dumps({**block(PAGE, "spec"), **block(PAGE, "ready")}), json.dumps(pyr), json.dumps(block(BUILT, "facts")),
+                  json.dumps(traces), readiness_spec.math(PAGE), PAGE.split("// STEPS:")[1].split("\n", 1)[1].split("// END STEPS")[0])
+    ran = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True)
+    check(ran.returncode == 0, "thunder dome: the pyramid's steps run in node", ran.stderr[:600])
+    fights = json.loads(ran.stdout) if ran.returncode == 0 else {}
+    check_eq(len(fights), 4 * len(FACTS["dungeons"]), "thunder dome: both fights of every dungeon taken apart, by both rules")
+    off = {k: v for k, v in fights.items() if abs(sum(x[3] for x in v[2]) - v[0]) > 1e-9 or any(abs(x[1] * x[2] - x[3]) > 1e-9 for x in v[2])}
+    check(off == {}, "thunder dome: the steps add up to the fight's weight, and each is its count times what one weighs", dict(list(off.items())[:3]))
+    blank = {k: v for k, v in fights.items() if not v[1] or any(not x[5] or x[3] and not x[4] for x in v[2])
+             or re.search(r"undefined|NaN|Infinity|null", json.dumps(v))}
+    check(blank == {}, "thunder dome: every step says why, and one that weighs something has its level", dict(list(blank.items())[:3]))
+    # The fight the page's own words were worked out on: VanCleef's 4.17, and its two halves
+    vancleef = {x[0]: x[1:4] for x in fights["as in the add-on,deadmines,pull"][2]}
+    check(vancleef["boss"][2] == 1.5 and vancleef["adds"][0] == vancleef["later"][0] == 2
+          and same(vancleef["adds"][1], 2 * vancleef["later"][1]), "thunder dome: VanCleef weighs 1.5, his later adds half of the first two", vancleef)
+
+shown, spells = {d["id"]: d for d in block(BUILT, "facts")}, block(BUILT, "spells")
+check([len(shown[d["id"]]["fights"]) for d in FACTS["dungeons"]] == [len(d["bosses"]) for d in FACTS["dungeons"]],
+      "thunder dome: the pyramid has every boss of every dungeon")
+wrong = [d["id"] for d in shown.values() if d["fights"][d["bossAt"]]["name"] != d["bossName"]
+         or (d["pack"][1] not in d["pullName"] if d["pullAt"] is None else d["fights"][d["pullAt"]]["name"] != d["pullName"])]
+check_eq(wrong, [], "thunder dome: the two weighed fights are the ones it names")
+check_eq({str(i) for d in shown.values() for b in d["fights"] for i in b.get("spells", [])}, set(spells),
+         "thunder dome: every spell of a boss is on the page, and no other")
+check_eq([i for i, s in spells.items() if not s.get("name")], [], "thunder dome: every spell has its name")

@@ -13,6 +13,8 @@ Dec 2026: "another code-connected artifact like the double pyramid"): every numb
 block, which becomes PR.DUNGEON_SPEC in DungeonData.lua. The page itself is built from it, the facts above and the double
 pyramid's numbers; tests/areas/thunder_dome.py runs its math against the add-on's.
 
+docs/dungeons/spells.json holds what each spell of a boss does, by its spell ID, for that page alone.
+
 docs/dungeons/bosses.json holds what the boss window tells of a boss, by its NPC ID (a group by its name in dungeons.json).
 It becomes AllSet_Bosses/BossTexts.lua, an add-on of its own that the game loads with the first click on a boss.
 
@@ -37,12 +39,19 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FACTS = "docs/dungeons/dungeons.json"
 NAMES = "docs/dungeons/names.json"
 TEXTS = "docs/dungeons/bosses.json"
+SPELLS = "docs/dungeons/spells.json"
 PAGE = "docs/dungeons/thunder-dome.html"
 LUA = os.path.join(REPO, "DungeonData.lua")
 TEXTS_LUA = os.path.join(REPO, "AllSet_Bosses", "BossTexts.lua")
 PAGE_OUT = os.path.join(REPO, "_thunder-dome", "index.html")
 SIDES = ("Alliance", "Horde")
 TIMED = ("recorded", "videos", "half")          # where a run time comes from (docs/dungeons/README.md)
+# What a boss's entry has for the Thunder Dome alone: known, but in no math (docs/dungeons/README.md)
+FIGHT_FACTS = ("wowheadLevel", "health", "healthFrom", "spells")
+MEASURED = ("classic", "forever")                 # whose health it is
+# What a spell does, in the words of spells.json
+DOES = ("Stuns", "Fears", "Sleeps", "Mind control", "Transforms", "Holds in place", "Silences", "Disarms", "Knocks back", "Calls help",
+        "Heals", "Cuts healing", "Shields", "Hits harder", "Weakens", "Damage to all near", "Damage")
 COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 WIDTH = 120
 HEAD = """-- Layer: shared
@@ -101,6 +110,11 @@ def load():
 def load_texts():
     """The bosses' texts"""
     return _read(TEXTS)
+
+
+def load_spells():
+    """What the bosses' spells do, and the spells known by name only"""
+    return _read(SPELLS)
 
 
 def load_page():
@@ -290,9 +304,10 @@ def texts_lua(facts=None, names=None, texts=None):
 # ----- The Thunder Dome -----
 
 def page_facts(facts, names):
-    """The dungeons as the Thunder Dome takes them: both fights, the levels and the run time, and the boss of the hardest
-    pull as he stands in the file (none for a pack), from which the page counts that pull again"""
-    out = []
+    """The dungeons as the Thunder Dome takes them: both fights, the levels and the run time, the boss of the hardest pull as
+    he stands in the file (none for a pack), from which the page counts that pull again, and what is known about every boss:
+    `fights`, with the places of the hardest pull's (`pullAt`) and the highest boss (`bossAt`) among them"""
+    texts, named, out = load_texts(), load_spells()["named"], []
     for d in facts["dungeons"]:
         pull, boss = d["pull"], highest_boss(d)
         entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"], "last": d["lastLevel"],
@@ -301,8 +316,20 @@ def page_facts(facts, names):
         own = next((b for b in d["bosses"] if set(_list(b["npc"])) & set(_list(pull["npc"]))), None)
         if own:
             entry["pullBoss"] = {"level": _top(own["level"]), "adds": own["adds"] or 0, "later": own.get("later", 0)}
+        else:
+            entry["pack"] = [pull["count"], names["npc"][str(pull["npc"])], pull["parts"][0][0]]
+        entry.update(fights=[_fight(names, b, texts, named) for b in d["bosses"]], bossAt=d["bosses"].index(boss),
+                     pullAt=d["bosses"].index(own) if own else None)
         out.append(entry)
     return out
+
+
+def _fight(names, boss, texts, named):
+    """What is known about a boss, as the Thunder Dome's pyramid shows it"""
+    key = text_key(boss)
+    keep = {k: boss[k] for k in ("level", "adds", "more", "later", "kind") + FIGHT_FACTS if k in boss}
+    return dict({"name": who(names, boss)}, **keep, **{k: v for k, v in (("named", named.get(key)),
+                                                                        ("fight", texts.get(key, {}).get("fight"))) if v})
 
 
 def page_html(facts=None, names=None, page=None):
@@ -312,7 +339,10 @@ def page_html(facts=None, names=None, page=None):
     page, pyramid = page or load_page(), readiness_spec.load()
     numbers = {k: pyramid[v] for k, v in (("split", "split"), ("colors", "readinessColors"), ("phrases", "phrases"))}
     lines = ",\n".join(json.dumps(d, ensure_ascii=False) for d in page_facts(facts, names))
-    for mark, text in (("@PYRAMID@", json.dumps(numbers, ensure_ascii=False)), ("@FACTS@", "[\n%s\n]" % lines)):
+    spells = ",\n".join("%s:%s" % (_q(i), json.dumps(dict(name=names["spell"][i], **s), ensure_ascii=False))
+                       for i, s in load_spells()["spells"].items())
+    for mark, text in (("@PYRAMID@", json.dumps(numbers, ensure_ascii=False)), ("@FACTS@", "[\n%s\n]" % lines),
+                       ("@SPELLS@", "{\n%s\n}" % spells)):
         page = page.replace(_q(mark), text)
     return page
 
@@ -325,7 +355,7 @@ def page_sha256():
 
 def used_ids(facts):
     """Every ID and key the facts use, by the names' groups. A dungeon's otherQuests need no name: the game gives it"""
-    used = {k: set() for k in ("dungeon", "instance", "zone", "npc", "group", "item", "quest", "object")}
+    used = {k: set() for k in ("dungeon", "instance", "zone", "npc", "group", "item", "quest", "object", "spell")}
     used["instance"].update(i["key"] for i in facts["instances"])
     for d in facts["dungeons"]:
         used["dungeon"].add(d["id"])
@@ -334,6 +364,7 @@ def used_ids(facts):
             used["npc"].update(_list(b["npc"]))
             used["group"].update([b["group"]] if "group" in b else [])
             used["item"].update(i for i, _ in b.get("drops", []))
+            used["spell"].update(b.get("spells", []))
         for q in d["quests"]:
             used["quest"].add(q["id"])
             used["zone"].add(q["zone"])
@@ -391,6 +422,14 @@ def faults(facts=None, names=None):
                 bad("boss %s: later %s" % (b["npc"], b["later"]))
             if not all(_is_id(i) for i in _list(b["npc"])) or not all(_is_id(i) for i, _ in b["drops"]):
                 bad("boss %s: an ID that isn't one" % b["npc"])
+            if not all(_is_id(v) for v in _list(b.get("wowheadLevel", 1))):
+                bad("boss %s: Wowhead's level %s" % (b["npc"], b["wowheadLevel"]))
+            if not all(_is_id(h) and _is_id(level) for h, level in b.get("health", [])) or len(b.get("health", [])) > len(_list(b["npc"])):
+                bad("boss %s: health %s" % (b["npc"], b["health"]))
+            if ("health" in b) != (b.get("healthFrom") in MEASURED):
+                bad("boss %s: health from %s" % (b["npc"], b.get("healthFrom")))
+            if not all(_is_id(i) for i in b.get("spells", [])) or len(set(b.get("spells", []))) < len(b.get("spells", [])):
+                bad("boss %s: spells %s" % (b["npc"], b["spells"]))
             if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
                 bad("boss %s: a drop chance outside 0 to 100" % b["npc"])
         e = d["enemies"]
@@ -440,6 +479,22 @@ def text_faults(facts=None, texts=None):
     return out
 
 
+def spell_faults(facts=None, spells=None):
+    """What is wrong in the bosses' spells, one line each"""
+    facts = load()[0] if facts is None else facts
+    spells = load_spells() if spells is None else spells
+    used, keys = used_ids(facts)["spell"], {text_key(b) for d in facts["dungeons"] for b in d["bosses"]}
+    out = ["%s: no spell %s, but a boss has it" % (SPELLS, i) for i in sorted(used - set(spells["spells"]))]
+    out += ["%s: no boss has spell %s" % (SPELLS, i) for i in sorted(set(spells["spells"]) - used)]
+    out += ["%s: %s is no boss of %s" % (SPELLS, k, FACTS) for k in spells["named"] if k not in keys]
+    for i, s in spells["spells"].items():
+        cast, again = s.get("cast", 1), s.get("again", 1)
+        wrong = sorted(set(s) - {"does", "text", "cast", "again", "at60"}) + [w for w in s.get("does", []) if w not in DOES]
+        if wrong or cast != "channeled" and not (isinstance(cast, (int, float)) and cast > 0) or not again > 0:
+            out.append("%s: spell %s: %s" % (SPELLS, i, ", ".join(wrong) or "cast %s, again after %s" % (cast, again)))
+    return out
+
+
 def missing_texts(facts=None, names=None, texts=None):
     """What the boss texts lack, one line a dungeon: "The Deadmines: Miner Johnson (story)" """
     if facts is None:
@@ -463,7 +518,7 @@ def missing_texts(facts=None, names=None, texts=None):
 def readable(facts, names):
     """Every fact as "where: value" with names for the IDs: {("The Deadmines", "Edwin VanCleef", "level"): "21"}"""
     def n(kind, i):
-        return "%s (%s)" % (names[kind].get(str(i), "no name"), i)
+        return "%s (%s)" % (names.get(kind, {}).get(str(i), "no name"), i)
     out = {}
     for i in facts["instances"]:
         name = "Quest filter: " + names["instance"].get(i["key"], i["key"])
@@ -480,9 +535,13 @@ def readable(facts, names):
         out[(name, "hardest pull", "")] = "%s, %s" % (who(names, d["pull"]), d["pull"]["parts"])
         for b in d["bosses"]:
             boss = " and ".join(n("npc", i) for i in _list(b["npc"]))
-            for k in ("level", "adds", "more", "later", "kind"):
+            for k in ("level", "adds", "more", "later", "kind", "wowheadLevel"):
                 if k in b:
                     out[(name, boss, k)] = str(b[k])
+            if "health" in b:
+                out[(name, boss, "health")] = "%s (%s)" % (", ".join("%d at level %d" % (h, v) for h, v in b["health"]), b["healthFrom"])
+            for i in b.get("spells", []):
+                out[(name, boss, "spell " + n("spell", i))] = "known"
             for i, c in b["drops"]:
                 out[(name, boss, "drops " + n("item", i))] = "%s%%" % c if c else "chance not known"
         for q in d["quests"]:
@@ -517,7 +576,7 @@ def changes(ref):
 
 def main(args):
     if args == ["check"]:
-        wrong = faults() + text_faults()
+        wrong = faults() + text_faults() + spell_faults()
         for path, text in () if wrong else ((LUA, lua()), (TEXTS_LUA, texts_lua())):
             if (open(path, encoding="utf-8").read() if os.path.exists(path) else "") != text:
                 wrong.append("%s isn't what docs/dungeons/ gives: run python scripts/dungeons.py" % os.path.basename(path))
@@ -548,7 +607,7 @@ def main(args):
     if args:
         print(__doc__)
         return 2
-    wrong = faults() + text_faults()
+    wrong = faults() + text_faults() + spell_faults()
     if wrong:
         print("\n".join(wrong))
         return 1
