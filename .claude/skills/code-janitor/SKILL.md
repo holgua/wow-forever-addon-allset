@@ -87,7 +87,7 @@ What to look for, in no order:
 
 One idea at a time, each its own local commit (`git commit -m "<idea>"`), so any idea can be taken back alone with `git revert`. After each idea, run the area's own test files (`python tests/run_tests.py <names>`, the names from `tests/areas/` or the unit test files; for an add-on file, the area files that test it): red, `git revert` that commit (or `git reset --hard HEAD~1` while it is the last one) and note it for "Tried and dropped" with the reason. Keep `python scripts/janitor.py scope` within the cap.
 
-Then two of Claude Code's own skills over the whole diff (`git diff origin/main...HEAD`): `/simplify`, taking only what keeps every rule above, and `/code-review medium`, for a bug the tests wouldn't see (an `or` turned into an `and`, a `nil` now possible, an order of events changed) and for code that reads worse than before. Fix what it finds or revert that idea.
+Then two of Claude Code's own skills over the whole diff (`git diff origin/main...HEAD`): `/simplify`, taking only what keeps every rule above, and `/code-review medium --include-nits`, for a bug the tests wouldn't see (an `or` turned into an `and`, a `nil` now possible, an order of events changed) and for code that reads worse than before. Fix what it finds or revert that idea.
 
 Then bring the docs in step: the `docs/CODEMAP.md` row of every file whose rules or names changed (one row says one file's job; keep it true, don't add history), `docs/TESTING.md` when a test file's coverage moved.
 
