@@ -1,5 +1,9 @@
 # AllSet
 
+## 379-alpha
+
+- **The Dungeons tab's scroll bar shows when there is more to scroll.** The list's bar (and the side panel's) no longer stays hidden beside dungeons that don't fit.
+
 ## 378-alpha
 
 - **Code janitor: tests A.** No change for players. Tests 27502 to 27461 lines of code (-41), add-on 27875 lines unchanged, tests' Lua work 13632 million instructions before and after, 4205 checks; one helper each for test setups written out several times (hal_joins, lockdown, reopened, sweep_faults, borin_without and others), names nothing read removed, four check names without their measurements.
