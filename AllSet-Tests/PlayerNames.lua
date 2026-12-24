@@ -138,7 +138,8 @@ end
 
 -- The names in one FontString: its text holds a member's name, or is the game's shortened form of one ("Wren
 -- Dusk...", or the whole name with IsTruncated). One line: the name's place from the text's widths in its own font;
--- more than one line: unplaced, unless the whole text is the name (also when the window broke it over lines).
+-- more than one line: unplaced, unless the whole text is the name (also when the window or the game broke it over
+-- lines): then the place is the whole FontString, every line of it.
 local function NamesIn(fs, roster, out, unplaced)
     local text = fs.GetText and fs:GetText()
     if type(text) ~= "string" or text == "" or Text.Secret(text) then return end
@@ -172,6 +173,10 @@ local function NamesIn(fs, roster, out, unplaced)
                 local multi = fs.GetStringHeight and fs:GetStringHeight() * k > line * 1.7
                 if multi and plain ~= form then
                     unplaced[#unplaced + 1] = { guid = p.guid, who = form }
+                elseif multi and not shortened then
+                    -- the game wrapped the name in its narrow column ("Maelwyn Silverbrook-" over "Featherstone"; 24 Dec
+                    -- 2026, the 380 deploy's party cards showed the second line)
+                    out[#out + 1] = Entry(p, r, line, "whole", form)
                 else
                     local textW = cut and (r[3] - r[1]) or Width(font, plain) * k
                     local justify = fs.GetJustifyH and fs:GetJustifyH() or "LEFT"

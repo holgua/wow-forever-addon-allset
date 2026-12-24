@@ -30,10 +30,10 @@
     </div>
     <div>
       <div class="shotbox shot" id="hero"><img src="img/09-party.jpg" alt="The Details tab in the game: five players side by side, their readiness, add-ons, talents, bags, food and potions, quests and gear">
-        <a class="area" href="#ready" style="left:14%;top:3%;width:85%;height:11%" aria-label="How ready"><span>How ready ↓</span></a>
-        <a class="area" href="#fix" style="left:1%;top:14%;width:98%;height:25%" aria-label="What to fix"><span>What to fix ↓</span></a>
-        <a class="area" href="#quests" style="left:1%;top:39%;width:98%;height:29%" aria-label="The party&#39;s quests"><span>The party&#39;s quests ↓</span></a>
-        <a class="area" href="#details" style="left:1%;top:68%;width:98%;height:31%" aria-label="Any player&#39;s gear"><span>Any player&#39;s gear ↓</span></a>
+        <a class="area" href="#ready" style="left:14%;top:3%;width:85%;height:12%" aria-label="How ready"><span>How ready ↓</span></a>
+        <a class="area" href="#fix" style="left:1%;top:15%;width:98%;height:27%" aria-label="What to fix"><span>What to fix ↓</span></a>
+        <a class="area" href="#quests" style="left:1%;top:43%;width:98%;height:19%" aria-label="The party&#39;s quests"><span>The party&#39;s quests ↓</span></a>
+        <a class="area" href="#details" style="left:1%;top:63%;width:98%;height:36%" aria-label="Any player&#39;s gear"><span>Any player&#39;s gear ↓</span></a>
       </div>
     </div>
   </div>
@@ -42,12 +42,12 @@
 <section class="band alt" id="solo"><div class="wrap feat">
   <div class="solopics">
     <div><button class="shot tall" data-big="img/03-why.jpg" data-cap="Your own details panel"><img src="img/03-why.jpg" alt="Your own details panel: System, Talents, Bags, Consumables, Quests and Equipment" loading="lazy"></button><div class="cap">Your own panel, no group needed.</div></div>
-    <div><button class="shot" data-big="img/readiness-hover.jpg" data-cap="Your readiness hover"><img src="img/readiness-hover.jpg" alt="Your readiness hover, its score and what to fix: Drinks 4 left, Mana potions 0 left, Equipment Fit Replace Waist" loading="lazy"></button><div class="cap">Point at your readiness: what to fix.</div></div>
+    <div><button class="shot" data-big="img/readiness-hover.jpg" data-cap="Your readiness hover"><img src="img/readiness-hover.jpg" alt="Your readiness hover, its score and what to fix: buff food, drinks, healing potions and mana potions, 0 left of each" loading="lazy"></button><div class="cap">Point at your readiness: what to fix.</div></div>
   </div>
   <div>
     <h2>Not leading? Check yourself before you queue.</h2>
     <p>You don't need a group for AllSet. Click the AllSet button on your minimap and your own panel opens: your gear's Durability and Fit, unspent talent points, spells to learn at the trainer, food, drinks and potions for your level, and how full your bags are.</p>
-    <p>Point at your readiness for a short list of what to fix, like "Drinks 4 left" or "Replace Waist". Sort it out in town, and you're set before the group forms.</p>
+    <p>Point at your readiness for a short list of what to fix, like "Drinks 0 left" or "Replace Waist". Sort it out in town, and you're set before the group forms.</p>
     <p>And when your next leader uses AllSet, you already have it: they see you're set without asking.</p>
   </div>
 </div></section>
@@ -59,7 +59,7 @@
 </div></section>
 
 <nav class="secnav" aria-label="Sections"><div class="wrap" id="secnav">
-  <a href="#solo">Check yourself</a><a href="#party">The whole party</a><a href="#ready">How ready</a><a href="#fix">What to fix</a><a href="#details">Any player's details</a><a href="#quests">Quests</a><a href="#windows">Talents and bags</a><a href="#badges">Badges</a><a href="#questions">Questions</a>
+  <a href="#solo">Check yourself</a><a href="#party">The whole party</a><a href="#ready">How ready</a><a href="#fix">What to fix</a><a href="#details">Any player's details</a><a href="#quests">Quests</a><a href="#dungeons">Dungeons</a><a href="#bosses">Bosses</a><a href="#windows">Talents and bags</a><a href="#badges">Badges</a><a href="#questions">Questions</a>
 </div></nav>
 
 <section class="band" id="party"><div class="wrap">
@@ -67,7 +67,7 @@
   <p>Left-click the AllSet button on the minimap for the AllSet window, its Details tab at the top (right-click opens Dungeons): every player of your party side by side, with the same rows as the details panel.</p>
   <div class="facts">
     <div class="fact"><h3>In your frames' order</h3><p>The columns follow the order of your party frames.</p></div>
-    <div class="fact"><h3>Fold a category</h3><p>Click its name: a lamp per value for each player, lit yellow or red where something needs doing, and for the quests three numbers. View folds or opens them all.</p></div>
+    <div class="fact"><h3>Fold a category</h3><p>Click its name: a lamp per value for each player, lit yellow or red where something needs doing, and for the quests one lamp filled like the quest log. View folds or opens them all.</p></div>
     <div class="fact"><h3>Point at a header</h3><p>Their score, where their Hearthstone is set and its cooldown, experience to the next level and rested, and their mail.</p></div>
   </div>
 </div></section>
@@ -107,7 +107,7 @@
       <li><b>Talents:</b> unspent points, their talent trees, and the trainer spells they haven't learned yet, with what they cost.</li>
       <li><b>System:</b> whether Pawn and Questie are running and what else they use, and their framerate and latency over the last 15 minutes.</li>
       <li><b>Consumables:</b> food and drinks for their level, potions strong enough to matter, and a Hunter's pet food.</li>
-      <li><b>Bags:</b> free slots in each kind of bag.</li>
+      <li><b>Bags:</b> slots used in each kind of bag.</li>
       <li><b>Quests:</b> how full their quest log is and how many quests are ready to turn in.</li>
     </ul>
   </div>
@@ -120,9 +120,29 @@
   </div>
   <div>
     <h2>The party's quests lined up</h2>
-    <p>The Details tab lists each player's quests by level under Ready to turn in and Open, then Not on: the quests most of the party has that this player doesn't. Last, in light grey, Recently turned in, the last 24 hours.</p>
+    <p>The Details tab lists each player's quests by level under Ready to turn in and Open, then Not on: the quests most of the party has that this player doesn't. Last, in light grey, Turned in, the last 24 hours. Click a section's name to fold it into a count per player.</p>
     <p>Point at a quest to light it in every column. Click it to read it beside the panel: its objectives with every player's progress, who turned it in or isn't on it, the description and the rewards. For your own quests, Abandon, Share and Track are right there.</p>
-    <p>The Filter button on the Quests line filters the list down to quests your whole party could take, dungeon by dungeon if you like, and lists what it hides. A dungeon quest reads [18D].</p>
+    <p>The funnel on the Quests line filters the list down to quests your whole party could take, dungeon by dungeon if you like, and lists what it hides. A dungeon quest reads [18D].</p>
+  </div>
+</div></section>
+
+<section class="band alt" id="dungeons"><div class="wrap feat flip">
+  <div class="pic"><button class="shot" data-big="img/11-dungeons.jpg" data-cap="The Dungeons tab"><img src="img/11-dungeons.jpg" alt="The Dungeons tab: the dungeons in level bands, each with a bar for how ready the party is, and Maraudon's chart, bosses and quests beside them" loading="lazy"></button></div>
+  <div>
+    <h2>Which dungeon fits your party</h2>
+    <p>Right-click the AllSet button on the minimap for the Dungeons tab: every dungeon of your faction, with a bar for how ready your party is for it. AllSet weighs its hardest pull and its highest boss against your players' levels, roles, gear, talents, food and potions.</p>
+    <p>Click a dungeon for a chart of your party against both fights, each player's readiness, its bosses and your faction's quests for it.</p>
+    <p>Party not full yet? The empty seats count as players of your party's level, so you see where you could go once it is.</p>
+  </div>
+</div></section>
+
+<section class="band" id="bosses"><div class="wrap feat">
+  <div class="pic"><button class="shot tall" data-big="img/12-boss.jpg" data-cap="A boss's window"><img src="img/12-boss.jpg" alt="Cookie's window: the murloc on The Deadmines' painting, his story, the fight, where to find him and his drops" loading="lazy"></button></div>
+  <div>
+    <h2>Know every boss before the pull</h2>
+    <p>Click a boss in a dungeon's list: who it is, how the fight goes and where in the dungeon to find it, with the level the fight needs next to your party's.</p>
+    <p>Below are its drops, every weapon and armor piece of blue quality or better: the chance for each, and who in your party can use it.</p>
+    <p class="mute">A few rare bosses have no story yet; their drops are there where they are known.</p>
   </div>
 </div></section>
 

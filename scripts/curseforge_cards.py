@@ -4,7 +4,7 @@
 Each gallery entry with a "card" is a 1600 x 900 picture: a kicker, a headline and a line on the left, the
 screenshot on the right, in the page's style (curseforge/cards/common.css). Its screenshot is the self test's
 (`/allset-tests`, cut to its screen by scripts/selftest_report.py; "Group frames" with party members only when the
-run was in a group). --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
+run was in a group); a card's "part" shows only that part of it. --shot NAME=PATH:LEFT,TOP,RIGHT,BOTTOM (pixels) gives a hand-taken one instead.
 
 Run:  python scripts/curseforge_cards.py --played AllSet-Tests.lua VERSION
           whether the last self test ran on VERSION's code (193-alpha's run counts for 193): exit 0 or 1
@@ -270,6 +270,31 @@ def screen_crops(where, out_dir, screens=None):
     return names, marks
 
 
+def cut_parts(gallery, crops, marks, out_dir):
+    """crops and marks with each card's "part" cut out of its screenshot: [left, top, right, bottom] as shares of it (a
+    screen wider than a card can show readably). A name wholly outside the part goes, one inside or across its edge
+    keeps its stripe. A shot is one card's: two cards of one screenshot would need two screens."""
+    from PIL import Image
+    crops, marks = dict(crops), dict(marks)
+    for g in gallery:
+        card = g.get("card") or {}
+        shot = card.get("shot")
+        if not card.get("part") or shot not in crops:
+            continue
+        with Image.open(crops[shot]) as im:
+            w, h = im.size
+            l, t, r, b = (round(v * s) for v, s in zip(card["part"], (w, h, w, h)))
+            path = os.path.join(out_dir, "part-" + os.path.basename(crops[shot]))
+            im.crop((l, t, r, b)).save(path)
+        crops[shot] = path
+        if shot in marks:
+            names = [dict(n, box=(n["box"][0] - l, n["box"][1] - t, n["box"][2] - l, n["box"][3] - t))
+                     for n in marks[shot]["names"]
+                     if n["box"][2] > l and n["box"][0] < r and n["box"][3] > t and n["box"][1] < b]
+            marks[shot] = dict(marks[shot], names=names)
+    return crops, marks
+
+
 def plan(gallery, crops, manual, only=None, marks=None):
     """[(entry, screenshot path)] for each card that can be made, and [(file, why)] for those that can't: no
     screenshot, or a run that saved no name places or couldn't place one (no card shows a readable name)"""
@@ -430,6 +455,7 @@ def main(argv=None):
         return 0
     work = tempfile.mkdtemp(prefix="allset-cards-")
     crops, marks = screen_crops(a.run, work, shots) if a.run else ({}, {})
+    crops, marks = cut_parts(gallery, crops, marks, work)
     try:
         hides = [parse_hide(h) for h in a.hide]
     except ValueError as e:
