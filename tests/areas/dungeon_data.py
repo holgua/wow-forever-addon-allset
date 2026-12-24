@@ -70,6 +70,8 @@ MISTAKES = [
     ("a quest from a level above its own", lambda f: bandanas(f).update({"from": 40}), None, "level 17, from 40"),
     ("an unknown faction", lambda f: bandanas(f).update(faction="both"), None, "quest 214: faction both"),
     ("runs missing for a faction", lambda f: dungeon(f, "deadmines")["runs"].pop("Horde"), None, "runs for Alliance"),
+    ("a run time without its source", lambda f: dungeon(f, "deadmines").pop("minutesFrom"), None, "minutes 34 from None"),
+    ("a dungeon without a run time", lambda f: dungeon(f, "deadmines").pop("minutes"), None, "minutes None from recorded"),
     ("a dungeon of no instance", lambda f: dungeon(f, "deadmines").update(instance="mines"), None, "no instance mines"),
     ("a quest told two ways", lambda f: dungeon(f, "blackfathom")["quests"][
         [q["id"] for q in dungeon(f, "blackfathom")["quests"]].index(1740)].update(xp=1), None, "not the same as in the other"),

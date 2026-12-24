@@ -1,0 +1,250 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thunder Dome</title>
+<meta name="claude:search" content="AllSet's Thunder Dome: how a party of five is graded against a dungeon. Set each player's role, level and Power on one side, pick a dungeon on the other, and see the two fights, the final number and all 37 dungeons against the party. Every number of the math can be changed.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--plane:light-dark(#e4e4df,#2f2f2c);--mute:light-dark(#5c5c58,#aeaea8);--hi:#ffe600;--bar:#8d8d86;--pow:light-dark(#d7e0ee,#2a3648);--pac:light-dark(#eadff0,#3d2f47);--dun:light-dark(#f1dfc8,#46351f);--good:#1a7f35;--warn:#f39a35;--bad:#b8231b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 "Hanken Grotesk",system-ui,sans-serif;padding:20px max(2vw,14px) 90px;overflow-x:clip}
+main{max-width:1240px;margin:auto}h1{font-size:clamp(28px,3.4vw,38px);line-height:1.05;margin:0 0 4px}h2{font-size:24px;line-height:1.1;margin:0 0 4px}h3{font-size:17px;margin:0 0 6px}p{margin:0 0 14px;color:var(--mute);max-width:100ch}a{color:inherit}
+button,select{font:inherit;color:inherit;cursor:pointer}:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button,select{background:var(--bg);border:1.5px solid var(--ink);padding:5px 12px;min-height:38px;border-radius:0}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+input[type=range]{width:100%;height:22px;margin:0;accent-color:var(--ink);cursor:grab}input:disabled{opacity:.35;cursor:default}
+.good{background:var(--good);color:#fff}.warn{background:var(--warn);color:#111}.bad{background:var(--bad);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;align-items:center}.seg{display:flex}.seg button+button{border-left:0}
+/* the two sides */
+.two{display:grid;grid-template-columns:1.7fr 1fr;gap:6px;align-items:stretch}
+.side{display:flex;flex-direction:column}.side>h3{padding:8px 12px 0;margin:0}.party{background:var(--pow)}.dun{background:var(--dun)}
+.ps{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;flex:1;padding:6px 6px 0}
+.pl{padding:6px 8px 0;border:3px solid transparent;display:flex;flex-direction:column;cursor:pointer}.sel{border-color:var(--ink)!important}
+.pl>b{font-size:17px}.pl select{width:100%;min-height:34px;padding:2px 4px;font-size:14px;margin-top:4px;background:transparent;border-width:1px}
+.pl label,.set label{display:block;font-size:13.5px;margin-top:5px}label output{float:right;font-weight:700}
+.w{height:10px;background:color-mix(in srgb,var(--ink) 14%,transparent);margin:6px 0 4px;width:calc(var(--w)*1%)}.w i{display:block;height:100%;background:var(--ink)}.pl small{font-size:13px;color:var(--mute)}
+.pl.off .dim{opacity:.45}
+.fs{display:grid;grid-template-columns:1fr 1fr;gap:3px;flex:1;padding:6px 6px 0}.fi{padding:8px;border:3px solid transparent;text-align:left;background:none;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}
+.fi b{font-size:17px}.fi small{font-size:13px;color:var(--mute)}.stk{display:flex;align-items:flex-end;gap:4px;margin:auto 0 6px;height:170px;padding-top:8px}.stk i{display:grid;place-items:center;font-style:normal;font-size:12px;width:62px;background:var(--bar);color:#111;overflow:visible}
+.dun .top{padding:4px 12px 0}.dun select{width:100%}
+.fun{display:grid;grid-template-columns:1.7fr 1fr;gap:6px;height:44px}.fun i{display:block}.fun i:first-child{background:var(--pow);clip-path:polygon(0 0,100% 0,100% 100%,34% 100%)}.fun i:last-child{background:var(--dun);clip-path:polygon(0 0,100% 0,42% 100%,0 100%)}
+/* the fights */
+.ar{margin:0 auto;width:86%;background:var(--plane);padding:12px 18px}
+.fg{display:grid;grid-template-columns:200px 1fr 150px;gap:4px 14px;align-items:center;padding:5px 0;cursor:pointer}.fg b{font-size:16px}.fg small{display:block;font-size:13px;color:var(--mute)}
+.rl{height:26px;position:relative;display:flex}.rl i{height:100%}.rl u{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;background:var(--ink);outline:2px solid var(--bg)}.fg.no{opacity:.55}.fg .o{font-size:15px;text-align:right}.fg .o b{font-size:24px}
+.sc{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);position:relative;height:38px}.sc span b{display:block;font-size:15px;color:var(--ink)}.sc span{text-align:center;position:absolute;transform:translateX(-50%);white-space:nowrap}
+.mx{display:grid;grid-template-columns:var(--a) 1fr;width:60%;margin:0 auto}.mx>button{border:3px solid transparent;padding:8px;text-align:center;line-height:1.2}.mx b{display:block;font-size:36px;line-height:1}.mx small{display:block;font-size:13px;color:var(--mute)}
+.res{width:min(520px,100%);margin:auto;text-align:center;padding:12px;border:3px solid transparent;display:block;line-height:1.15}.res b{display:block;font-size:64px;line-height:1}.res span{display:block;font-size:21px;font-weight:700}
+.f{height:40px;background:var(--plane)}.f1{width:60%;margin:auto;clip-path:polygon(0 0,100% 0,78% 100%,22% 100%)}.f2{clip-path:polygon(29% 0,71% 0,100% 100%,0 100%)}
+/* worked out */
+.d{border:3px solid var(--ink);padding:14px 18px;display:grid;grid-template-columns:1.35fr 1fr;gap:10px 30px;margin:14px 0 6px;min-height:210px}.d ol{margin:0;padding-left:20px;font-size:15.5px}.d li{margin-bottom:3px}.d svg{width:100%;height:auto;overflow:visible}.d text{font-size:12px;fill:var(--mute)}.d .big{font-weight:700;margin:8px 0 0;color:var(--ink)}
+/* every dungeon */
+section{margin-top:34px}.hd{display:grid;grid-template-columns:var(--c);gap:0 12px;font-size:13px;color:var(--mute);align-items:end;padding:0 6px 4px}.hd div:nth-child(3){position:relative;height:18px}.hd div span{position:absolute;transform:translateX(-50%)}
+.dr{display:grid;grid-template-columns:var(--c);gap:0 12px;width:100%;border:0;background:none;padding:2px 6px;min-height:30px;text-align:left;align-items:center;font-size:14.5px}.dr[aria-pressed=true]{background:var(--dun);color:var(--ink);outline:2px solid var(--ink)}.dr .n small{white-space:nowrap;color:var(--mute);font-size:13px}.dr .c{text-align:center;font-weight:700;padding:2px 0}.dr .r{text-align:right;font-variant-numeric:tabular-nums}.dr.xp .n,.dr.xp .tk{opacity:.5}
+.tk{height:18px;position:relative;background:linear-gradient(90deg,var(--plane) 1px,transparent 1px) 0 0/calc(100%/11) 100%,color-mix(in srgb,var(--plane) 45%,transparent)}.tk i{position:absolute;top:3px;bottom:3px}.tk u{position:absolute;top:-2px;bottom:-2px;width:4px;margin-left:-2px;background:var(--ink)}
+:root{--c:230px 58px 1fr 66px 64px}.nopace{--c:230px 58px 1fr 64px}.same{--c:230px 58px 1fr 66px}.nopace.same{--c:230px 58px 1fr}.nopace .rt,.same .nw{display:none!important}.nopace .mx{grid-template-columns:1fr}
+/* the math */
+.set{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.set>div{background:var(--plane);padding:12px 14px}.set .seg{flex-wrap:wrap;margin:4px 0 8px}.set .seg button{padding:4px 9px;font-size:14px}.set small{font-size:13px;color:var(--mute);display:block}.ch{font-weight:700}.ch::after{content:' •'}
+table{border-collapse:collapse;width:100%;font-size:14.5px}th,td{text-align:left;padding:6px 12px 6px 0;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);vertical-align:top}th{border:0;font-size:13px;color:var(--mute)}td.r,th.r{text-align:right}
+.mini{position:fixed;inset:auto 0 0;background:#111;color:#fff;display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;justify-content:center;padding:9px 14px;z-index:8;font-size:15px}.mini[hidden]{display:none}.mini b{padding:2px 10px;font-size:18px}
+.tip{position:fixed;z-index:9;max-width:330px;background:#111;color:#fff;border:1px solid #888;padding:10px 12px;font-size:14px;line-height:1.35;pointer-events:none;white-space:pre-line}.tip[hidden]{display:none}[data-t]{cursor:help}button[data-t],.pl,.fg{cursor:pointer}
+@media(hover:hover){button:hover,.fg:hover b{text-decoration:underline;text-underline-offset:3px}.pl:hover{border-color:var(--bar)}}
+@media(max-width:1000px){.two,.fun{grid-template-columns:1fr}.fun{display:none}.ar{width:100%;margin-top:6px}.set{grid-template-columns:1fr 1fr}.stk{height:90px}}
+@media(max-width:759px){.scr table{width:820px}.ps{grid-template-columns:1fr}.pl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px;padding-bottom:8px;border-bottom:3px solid var(--bg)}.pl.sel{border:3px solid var(--ink)}.pl .w,.pl small{grid-column:1/-1}.pl>b{align-self:center}.fg{grid-template-columns:1fr auto}.fg .bw{grid-column:1/-1;grid-row:2;margin-bottom:8px}.mx{width:100%}.f1{width:100%}.d{grid-template-columns:1fr;padding:12px}.set{grid-template-columns:1fr}
+.hd{display:none}.dr{grid-template-columns:1fr 50px;gap:3px 10px;padding:7px 4px;border-bottom:1px solid var(--plane)}.dr .tk{grid-column:1/-1}.dr .r{text-align:left;font-size:13px;color:var(--mute)}.dr .r::before{content:attr(data-l) ' '}.scr{overflow-x:auto}}
+</style></head><body><main>
+<h1>Thunder Dome</h1>
+<p>One party goes in, one dungeon goes in, one number comes out. This is the math the add-on uses today. Each player arrives with the Power that the <a href="https://claude.ai/artifact/QunP6F9FqjbHHYFZEMJA5w">readiness double pyramid</a> gives them. Pace is ready but switched off, under “The math” below. Point at anything to see what it means, click a player, a fight or a number to see how it is worked out.</p>
+<div class="row" id="pre"></div>
+<div class="two">
+<div class="side party"><h3 data-t="party">The party</h3><div class="ps" id="ps"></div></div>
+<div class="side dun"><h3 data-t="dungeon">The dungeon</h3><div class="top"><select id="dg" aria-label="Dungeon"></select></div><div class="fs" id="fs"></div></div>
+</div>
+<div class="fun" aria-hidden="true"><i></i><i></i></div>
+<div class="ar" id="ar"></div>
+<div class="f f1" aria-hidden="true"></div>
+<div class="mx" id="mx"></div>
+<button class="res" id="rs" data-s="res" data-t="res"></button>
+<div class="d" id="d"></div>
+<div class="f f2" aria-hidden="true"></div>
+<section style="margin-top:10px"><h2 id="ah"></h2>
+<p>The black line is how strong this party is, as the level of a typical party. A dungeon turns orange and green from the level a typical party needs for it, up to the last level that gives experience. Click one to send the party in.</p>
+<div class="row"><div class="seg" id="fa"></div><div class="seg" id="so"></div></div>
+<div class="hd"><div>Dungeon and its levels</div><div>Score</div><div id="ax"></div><div class="rt" style="text-align:right">Run time</div><div class="nw" style="text-align:right" data-t="now">Add-on now</div></div>
+<div id="al"></div></section>
+<section><h2>The math, every number of it</h2>
+<p>Move a number and everything above follows. A dot marks what differs from the start values. Copy the changes to hand them over.</p>
+<div class="row"><button id="rst">Back to the start values</button><button id="cp">Copy the changes</button><span id="cm" role="status"></span></div>
+<div class="set" id="st"></div></section>
+<section><h2>Where the hardest pulls got their weight</h2>
+<p id="wp"></p><div class="scr"><table><thead><tr><th>Dungeon</th><th>Hardest pull</th><th class="r">Weight now</th><th>How it came about</th><th class="r">Counted again</th><th class="r">Needs level, now</th><th class="r">Counted again</th></tr></thead><tbody id="wt"></tbody></table></div></section>
+<div class="mini" id="mi" hidden></div><div class="tip" id="tip" role="tooltip" hidden></div>
+</main>
+<!-- The start values. spec: the only home of these numbers; python scripts/dungeons.py writes them into DungeonData.lua (PR.DUNGEON_SPEC) for the add-on -->
+<script type="application/json" id="spec">{
+"roles": {"Tank": 2, "Healer": 0.75, "Damage": 1},
+"seats": 5,
+"canTake": 5.3,
+"missing": 0.7,
+"typical": {"power": 88},
+"curve": {"below": 1.12, "above": 1.04, "cliffAt": 3, "cliff": 1.35},
+"score": [[0.6, 100], [1.0, 80], [1.2, 50], [1.5, 0]],
+"highestBoss": {"boss": 1.875, "add": 0.5}
+}</script>
+<!-- ready: what this page can switch on and the add-on doesn't use -->
+<script type="application/json" id="ready">{
+"typicalPace": 100,
+"partyPace": "slowest",
+"paceCounts": "no",
+"hardestPull": {"boss": 1.25, "highestBoss": 1.875, "add": 1, "laterAdd": 0.5, "weakAdd": 0.3333}
+}</script>
+<!-- traces: what each hardest pull's weight was made of, worked back from the number: the boss's part, how many levels lower his adds count -->
+<script type="application/json" id="traces">{
+"pulls": {
+  "thanes": {"boss": 1.25, "lower": 1},
+  "shadowfang-front": {"boss": 1.25, "lower": 1},
+  "deadmines": {"boss": 1.5, "lower": 1},
+  "excavation": {"boss": 1.25, "lower": 1},
+  "uldaman-front": {"boss": 1.25, "lower": 1},
+  "kroldok": {"boss": 1.25, "lower": 1},
+  "uldaman-back": {"boss": 1.25, "lower": 1},
+  "zulfarrak": {"boss": 1.25, "lower": 1},
+  "alcaz": {"boss": 1.25, "lower": 1},
+  "spire-lower": {"boss": 1.25, "lower": 1},
+  "diremaul-west": {"boss": 1.25, "lower": 1},
+  "blackmaw": {"boss": 1.25, "lower": 1},
+  "scholomance": {"boss": 1.25, "lower": 1},
+  "scarlet-library": {"boss": 1.25, "lower": 1},
+  "gnomeregan-front": {"boss": 1.5, "lower": 2},
+  "diremaul-north": {"boss": 1.5, "lower": 2},
+  "stockade": {"boss": 1.5, "lower": 3},
+  "scarlet-graveyard": {"boss": 1.5, "lower": 0},
+  "scarlet-armory": {"boss": 1.5, "lower": 0}
+},
+"scaledDown": ["shadowfang-back"],
+"weakAdds": ["maraudon", "diremaul-east"]
+}</script>
+<!-- Filled in when the page is built (python scripts/dungeons.py page): the double pyramid's numbers, and the dungeons -->
+<script type="application/json" id="pyramid">"@PYRAMID@"</script>
+<script type="application/json" id="facts">"@FACTS@"</script>
+<script>{
+const J=i=>JSON.parse(document.getElementById(i).textContent),$=i=>document.getElementById(i);
+const SPEC={...J('spec'),...J('ready')},PYR=J('pyramid'),TR=J('traces'),D=J('facts');let M=structuredClone(SPEC),RECOUNT=false;
+// How each hardest pull got its weight, in words (how2), and the pull counted again by one rule (again): each part a level, a count and its weight's name
+{const N=['no','one','two','three','four','five'],s=(n,w)=>N[n]+' '+w+(n==1?'':'s');
+for(const d of D){const b=d.pullBoss;if(!b)continue;const t=TR.pulls[d.id],own=d.pull.length>1,at=own?d.pull[1][0]:b.level-(t?t.lower:b.adds?1:0);
+d.again=[[b.level,1,d.pullName==d.bossName?'highestBoss':'boss'],...(b.adds?[[at,b.adds,TR.weakAdds.includes(d.id)?'weakAdd':'add']]:[]),...(b.later?[[at,b.later,'laterAdd']]:[])];
+d.how2=own?'Boss and adds each at their own level'+(TR.scaledDown.includes(d.id)?', scaled down':''):!t?'Not traceable from the old notes':'Boss '+t.boss+(b.adds?`, ${s(b.adds,'add')} at 1 each${b.later?`, ${N[b.later]} later at half`:''}, ${s(t.lower,'level')} lower`:'')}}
+// MATH: everything down to END MATH uses M (the spec and ready blocks), PYR (the double pyramid's numbers), D and RECOUNT and touches no page element
+const PAIR=['Tank','Healer','Damage','Damage','Damage'],sum=a=>a.reduce((x,y)=>x+y,0);
+const curve=x=>{const c=M.curve;return x<0?c.below**x:x<=c.cliffAt?c.above**x:c.above**c.cliffAt*c.cliff**(x-c.cliffAt)};
+const weight=q=>sum(q.map(p=>p[1]));
+// how much heavier or lighter a fight is for a player of this level
+const heavier=(q,l)=>sum(q.map(p=>p[1]*curve(p[0]-l)))/weight(q);
+const full=()=>M.roles.Tank+M.roles.Healer+3*M.roles.Damage;
+const brings=(q,m)=>M.roles[m.role]*m.power/100/heavier(q,m.level);
+const best=(ms,r)=>Math.max(0,...ms.filter(m=>m.role==r).map(m=>m.power/100));
+const hold=(ms,r)=>M.missing+(1-M.missing)*best(ms,r);
+const capacity=(q,ms)=>M.canTake*sum(ms.map(m=>brings(q,m)))/full()*hold(ms,'Tank')*hold(ms,'Healer');
+const ratio=(q,ms)=>{const c=capacity(q,ms);return c>0?weight(q)/c:Infinity};
+const score=r=>{const s=M.score;if(r<=s[0][0])return s[0][1];for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i];if(r<=b[0])return a[1]+(b[1]-a[1])*(r-a[0])/(b[0]-a[0])}return s[s.length-1][1]};
+// the empty seats: a missing tank first, then a missing healer, then damage, at the party's average level rounded down
+const standIns=ms=>{const o=[],l=Math.floor(sum(ms.map(m=>m.level))/ms.length);for(let i=ms.length;i<M.seats;i++){const all=[...ms,...o];const role=!all.some(m=>m.role=='Tank')?'Tank':!all.some(m=>m.role=='Healer')?'Healer':'Damage';o.push({role,level:l,power:M.typical.power,pace:M.typicalPace,stand:1})}return o};
+const typical=l=>PAIR.map(role=>({role,level:l,power:M.typical.power,pace:M.typicalPace}));
+const pullOf=d=>RECOUNT&&d.again?d.again.map(([l,n,k])=>[l,n*M.hardestPull[k]]):d.pull;
+const bossOf=d=>[[d.bossLevel,M.highestBoss.boss],...(d.bossAdds?[[d.bossLevel,M.highestBoss.add*d.bossAdds]]:[])];
+const where=t=>{let a=1,b=90;if(!t(b))return b;if(t(a))return a;while(b-a>.01){const m=(a+b)/2;t(m)?b=m:a=m}return b};
+// the level a typical party needs for a score of e on a fight
+const needs=(q,e)=>where(l=>score(ratio(q,typical(l)))>=e-1e-9);
+const G=PYR.colors,grade=n=>n>=G.green?'good':n>=G.orange?'warn':'bad',phrase=n=>PYR.phrases.filter(p=>n>=p[0]).pop()[1];
+const start=d=>{for(let l=1;l<d.last;l++)if(Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l))))>=G.green)return l;return d.last};
+const share=()=>PYR.split.pace/PYR.split.power;
+const partyPace=ms=>M.partyPace=='slowest'?Math.min(...ms.map(m=>m.pace)):sum(ms.map(m=>m.pace))/ms.length;
+// ms: the real players, { role, level, power, pace }
+const rate=(d,ms)=>{const all=[...ms,...standIns(ms)],p=ratio(pullOf(d),all),b=ratio(bossOf(d),all),worse=p>=b?'pull':'boss',fights=Math.min(score(p),score(b)),pace=partyPace(all),x=M.paceCounts=='score'?fights*(pace/100)**share():fights;
+return{all,pull:p,boss:b,worse,fights,pace,exact:x,ready:Math.floor(x+.5),minutes:d.minutes/(pace/100),noXp:ms.every(m=>m.level>d.last)}};
+const partyLevel=(d,r)=>{const q=r.worse=='pull'?pullOf(d):bossOf(d);return where(l=>ratio(q,typical(l))<=r[r.worse]+1e-9)};
+// END MATH
+const f2=x=>(Math.round(x*100)/100).toFixed(2),f1=x=>String(Math.round(x*10)/10),pc=x=>x===Infinity?'over 200%':x>2?'over 200%':Math.round(x*100)+'%';
+const NM=['Aldric','Maelwyn','Brakka','Tobin','Cira'],P=(role,level,power,pace,st)=>({role,level,power,pace,st:st||'yes'});
+const PRE=[['Typical five',l=>PAIR.map(r=>P(r,l,88,100))],['Well kept',l=>PAIR.map(r=>P(r,l,98,98))],['Tank lags',l=>PAIR.map((r,i)=>P(r,l,i?92:62,100))],['Slow party',l=>PAIR.map((r,i)=>P(r,l,95,[75,92,86,100,80][i]))],['One damage in rags',l=>PAIR.map((r,i)=>P(r,l,i==3?40:93,i==3?75:97))],['Mixed levels',l=>PAIR.map((r,i)=>P(r,l+[1,-1,-3,2,3][i],90,95))],['No tank',l=>PAIR.map((r,i)=>P(i?r:'Damage',l,90,95))],['Party of three',l=>PAIR.map((r,i)=>P(r,l,90,95,i==1||i==4?'empty':'yes'))]];
+let S={d:'deadmines',f:'Alliance',o:'level',sel:'p0',ms:[P('Tank',21,92,90),P('Healer',20,84,96),P('Damage',19,76,87),P('Damage',20,90,100),P('Damage',21,87,95)]};
+
+const cur=()=>D.find(d=>d.id==S.d),seen=m=>m.st=='no'?{...m,power:M.typical.power,pace:M.typicalPace}:m;
+const real=()=>S.ms.filter(m=>m.st!='empty').map(seen);
+// every seat as the fights see it, in the seats' order
+const seats=()=>{const st=standIns(real());let k=0;return S.ms.map(m=>m.st=='empty'?st[k++]:seen(m))};
+const shipped=(d,ms)=>{const a=M,b=RECOUNT;M=structuredClone(SPEC);RECOUNT=false;const r=rate(d,ms.map(m=>m.un?{...m,power:M.typical.power}:m));M=a;RECOUNT=b;return r.ready};
+const own=m=>Math.floor(m.power*(m.pace/100)**share()+.5);
+
+/* the party's cards are built once, so that a slider keeps its grip while it moves */
+$('ps').innerHTML=NM.map((n,i)=>`<div class="pl" data-s="p${i}"><b>${n}</b><select id="ro${i}" aria-label="${n}, role"><option>Tank<option>Healer<option>Damage</select><select id="st${i}" aria-label="${n}, AllSet"><option value="yes">Has AllSet<option value="no">No AllSet<option value="empty">Empty seat</select>${[['level','Level',1,60],['power','Power',0,100],['pace','Pace',5,100]].map(([k,t,a,b])=>`<label class="dim${k=='pace'?' rt':''}" for="${k}${i}" data-t="${k}">${t}<output id="${k}o${i}"></output><input type="range" id="${k}${i}" min="${a}" max="${b}"></label>`).join('')}<small class="rt" id="own${i}" data-t="own"></small><div class="w" id="w${i}" data-t="w"><i></i></div><small id="br${i}" data-t="w"></small></div>`).join('');
+$('pre').innerHTML=PRE.map((p,i)=>`<button data-p="${i}"${p[0]=='Slow party'?' class="rt"':''}>${p[0]}</button>`).join('')+'<button data-l="-1" aria-label="Everyone one level lower">Everyone −1</button><button data-l="1" aria-label="Everyone one level higher">Everyone +1</button>';
+const SETS=[
+['What each role counts',[['roles.Tank','Tank',0,4,.05],['roles.Healer','Healer',0,4,.05],['roles.Damage','Damage',.25,4,.05]],'The tank counts most: enemies above the tank’s level hit much harder. Our own proposal, nobody publishes numbers.'],
+['What a party can take',[['canTake','Five full players at the enemies’ level',2,9,.1],['missing','Left without a tank, or without a healer',.3,1,.01],['typical.power','Power of a typical player',50,100,1],['typicalPace','Pace of a typical player',50,100,1]],'A typical player fills an empty seat, stands in for a player AllSet can’t read, and sets the level each dungeon needs. His Pace only matters once Pace is switched on.'],
+['What a level is worth',[['curve.below','Each level above the enemy',1,1.3,.01],['curve.above','Each of the first levels below',1,1.3,.01],['curve.cliffAt','Levels below before the cliff',0,6,1],['curve.cliff','Each level past the cliff',1,1.8,.01]],'From 4 levels above, enemies land crushing blows and spells miss far more often. That is the cliff.'],
+['From weight to score',[['score.0.0','Scores 100 up to',.2,.95,.05],['score.1.0','Scores 80 at',.8,1.15,.05],['score.2.0','Scores 50 at',1.05,1.45,.05],['score.3.0','Scores 0 from',1.3,2,.05]],'The fight’s weight against what the party can take. Straight lines in between.'],
+['The two fights',[['highestBoss.boss','Highest boss',.5,4,.125],['highestBoss.add','Each of the highest boss’s adds',0,2,.1]],'',[['re','Hardest pull’s weight',[['0','As in the add-on'],['1','Counted again']]]]],
+['Pace',[],`Today a dungeon reads only Power. Switched on, every player gets a Pace slider. The ${PYR.split.power} to ${PYR.split.pace} between Power and Pace belongs to the double pyramid.`,[['pc','Pace counts',[['no','Not used, as today'],['score','Into the score'],['time','Only as run time']]],['pp','The party’s Pace is',[['slowest','The slowest player’s'],['average','The average']]]]]];
+const get=(o,k)=>k.split('.').reduce((a,b)=>a[b],o),put=(o,k,v)=>{const a=k.split('.'),z=a.pop();get2(o,a)[z]=v},get2=(o,a)=>a.reduce((x,y)=>x[y],o),show=(k,v)=>/^score|missing/.test(k)?Math.round(v*100)+'%':/^curve\.(b|a|cliff$)/.test(k)?'× '+f2(v):String(+v.toFixed(3));
+// what differs from the start values, by name. Only that is kept between visits, so a start value changed here reaches everyone
+const KEYS=[...SETS.flatMap(s=>s[1].map(r=>r[0])),'partyPace','paceCounts'],changed=()=>Object.fromEntries(KEYS.filter(k=>get(M,k)!=get(SPEC,k)).map(k=>[k,get(M,k)]));
+const KEY='thunder-dome-3',load=x=>{if(x?.C&&D.some(d=>d.id==x.S?.d)&&x.S.ms?.length==5){S=x.S;RECOUNT=!!x.RECOUNT;M=structuredClone(SPEC);for(const k in x.C)if(KEYS.includes(k))put(M,k,x.C[k])}},state=()=>({S,C:changed(),RECOUNT});
+const id=k=>'x-'+k.replace(/\./g,'-');
+$('st').innerHTML=SETS.map(([t,r,n,g])=>`<div><h3>${t}</h3>${(g||[]).map(([i,l,o])=>`<small>${l}</small><div class="seg" id="${i}">${o.map(([v,x])=>`<button data-v="${v}">${x}</button>`).join('')}</div>`).join('')}${r.map(([k,l,a,b,s])=>`<label for="${id(k)}"><span id="${id(k)}-l">${l}</span><output id="${id(k)}-v"></output><input type="range" id="${id(k)}" data-k="${k}" min="${a}" max="${b}" step="${s}"></label>`).join('')}<small id="n-${t.slice(-6).trim()}">${n}</small></div>`).join('');
+$('n-fights').textContent='Counted again: a boss weighs 1.25, or 1.875 when he is also the highest boss, each add 1, a later one half, a weak one a third, at their own levels.';
+const X=l=>100*(Math.max(8,Math.min(63,l))-8)/55;
+$('ax').innerHTML=[10,20,30,40,50,60].map(l=>`<span style="left:${X(l)}%">${l}</span>`).join('');
+$('dg').innerHTML=D.map(d=>`<option value="${d.id}">${d.name}</option>`).join('');
+const press=(el,v,k)=>el.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset[k]==v));
+$('fa').innerHTML=['Alliance','Horde','Both'].map(x=>`<button data-f="${x}">${x}</button>`).join('');$('so').innerHTML=[['level','By level'],['score','By score'],['time','By run time']].map(x=>`<button data-o="${x[0]}"${x[0]=='time'?' class="rt"':''}>${x[1]}</button>`).join('');
+let tips={},R,ST;
+const chart=(dots,note)=>{const w=360,h=150,x=v=>(v+8)/16*w,y=v=>h-18-(Math.min(v,5.2)/5.2)*(h-30);let p='';for(let v=-8;v<=8.01;v+=.25)p+=`${p?'L':'M'}${x(v).toFixed(1)} ${y(curve(v)).toFixed(1)}`;return`<h3>What a level is worth</h3><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${note}"><path d="M0 ${y(1)}H${w}" stroke="var(--bar)" stroke-dasharray="3 4"/><path d="${p}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>${dots.map(v=>`<circle cx="${x(Math.max(-8,Math.min(8,v)))}" cy="${y(curve(Math.max(-8,Math.min(8,v))))}" r="6" fill="var(--hi)" stroke="var(--ink)" stroke-width="2"/>`).join('')}<text x="0" y="${h}">8 levels below you</text><text x="${w/2}" y="${h}" text-anchor="middle">same level</text><text x="${w}" y="${h}" text-anchor="end">8 above</text><text x="4" y="${y(1)-6}">weighs its normal weight</text></svg><small>${note}</small>`};
+const lv=n=>n==0?'at the player’s level':Math.abs(n)+(Math.abs(n)==1?' level ':' levels ')+(n>0?'above':'below')+' the player';
+const kinds=(q,w)=>q.map(([l,x],i)=>`${i&&w=='boss'?'adds':i?'the others':q.length>1?'the boss':'the whole fight'}, weight ${f2(x)} at level ${l}`);
+const detail=(d,q,w)=>{const s=S.sel,ms=R.all,nm=w=='pull'?d.pullName:d.bossName;let a='',b='';
+if(/^p\d/.test(s)){const i=+s[1],m=ST[i],h=heavier(q,m.level),st=S.ms[i].st;a=`<h3>${st=='empty'?'Stand-in':NM[i]}, against ${nm}</h3><ol>${st=='empty'?`<li>This seat is empty. A ${m.role.toLowerCase()} of the party’s average level with typical Power takes it.</li>`:st=='no'?'<li>AllSet can’t read this player, so a typical one counts.</li>':''}<li>A ${m.role.toLowerCase()} counts <b>${f2(M.roles[m.role])}</b>.</li><li>Power ${m.power}: × ${f2(m.power/100)}.</li><li>At level ${m.level} this fight weighs <b>${f2(h)}</b> times its normal weight, so ÷ ${f2(h)}.</li><li>That brings <b>${f2(brings(q,m))}</b> of the party’s ${f2(sum(ms.map(x=>brings(q,x))))}.</li>${m.role!='Damage'?`<li>And once more for everyone: the best ${m.role.toLowerCase()}’s Power sets how much of the last ${Math.round(100-100*M.missing)}% the party keeps, here × ${f2(hold(ms,m.role))}.</li>`:''}</ol>`;b=chart(q.map(p=>p[0]-m.level),q.map(p=>`Level ${p[0]} is ${lv(p[0]-m.level)}: × ${f2(curve(p[0]-m.level))}`).join('. ')+'.')}
+else if(s=='pull'||s=='boss'){const q=s=='pull'?pullOf(d):bossOf(d),r=R[s];a=`<h3>${s=='pull'?'Hardest pull':'Highest boss'}: ${s=='pull'?d.pullName:d.bossName}</h3><ol>${kinds(q,s).map(k=>`<li>${k[0].toUpperCase()+k.slice(1)}.</li>`).join('')}<li>Together it weighs <b>${f2(weight(q))}</b>.</li><li>The party brings ${f2(sum(ms.map(m=>brings(q,m))))} of ${f2(full())}. × ${f2(hold(ms,'Tank'))} for the tank × ${f2(hold(ms,'Healer'))} for the healer × ${f1(M.canTake)} ÷ ${f2(full())}: it can take <b>${f2(capacity(q,ms))}</b>.</li><li>${f2(weight(q))} ÷ ${f2(capacity(q,ms))} = <b>${pc(r)}</b>, a score of <b>${Math.round(score(r))}</b>.</li></ol>`;
+const n8=needs(q,G.green),n5=needs(q,G.orange);b=`<h3>The level it needs</h3><ol><li>Five typical players (tank, healer, three damage, Power ${M.typical.power}) score ${G.green} on it from level <b>${n8.toFixed(1)}</b>.</li><li>They score ${G.orange} from level <b>${n5.toFixed(1)}</b>.</li></ol><p class="big">${d.name} needs level ${start(d)}: the first whole level that scores ${G.green} on both fights.</p>`}
+else if(s=='pace'){const sl=ST.map((m,i)=>[m.pace,i]).sort((x,y)=>x[0]-y[0])[0];a=`<h3>The party’s Pace</h3><ol><li>${M.partyPace=='slowest'?`The party waits for its slowest player, ${S.ms[sl[1]].st=='empty'?'a stand-in':NM[sl[1]]} with Pace ${sl[0]}. The others’ stops fall into the same breaks.`:`The average of all five: ${ST.map(m=>m.pace).join(', ')}.`}</li><li>${M.paceCounts=='score'?`It counts ${PYR.split.pace} to the fights’ ${PYR.split.power}, as in the double pyramid: × (${f1(R.pace)} ÷ 100)<sup>${PYR.split.pace}/${PYR.split.power}</sup> = × ${f2((R.pace/100)**share())}.`:'It changes no score, only the run time.'}</li></ol>`;b=`<h3>Run time</h3><ol><li>${d.name} usually takes ${d.minutes} minutes${d.how=='recorded'?', the middle of the recorded Forever runs':d.how=='videos'?', from recorded videos':', half of the whole dungeon’s time, a guess'}.</li><li>${d.minutes} ÷ ${f2(R.pace/100)} = <b>${Math.round(R.minutes)} minutes</b>${Math.round(R.minutes)>d.minutes?`, ${Math.round(R.minutes)-d.minutes} of them waiting`:''}.</li></ol>`}
+else{const p=R.worse=='pull';a=`<h3>The final number</h3><ol><li>${d.pullName==d.bossName?'Both fights are the same boss, weighed in two ways.':`The hardest pull, ${d.pullName}, scores ${Math.round(score(R.pull))}. The highest boss, ${d.bossName}, scores ${Math.round(score(R.boss))}.`}</li><li>The worse fight counts, the ${p?'hardest pull':'highest boss'}: <b>${f1(R.fights)}</b>.</li><li>${M.paceCounts=='score'?`Pace ${f1(R.pace)} takes it to <b>${R.ready}</b>.`:M.paceCounts=='time'?'Pace only sets the run time.':'Rounded, that is the party’s number for this dungeon.'}</li><li>The number picks the phrase and the color, on the double pyramid’s scale: green from ${G.green}, orange from ${G.orange}.</li></ol>`;b=`<h3>As a level</h3><ol><li>On that fight this party is as strong as five typical players of level <b>${partyLevel(d,R).toFixed(1)}</b>.</li><li>${d.name} needs level ${start(d)} and gives experience up to level ${d.last}.</li></ol>${R.noXp?'<p class="big">Nobody in this party gets experience here.</p>':''}`}
+$('d').innerHTML=`<div>${a}</div><div>${b}</div>`};
+const draw=()=>{const off=M.paceCounts=='no',same=!RECOUNT&&JSON.stringify(M)==JSON.stringify(SPEC);document.body.className=(off?'nopace ':'')+(same?'same':'');if(off){if(S.sel=='pace')S.sel='res';if(S.o=='time')S.o='level'}const d=cur(),ms=real();ST=seats();R=rate(d,ms);const w=R.worse,q=w=='pull'?pullOf(d):bossOf(d),T=sum(ST.map(m=>brings(q,m)));
+S.ms.forEach((m,i)=>{const c=ST[i],e=m.st=='empty';$('ro'+i).value=c.role;$('ro'+i).disabled=e;$('st'+i).value=m.st;$('st'+i).options[2].disabled=!e&&ms.length<2;for(const k of['level','power','pace']){$(k+i).value=c[k];$(k+'o'+i).textContent=c[k];$(k+i).disabled=e||m.st=='no'&&k!='level'}
+$('own'+i).textContent=`Readiness ${own(c)}`;const x=M.roles[c.role],b=brings(q,c),mx=Math.max(...Object.values(M.roles));$('w'+i).style.setProperty('--w',100*x/mx);$('w'+i).firstChild.style.width=Math.min(100,100*b/x||0)+'%';$('br'+i).textContent=`Brings ${f2(b)} of ${f2(x)}`;document.querySelector(`[data-s=p${i}]`).classList.toggle('off',m.st!='yes')});
+$('dg').value=d.id;const mw=Math.max(5,weight(pullOf(d)),weight(bossOf(d)));
+$('fs').innerHTML=[['pull','Hardest pull',d.pullName,pullOf(d)],['boss','Highest boss',d.bossName,bossOf(d)]].map(([k,t,n,q])=>`<button class="fi" data-s="${k}" data-t="${k}"><small>${t}</small><b>${n}</b><span class="stk">${q.map(p=>`<i style="height:${Math.max(16,100*p[1]/mw)}%">lvl ${p[0]}</i>`).join('')}</span><small>Weighs ${f2(weight(q))}, needs level ${needs(q,G.green).toFixed(1)}</small></button>`).join('');
+const z=M.score,Z=[[z[1][0],'good'],[z[2][0]-z[1][0],'warn'],[1.6-z[2][0],'bad']].map(a=>[Math.max(0,a[0])/1.6*100,a[1]]);
+$('ar').innerHTML=[['pull','Hardest pull'],['boss','Highest boss']].map(([k,t])=>{const q=k=='pull'?pullOf(d):bossOf(d);return`<div class="fg ${w==k?'':'no'}" data-s="${k}" data-t="r${k}"><div><b>${t}</b><small>${w==k?'the worse fight, it counts':'the easier fight'}</small></div><div class="bw"><div class="rl">${Z.map(a=>`<i class="${a[1]}" style="width:${a[0]}%"></i>`).join('')}<u style="left:${Math.min(100,100*R[k]/1.6)}%"></u></div></div><div class="o"><b>${pc(R[k])}</b> of what they can take</div></div>`}).join('')+`<div class="fg" style="cursor:default"><div><small>The score, at this much of what they can take</small></div><div class="bw sc">${z.map(a=>`<span style="left:${Math.min(97,a[0]/1.6*100)}%"><b>${a[1]}</b>${Math.round(a[0]*100)}%</span>`).join('')}</div><div></div></div>`;
+const on=M.paceCounts=='score';$('mx').style.setProperty('--a',PYR.split.power+'%');
+$('mx').innerHTML=`<button style="background:var(--pow)" data-s="res" data-t="fights"><small>The worse fight${on?`, weight ${PYR.split.power}%`:''}</small><b>${f1(R.fights)}</b></button><button class="rt" style="background:var(--pac)" data-s="pace" data-t="ppace"><small>Party Pace${on?`, weight ${PYR.split.pace}%`:', run time only'}</small><b>${f1(R.pace)}</b><small>about ${Math.round(R.minutes)} min, usually ${d.minutes}</small></button>`;
+const g=grade(R.ready);$('rs').className='res '+g;$('rs').innerHTML=`${d.name}<b>${R.ready}</b><span>${phrase(R.ready)}</span>`;
+if(S.sel=='res')$('rs').classList.add('sel');document.querySelectorAll('[data-s]').forEach(e=>{if(e.id!='rs')e.classList.toggle('sel',e.dataset.s==S.sel&&!e.classList.contains('fg')&&!(S.sel=='res'))});
+detail(d,q,w);
+const un=S.ms.filter(m=>m.st!='empty').map(m=>({...seen(m),un:m.st=='no'}));
+const L=D.filter(x=>S.f=='Both'||x.faction=='both'||x.faction==S.f).map(x=>{const r=rate(x,ms);return{x,r,s:start(x),l:partyLevel(x,r),a:Math.max(needs(pullOf(x),G.orange),needs(bossOf(x),G.orange)),b:Math.max(needs(pullOf(x),G.green),needs(bossOf(x),G.green)),now:shipped(x,un)}});
+const ok=L.filter(e=>grade(e.r.ready)!='bad'&&!e.r.noXp).length;
+L.sort((p,q)=>S.o=='score'?q.r.ready-p.r.ready||p.s-q.s:S.o=='time'?p.r.minutes-q.r.minutes:p.s-q.s||p.x.last-q.x.last||(p.x.name<q.x.name?-1:1));
+$('ah').textContent=`This party is ready for ${ok} of ${L.length} dungeons`;
+$('al').innerHTML=L.map(({x,r,s,l,a,b,now})=>`<button class="dr${r.noXp?' xp':''}" data-d="${x.id}" data-t="d" aria-pressed="${x.id==d.id}"><span class="n">${x.name} <small>${s}–${x.last}</small></span><span class="c ${r.noXp?'':grade(r.ready)}">${r.ready}</span><span class="tk"><i class="warn" style="left:${X(a)}%;width:${Math.max(0,X(b)-X(a))}%"></i><i class="good" style="left:${X(b)}%;width:${Math.max(.6,X(x.last+1)-X(b))}%"></i><u style="left:${X(l)}%"></u></span><span class="r rt" data-l="Run time">${Math.round(r.minutes)} min</span><span class="r nw" data-l="Add-on now">${now}</span></button>`).join('');
+tips.rows=Object.fromEntries(L.map(e=>[e.x.id,e]));
+press($('fa'),S.f,'f');press($('so'),S.o,'o');press($('re'),RECOUNT?1:0,'v');press($('pc'),M.paceCounts,'v');press($('pp'),M.partyPace,'v');
+document.querySelectorAll('[data-k]').forEach(e=>{const k=e.dataset.k,v=get(M,k);e.value=v;$(e.id+'-v').textContent=show(k,v);$(e.id+'-l').className=v!=get(SPEC,k)?'ch':''});
+$('mi').innerHTML=`<span>${d.name}</span><b class="${g}">${R.ready}</b><span>${phrase(R.ready)}</span><span>Ready for ${ok} of ${L.length}</span>`;
+const again=D.filter(x=>x.again);{const keep=RECOUNT;let moved=0;$('wt').innerHTML=again.map(x=>{RECOUNT=false;const w0=weight(pullOf(x)),n0=start(x);RECOUNT=true;const w1=weight(pullOf(x)),n1=start(x);moved+=n0!=n1;return`<tr><td>${x.name}</td><td>${x.pullName}</td><td class="r">${f2(w0)}</td><td>${x.how2}</td><td class="r">${f2(w1)}</td><td class="r">${n0}</td><td class="r">${n1!=n0?`<b>${n1}</b>`:n1}</td></tr>`}).join('');RECOUNT=keep;
+$('wp').textContent=`The add-on has these weights as finished numbers. Most come from an older version of the math, which folded the adds into the boss’s level. How each came about is worked back from the number itself. Counted again by one rule for all, ${moved} of ${again.length} dungeons would need another level. Switch it on under “The two fights” to see what it does.`}
+try{localStorage.setItem(KEY,JSON.stringify(state()))}catch(e){}window.claude?.hot?.snapshot?.(state)};
+const TXT={party:()=>'Five seats. An empty one is filled with a typical player: first the missing tank, then the healer, then damage, at the party’s average level.',dungeon:()=>'Two fights stand for the whole dungeon. Rare and optional bosses don’t count.',level:()=>'The player’s level against the enemies’ levels. The players’ side of the math reads it from the game.',power:()=>'How strong the player is in a fight, 0 to 100. Worked out in the double pyramid.',pace:()=>'How rarely the player stops the party, 0 to 100. Worked out in the double pyramid.',own:()=>'The player’s own Readiness, Power × Pace with the double pyramid’s '+PYR.split.power+' to '+PYR.split.pace+'.',w:()=>'As wide as the role counts. The dark part is what this player really brings to the worse fight, after Power and level.',pull:()=>`Hardest pull: the heaviest single fight of the dungeon, ${cur().pullName}.\nEach block is a weight at a level, as tall as it is heavy.`,boss:()=>`Highest boss: the boss with the highest level, ${cur().bossName}.\nHe weighs ${M.highestBoss.boss}, each of his adds ${M.highestBoss.add}.`,rpull:()=>`${pc(R.pull)} of what this party can take. That scores ${Math.round(score(R.pull))}.`,rboss:()=>`${pc(R.boss)} of what this party can take. That scores ${Math.round(score(R.boss))}.`,fights:()=>'The lower score of the two fights. One fight the party can’t win is enough to end the run.',ppace:()=>'How much of the run the party keeps moving. Click to see how it counts.',res:()=>'The party’s Readiness for this dungeon.',now:()=>'What the add-on shows today for this party, with the start values.',d:e=>{const t=tips.rows[e.dataset.d];return`${t.x.name}: ${t.r.ready}, ${phrase(t.r.ready)}\nWorse fight: ${t.r.worse=='pull'?t.x.pullName:t.x.bossName}, ${pc(t.r[t.r.worse])}\nThe party counts as level ${t.l.toFixed(1)}. Green from ${t.b.toFixed(1)}, orange from ${t.a.toFixed(1)}.${t.r.noXp?'\nNobody gets experience here.':''}`}};
+const tip=$('tip'),place=e=>{const r=tip.getBoundingClientRect();tip.style.left=Math.max(8,Math.min(innerWidth-r.width-8,e.clientX+14))+'px';tip.style.top=(e.clientY+18+r.height>innerHeight?Math.max(8,e.clientY-r.height-12):e.clientY+18)+'px'};
+addEventListener('pointermove',e=>{if(e.pointerType!='mouse'||e.buttons){tip.hidden=true;return}const t=e.target.closest?.('[data-t]');if(!t){tip.hidden=true;return}tip.textContent=TXT[t.dataset.t](t);tip.hidden=false;place(e)});addEventListener('scroll',()=>tip.hidden=true,true);
+$('ps').addEventListener('input',e=>{const m=/^(level|power|pace|ro|st)(\d)$/.exec(e.target.id);if(!m)return;const i=+m[2];S.sel='p'+i;if(m[1]=='ro')S.ms[i].role=e.target.value;else if(m[1]=='st')S.ms[i].st=e.target.value;else S.ms[i][m[1]]=+e.target.value;draw()});
+$('pre').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p){S.ms=PRE[b.dataset.p][1](start(cur())).map(m=>({...m,level:Math.max(1,Math.min(60,m.level))}))}else S.ms.forEach(m=>m.level=Math.max(1,Math.min(60,m.level+ +b.dataset.l)));draw()};
+$('dg').onchange=e=>{S.d=e.target.value;draw()};
+document.querySelector('main').addEventListener('click',e=>{const c=e.target.closest('[data-s]');if(c&&!e.target.closest('select,input')){S.sel=c.dataset.s;draw();return}const r=e.target.closest('[data-d]');if(r){S.d=r.dataset.d;draw();document.querySelector(`[data-d="${S.d}"]`)?.focus({preventScroll:true})}});
+$('fa').onclick=e=>{if(e.target.dataset.f){S.f=e.target.dataset.f;draw()}};$('so').onclick=e=>{if(e.target.dataset.o){S.o=e.target.dataset.o;draw()}};
+$('st').addEventListener('input',e=>{const k=e.target.dataset.k;if(k){put(M,k,+e.target.value);draw()}});
+$('re').onclick=e=>{if(e.target.dataset.v){RECOUNT=e.target.dataset.v=='1';draw()}};$('pc').onclick=e=>{if(e.target.dataset.v){M.paceCounts=e.target.dataset.v;draw()}};$('pp').onclick=e=>{if(e.target.dataset.v){M.partyPace=e.target.dataset.v;draw()}};
+$('rst').onclick=()=>{M=structuredClone(SPEC);RECOUNT=false;$('cm').textContent='';draw()};
+$('cp').onclick=async()=>{const o=changed();if(RECOUNT)o.hardestPullCountedAgain=true;const t=Object.keys(o).length?'Thunder Dome changes: '+JSON.stringify(o):'';if(!t){$('cm').textContent='Nothing is changed.';return}try{await navigator.clipboard.writeText(t);$('cm').textContent='Copied.'}catch(x){$('cm').textContent=t}};
+try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const go=x=>{load(x);draw()};window.claude?.hot?.ready?window.claude.hot.ready(go):go(null);
+const io=new IntersectionObserver(e=>{$('mi').hidden=e[0].isIntersecting});io.observe($('rs'));
+}</script></body></html>

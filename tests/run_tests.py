@@ -53,7 +53,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
-         "boss_panel": 2.0, "game_facts": 4.5}
+         "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
               "security_janitor_tests", "drops_tests"]
@@ -137,8 +137,8 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
                 "tests_zip.py": "tests_zip_tests", "zip_names.py": "tests_zip_tests", "site.py": "site_tests",
                 "security_janitor.py": "security_janitor_tests",
-                "readiness_spec.py": ("power_pace", "site_tests", "climb"),
-                "dungeons.py": ("dungeon_data", "dungeon_panel", "climb"), "climb.py": "climb",
+                "readiness_spec.py": ("power_pace", "site_tests", "climb", "thunder_dome"),
+                "dungeons.py": ("dungeon_data", "dungeon_panel", "climb", "thunder_dome"), "climb.py": "climb",
                 "drops.py": "drops_tests", "true_pictures.py": "true_widths",
                 "game_facts.py": "game_facts",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
@@ -147,7 +147,7 @@ SITE = ("docs/site/", "curseforge/images/", "curseforge/logo.png", "curseforge/p
 # The double pyramid, the spec of the readiness math: its numbers against ReadinessSpec.lua, its math against the
 # add-on's, the website's phrases (a page change without the generated file fails power_pace)
 SPEC = "docs/readiness/"
-# The central dungeon file and its names, against DungeonData.lua
+# The central dungeon file, its names and the Thunder Dome, against DungeonData.lua and the add-on's math
 DUNGEONS = "docs/dungeons/"
 # The Dungeon Climb page's own files, against the central dungeon file
 CLIMB = "docs/climb/"
