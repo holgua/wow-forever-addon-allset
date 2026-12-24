@@ -8,6 +8,11 @@ Climb page from the same two. What follows from the facts is never
 typed: the highest boss and its weight, the number of quests, the quest filter's list (here), the start levels
 (DungeonRating.lua). docs/dungeons/README.md has every field.
 
+docs/dungeons/thunder-dome.html, the Thunder Dome, is the spec of the math that grades a party against a dungeon (Holger, 24
+Dec 2026: "another code-connected artifact like the double pyramid"): every number of it once, in its <script id="spec">
+block, which becomes PR.DUNGEON_SPEC in DungeonData.lua. The page itself is built from it, the facts above and the double
+pyramid's numbers; tests/areas/thunder_dome.py runs its math against the add-on's.
+
 docs/dungeons/bosses.json holds what the boss window tells of a boss, by its NPC ID (a group by its name in dungeons.json).
 It becomes AllSet_Bosses/BossTexts.lua, an add-on of its own that the game loads with the first click on a boss.
 
@@ -16,27 +21,34 @@ It becomes AllSet_Bosses/BossTexts.lua, an add-on of its own that the game loads
   python scripts/dungeons.py texts           what is missing in the boss texts, by dungeon
   python scripts/dungeons.py show deadmines  a dungeon with the names beside its IDs
   python scripts/dungeons.py changes [ref]   what changed since a git ref (origin/main), by name: for the pull request
+  python scripts/dungeons.py page            builds the Thunder Dome, _thunder-dome/index.html
+  python scripts/dungeons.py sha256          the checksum of that page, to compare with the published one
 """
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 
+import readiness_spec
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FACTS = "docs/dungeons/dungeons.json"
 NAMES = "docs/dungeons/names.json"
 TEXTS = "docs/dungeons/bosses.json"
+PAGE = "docs/dungeons/thunder-dome.html"
 LUA = os.path.join(REPO, "DungeonData.lua")
 TEXTS_LUA = os.path.join(REPO, "AllSet_Bosses", "BossTexts.lua")
+PAGE_OUT = os.path.join(REPO, "_thunder-dome", "index.html")
 SIDES = ("Alliance", "Horde")
+TIMED = ("recorded", "videos", "half")          # where a run time comes from (docs/dungeons/README.md)
 COUNTS = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
-BOSS, ADD = 1.875, 0.5          # a boss weighs 1.25 x 1.5, each of its adds 0.5 (Holger, 20 Dec 2026)
 WIDTH = 120
 HEAD = """-- Layer: shared
 -- AllSet: the dungeons, for the dungeon panel and the quest filter. Written by scripts/dungeons.py from
--- docs/dungeons/dungeons.json (IDs and numbers) and docs/dungeons/names.json. Never edit by hand: change those, then run
--- the script.
+-- docs/dungeons/dungeons.json (IDs and numbers), docs/dungeons/names.json and docs/dungeons/thunder-dome.html (the math's
+-- numbers). Never edit by hand: change those, then run the script.
 -- PR.DUNGEON_BANDS: the dungeon panel's level columns.
 -- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
 -- ("Alliance", "Horde" or "both"), zone, last (the last level that still gives experience; no start: DungeonRating.lua
@@ -44,7 +56,8 @@ HEAD = """-- Layer: shared
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
 -- the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest
 -- boss (boss, bossLevel and bossParts). Rares and optional bosses don't count.
--- PR.DUNGEON_WEIGHTS: what a boss weighs in bossParts, and each of its adds (DungeonRating.lua weighs the others with them).
+-- PR.DUNGEON_SPEC: the numbers of the math that grades a party against a dungeon (DungeonRating.lua), as the Thunder Dome,
+-- its spec, has them; highestBoss: what a boss weighs in bossParts, and each of its adds.
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
@@ -88,6 +101,16 @@ def load():
 def load_texts():
     """The bosses' texts"""
     return _read(TEXTS)
+
+
+def load_page():
+    """The Thunder Dome's source"""
+    return open(os.path.join(REPO, PAGE), encoding="utf-8").read()
+
+
+def spec(page=None):
+    """The numbers of the math that grades a party against a dungeon"""
+    return readiness_spec.load(page or load_page())
 
 
 def _list(v):
@@ -155,7 +178,7 @@ def _runs(r):
     return "-".join(str(v) for v in dict.fromkeys(r))
 
 
-def _range(names, d):
+def _range(names, d, weighs):
     home = "Horde" if d["faction"] == "Horde" else "Alliance"
     out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
            "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"],
@@ -169,7 +192,7 @@ def _range(names, d):
         out.append("new = true")
     boss = highest_boss(d)
     level = _top(boss["level"])
-    parts = [[level, BOSS]] + ([[level, ADD * boss["adds"]]] if boss["adds"] else [])
+    parts = [[level, weighs["boss"]]] + ([[level, weighs["add"] * boss["adds"]]] if boss["adds"] else [])
     fights = ["pull = " + _q(who(names, d["pull"])), "pullParts = " + _parts(d["pull"]["parts"]),
               "boss = " + _q(who(names, boss)), "bossLevel = %d" % level, "bossParts = %s }," % _parts(parts)]
     return _wrap(out + [""], "    { ", "      ").rstrip() + "\n" + _wrap(fights, "      ", "      ")
@@ -223,13 +246,14 @@ def _details(names, d):
     return "\n".join(out + ["      } } end,"])
 
 
-def lua(facts=None, names=None):
-    """DungeonData.lua as the two files give it"""
+def lua(facts=None, names=None, page=None):
+    """DungeonData.lua as the two files and the Thunder Dome give it"""
     if facts is None:
         facts, names = load()
+    numbers = spec(page)
     out = [HEAD + "PR.DUNGEON_BANDS = { %s }\n" % ", ".join("{ %d, %d }" % tuple(b) for b in facts["bands"]),
-           "PR.DUNGEON_WEIGHTS = { boss = %s, add = %s }\n" % (BOSS, ADD), "PR.DUNGEON_RANGES = {"]
-    out += [_range(names, d) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
+           "PR.DUNGEON_SPEC = %s\n" % readiness_spec._lua(numbers), "PR.DUNGEON_RANGES = {"]
+    out += [_range(names, d, numbers["highestBoss"]) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
     for i in facts["instances"]:
         ids = [str(q) for q in filter_quests(facts, i["key"])]
         ids[0], ids[-1] = "quests = { " + ids[0], ids[-1] + " } },"
@@ -261,6 +285,40 @@ def texts_lua(facts=None, names=None, texts=None):
             f = ["%s = %s" % (k, _q(v)) for k, v in f + [(k, t.get(k)) for k in TEXT_FIELDS] if v]
             out.append("    [%d] = { %s }," % (_list(b["npc"])[0], ",\n      ".join(f)))
     return TEXTS_HEAD + "\n".join(out + ["})", ""])
+
+
+# ----- The Thunder Dome -----
+
+def page_facts(facts, names):
+    """The dungeons as the Thunder Dome takes them: both fights, the levels and the run time, and the boss of the hardest
+    pull as he stands in the file (none for a pack), from which the page counts that pull again"""
+    out = []
+    for d in facts["dungeons"]:
+        pull, boss = d["pull"], highest_boss(d)
+        entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"], "last": d["lastLevel"],
+                 "minutes": d["minutes"], "how": d["minutesFrom"], "pullName": who(names, pull), "pull": pull["parts"],
+                 "bossName": who(names, boss), "bossLevel": _top(boss["level"]), "bossAdds": boss["adds"] or 0}
+        own = next((b for b in d["bosses"] if set(_list(b["npc"])) & set(_list(pull["npc"]))), None)
+        if own:
+            entry["pullBoss"] = {"level": _top(own["level"]), "adds": own["adds"] or 0, "later": own.get("later", 0)}
+        out.append(entry)
+    return out
+
+
+def page_html(facts=None, names=None, page=None):
+    """The Thunder Dome: its source with the double pyramid's numbers and the dungeons in it"""
+    if facts is None:
+        facts, names = load()
+    page, pyramid = page or load_page(), readiness_spec.load()
+    numbers = {k: pyramid[v] for k, v in (("split", "split"), ("colors", "readinessColors"), ("phrases", "phrases"))}
+    lines = ",\n".join(json.dumps(d, ensure_ascii=False) for d in page_facts(facts, names))
+    for mark, text in (("@PYRAMID@", json.dumps(numbers, ensure_ascii=False)), ("@FACTS@", "[\n%s\n]" % lines)):
+        page = page.replace(_q(mark), text)
+    return page
+
+
+def page_sha256():
+    return hashlib.sha256(page_html().encode("utf-8")).hexdigest()
 
 
 # ----- What must hold -----
@@ -322,6 +380,8 @@ def faults(facts=None, names=None):
             bad("faction " + str(d["faction"]))
         if set(d["runs"]) != (set(SIDES) if d["faction"] == "both" else {d["faction"]}):
             bad("runs for " + ", ".join(d["runs"]))
+        if not _is_id(d.get("minutes")) or d.get("minutesFrom") not in TIMED:
+            bad("minutes %s from %s" % (d.get("minutes"), d.get("minutesFrom")))
         if not any("kind" not in b and b["level"] for b in d["bosses"]):
             bad("no boss that counts")
         for b in d["bosses"]:
@@ -412,7 +472,7 @@ def readable(facts, names):
             out[(name, "quest %d" % q, "")] = "listed"
     for d in facts["dungeons"]:
         name = names["dungeon"].get(d["id"], d["id"])
-        for k in ("faction", "lastLevel", "new", "runs"):
+        for k in ("faction", "lastLevel", "minutes", "minutesFrom", "new", "runs"):
             out[(name, "", k)] = str(d.get(k, False))
         out[(name, "", "zone")] = n("zone", d["zone"])
         for k, v in d.get("enemies", {}).items():         # not in the file before 23 Dec 2026
@@ -463,6 +523,15 @@ def main(args):
                 wrong.append("%s isn't what docs/dungeons/ gives: run python scripts/dungeons.py" % os.path.basename(path))
         print("\n".join(wrong) or "The dungeons are in order, and DungeonData.lua and BossTexts.lua are what docs/dungeons/ gives")
         return 1 if wrong else 0
+    if args == ["sha256"]:
+        print(page_sha256())
+        return 0
+    if args == ["page"]:
+        os.makedirs(os.path.dirname(PAGE_OUT), exist_ok=True)
+        with open(PAGE_OUT, "w", encoding="utf-8", newline="\n") as f:
+            f.write(page_html())
+        print("built %s\nsha256 %s" % (os.path.relpath(PAGE_OUT, REPO), page_sha256()))
+        return 0
     if args == ["texts"]:
         print("\n".join(missing_texts()) or "Every boss has a story, a fight and a place")
         return 0

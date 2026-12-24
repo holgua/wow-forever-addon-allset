@@ -49,10 +49,11 @@ decides whether tonight has work (Holger, 8 Dec 2026) and prints either `skip: <
 - Otherwise it walks the areas (one layer of the add-on, the details panel, the other screens, or half of the tests) in rotation order from tonight's (`area --night` prints tonight's alone; an extra run 2 starts at the next night's) and takes the first that changed since its last visit: its newest run log in `docs/janitor/` and that log's `Started from` commit. Commits starting `Code janitor` or `Release ` are no change. An area with no log, a log whose commit git doesn't know, or whose Result is "kept, more left" counts as changed. An area every file of which an open janitor pull request changes is passed over.
 - `skip: no area changed`: nothing to clean tonight.
 
-Every night, a skipped one too, compare two pages with their copies on claude.ai, each checksum against the sha256 `list_files` of the claude-artifacts server gives for the artifact's `index.html`:
+Every night, a skipped one too, compare three pages with their copies on claude.ai, each checksum against the sha256 `list_files` of the claude-artifacts server gives for the artifact's `index.html`:
 
 - the double pyramid (Holger, 22 Dec 2026): `sha256sum docs/readiness/pyramid.html`, artifact `c1a0d509-5baa-42fc-b4d4-d2ec09013c6a`
 - the Dungeon Climb (Holger, 23 Dec 2026): `python scripts/climb.py sha256` (needs `pip install lupa`), artifact `a60475d3-6e4b-4733-b438-646b6b689f14`
+- the Thunder Dome (Holger, 24 Dec 2026): `python scripts/dungeons.py sha256`, artifact `2d016604-5987-4fcb-b3f0-334956196fe3`
 
 When one differs, the final message says so with both checksums; change neither. Without that server, or when it gives no sha256, say that it wasn't compared.
 

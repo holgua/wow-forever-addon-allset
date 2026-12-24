@@ -63,14 +63,14 @@ g = w.g(LEAD)
 PR = g.PR
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Unit: the model (the math page, https://claude.ai/artifact/JKVzQmifpQ4avDEqUwgEuT)
+# Unit: the model, as results typed here on purpose: a change on the Thunder Dome, its spec (thunder_dome.py), shows here
 # ---------------------------------------------------------------------------------------------------------------------
 vc = find(g, "The Deadmines")
-# the math page's VanCleef pull at reference level 22 weighs 3.73: the shipped weight (at VanCleef's own level 21)
+# the VanCleef pull at reference level 22 weighs 3.73: the shipped weight (at VanCleef's own level 21)
 # through the curve one level down
 vcp = vc.pullParts[1]
 check(abs(vcp[2] * PR.DungeonCurve(vcp[1] - 22) - 3.73) < 0.015,
-      "dungeon model: The Deadmines' hardest pull weighs 3.73 for a level 22 party (the math page's VanCleef)",
+      "dungeon model: The Deadmines' hardest pull weighs 3.73 for a level 22 party (the VanCleef fight of 20 Dec 2026)",
       vcp[2] * PR.DungeonCurve(vcp[1] - 22))
 check_eq([round(PR.DungeonCurve(x), 4) for x in (-2, 0, 3, 5)],
          [round(1.12 ** -2, 4), 1.0, round(1.04 ** 3, 4), round(1.04 ** 3 * 1.35 ** 2, 4)],

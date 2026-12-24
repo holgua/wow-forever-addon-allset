@@ -43,10 +43,7 @@ ALLOWED = {
     "Wear.lua": {"3": "slot and curve indexes", "4": "slot numbers", "5": "slot numbers, a quality",
                  "6": "slot numbers", "7": "slot numbers, an Heirloom's quality", "8": "slot numbers", "10": "the age limit's level",
                  "15": "slot numbers", "60": "the age limit's level", "18": "the Ranged slot"},
-    "DungeonRating.lua": {"0.75": "a healer's part of the party's strength", "3": "the level curve", "1.5": "the pull's score",
-                          "50": "the pull's score", "80": "the pull's score", "5": "a party's seats", "0.5": "rounding",
-                          "0.7": "a missing tank or healer", "60": "the pull's score",
-                          "90": "the chart's highest level"},
+    "DungeonRating.lua": {"0.5": "rounding", "90": "the chart's highest level"},
 }
 
 

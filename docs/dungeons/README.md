@@ -4,7 +4,8 @@ Every fact about a dungeon is here once (Holger, 23 Dec 2026). The add-on's list
 
 - **`dungeons.json`**: IDs and numbers only. No names, no sentences, no translations.
 - **`names.json`**: one English name per ID. In the game, quest and item names come from the game itself.
-- **`bosses.json`**: what the boss window tells of a boss, in English sentences of our own. The only file here with sentences.
+- **`bosses.json`**: what the boss window tells of a boss, in English sentences of our own. The only facts here with sentences.
+- **`thunder-dome.html`**: the Thunder Dome, the spec of the math that grades a party against a dungeon (Holger, 24 Dec 2026), below.
 
 After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` and `AllSet_Bosses/BossTexts.lua`, then `python scripts/climb.py check` (a new ID may need a sentence on the climb page; a boss's text needs its German one in `docs/climb/bosses.de.json`), and put what `python scripts/dungeons.py changes` prints into the pull request: it tells the change by name. `python scripts/dungeons.py show deadmines` prints a dungeon with its names. The tests (`tests/areas/dungeon_data.py`) fail on a text in `dungeons.json`, an ID without a name, a name nothing uses, and a `DungeonData.lua` that isn't what the two files give.
 
@@ -28,6 +29,7 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` 
 | `faction` | `Alliance`, `Horde` or `both` |
 | `zone` | the zone its entrance is in, a zone ID |
 | `lastLevel` | the last level that still gives experience |
+| `minutes`, `minutesFrom` | how long a run usually takes, and where that comes from: `recorded` (the median of recorded Forever runs, MetaBot), `videos` (the median of recorded videos), `half` (a split dungeon: half of the whole one's time, a guess); 22 Dec 2026. The Thunder Dome shows them, the add-on doesn't |
 | `runs` | per faction, how many runs its quests take: `[fewest, most]` |
 | `new` | new in WoW Forever |
 | `enemies` | what a run kills: `levels` `[lowest, highest]`, how many `kinds`, about how many `kills` a run (a guess from the kinds), and `xpShare`, the percent of the kills that give experience at `lastLevel` and one level above (`null` not known; left out at 60) |
@@ -40,6 +42,19 @@ A boss: `npc` (a list for a pair or a group, the first one the boss window's mod
 A quest: `id`, `faction` (left out when everyone who can enter can do it), `level`, `from` (the level it can be taken at), `giver` (an NPC ID, or `{"item": ID}` or `{"object": ID}`), `zone` and `at` (where the giver is: zone ID, map coordinates), `xp`, `rewards` (item IDs; `[]` none, `null` not known), `target` (what it sends you to kill: `npc`, its `level`, the highest `of` so many; the one inside this dungeon), `filter: false` when the quest filter doesn't count it as this dungeon's.
 
 Never typed, because it follows: the order in the dungeon's side panel (highest level first), the highest boss and its weight, how many quests, the quest filter's list (`scripts/dungeons.py`), the start levels and percentages (`DungeonRating.lua`).
+
+## thunder-dome.html
+
+The page a party and a dungeon go into and one number comes out of; its copy to look at: https://claude.ai/artifact/6ZLKPc5LnyqDqpZPTGpSs4. Its numbers stand in JSON blocks:
+
+| Block | What it is |
+| --- | --- |
+| `spec` | every number the add-on uses, its only home: what each role counts (`roles`), a party's `seats`, what five can take (`canTake`), what is left without a tank or a healer (`missing`), the `typical` player's Power, what a level is worth (`curve`), the score's corners (`score`), what the highest boss and each of his adds weigh (`highestBoss`). `python scripts/dungeons.py` writes it into `DungeonData.lua` as `PR.DUNGEON_SPEC` |
+| `ready` | what the page can switch on and the add-on doesn't use: Pace, and the hardest pulls counted again |
+| `traces` | what each hardest pull's weight was made of, worked back from the number |
+| `pyramid`, `facts` | filled in when the page is built: the double pyramid's shares, colors and phrases, and the dungeons above |
+
+`python scripts/dungeons.py page` builds it into `_thunder-dome/` (open that in a browser, not the source), `python scripts/dungeons.py sha256` prints its checksum. A change to the math starts on this page (`CLAUDE.md`, "The Thunder Dome is the spec of the dungeon math"); a merge that changes the checksum, a new fact about a dungeon too, updates the copy in the same thread, and the code janitor compares the two every night. `tests/areas/thunder_dome.py` runs the page's math against the add-on's.
 
 ## bosses.json
 

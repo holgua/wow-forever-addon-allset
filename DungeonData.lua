@@ -1,7 +1,7 @@
 -- Layer: shared
 -- AllSet: the dungeons, for the dungeon panel and the quest filter. Written by scripts/dungeons.py from
--- docs/dungeons/dungeons.json (IDs and numbers) and docs/dungeons/names.json. Never edit by hand: change those, then run
--- the script.
+-- docs/dungeons/dungeons.json (IDs and numbers), docs/dungeons/names.json and docs/dungeons/thunder-dome.html (the math's
+-- numbers). Never edit by hand: change those, then run the script.
 -- PR.DUNGEON_BANDS: the dungeon panel's level columns.
 -- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
 -- ("Alliance", "Horde" or "both"), zone, last (the last level that still gives experience; no start: DungeonRating.lua
@@ -9,7 +9,8 @@
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
 -- the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest
 -- boss (boss, bossLevel and bossParts). Rares and optional bosses don't count.
--- PR.DUNGEON_WEIGHTS: what a boss weighs in bossParts, and each of its adds (DungeonRating.lua weighs the others with them).
+-- PR.DUNGEON_SPEC: the numbers of the math that grades a party against a dungeon (DungeonRating.lua), as the Thunder Dome,
+-- its spec, has them; highestBoss: what a boss weighs in bossParts, and each of its adds.
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
@@ -25,7 +26,16 @@ local PR = ns.PR
 
 PR.DUNGEON_BANDS = { { 10, 19 }, { 20, 29 }, { 30, 39 }, { 40, 49 }, { 50, 57 }, { 58, 60 } }
 
-PR.DUNGEON_WEIGHTS = { boss = 1.875, add = 0.5 }
+PR.DUNGEON_SPEC = {
+    roles = { Tank = 2, Healer = 0.75, Damage = 1 },
+    seats = 5,
+    canTake = 5.3,
+    missing = 0.7,
+    typical = { power = 88 },
+    curve = { below = 1.12, above = 1.04, cliffAt = 3, cliff = 1.35 },
+    score = { { 0.6, 100 }, { 1.0, 80 }, { 1.2, 50 }, { 1.5, 0 } },
+    highestBoss = { boss = 1.875, add = 0.5 },
+}
 
 PR.DUNGEON_RANGES = {
     { name = "Hall of Thanes", faction = "Alliance", zone = "Ironforge", last = 18, runs = "4-6", quests = 5,
