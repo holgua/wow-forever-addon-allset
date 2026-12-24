@@ -79,7 +79,7 @@ Read first, in this order: `CLAUDE.md` (the layers, the one judge, everything th
 
 What to look for, in no order:
 
-- **Dead code**: functions in the baseline's `uncovered` list that nothing calls (`grep -rn` the name in the add-on, the tests and `SelfTest.lua`; a function the game calls by name, an event handler, a hook or a slash command is not dead), locals never read, branches no input reaches, guards for something that is always there.
+- **Dead code**: functions in the baseline's `uncovered` list that nothing calls (`grep -rn` the name in the add-on, the tests and `AllSet-Tests/` (`SelfTest.lua`); a function the game calls by name, an event handler, a hook or a slash command is not dead), locals never read, branches no input reaches, guards for something that is always there.
 - **Duplicates**: the same helper or the same few lines in two files of one layer, or in two layers where the lower one can own it (moved down, never up); a constant copied instead of read from its one home.
 - **Needless indirection**: a wrapper that only calls one function, a table built to be read once, a loop over one item.
 - **In the tests** (test runs): a scenario two places build the same way (one helper in that test file), fixed waits `w.run(3.5)` after a check where `w.settle()` is what is meant (never in tests about timing, budgets, memory or `AUTO_GAP`), a `World` built for one check that an earlier `World` of the file already answers, checks that repeat another check word for word. A check is deleted only when another check tests the same thing: write both names into `/tmp/janitor/replaced.json` (`{"deleted check": "check that still tests it"}`).
