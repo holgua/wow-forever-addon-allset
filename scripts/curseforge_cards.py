@@ -274,13 +274,13 @@ def cut_parts(gallery, crops, marks, out_dir):
     """crops and marks with each card's "part" cut out of its screenshot: [left, top, right, bottom] as shares of it (a
     screen wider than a card can show readably). A name wholly outside the part goes, one inside or across its edge
     keeps its stripe. A shot is one card's: two cards of one screenshot would need two screens."""
-    from PIL import Image
     crops, marks = dict(crops), dict(marks)
     for g in gallery:
         card = g.get("card") or {}
         shot = card.get("shot")
         if not card.get("part") or shot not in crops:
             continue
+        from PIL import Image
         with Image.open(crops[shot]) as im:
             w, h = im.size
             l, t, r, b = (round(v * s) for v, s in zip(card["part"], (w, h, w, h)))
