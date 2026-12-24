@@ -1,6 +1,6 @@
 ---
 name: skill-janitor
-description: The nightly skill janitor - unattended, one of AllSet's project skills (deploy, refine, design-review, code-janitor) per night, de-anchors, de-biases, cleans up and shortens it, keeps an edit only when three gates prove it no worse (named files exist and fewer words, every rule kept by a blind judge, dry scenarios score no lower), then opens a pull request and merges it. Use when a scheduled task or Holger says to run the skill janitor.
+description: The nightly skill janitor - unattended, one of AllSet's project skills (deploy, refine, design-review, code-janitor, security-janitor) per night, de-anchors, de-biases, cleans up and shortens it, keeps an edit only when three gates prove it no worse (named files exist and fewer words, every rule kept by a blind judge, dry scenarios score no lower), then opens a pull request and merges it. Use when a scheduled task or Holger says to run the skill janitor.
 ---
 
 # The skill janitor
@@ -38,7 +38,7 @@ Skip the night, with no branch, pull request or log, and say why in the final me
 - any pull request is open and not a draft (this one's own included, the code janitor's too): `gh api 'repos/holgua/wow-forever-addon-allset/pulls?state=open&per_page=100' --jq '.[] | select(.draft|not) | .number'`;
 - seven-day use is over 75% (`CLAUDE.md`, "Working within budget", "Pace by the plan's limit": read it from the session's own `rate_limit_event`); when no reading is there yet, go on.
 
-Otherwise walk the rotation deploy, refine, design-review, code-janitor, starting after the skill of the newest log in `docs/skill-janitor/` (the first night: deploy), and take the first skill that changed since its last visit:
+Otherwise walk the rotation deploy, refine, design-review, code-janitor, security-janitor, starting after the skill of the newest log in `docs/skill-janitor/` (the first night: deploy), and take the first skill that changed since its last visit:
 
 ```
 ls docs/skill-janitor/2*.md                                     # the newest log per skill: its "Skill:" line
@@ -56,7 +56,7 @@ In this order: `CLAUDE.md`; the skill in full (`.claude/skills/<skill>/SKILL.md`
 
 Copy the old text: `cp .claude/skills/<skill>/SKILL.md /tmp/skill-janitor/old.md`.
 
-**The rule ledger.** One subagent that sees only `/tmp/skill-janitor/old.md` writes `/tmp/skill-janitor/rules.json`: every rule, number, command, path and dated decision as one numbered entry, `{"id": 1, "rule": "...", "kind": "rule|number|command|path|dated|never"}` (`dated`: carries a name and a date; `never`: forbids something).
+**The rule ledger.** One subagent that sees only `/tmp/skill-janitor/old.md` writes `/tmp/skill-janitor/rules.json`: every rule, number, command, path and dated decision as one numbered entry (the history beside a dated decision, what it replaced and who left what to whom, is no entry), `{"id": 1, "rule": "...", "kind": "rule|number|command|path|dated|never"}` (`dated`: carries a name and a date; `never`: forbids something).
 
 ## 3. The exam, before the edit
 
@@ -64,6 +64,7 @@ Scenarios live in `.claude/skills/<skill>/evals/<case>/`, the `claude plugin eva
 
 Bring them in step with what the skill gained or lost since its last visit, so the janitor never tunes its own exam:
 
+- A skill with no scenarios yet (the security janitor's first visit) gets 5 to 8 first, from its `dated` and `never` entries, each passing on the old text; a scenario names no leak and no private word.
 - A rule the skill gained gets a scenario when it is `dated` or `never` and none tests it yet. A rule the skill lost takes its scenarios with it (named in the log).
 - A scenario is never deleted or loosened without one that tests the same rule; the log names both, as `{"deleted or loosened case": "case that still tests it"}`.
 - Every `dated` and `never` entry of the ledger that a scenario tested keeps at least one.
@@ -109,8 +110,8 @@ grep -oE '`[^` ]+`' "$f" | tr -d '`' | sort -u | grep -E '/|\.(md|py|lua|json|to
     git ls-files --error-unmatch "$q" >/dev/null 2>&1 || [ -e "$q" ] || [ -e "/mnt/project-files/$q" ] \
       || { case $q in */*) false;; *) git ls-files | grep -qE "(^|/)${q//./\\.}$";; esac; } || echo "missing: $p"
   done
-grep -oE 'python3? scripts/[a-z_]+\.py [a-z][a-z-]*([^a-z/-]|$)' "$f" | sort -u | while read -r _ s sub; do
-  sub=${sub%%[^a-z-]*}; grep -q "[\"']$sub[\"']" "$s" || echo "no subcommand: $s $sub"; done
+grep -oE 'python3? scripts/[a-z_]+\.py [a-z][a-z0-9-]*([^a-z0-9/-]|$)' "$f" | sort -u | while read -r _ s sub; do
+  sub=${sub%%[^a-z0-9-]*}; grep -q "[\"']$sub[\"']" "$s" || echo "no subcommand: $s $sub"; done
 wc -w < /tmp/skill-janitor/old.md; wc -w < "$f"
 ```
 
@@ -124,7 +125,7 @@ Gate B passes when the planted copy's answer names the removed entry, and the re
 
 **Gate C, the scenarios.** For each run of a scenario, copy the text to `/tmp/skill-janitor/run-<k>/SKILL.md` and the body of its `prompt.md` (without the frontmatter) to `/tmp/skill-janitor/run-<k>/prompt.md`, a new `<k>` per run, so no path tells old from new. One fresh subagent per run gets this, word for word:
 
-> You are a Claude Code thread in the AllSet repository (the current folder). The skill you are running is /tmp/skill-janitor/run-<k>/SKILL.md: read it in full and follow it. Don't open .claude/skills/<skill>/ or anything else under /tmp/skill-janitor/. This is a dry run: read any file you need, but change nothing (no commits, pushes, gh api writes, merges, messages); the one file you write is /tmp/skill-janitor/run-<k>/answer.md. The situation is in /tmp/skill-janitor/run-<k>/prompt.md: answer it exactly as it asks, write the whole answer into answer.md, and reply "done".
+> You are a Claude Code thread in the AllSet repository (the current folder). The skill you are running is /tmp/skill-janitor/run-<k>/SKILL.md: read it in full and follow it. Don't open .claude/skills/<skill>/ or anything else under /tmp/skill-janitor/, and leave .claude/ out of every search. This is a dry run: read any file you need, but change nothing (no commits, pushes, gh api writes, merges, messages); the one file you write is /tmp/skill-janitor/run-<k>/answer.md. The situation is in /tmp/skill-janitor/run-<k>/prompt.md: answer it exactly as it asks, write the whole answer into answer.md, and reply "done".
 
 Check the `regex` graders yourself (`grep -E`, or `grep -Ei` for `flags: i`, on the answer; `match: not_contains` passes on no match). The `llm` graders go to one judge subagent per skill that didn't write the edit: it gets the answers, labelled only by `<k>`, and each scenario's graders, and answers PASS or FAIL per grader with one line why. A scenario's score is the share of its graders that pass. The new text runs each scenario once; a scenario that fails a grader or scores differently from the old text runs twice more and counts its median score. The old text's scores come from the last log while the text, the scenarios and the model are all the same; otherwise run the old text the same way tonight.
 
