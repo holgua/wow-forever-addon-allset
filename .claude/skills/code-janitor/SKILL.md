@@ -5,7 +5,7 @@ description: The nightly code janitor - unattended, one area of AllSet's add-on 
 
 # The code janitor
 
-Unattended, one Opus run a night (Holger, 7 Dec 2026, instead of the three planned that day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges it by itself (Holger, 7 Dec 2026), through the coordinator's merge queue when there is one. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
+Unattended, one Opus run a night (Holger, 7 Dec 2026, instead of the three planned that day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges it by itself (Holger, 7 Dec 2026), through the coordinator's merge queue when there is one. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
 
 ## Two kinds of run
 
@@ -21,7 +21,7 @@ The area decides the kind; a run never mixes them:
 - **Something gets better by a margin** (the stop rule, `BETTER` in `scripts/janitor.py`): at least 20 add-on lines of code fewer, or 30 test lines fewer, or 5% less Lua work in the tests (the tests' speed: CPU time on a cloud machine moves by 9 to 14% between identical runs, so it is only shown, and judged only when it is 25% off), or a luacheck warning or an uncalled function gone. Lines of code leave out comments and blank lines, and fewer lines count only when the code's characters fall too, so joining lines into longer ones wins nothing. **Comments are never cut to win lines**; a comment that a change makes untrue is changed to say what is true. Below every margin, the run keeps nothing.
 - **Elegant, not just short.** Shorter code that is harder to read is not a cleanup: no clever one-liners, no packing several statements on a line, no renaming to shorter names, no removing a local whose name explains a value. When `/code-review` (step 3) says a change reads worse, drop it.
 - **At most 400 changed lines** per run (added plus removed; `docs/CODEMAP.md`, `docs/TESTING.md`, the run's log and fragment not counted; `scripts/janitor.py scope` counts). A bigger idea goes into the run's log under "Too big for one night" for Holger, never in pieces that leave the code half moved.
-- **Off limits** (`OFF_LIMITS` in `scripts/janitor.py`; `scope` fails on any of them): `.github/`, `.luacheckrc`, `.pkgmeta`, `AllSet.toc`, `Media/`, `curseforge/`, `CHANGELOG.md`, `Changelog.lua`, `ReadinessSpec.lua` and `docs/readiness/` (the spec of the readiness math), `DungeonData.lua` and `docs/dungeons/` (the central dungeon file), `tests/visual/` (golden pictures) and `tests/data/`, the recorders the proof stands on (`tests/harness.py`, `tests/mock.lua`, `tests/visual.py`, `tests/visual.lua`, `tests/visual_report.py`, `tests/run_tests.py`), the layer guard (`tests/areas/layers.py`), `scripts/` (they run releases and CI, and nothing here measures them), `CLAUDE.md`, `README.md`, `LICENSE`, `SECURITY.md`, `.claude/` and the janitor's own script and test; in `changes/` everything but the run's own fragment, in `docs/janitor/` everything but the run's own log. Also off limits, without a file to name:
+- **Off limits** (`OFF_LIMITS` in `scripts/janitor.py`; `scope` fails on any of them): `.github/`, `.luacheckrc`, `.pkgmeta`, `AllSet.toc`, `Media/`, `curseforge/`, `CHANGELOG.md`, `Changelog.lua`, `ReadinessSpec.lua` and `docs/readiness/` (the spec of the readiness math), `DungeonData.lua`, `AllSet_Bosses/`, `docs/dungeons/` (the central dungeon file) and `docs/climb/`, `tests/visual/` (golden pictures) and `tests/data/`, the recorders the proof stands on (`tests/harness.py`, `tests/mock.lua`, `tests/visual.py`, `tests/visual.lua`, `tests/visual_report.py`, `tests/run_tests.py`, `tests/text_measure.lua`, `tests/game_sizes.json`), the layer guard (`tests/areas/layers.py`), `scripts/` (they run releases and CI, and nothing here measures them), `CLAUDE.md`, `README.md`, `LICENSE`, `SECURITY.md`, `.claude/` and the janitor's own script and test; in `changes/` everything but the run's own fragment, in `docs/janitor/` everything but the run's own log. Also off limits, without a file to name:
   - the wire protocol and the saved file's format (`Messages.lua`'s fields, `Items.lua`'s keys and flags, `PR.SETTINGS`' keys and format number): the code around them may be tidied, their bytes may not change;
   - every number a check compares against (budgets, thresholds, timeouts, seeds) and every check's strictness;
   - new code files, new libraries and new dependencies (a file may be emptied into another of its layer and deleted, never added);
@@ -56,7 +56,7 @@ Every night, a skipped one too, compare two pages with their copies on claude.ai
 
 When one differs, the final message says so with both checksums; change neither. Without that server, or when it gives no sha256, say that it wasn't compared.
 
-A skip ends the run: no branch, pull request or log; the final message says the skip and why.
+A skip ends the run: no branch, pull request or log.
 
 Then take out every file an open pull request changes (but `docs/CODEMAP.md` and `docs/TESTING.md`; after a skip for open pull requests this is only the janitor's own):
 
@@ -79,7 +79,7 @@ Read first, in this order: `CLAUDE.md` (the layers, the one judge, everything th
 
 What to look for, in no order:
 
-- **Dead code**: functions in the baseline's `uncovered` list that nothing calls (`grep -rn` the name in the add-on, the tests and `SelfTest.lua`; a function the game calls by name, an event handler, a hook or a slash command is not dead), locals never read, branches no input reaches, guards for something that is always there.
+- **Dead code**: functions in the baseline's `uncovered` list that nothing calls (`grep -rn` the name in the add-on, the tests and `AllSet-Tests/` (`SelfTest.lua`); a function the game calls by name, an event handler, a hook or a slash command is not dead), locals never read, branches no input reaches, guards for something that is always there.
 - **Duplicates**: the same helper or the same few lines in two files of one layer, or in two layers where the lower one can own it (moved down, never up); a constant copied instead of read from its one home.
 - **Needless indirection**: a wrapper that only calls one function, a table built to be read once, a loop over one item.
 - **In the tests** (test runs): a scenario two places build the same way (one helper in that test file), fixed waits `w.run(3.5)` after a check where `w.settle()` is what is meant (never in tests about timing, budgets, memory or `AUTO_GAP`), a `World` built for one check that an earlier `World` of the file already answers, checks that repeat another check word for word. A check is deleted only when another check tests the same thing: write both names into `/tmp/janitor/replaced.json` (`{"deleted check": "check that still tests it"}`).
@@ -87,7 +87,7 @@ What to look for, in no order:
 
 One idea at a time, each its own local commit (`git commit -m "<idea>"`), so any idea can be taken back alone with `git revert`. After each idea, run the area's own test files (`python tests/run_tests.py <names>`, the names from `tests/areas/` or the unit test files; for an add-on file, the area files that test it): red, `git revert` that commit (or `git reset --hard HEAD~1` while it is the last one) and note it for "Tried and dropped" with the reason. Keep `python scripts/janitor.py scope` within the cap.
 
-Then two of Claude Code's own skills over the whole diff (`git diff origin/main...HEAD`): `/simplify`, taking only what keeps every rule above, and `/code-review medium`, for a bug the tests wouldn't see (an `or` turned into an `and`, a `nil` now possible, an order of events changed) and for code that reads worse than before. Fix what it finds or revert that idea.
+Then two of Claude Code's own skills over the whole diff (`git diff origin/main...HEAD`): `/simplify`, taking only what keeps every rule above, and `/code-review medium --include-nits`, for a bug the tests wouldn't see (an `or` turned into an `and`, a `nil` now possible, an order of events changed) and for code that reads worse than before. Fix what it finds or revert that idea.
 
 Then bring the docs in step: the `docs/CODEMAP.md` row of every file whose rules or names changed (one row says one file's job; keep it true, don't add history), `docs/TESTING.md` when a test file's coverage moved.
 
@@ -125,7 +125,7 @@ Squash the run's local commits into one (`git reset --soft origin/main` and comm
 Notes: reread
 ```
 
-The numbers are `compare`'s table, the words say what was cleaned in the code's own names; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis. A fragment goes into `CHANGELOG.md` with the next release: right away for an add-on run (its merge makes one), with the next add-on change for a test run.
+The numbers are `compare`'s table; `Notes: reread` is true because nothing changed for players (reread `## Notes` in `AllSet.toc` anyway). No ellipsis. A fragment goes into `CHANGELOG.md` with the next release: right away for an add-on run (its merge makes one), with the next add-on change for a test run.
 
 Then, with no whole test run (the proof was it): `python tests/run_tests.py repo_checks release_notes_tests changelog`, `python scripts/release_notes.py check`, `LABELS=<the labels below, comma-separated> python scripts/tests_changed.py origin/main`, `python scripts/janitor.py scope`.
 
