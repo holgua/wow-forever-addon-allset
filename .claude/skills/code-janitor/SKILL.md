@@ -5,7 +5,7 @@ description: The nightly code janitor - unattended, one area of AllSet's add-on 
 
 # The code janitor
 
-Unattended, one Opus run a night (Holger, 7 Dec 2026, instead of the three planned that day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**: fewer lines of code, a quicker test suite, fewer luacheck warnings, fewer functions no test calls. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges it by itself (Holger, 7 Dec 2026), through the coordinator's merge queue when there is one. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
+Unattended, one Opus run a night (Holger, 7 Dec 2026, instead of the three planned that day): each run takes one area of the code base, cleans it up by the rules in `CLAUDE.md` and `docs/CODEMAP.md`, and proves before it keeps anything that **nothing changed for players** and that **something got measurably better**. Then it opens one pull request, writes its log into the changelog and `docs/janitor/`, and merges it by itself (Holger, 7 Dec 2026), through the coordinator's merge queue when there is one. No one reviews it before the merge, so the proof is the review: when in doubt, keep nothing. The size cap, what is off limits and the stop rule below were left to the janitor's builder.
 
 ## Two kinds of run
 
