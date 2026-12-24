@@ -57,14 +57,18 @@ def _game_sizes():
 GAME_SIZES = _game_sizes()
 _BYTECODE = {}
 def bytecode():
-    """Every add-on file compiled once per process (string.dump): each client loads the bytecode instead of parsing"""
+    """Every add-on file compiled once per process (string.dump): each client loads the bytecode instead of parsing;
+    with --coverage its functions marked (marked)"""
     if not _BYTECODE:
         dumper = LUA.LuaRuntime(encoding=None)
-        dump = dumper.eval('function(f) return string.dump(assert(loadfile(f))) end')
+        dump = dumper.eval('function(text, name) return string.dump(assert(loadstring(text, name))) end')
         for line in open(os.path.join(ADDON_DIR, "AllSet.toc"), encoding="utf-8"):
             f = line.strip()
             if f.endswith(".lua") and not f.startswith("#"):
-                _BYTECODE[f] = dump(os.path.join(ADDON_DIR, f).encode())
+                path = os.path.join(ADDON_DIR, f)
+                with open(path, encoding="utf-8", newline="") as src:
+                    text = src.read()
+                _BYTECODE[f] = dump((marked(text, f) if COVERAGE == "1" else text).encode(), ("@" + path).encode())
     return _BYTECODE
 
 
@@ -83,19 +87,30 @@ def use_luajit():
 LOAD_CHARACTER = open(os.path.join(HERE, "load_character.lua")).read()   # a pasted character into the cache
 results = []
 ALL_SENT = []   # every add-on message sent in every scenario: checked against Messages.lua at the end
-# python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<path>:<line where the
-# function is defined>"), for the report of functions no test calls; --lines (ALLSET_COVERAGE "lines") every line it
-# runs ("@<path>:<line>"), for the report of lines no test runs. The hook slows the run and makes garbage, so the
-# checks of that run aren't judged.
-COVERAGE = os.environ.get("ALLSET_COVERAGE") in ("1", "lines")
+# python tests/run_tests.py --coverage: every client records each add-on function it calls ("@<file>:<line where the
+# function is defined>"), for the report of functions no test calls: each function of the add-on starts with a look
+# into COVERED, whose first look at a key records it (a hook on every call made the self test 10 times slower);
+# --lines (ALLSET_COVERAGE "lines") every line it runs ("@<path>:<line>"), for the report of lines no test runs, with
+# a hook, which slows the run. Both make garbage, so the checks of that run aren't judged.
+COVERAGE = os.environ.get("ALLSET_COVERAGE") if os.environ.get("ALLSET_COVERAGE") in ("1", "lines") else None
 CALLED = set()
-COVERAGE_HOOK = """
-    local seen, add, getinfo = {}, COV_ADD, debug.getinfo
-    debug.sethook(function()
-        local i = getinfo(2, "S")
-        local k = i.source .. ":" .. i.linedefined
-        if not seen[k] then seen[k] = true; add(k) end
-    end, "c")"""
+COVERED = """
+    local add = COV_ADD
+    COVERED = setmetatable({}, { __index = function(t, k) t[k] = true; add(k); return true end })"""
+# A Lua comment or string, passed over, or a function's start up to the end of its parameters
+FUNCTION_START = re.compile(r"""--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"""
+                            r"""|(?P<start>\bfunction\b[^()]*\([^()]*\))""", re.S)
+
+
+def marked(text, name):
+    """A Lua file's code with every function recording its first call in COVERED, on the same lines as before"""
+    def mark(m):
+        if not m.group("start"):
+            return m.group()
+        return '%s if COVERED["@%s:%d"] then end ' % (m.group(), name, text.count("\n", 0, m.start()) + 1)
+    return FUNCTION_START.sub(mark, text)
+
+
 LINE_HOOK = """
     local seen, add, getinfo = {}, COV_ADD, debug.getinfo
     debug.sethook(function(_, line)
@@ -529,8 +544,8 @@ class World:
             lua.execute(open(os.path.join(HERE, "visual.lua")).read())
         if COVERAGE:
             g.COV_ADD = CALLED.add
-            lua.execute(LINE_HOOK if os.environ.get("ALLSET_COVERAGE") == "lines" else COVERAGE_HOOK)
-        if not COVERAGE:                    # --coverage parses the source, so its line numbers stay exact
+            lua.execute(LINE_HOOK if COVERAGE == "lines" else COVERED)
+        if COVERAGE != "lines":             # --lines parses the source, so its line numbers stay exact
             g.BYTECODE = lua.table_from(bytecode())
         lua.execute(MOCK)
         lua.execute(LOAD_CHARACTER)

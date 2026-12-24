@@ -265,6 +265,33 @@ check_eq(run_tests.coverage_lines(_fns, {"@/x/B.lua:1", "@/x/A.lua:1", "@/x/A.lu
          ["A.lua: 2 of 4 called; not called: PR.Two (line 3), unnamed (line 5)",
           "Add-on functions the tests call: 3 of 5"],
          "coverage: the report names each function no test called, by file, then the total")
+# How a call is recorded (24 Dec 2026): a mark at each function's start, which says the same as a hook on every call did
+_code = ('local a = "function no() end" -- function no()\n--[[ function no()\nend ]] local b = [=[ function no() ]=]\n'
+         "local function one(x, ...) return x end\nlocal t = { two = function() return 'it\\'s' end,\n"
+         "    three = function(a,\n        b) return b end }\nfunction t.four() end\nfunction t:five() return function() end end\n"
+         "one(1); t.two(); t.three(); t:five()()\n")
+_lua = lua51.LuaRuntime()
+_marks, _calls = [], []
+_lua.globals().COV_ADD = _marks.append
+_lua.execute(COVERED)
+_lua.execute(marked(_code, "x.lua"))
+_lua.eval("""function(code, add)
+    local run = loadstring(code, "@x.lua")
+    debug.sethook(function() local i = debug.getinfo(2, "S"); if i.source == "@x.lua" then add(i.linedefined) end end, "c")
+    run(); debug.sethook()
+end""")(_code, _calls.append)
+check_eq(_marks, ["@x.lua:%d" % n for n in dict.fromkeys(_calls) if n > 0],
+         "coverage: the marks record the functions called, in order, as a call hook does, each once")
+check_eq(_marks, ["@x.lua:4", "@x.lua:5", "@x.lua:6", "@x.lua:9"], "coverage: a call is recorded by its function's line")
+_unmarked = []
+for _f, _defs in run_tests.addon_functions(ADDON_DIR).items():
+    with open(os.path.join(ADDON_DIR, _f), encoding="utf-8") as _fh:
+        _text = _fh.read()
+    _m = marked(_text, _f)
+    _unmarked += ["%s:%d" % (_f, n) for n, _ in _defs if 'COVERED["@%s:%d"]' % (_f, n) not in _m]
+    if _m.count("\n") != _text.count("\n"):
+        _unmarked.append(_f + ": other lines")
+check_eq(_unmarked, [], "coverage: every function the report lists has its mark, and no line moves")
 # `--lines` (test coverage audit, 9 Dec 2026): the lines of code, and the report of the ones no test ran, AllSet's and
 # AllSet-Tests' files apart
 check_eq(run_tests.code_lines('local x = 1\n\n-- a comment\nif x then\n    y()\nend\n--[[ long\nstill ]]\n'

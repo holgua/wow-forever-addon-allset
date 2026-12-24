@@ -39,7 +39,7 @@ MOVEMENTS = ["movements_party", "movements_windows"]
 MOVEMENT_TRIGGERS = ["AllSet.toc", "tests/frames.py", "tests/visual.py", "tests/visual.lua", "tests/text_measure.lua",
                      "tests/mock.lua", "tests/harness.py", "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in MOVEMENTS]
 # Started first, the longest files first, so no long file starts last and holds up the run (results still print in ORDER)
-FIRST = MOVEMENTS + SLOW + ["screens", "badges", "addons", "group_check", "details_panel"]
+FIRST = ["screens"] + MOVEMENTS + SLOW + ["badges", "addons", "group_check", "details_panel"]
 # A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
@@ -64,6 +64,11 @@ def files():
     found = {f[:-3]: os.path.join(AREAS, f) for f in os.listdir(AREAS) if f.endswith(".py")}
     found.update({n: os.path.join(HERE, n + ".py") for n in UNIT_FILES})
     return [(n, found[n]) for n in ORDER if n in found] + sorted((n, p) for n, p in found.items() if n not in ORDER)
+
+
+def longest_first(chosen):
+    """The files in the order they start: FIRST, then the rest"""
+    return sorted(chosen, key=lambda c: FIRST.index(c[0]) if c[0] in FIRST else len(FIRST))
 
 
 def shard(chosen, part, parts):
@@ -236,9 +241,8 @@ def run_all(chosen, jobs):
             d = json.load(f)
         return [tuple(r) for r in d["results"]], [tuple(m) for m in d["sent"]], p.stdout, d.get("called", [])
 
-    run_order = sorted(chosen, key=lambda c: FIRST.index(c[0]) if c[0] in FIRST else len(FIRST))
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {c[0]: pool.submit(one, c) for c in run_order}
+        futures = {c[0]: pool.submit(one, c) for c in longest_first(chosen)}
         done = [futures[c[0]].result() for c in chosen]
     results, sent, printed, called = [], [], [], set()
     for r, s, out, c in done:

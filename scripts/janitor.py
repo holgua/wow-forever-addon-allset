@@ -355,11 +355,19 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+def on_lua51(harness):
+    """Every client of this process on Lua 5.1, also those of the test files that ask for LuaJIT (the movements, for
+    speed): LuaJIT walks a table in another order in every process, so two runs of the same code never recorded the
+    same (23 Dec 2026)"""
+    harness.use_luajit = lambda: None
+
+
 def run_one(name, path, out):
     """In a process of its own: one test file, with every World it builds kept and every message it sends and line it
     prints recorded, then what it left behind"""
     sys.path.insert(0, TESTS)
     import harness
+    on_lua51(harness)
     worlds, printed, wire, every = [], [], [], []
     init, client = harness.World.__init__, harness.World._client
 
@@ -415,10 +423,16 @@ def run_one(name, path, out):
                    "lua_work": work, "clients": clients}, f)
 
 
+def steady_env():
+    """The environment every test file is recorded in: everything runs, as on GitHub (CI), and Python's sets print in
+    the same order in every process (a check's name that prints one was another check in every snapshot)"""
+    return dict(os.environ, CI="1", PYTHONHASHSEED="0")
+
+
 def run_files():
     sys.path.insert(0, TESTS)
     import run_tests
-    return run_tests.files()
+    return run_tests.longest_first(run_tests.files())
 
 
 def snapshot(coverage=False, repeat=1, planted=False):
@@ -426,7 +440,7 @@ def snapshot(coverage=False, repeat=1, planted=False):
     on the baseline proves the snapshot is steady; each file's least CPU time kept), then the pictures, luacheck and
     the lines"""
     tmp = tempfile.mkdtemp(prefix="allset-janitor-")
-    env = dict(os.environ, CI="1")
+    env = steady_env()
 
     def one(item):
         name, path = item
@@ -515,7 +529,7 @@ def canaries():
 
 
 def uncovered():
-    """The add-on functions no test calls, as "<file>: <name>" (tests/run_tests.py --coverage, about 5 minutes)"""
+    """The add-on functions no test calls, as "<file>: <name>" (tests/run_tests.py --coverage, about 3 minutes)"""
     p = subprocess.run([sys.executable, os.path.join(TESTS, "run_tests.py"), "--coverage"], cwd=REPO,
                        capture_output=True, text=True)
     if not re.search(r"^Add-on functions the tests call: \d+ of \d+$", p.stdout, re.M):
