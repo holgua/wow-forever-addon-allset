@@ -4,6 +4,8 @@
 import copy as _copy
 import datetime as _dt
 import importlib.util as _ilu
+import json
+import subprocess as _sp
 import tempfile
 
 _spec = _ilu.spec_from_file_location("janitor", os.path.join(REPO, "scripts", "janitor.py"))
@@ -33,6 +35,24 @@ check(jan.RUNS_PER_NIGHT == 1 and _order == [n for n, _ in _areas],
 check(jan.area_for(_night, 2) == jan.area_for(_night + _dt.timedelta(days=1), 1),
       "janitor: an extra run by hand (run 2) takes the area of the next night")
 check(jan.area_for(_night, 1) == jan.area_for(_night, 1), "janitor: a night's area is the same when asked again")
+
+# A recording is the same from run to run, also of a test file that asks for LuaJIT (the movements; 24 Dec 2026)
+_dir = tempfile.mkdtemp()
+_file = os.path.join(_dir, "walk.py")
+with open(_file, "w") as _f:
+    _f.write("use_luajit()\nw = World(party()[:1])\nw.clients[LEAD].execute('local t = {}; for i = 1, 40 do t[\"key\" .. i] = i end; '\n"
+             "    'for k in pairs(t) do DEFAULT_CHAT_FRAME:AddMessage(k) end')\n"
+             "check(True, 'walked %s' % {'key%d' % i for i in range(40)})\n")
+_got = []
+for _i in (1, 2):
+    _out = os.path.join(_dir, "%d.json" % _i)
+    _p = _sp.run([sys.executable, os.path.join(REPO, "scripts", "janitor.py"), "--one", "walk", _file, _out],
+                 capture_output=True, text=True, env=jan.steady_env())
+    with open(_out) as _f:
+        _got.append(json.load(_f))
+check(len(_got[0]["checks"]) == 1 and _got[0]["checks"][0][0] and _got[0]["chat_lines"] >= 40
+      and all(_got[0][k] == _got[1][k] for k in ("checks", "wire", "chat", "saved", "lua_work")),
+      "janitor: two runs of a test file that asks for LuaJIT and names a check by a Python set record the same", _got)
 
 # Lines of code: comments and blank lines don't count (they are never cut to win lines), characters without spaces
 _tmp = tempfile.mkdtemp()

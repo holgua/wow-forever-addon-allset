@@ -142,7 +142,7 @@ pip install lupa pillow==13.0.0
 python tests/run_tests.py                 # quick run; prints only failed checks and "N passed, M failed"; -v prints every check
 python tests/run_tests.py --all           # every file, the slow performance files included (GitHub always runs these)
 python tests/run_tests.py bags_equipment  # one test file, or several (names from tests/areas/)
-python tests/run_tests.py --coverage      # every add-on function no test calls (about 5 minutes)
+python tests/run_tests.py --coverage      # every add-on function no test calls (about 3 minutes)
 python tests/run_tests.py --lines         # every line of AllSet and AllSet-Tests no test runs (about 15 minutes)
 python tests/visual_report.py            # the pictures against tests/visual/golden (--update [screen ...] to take them)
 ```
