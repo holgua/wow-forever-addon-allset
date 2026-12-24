@@ -479,7 +479,7 @@ check_all("motion E: Checking... to a word to a number, the colour gliding with 
           shown=fs.alpha == 1 and g.LOOSE() == 0)
 # a number to a word, and back
 fs, seen = run_text("word", "3 left", "None", 250)
-fs2, seen2 = run_text("word", "None", "2 left", 252)
+_, seen2 = run_text("word", "None", "2 left", 252)
 check(fs.text == "2 left" and all(not c["num"] for c in seen[0]) and all(not c["num"] for c in seen2[0]),
       "motion E: a number to a word and back flips (a counter only when the rest of the text stays)")
 same_color = M.starts
@@ -868,7 +868,7 @@ for i in range(30):
     wf.GetScript(wf, "OnUpdate")(wf, 0.05)
     seen.add(fs.text)
 check(len(seen) == 3 and all(P.PlainText(t) == "Measuring..." and "|cff" in t for t in seen),
-      "motion W: the dots light up one after another, the word stays the word %r" % seen)
+      "motion W: the dots light up one after another, the word stays the word", sorted(seen))
 M.Text(g.OWNER, "wait", fs, "44 fps", "text", 0.25, 0.9, 0.25)
 wf.GetScript(wf, "OnUpdate")(wf, 0.05)
 settle_all()
@@ -920,29 +920,22 @@ return x .. "," .. y .. "," .. tostring(ca)
 """)
 check(look == "0,0,0", "motion E: a moving glyph takes its font string's shadow, not its font object's", look)
 
-# the glyphs' widths add up to the whole text's at the end, so the text that lands isn't squeezed on the last frame
-fit = lua.execute(r"""
-local fs = OWNER:CreateFontString(nil, "OVERLAY")
-fs:SetWidth(200)
-PR.Motion.Text(OWNER, "fitw", fs, "44 ms", "text")
-PR.Motion.Text(OWNER, "fitw", fs, "61 ms", "text")
-local c = PR.Motion.Channel(OWNER, "fitw", "text")
-local sum = 0
-for i = 1, c.n do sum = sum + c.cells[i].wb end
-fs:SetText("61 ms")
-return math.abs(sum - fs:GetStringWidth()) < 0.01
-""")
-check(fit, "motion E: the glyphs' end widths add up to the whole text's width (no squeeze on the last frame)")
-# and at the start, the text at rest's, so it isn't squeezed on the first frame either (until 367-alpha it was)
-fit = lua.execute(r"""
-local fs = OWNER:CreateFontString(nil, "OVERLAY")
-fs:SetWidth(200)
-PR.Motion.Text(OWNER, "fits", fs, "Westfall", "text")
-local rest = fs:GetStringWidth()
-PR.Motion.Text(OWNER, "fits", fs, "Tanaris", "text")
-local c = PR.Motion.Channel(OWNER, "fits", "text")
-local first = 0
-for i = 1, c.n do first = first + c.cells[i].w end
-return math.abs(first - rest) < 0.01
-""")
-check(fit, "motion E: the glyphs' first widths add up to the width of the text that was there (no squeeze on the first frame)")
+# the glyphs' widths add up to the whole text's at the end, so the text that lands isn't squeezed on the last frame, and
+# at the start to the text at rest's, so it isn't squeezed on the first frame either (until 367-alpha it was)
+GLYPH_FIT = r"""function(key, before, after)
+    local fs = OWNER:CreateFontString(nil, "OVERLAY")
+    fs:SetWidth(200)
+    PR.Motion.Text(OWNER, key, fs, before, "text")
+    local rest = fs:GetStringWidth()
+    PR.Motion.Text(OWNER, key, fs, after, "text")
+    local c = PR.Motion.Channel(OWNER, key, "text")
+    local first, last = 0, 0
+    for i = 1, c.n do first, last = first + c.cells[i].w, last + c.cells[i].wb end
+    fs:SetText(after)
+    return math.abs(first - rest) < 0.01, math.abs(last - fs:GetStringWidth()) < 0.01
+end"""
+glyph_fit = lua.eval(GLYPH_FIT)
+check(glyph_fit("fitw", "44 ms", "61 ms")[1],
+      "motion E: the glyphs' end widths add up to the whole text's width (no squeeze on the last frame)")
+check(glyph_fit("fits", "Westfall", "Tanaris")[0],
+      "motion E: the glyphs' first widths add up to the width of the text that was there (no squeeze on the first frame)")

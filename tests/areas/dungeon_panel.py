@@ -43,10 +43,6 @@ def find(g, name):
     return None
 
 
-def tip_lines(g):
-    return [l for l in g.SHOWN_TIP().lines.values()]
-
-
 def fill_share(t):
     f = t.ready.fill
     return (f.GetWidth(f) if f.shown else 0) / t.ready.w
@@ -321,7 +317,6 @@ check(getattr(f, "bar", None) is None, "dungeons tab: no players' top bar (no sh
 
 # The header: the count, no stand-in line for five
 faction = PR.Get(PR.myGUID, "game.faction")
-mem = PR.DungeonMembers(g.PR.DungeonPanelPlayers())
 n_ready, n_all = PR.DungeonReadyCount(PR.DungeonsFor(faction), g.PR.DungeonPanelPlayers())
 check_eq(f.count.GetText(f.count), "Your party is ready for %d of %d dungeons" % (n_ready, n_all),
          "header: a party: Your party is ready for N of 36 dungeons")

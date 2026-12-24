@@ -60,7 +60,7 @@ for _ in range(6):
 kb2 = g7.collectgarbage("count")
 players = len(list(g7.PR.players.keys()))
 check(players <= 10, "memory: only players in the group are kept (%d)" % players)
-check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB (%.1f KB)" % (kb2 - kb1))
+check(kb2 - kb1 < 32, "memory: 160 more joins add less than 32 KB", kb2 - kb1)
 db = dict(g7.AllSetDB.items())
 check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       and set(dict(db["settings"].items()).keys()) <= {"requiredAdded", "requiredRemoved"}
@@ -92,7 +92,7 @@ def garbage(fn, n):
 
 
 kb = garbage(lambda i: fpm.Tick(), 60)
-check(kb < 3, "garbage: a party panel tick makes less than 3 KB (%.2f KB)" % kb)
+check(kb < 3, "garbage: a party panel tick makes less than 3 KB", kb)
 
 
 def level_up(i):
@@ -110,8 +110,8 @@ party_kb = garbage(lambda i: (level_up(10 + i), fpm.Tick(), gpm.PR.Motion.Settle
 gpm.PR.HidePartyPanel()
 gpm.PR.ShowDetailsPanel(wpm.guid(BORIN)); play(wpm, LEAD, 2)
 details_kb = garbage(lambda i: (level_up(20 + i), gpm.PR.RefreshDetailsPanel()), 10) - base
-check(party_kb < details_kb + 3, "garbage: a level-up on the party panel (%.1f KB) at most 3 KB above the details "
-      "panel's redraw of it (%.1f KB)" % (party_kb, details_kb))
+check(party_kb < details_kb + 3, "garbage: a level-up on the party panel at most 3 KB above the details panel's redraw "
+      "of it", (party_kb, details_kb))
 
 # The bosses' texts (23 Dec 2026, Holger: "we can't keep all of the in memory all the time"): an add-on of their own that the
 # first boss clicked loads. 125 KB of stand-in texts, what about 265 bosses need, against a folder with none: the same

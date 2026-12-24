@@ -164,10 +164,15 @@ def quest_world():
     return p
 
 
-def settled_party(w, leader=LEAD, wait=70):
-    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds"""
+def log_in(w):
+    """Every member logs in"""
     for n_ in w.clients:
         w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+
+
+def settled_party(w, leader=LEAD, wait=70):
+    """Every member logs in, the leader checks, the group settles and goes on for `wait` seconds"""
+    log_in(w)
     w.check(leader)
     w.settle()
     w.run(wait)
@@ -501,28 +506,22 @@ check(line is not None, "point: the leader's ready quest 153 drawn")
 qband = next(b for b in pf.bands.values() if b.id == "quests")
 if line is not None:
     g.HIDE_TIPS()
-    texts_before = sorted(t for t in w.clients[LEAD].eval("""function()
+    drawn_texts = w.clients[LEAD].eval("""function()
         local out = {}
         for _, c in ipairs(AllSetPartyPanel.columns) do
             for _, r in ipairs(c.frame and c.frame.children or {}) do
                 if r.kind == "FontString" and r.shown and (rawget(r, "alpha") or 1) > 0 and r.text then out[#out + 1] = r.text end
             end
         end
-        return out end""")().values())
+        return out end""")
+    texts_before = sorted(drawn_texts().values())
     line.sc.OnEnter(line)
     play(w, LEAD, 1)
     s = snap(w, LEAD)
     check(not g.TIP_SHOWN(), "point: a quest line shows no tooltip")
     check(s[0]["lit"] == [153] and s[1]["lit"] == [153] and s[2]["lit"] == [153],
           "point: quest 153 lit in every column that shows it, Borin's Not on line too: %r" % [c["lit"] for c in s])
-    texts_after = sorted(t for t in w.clients[LEAD].eval("""function()
-        local out = {}
-        for _, c in ipairs(AllSetPartyPanel.columns) do
-            for _, r in ipairs(c.frame and c.frame.children or {}) do
-                if r.kind == "FontString" and r.shown and (rawget(r, "alpha") or 1) > 0 and r.text then out[#out + 1] = r.text end
-            end
-        end
-        return out end""")().values())
+    texts_after = sorted(drawn_texts().values())
     check(all(c["stage"] is None for c in s) and texts_after == texts_before
           and not any(t in ("Ready to turn in", "Not on it", "Open", "No AllSet") or t.startswith("Turned in ")
                       for t in texts_after),
@@ -743,12 +742,18 @@ check(greys_ and all(t == "0 left" and all(abs(x - y) <= 0.012 for x, y in zip(c
       and all(f_.bar.track.shown for f_ in bcol_.food.values() if f_.shown and f_.bar.value == 0),
       "party panel: an ungraded 0 left cell is the grey bar: the no-grade lamp's grey track, grey words: %r" % greys_)
 w.members[1]["level"] = 20; w.sync_roster(frames=False); play(w, LEAD, 3)
+
+
+def sweep_faults():
+    """What the mouse sweep finds in the party panel's tooltips that its cells don't say"""
+    return list(TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True})).agreeFaults.values())
+
+
 # a cell drawn wrong is caught: Borin's Bags bar says one free slot less than his bags add up to
 bcol = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == B)
 was = bcol.bags.bar.text.GetText(bcol.bags.bar.text)
 bcol.bags.bar.text.SetText(bcol.bags.bar.text, "0/99 used")
-sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
-faults = list(sw.agreeFaults.values())
+faults = sweep_faults()
 check(any("Bags bar tooltip: the bags add up to" in t and "the row says 0/99 used" in t and BORIN.split()[0] in t
           for t in faults),
       "party panel tooltips: a Bags bar that disagrees with its tooltip is a fault naming the player %r" % faults)
@@ -757,16 +762,14 @@ bcol.bags.bar.text.SetText(bcol.bags.bar.text, was)
 fps = bcol.fps.bar
 fps_text, fps_col = fps.text.GetText(fps.text), list(fps.GetStatusBarColor(fps))
 fps.text.SetText(fps.text, "9 fps"); fps.SetStatusBarColor(fps, *list(P.GRADE_BAR.bad.values()))
-sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
-faults = list(sw.agreeFaults.values())
+faults = sweep_faults()
 check(any("header tooltip: Framerate is red on the panel (9 fps) but not in it" in t for t in faults),
       "party panel tooltips: a red cell the header's readiness leaves out is a fault %r" % faults)
 fps.text.SetText(fps.text, fps_text); fps.SetStatusBarColor(fps, *fps_col)
 # and a phrase drawn in another colour than its score's (Holger's pick C, 11 Dec 2026): every phrase painted green
 w.clients[LEAD].execute("_G.SAVED_RP = PR.ReadinessPhrase; PR.ReadinessPhrase = function(g) local p = _G.SAVED_RP(g) "
                         "if p then p.grade = 'good' end return p end")
-sw = TS.MouseSweep(g.AllSetPartyPanel, w.clients[LEAD].table_from({"noClicks": True}))
-faults = list(sw.agreeFaults.values())
+faults = sweep_faults()
 w.clients[LEAD].execute("PR.ReadinessPhrase = _G.SAVED_RP")
 check(any("header tooltip: the score" in t and "its colour is" in t for t in faults),
       "party panel tooltips: a phrase not in its score's colour is a fault %r" % faults[:3])
@@ -1124,8 +1127,7 @@ check(eq(B).hammer.alpha == 0, "party panel: repaired, the hammer is gone")
 # ---------------------------------------------------------------------------------------------------------------------
 # Borin's hello is here, his rows aren't: his Bags cell says "Checking..." where the bar goes, the bar hidden
 cw = World(party())
-for n_ in cw.clients:
-    cw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+log_in(cw)
 cw.run(1); cw.suspend(BORIN)
 cg = cw.g(LEAD)
 cg.PR.ShowPartyPanel(); play(cw, LEAD, 3)
@@ -1360,7 +1362,6 @@ mid_text = bar.text.GetText(bar.text)
 check(ch is not None and mid_text != before_text and mid_text == M.Target(MF, bkey, "text"),
       "motion: Borin's Bags bar glides to its new fill; its words already say the target (%r -> %r)"
       % (before_text, mid_text))
-mx = bar.max if hasattr(bar, "max") else None
 fills = frames(1.2, lambda: M.Channel(MF, bkey, "fill") and M.Channel(MF, bkey, "fill").p0 is not None
                and bar.value or bar.value, lambda: M.Channel(MF, bkey, "fill") is None)
 target_fill = M.Target(MF, bkey, "fill")
@@ -1478,7 +1479,6 @@ ec_ = mcol(mw.guid(ELI))
 ex0, w0 = ec_.x, MF.w
 mw.members.pop(3); roster_update(mw)
 frames(3, lambda: None, lambda: dc_.leaving)
-alpha = mg.rawget(dc_.frame, "alpha")
 check(dc_.leaving and not any(c.guid for c in dc_.head.values()) and ec_.x == ex0,
       "motion: a player who leaves: his column empties in its place and takes no mouse, the others stay until it "
       "is gone")
@@ -2169,9 +2169,7 @@ ow.clients[TO].execute("""
         if it.name == "questList" then it.key = "z" elseif it.name == "questsDone" then table.remove(PR.ITEMS, k) end
     end
     PR.IndexItems()""")
-for n_ in ow.clients:
-    ow.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-ow.check(AL); ow.settle(); ow.run(10)
+settled_party(ow, AL, 10)
 ow.g(AL).PR.ShowPartyPanel()
 play(ow, AL, 8)
 os_ = {c["guid"]: c for c in snap(ow, AL)}
@@ -2188,8 +2186,7 @@ zp_ = quest_world()
 zp_[3].update(addon=True)                      # Dax has a client, asleep until he "installs" AllSet
 zw = World(zp_)
 zw.suspend(DAX)
-for n_ in zw.clients:
-    zw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+log_in(zw)
 zg = zw.g(LEAD)
 zg.SlashCmdList.ALLSET("")
 zw.run(90)                                     # (never quiet: his messages wait for him)

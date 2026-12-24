@@ -42,6 +42,29 @@ def stages(log):
             for s in g.PR.ChangelogStages(t).values()]
 
 
+def reopened():
+    """The changelog window closed and opened again, and its list"""
+    w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
+    return window()
+
+
+def headers(rows):
+    """The stage headers of a window's list"""
+    return [x for x in rows if x[0] == "stage"]
+
+
+def load_changelog(code):
+    """A Changelog.lua as release_notes.py writes it, loaded into the game as the zip would load it"""
+    w.clients[LEAD].globals().ALLSET_CHANGELOG_CODE = code
+    w.clients[LEAD].execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+
+
+def open_second_stage():
+    """A click on the second stage's header"""
+    second = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][1]
+    second.button.sc.OnClick(second.button)
+
+
 T = w.clients[LEAD].table_from
 
 
@@ -114,7 +137,7 @@ sent = len(w.sent)
 w.slash(LEAD, "changelog")
 d = window()
 real = stages(vers)
-heads = [x for x in d if x[0] == "stage"]
+heads = headers(d)
 check(g.AllSetChangelog.title.text == "AllSet Changelog" and len(real) >= 1
       and heads[0][1].startswith(real[0][0]) and heads[0][3] is False
       and (real[0][1] is None or heads[0][1] == "%s  |cffc8c8c8%s|r" % (real[0][0], real[0][1]))
@@ -149,8 +172,7 @@ for promoted, phase in ((newest, "a stable version"),):
     top = [(promoted, [("", "The same as %s, now as %s." % (alphas[0][0], phase))])]
     st = stages(top + alphas)
     g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in top + alphas])
-    w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-    hs = [x for x in window() if x[0] == "stage"]
+    hs = headers(reopened())
     check(st[0][0] == promoted and st[0][1] is None and hs[0][1] == promoted and hs[0][3] is False
           and hs[0][2] == changes(len(st[0][2]))
           and len(st[0][2]) > 0,
@@ -167,13 +189,10 @@ _md = rn.release(_base, [], _stable, _top)
 _vers_before = [x for x in rn.entries(_md) if x[0] != _stable]
 check(_md.split("\n## ")[1].startswith("%s\n\n- The same as %s, now as a stable version." % (_stable, _top)),
       "changelog: the release of %s from %s says it is the same, now as a stable version" % (_stable, _top))
-_lc = w.clients[LEAD]
-_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_md)
-_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+load_changelog(rn.lua(_md))
 check(g.PR.CHANGELOG[1][1] == _stable and len(g.PR.CHANGELOG) == len(_vers_before) + 1,
       "changelog: Changelog.lua written for %s loads in the game with %s on top" % (_stable, _stable))
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-_hs = [x for x in window() if x[0] == "stage"]
+_hs = headers(reopened())
 _want = stages(rn.entries(_md))
 _nodes = list(g.DEBUG_NODES(g.AllSetChangelog.ScrollBox).values())
 check(_hs[0][1] == _stable and _hs[0][3] is False and [n for n in _nodes if n in [x[0] for x in _want]] == [x[0] for x in _want]
@@ -188,10 +207,8 @@ check(_hs[0][2] == changes(len(stages(_alphas_before)[0][2]) if _alphas_before e
       "changelog: %s holds every change of the alphas since the stable version before it, the \"same as\" line left "
       "out: %r" % (_stable, _hs[0]))
 _next = rn.release(_md, [("1-x.md", "- **Next.** After the stable version.\n\nNotes: reread\n")], "%d-alpha" % (int(_stable) + 1))
-_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_next)
-_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-_hs = [x for x in window() if x[0] == "stage"]
+load_changelog(rn.lua(_next))
+_hs = headers(reopened())
 check(_hs[0][1] == "Since %s  |cffc8c8c8%d-alpha|r" % (_stable, int(_stable) + 1) and _hs[0][2] == "1 change"
       and _hs[1][1] == _stable and _hs[1][3] is True
       and [x for x in window() if x[0] == "change"] == [("change", "Next.", "After the stable version.")],
@@ -199,15 +216,13 @@ check(_hs[0][1] == "Since %s  |cffc8c8c8%d-alpha|r" % (_stable, int(_stable) + 1
 
 # A hand-made changelog with three stages: click the second open, then the first closed
 g.PR.CHANGELOG = T([T([v, T([T([h, x]) for h, x in items])]) for v, items in log])
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-d = window()
-check([x for x in d if x[0] == "stage"] == [("stage", "Since 6  |cffc8c8c87-alpha|r", "1 change", False, "common-button-list-minus"),
-                                            ("stage", "6", "1 change", True, "common-button-list-plus"),
-                                            ("stage", "3", "3 changes", True, "common-button-list-plus")]
+d = reopened()
+check(headers(d) == [("stage", "Since 6  |cffc8c8c87-alpha|r", "1 change", False, "common-button-list-minus"),
+                     ("stage", "6", "1 change", True, "common-button-list-plus"),
+                     ("stage", "3", "3 changes", True, "common-button-list-plus")]
       and [x for x in d if x[0] == "change"] == [("change", "Seven.", "s")],
       "changelog: \"Since 6\" with its alphas in grey, 1 change, open; the rest closed: %r" % d)
-second = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][1]
-second.button.sc.OnClick(second.button)
+open_second_stage()
 d = window()
 check(list(g.DEBUG_NODES(box).values()) == ["Since 6", "Seven.", "6", "Five.", "3"] and d[2][3] is False,
       "changelog: a click on a closed header opens it below the open one: %r" % list(g.DEBUG_NODES(box).values()))
@@ -224,8 +239,7 @@ check([x[1] for x in window()] == ["Since 6  |cffc8c8c87-alpha|r", "Seven.", "6"
 # A long changelog scrolls: the scroll bar shows, and the list moves
 g.PR.CHANGELOG = T([T(["%d-alpha" % i, T([T(["Change %d." % i, "A change that is long enough to wrap onto a second line in the window."])])])
                     for i in range(40, 0, -1)])
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-d = window()
+d = reopened()
 bar = g.AllSetChangelog.ScrollBar
 check(bar.shown and d[1][1] == "Change 40." and len(d) < 41, "changelog: a long stage scrolls, its scroll bar shows")
 box.SetScrollPercentage(box, 1)
@@ -235,8 +249,7 @@ g.PR.CHANGELOG = T([T(["1-alpha", T([T(["One.", "o"])])])])
 w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
 check(not bar.shown, "changelog: a list that fits shows no scroll bar")
 g.PR.CHANGELOG = T([])
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-check(window() == [] and g.AllSetChangelog.none.shown and g.AllSetChangelog.none.text == "None",
+check(reopened() == [] and g.AllSetChangelog.none.shown and g.AllSetChangelog.none.text == "None",
       "changelog: without a changelog, None")
 
 # A stable version's summary (Holger, 9 Dec 2026, variant 2): the stage opens with its summary lines, then the "Every
@@ -258,8 +271,7 @@ check([s.name for s in st] == ["Since 12", "12", "9"] and st[0].summary is None 
       and [c.head for c in st[1].changes.values()] == ["Twelve.", "Eleven.", "Ten."],
       "changelog: PR.ChangelogStages hands a stable stage its summary, an alpha stage and an empty summary none")
 g.PR.CHANGELOG = T(slog[1:])
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-d = window()
+d = reopened()
 check(d[0] == ("stage", "12", "", False, "common-button-list-minus")
       and [x[1:] for x in d[1:6]] == [(h, x) for h, x in SUM]
       and d[6] == ("every", "Every change", "3 changes", True, "common-button-list-plus")
@@ -288,25 +300,21 @@ check((every.button.StateIcon.w, every.button.StateIcon.h) == (13, 4),
 every.button.sc.OnClick(every.button)
 check(list(g.DEBUG_NODES(box).values()) == ["12"] + [h for h, _ in SUM] + ["Every change", "9"],
       "changelog: a second click closes it again")
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-check(window()[6] == ("every", "Every change", "3 changes", True, "common-button-list-plus"),
+check(reopened()[6] == ("every", "Every change", "3 changes", True, "common-button-list-plus"),
       "changelog: opened again, Every change starts closed")
 # Not the newest stage: closed, no count on its header; opened, its summary and the closed line
 g.PR.CHANGELOG = T(slog)
-w.slash(LEAD, "changelog"); w.slash(LEAD, "changelog")
-d = window()
-check([x for x in d if x[0] == "stage"] == [("stage", "Since 12  |cffc8c8c813-alpha|r", "1 change", False, "common-button-list-minus"),
-                                            ("stage", "12", "", True, "common-button-list-plus"),
-                                            ("stage", "9", "2 changes", True, "common-button-list-plus")],
+d = reopened()
+check(headers(d) == [("stage", "Since 12  |cffc8c8c813-alpha|r", "1 change", False, "common-button-list-minus"),
+                     ("stage", "12", "", True, "common-button-list-plus"),
+                     ("stage", "9", "2 changes", True, "common-button-list-plus")],
       "changelog: the alphas after a summarized stable version are a plain list as today, the summarized stage below "
       "closed with no count: %r" % d)
-second = [e for e in g.DEBUG_LIST(box).values() if e.kind == "stage"][1]
-second.button.sc.OnClick(second.button)
+open_second_stage()
 check(list(g.DEBUG_NODES(box).values()) == ["Since 12", "Thirteen.", "12"] + [h for h, _ in SUM] + ["Every change", "9"],
       "changelog: opening a summarized stage shows its summary and the closed Every change line")
 # The real changelog: 229's stage opens with summaries/229.md, its changes under Every change
-_lc.globals().ALLSET_CHANGELOG_CODE = rn.lua(_log, _sums)
-_lc.execute("local f = assert(loadstring(ALLSET_CHANGELOG_CODE)); f('AllSet', { PR = PR })")
+load_changelog(rn.lua(_log, _sums))
 _st = {s.name: s for s in g.PR.ChangelogStages(g.PR.CHANGELOG).values()}
 check("229" in _st and len(_st["229"].summary) == len(rn.summary_items(_sums["229"]))
       and len(_st["229"].changes) == len(rn.stage_changes(_log, "229")) > 8,
