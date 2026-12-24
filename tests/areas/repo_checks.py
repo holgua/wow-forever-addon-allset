@@ -431,6 +431,29 @@ _at = [_ver.find(s) for s in ('release_notes.py release "$next"', "python tests/
 check(-1 not in _at and _at == sorted(_at),
       "release workflow: the release notes are written before the tests, and nothing is tagged or pushed before them: %r" % _at)
 
+# The upload keys (CurseForge's, and the packager's GitHub login) go only to the steps that upload, and to the check that
+# the key is there (Holger, 24 Dec 2026): not to a whole job or workflow, whose steps install and run other code too
+_KEYS = re.compile(r"secrets\.CF_API_KEY|^ *GITHUB_OAUTH:", re.M)
+
+
+def key_holders(flow):
+    """The steps of a workflow that hold an upload key, by name; "outside a step" for one a job or the workflow holds"""
+    out = []
+    for part in re.split(r"^(?=      - |  [\w-]+:$)", flow, flags=re.M):
+        if _KEYS.search(part):
+            name = re.match(r"      - name: (.*)", part)
+            out.append(name.group(1) if name else "outside a step")
+    return out
+
+
+_flows = os.path.join(REPO, ".github", "workflows")
+_holders = {f: key_holders(open(os.path.join(_flows, f), encoding="utf-8").read()) for f in sorted(os.listdir(_flows))}
+check({f: h for f, h in _holders.items() if h} == {
+    "curseforge.yml": ["Check the version and the token", "Package and upload to CurseForge"],
+    "release.yml": ["Package and upload"]}, "workflows: only the upload steps get the upload keys", _holders)
+check(key_holders("jobs:\n  up:\n    env:\n      CF_API_KEY: ${{ secrets.CF_API_KEY }}\n    steps:\n      - name: Upload\n")
+      == ["outside a step"], "workflows: an upload key a whole job gets is found")
+
 # The mock-up kit (docs/mockup-kit/, 9 Dec 2026) draws AllSet's own colours: they must be the code's, so a mock-up never
 # shows a bar or a grade in a colour the add-on no longer uses
 def _hex(rgb):

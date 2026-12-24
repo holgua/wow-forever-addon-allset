@@ -243,9 +243,6 @@ jobs:
     concurrency:
       group: release-${{ github.ref_name }}
       cancel-in-progress: false
-    env:
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}       # CurseForge API token (see docs/RELEASING.md)
-      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,8 +297,12 @@ jobs:
             ".release-tests/AllSet-Tests-$GITHUB_REF_NAME-forever.zip" "$GITHUB_REF_NAME"
           python tests/run_tests.py .release/AllSet
 
+      # The upload keys go only to the steps that upload (Holger, 24 Dec 2026; a check in tests/areas/repo_checks.py)
       - name: Package and upload
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}       # CurseForge API token (see docs/RELEASING.md)
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
         with:
           pandoc: false
           # -L skips the CurseForge upload; the GitHub release is made either way.

@@ -31,9 +31,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ inputs.version }}
-      CF_API_KEY: ${{ secrets.CF_API_KEY }}   # GITHUB_OAUTH is left unset, so the packager skips GitHub Releases
     steps:
+      # The upload key goes only to this check and to the upload (Holger, 24 Dec 2026)
       - name: Check the version and the token
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
         run: |
           if ! [[ "$VERSION" =~ ^(0\.)?[0-9]+(-alpha)?$ ]]; then
             echo "::error::\"$VERSION\" is not a version such as 125-alpha or 150."
@@ -68,6 +70,8 @@ jobs:
 
       - name: Package and upload to CurseForge
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}   # GITHUB_OAUTH is left unset, so the packager skips GitHub Releases
         with:
           pandoc: false
           # If CurseForge doesn't recognise interface 16001 as WoW Forever, add: -g <the WoW Forever game version on CurseForge>
