@@ -1,4 +1,12 @@
-# AllSet 380-alpha
+# AllSet 380
+
+- **Which dungeon fits your party.** The new Dungeons tab shows every dungeon of your faction with a bar for how ready your party is for it.
+- **Each dungeon in detail.** Click one for a chart of your party against its hardest pull and highest boss, its bosses and its quests.
+- **A window for every boss.** The boss in 3D, its story, how it fights, where to find it, and who in your party each drop is for.
+- **Readiness, worked out anew.** How strong a player is in a fight, and how rarely the group waits for them. Red now only means "fix this".
+- **AllSet works alone.** Your own Details open as one wide column with your portrait and a bigger paper doll, no group needed.
+- **A better quest filter.** Filter the party's quests by dungeon, class, profession, continent or zone, and fold each quest section into a count.
+- **Invite in one click.** Click "No AllSet" and your chat box holds a whisper asking that player to install it; you press Enter.
 
 ## Every change since 315
 

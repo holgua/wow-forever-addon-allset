@@ -1,5 +1,9 @@
 # AllSet
 
+## 380
+
+- The same as 380-alpha, now as a stable version.
+
 ## 380-alpha
 
 - No change for players.
