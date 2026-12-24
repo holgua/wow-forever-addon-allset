@@ -437,6 +437,25 @@ with tempfile.TemporaryDirectory() as _d:
     check([g["file"] for g, _ in _todo] == ["images/04-talents.png"] and _missing == [],
           "curseforge: a screenshot given by hand makes its card; --only leaves the others alone")
 
+# --- A card that shows a part of its screenshot (24 Dec 2026: the Dungeons tab and the boss window, one screen) ------
+with tempfile.TemporaryDirectory() as _d:
+    from PIL import Image as _Im
+    _wide = os.path.join(_d, "wide.png")
+    _Im.new("RGB", (200, 100), (1, 2, 3)).save(_wide)
+    _name = lambda who, *box: {"guid": who, "who": who, "kind": "whole", "box": box, "size": 10}
+    _gal = [{"file": "images/a.png", "card": {"shot": "Wide", "part": [0.5, 0, 1, 0.8]}},
+            {"file": "images/b.png", "card": {"shot": "Whole"}}]
+    _marks = {"Wide": {"saved": True, "unplaced": [], "names": [_name("In", 120, 10, 160, 20), _name("Left", 10, 10, 50, 20),
+                                                              _name("Edge", 90, 30, 110, 40), _name("Below", 120, 85, 160, 95)]}}
+    _c, _mk = cc.cut_parts(_gal, {"Wide": _wide, "Whole": _wide}, _marks, _d)
+    with _Im.open(_c["Wide"]) as _cut:
+        check(_cut.size == (100, 80) and _c["Whole"] == _wide,
+              "curseforge: a card's part is cut out of its screenshot, a card without one keeps it whole")
+    check([(n["who"], n["box"]) for n in _mk["Wide"]["names"]] == [("In", (20, 10, 60, 20)), ("Edge", (-10, 30, 10, 40))]
+          and len(_marks["Wide"]["names"]) == 4,
+          "curseforge: the names in the part move with it, one across its edge stays covered, those outside go: %s"
+          % _mk["Wide"]["names"])
+
 # --- Player names on the cards (Holger, 8 Dec 2026: marker stripes, invented fun names picked to fit) --------------
 _adv = {c: 60.0 for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"}
 _adv.update({" ": 25.0, ".": 25.0, "i": 25.0, "l": 25.0, "m": 90.0, "W": 95.0})

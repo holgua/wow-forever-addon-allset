@@ -9,6 +9,8 @@ Worn-out gear, unspent talent points, no drinks, no Ammo, Questie not installed:
 - **Not leading? Check yourself:** your own panel works alone and lists what to fix before you queue.
 - **The whole party at once:** every player side by side, the same rows for each, so you see who needs what.
 - **How ready, and why not:** point at a player's readiness for their score and every reason they aren't ready.
+- **Which dungeon fits your party:** every dungeon of your faction with how ready your party is for it, before you set off.
+- **Know every boss before the pull:** its story, how the fight goes, where to find it, and who in your party each drop is for.
 - **The party's quests lined up:** who lacks a quest, who still has one to hand in, and where each player stands with it.
 - **Without asking:** "Everyone repaired? Anyone need drinks?" Each player's AllSet already shares the answer with the group.
 - **No setup:** everyone in the group installs it, and that's it.
@@ -38,13 +40,17 @@ The score weighs what hurts a run: what makes a player weaker in a fight, and wh
 - their bags are full
 - their framerate is below 15 fps, or their latency spikes far above what's playable
 
+## Which dungeon fits your party
+
+The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) says how many dungeons of your faction you are ready for, and shows them in level bands, each its painting behind its name and levels. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and how strong each player is right now: gear, talents, food, potions. What only costs time, such as a trip to the repair vendor, doesn't count against a dungeon. Alone or in a smaller party, the empty seats are filled with stand-ins at your party's level, so you see which dungeons you could go to once the party is full. A dungeon that would wipe you has a full red bar; one that gives nobody experience any more is dimmed. Click a band's name to fold it into a lamp per dungeon. Click a dungeon and the panel beside the list tells you about it: a chart, in levels, of your party against the hardest pull and highest boss, with the levels where each is red, orange and green, each player's readiness, its bosses with how many adds they bring, and your faction's quests for it with their experience. Click a quest for who gives it, where, and its rewards.
+
+## Know every boss before the pull
+
+Click a boss in a dungeon's list and a window opens beside it with the boss in 3D (drag to turn it). It tells who the boss is, how the fight goes and what to look out for, and where in the dungeon to find it, and shows the level the fight needs next to your party's. Below are its drops, every weapon and armor piece of blue quality or better: the chance for each, and who in your party can use it. Point at a drop for the game's own item tooltip. A few rare bosses have no story yet.
+
 ## The party's quests lined up
 
 The Details tab lists each player's quests by level under Ready to turn in and Open, under Not on, while someone lacks one, the quests most of the party has that this player doesn't, and last, in light grey, under Turned in (the last 24 hours): at a glance you see who lacks a quest or still has one to hand in. Click a section's name to fold it into a count per player and point at a count for its quests; Turned in starts folded. Point at a quest to light it in every column and see where each player stands with it. Click a quest to read it beside the window: its objectives with every player's progress, who turned it in, isn't on it or is offline, the description and the rewards, in the words of a player's game in your language where one has it; for your own quests, Abandon, Share and Track are right there. The funnel on the Quests line filters the list down to quests your whole party could take: it hides class and race, profession, red and grey quests, and on request each dungeon's quests, other quests, other continents and zones, and lists what it hides. A dungeon quest reads [18D].
-
-## Which dungeon fits your party
-
-The AllSet window's Dungeons tab (the gate on its side, or `/allset dungeons`) says how many dungeons of your faction you are ready for, and shows them in level bands, each its painting behind its name and levels. A bar along each tile's foot shows how ready your party is for it: AllSet weighs the dungeon's hardest pull and its highest boss against your players' levels and roles (a tank's level counts most) and how strong each player is right now: gear, talents, food, potions. What only costs time, such as a trip to the repair vendor, doesn't count against a dungeon. Alone or in a smaller party, the empty seats are filled with stand-ins at your party's level, so you see which dungeons you could go to once the party is full. A dungeon that would wipe you has a full red bar; one that gives nobody experience any more is dimmed. Click a band's name to fold it into a lamp per dungeon. Click a dungeon and the panel beside the list tells you about it: a chart, in levels, of your party against the hardest pull and highest boss, with the levels where each is red, orange and green, each player's readiness, its bosses with how many adds they bring, and your faction's quests for it with their experience. Click a boss for its story, how it fights, where to find it, and its drops with their chances, a quest for who gives it, where, and its rewards.
 
 ## Any player's gear, food, bags and talents
 

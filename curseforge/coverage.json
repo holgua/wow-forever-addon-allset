@@ -255,19 +255,19 @@
     "skip": "a tooltip inside the party panel"
   },
   "dungeon-panel": {
-    "skip": "a new window tab; its card comes at the next deploy (Holger, 20 Dec 2026)"
+    "card": "images/11-dungeons.png"
   },
   "dungeon-panel-three": {
-    "skip": "another state of a screen a card will show"
+    "skip": "another state of a screen a card shows"
   },
   "solo-dungeon-panel": {
-    "skip": "another state of a screen a card will show"
+    "skip": "another state of a screen a card shows"
   },
   "dungeon-boss": {
-    "skip": "a new window of the Dungeons tab; its card comes at the next deploy, with the tab's"
+    "card": "images/12-boss.png"
   },
   "dungeon-boss-scrolls": {
-    "skip": "the boss window with its longest list: another state of a screen a card will show"
+    "skip": "the boss window with its longest list: another state of a screen a card shows"
   },
   "dungeon-quest": {
     "skip": "the quest panel, whose card shows it from the party panel"
@@ -276,7 +276,7 @@
     "skip": "the Dungeons tab's View menu: a detail of the Dungeons tab"
   },
   "dungeon-panel-folded": {
-    "skip": "another state of a screen a card will show"
+    "skip": "another state of a screen a card shows"
   },
   "details-weapon-poison": {
     "skip": "a Rogue's row in the panel the Why card shows; this picture checks it alone"

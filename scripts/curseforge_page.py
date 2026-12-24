@@ -48,6 +48,8 @@ SHOTS = {
     "Quest log hover": ["tests/visual/golden/tooltip-quest-log"],
     "Party panel": ["tests/visual/golden/party-panel", "tests/visual/golden/solo-party-panel"],
     "Party panel, a quest pointed": ["tests/visual/golden/party-panel-pointed"],
+    "Dungeons tab, a boss open": ["tests/visual/golden/dungeon-panel"],
+    "Boss window, a small boss": ["tests/visual/golden/dungeon-boss"],
 }
 # Every golden picture, and so every screen and tooltip AllSet has, is either shown by a gallery card or left off the
 # page with a reason (Holger, 8 Dec 2026: a new feature gets a card or a decision not to, in its own pull request)

@@ -1323,15 +1323,30 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         a:SetPoint("TOPLEFT"); a:SetWidth(90); a:SetText("Maelwyn Silverbrook-\\nFeatherstone")
         local b = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         b:SetPoint("BOTTOMLEFT"); b:SetWidth(90); b:SetText("Thorlas\\nVerringtan")
+        -- the same name wrapped by the game alone, in a narrow column (24 Dec 2026, the 380 deploy's party cards)
+        local w = CreateFrame("Frame", nil, UIParent)
+        w:SetPoint("CENTER"); w:SetSize(200, 100); w:Show()
+        local c = w:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        c:SetPoint("TOPLEFT"); c:SetWidth(170); c:SetJustifyH("CENTER"); c:SetText("Maelwyn Silverbrook-Featherstone")
         local function Walk(fr, onFrame, onRegion) onFrame(fr); for _, r in ipairs({ fr:GetRegions() }) do onRegion(r) end end
         local found, unplaced = T.ScreenNames({ f }, Walk)
         BROKEN_NAMES = { found = {}, unplaced = #unplaced }
         for _, n in ipairs(found) do BROKEN_NAMES.found[#BROKEN_NAMES.found + 1] = n.who .. "|" .. n.kind end
+        local wrapped, off = T.ScreenNames({ w }, Walk)
+        local r, k = AllSet.Places.ScreenRect(c), UIParent:GetEffectiveScale()
+        WRAPPED_NAME = { n = #wrapped, off = #off, lines = c:GetStringHeight() / select(2, c:GetFont()),
+                         kind = wrapped[1] and wrapped[1].kind, place = table.concat(wrapped[1] and wrapped[1].rect or {}, ","),
+                         text = table.concat({ r[1] / k, r[2] / k, r[3] / k, r[4] / k }, ",") }
     """)
     bn = wml.g("Thorlas Verringtan").BROKEN_NAMES
     ok(bn.unplaced == 0 and sorted(bn.found.values()) == ["Maelwyn Silverbrook-Featherstone|whole",
                                                           "Thorlas Verringtan|whole"],
        "/allset-tests: a name the window breaks over lines is placed whole %r %r" % (list(bn.found.values()), bn.unplaced))
+    wn = wml.g("Thorlas Verringtan").WRAPPED_NAME
+    ok(wn.n == 1 and wn.off == 0 and wn.kind == "whole" and wn.lines > 1.7
+       and all(abs(float(a) - float(b)) < 0.1 for a, b in zip(wn.place.split(","), wn.text.split(","))),
+       "/allset-tests: a name the game wraps in its narrow column is placed over every line of it, not only the first "
+       "%r" % dict(wn))
     times_ = list(g.SHOT_TIMES.values())
     ok(len(times_) >= len(shots) and all(b - a >= 1.1 for a, b in zip(times_, times_[1:])),
        "/allset-tests: two screenshots at least 1.1 s apart, the game names them by the second %r" % times_)
