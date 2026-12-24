@@ -70,7 +70,6 @@ check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
       "reagent in grey (15 Dec 2026, calm-party-rows): " + dp["groups"][3])
 GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
 NEUTRAL = (0.353, 0.333, 0.306)  # warm grey #5a554e (Holger, 15 Dec 2026, calm-party-rows round 13; blue-tinted gun metal #66737f from 8 Dec 2026, light gun metal #8a99a4, gun metal, then 45% grey before)
-QUEST_TAIL = (0.4, 0.45, 0.5)   # the Quest log's quests not yet ready: blue-tinted gun metal
 # a grade in a tooltip's words: the text colours (PR.GRADE_TEXT; the bars' colours, too dark for words since 8 Dec 2026)
 GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
 check(dp["groups"][4] == "Quests: Quest log = 0/35",
@@ -85,8 +84,6 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "the used ones too (23 Dec 2026: it said free under a bar of used); buff food by what is left up to 10, drinks up to 20, potions up to 5; Unspent talent points of the "
       "points the level gives; no trainer visit and Measuring... an empty grey bar: %r" % dp["bars"])
-# The colours come from grades (Grades.lua, the rules layer); the panel only turns good, warn, bad into green, yellow, red
-GRADE_RGB = {"good": GREEN, "warn": YELLOW, "bad": RED}
 # No bar of the Consumables has a striped tail (Plain food's, the buff food it counted, went with it on 7 Dec 2026)
 check(dp["tails"] == {}, "details: no Consumables bar has a striped tail: %r" % dp["tails"])
 # Every colour edge, from the pyramid (docs/readiness/pyramid.html): rule_edges.py
@@ -376,7 +373,7 @@ WEAR_TEXT = ("Durability is durability left; Repair All Items restores it. Fit i
 AGE_ONLY_TEXT = ("Fit is what age and Pawn leave: the levels the item is behind its wearer, or how much better an item in the "
                  "bags is.")
 check(g47.PR.WEAR_TEXT == WEAR_TEXT and g47.PR.AGE_ONLY_TEXT == AGE_ONLY_TEXT, "details: the item tooltips' explanations")
-GREY, WHITE, GOLD = (0.6, 0.6, 0.6), (1, 1, 1), (1, 0.82, 0)
+WHITE, GOLD = (1, 1, 1), (1, 0.82, 0)
 MUTED, EXPLAIN = (0.5, 0.5, 0.5), (0.66, 0.66, 0.66)
 GAP = " "                       # a gap of the one hover (Hover.lua): a blank line in a small font, gold by default
 SCALE_ROOM = [GAP, GAP]         # the scale: its gap of 6 and its one 22 high line
@@ -754,9 +751,10 @@ check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').val
       "pawn: a second ring that replaces nothing named goes to the ring slot with the lower item level, Finger 2 here")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil; PR.RefreshOwnRows('pawn')")
 dpp = click_minimap(wp, LEAD)
-arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
-                               "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
-                               "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
+DOLL_ARROWS = """(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do
+    if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do
+        if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()"""
+arrows = wp.clients[LEAD].eval(DOLL_ARROWS)
 check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
 tip = wp.hover(LEAD, "Equipment/", -11)
 # Its one scale finds the ring 10% better: Fit's Pawn row says so, and 10% better is the red limit, Fit 30%
@@ -774,9 +772,7 @@ wp.run(2)
 check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == "1_110ab10ah10a",
       "pawn: a one-handed weapon that replaces nothing named goes to the empty off hand: %r"
       % wp.clients[LEAD].eval("PR.OwnRow('pawn').value"))
-arrows = wp.clients[LEAD].eval("(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do "
-                               "if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do "
-                               "if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()")
+arrows = wp.clients[LEAD].eval(DOLL_ARROWS)
 # Arin is a Paladin without Shield: the off hand isn't usable for him yet, so no arrow and no Pawn line there (Holger,
 # 8 Dec 2026; with Dual Wield or Shield both show: bags_equipment, "off hand upgrade")
 check(sorted(arrows.values()) == [1, 11], "pawn: no arrow on an Off Hand the player can't use yet: %r" % list(arrows.values()))
@@ -953,7 +949,7 @@ cp.execute("PR.Put('%s', 'game.role', nil, 'local'); PR.PutRow('%s', 'fight', 'k
 # Relic classes: an empty ranged slot isn't one to fill for a Paladin, Druid or Shaman; one without any ranged skill
 # can't use it
 _ranged = {}
-for cls, fill_ in (("PALADIN", False), ("DRUID", False), ("SHAMAN", False), ("WARRIOR", True)):
+for cls in ("PALADIN", "DRUID", "SHAMAN", "WARRIOR"):
     sw_set(cls, 30, None)
     _ranged[cls] = sw().slots[18].fill
 check(_ranged == {"PALADIN": False, "DRUID": False, "SHAMAN": False, "WARRIOR": True},
@@ -2114,7 +2110,7 @@ for m_ in pr5:          # framerate and network stay unknown: their values chang
     m_["no_fps"] = m_["no_net"] = True
 wr5 = World(pr5)
 wr5.slash(LEAD, ""); wr5.run(20)
-gr5, cr5 = wr5.g(LEAD), wr5.clients[LEAD]
+gr5 = wr5.g(LEAD)
 fr5 = gr5.AllSetDetailsPanel
 borin5, cira5 = wr5.guid("Borin Stonehand"), wr5.guid("Cira Moonwhisper")
 gr5.PR.ShowDetailsPanel(borin5); wr5.run(1)
@@ -2213,7 +2209,6 @@ check(t and "Counts" in t and not any(x.startswith("Counts:") for x in t) and an
       "stale list: the list held stays, no total of its own (the header's is the bar's): %r" % t)
 
 # the tooltip is fitted to its text on every hover of the panel (PR.FitTooltip; the visual tests check what it does)
-fits = g223.PR.fitCalls if hasattr(g223.PR, "fitCalls") else None
 w223.clients[LEAD].execute("local real = PR.FitTooltip; FIT_CALLS = 0; PR.FitTooltip = function() FIT_CALLS = FIT_CALLS + 1; return real() end")
 tip_lines(w223, LEAD, "Consumables/Buff food")
 check(w223.clients[LEAD].eval("FIT_CALLS") == 1, "tooltip fit: a hover on the panel fits the game's box to its text")

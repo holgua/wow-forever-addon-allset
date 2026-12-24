@@ -197,12 +197,19 @@ c9 = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True),
             dict(name="Borin Stonehand", cls="WARRIOR", addon=True, addons={n: "loaded" for n in LONG})])
 c9.check(LEAD)
 gb9, ga9 = c9.g(BORIN), c9.g(LEAD)
+
+
+def borin_turns(state):
+    """The fourth of Borin's add-ons in this state: the parts his add-ons row goes out in"""
+    for a in gb9.ADDONS.values():
+        if a.folder == LONG[3]:
+            a.state = state
+    gb9.PR.RefreshOwnRows("addons"); gb9.PR.StoreOwnRows()
+    return list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
+
+
 old = list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
-for a in gb9.ADDONS.values():
-    if a.folder == LONG[3]:
-        a.state = "disabled"
-gb9.PR.RefreshOwnRows("addons"); gb9.PR.StoreOwnRows()
-new = list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values())
+new = borin_turns("disabled")
 check(len(old) == 3 and len(new) == 3, "parts: the row comes in 3 parts")
 ga9.PR.OnFingerprints(c9.guid(BORIN), ga9.PR.DecodeFingerprints(gb9.PR.OwnFingerprints()), True)   # the F message
 for msg in [old[0], new[0], old[1], new[1], new[2], old[2]]:
@@ -223,11 +230,7 @@ c9.run(31)
 check(ga9.PR.RowsArriving() == 0, "parts: a row that stops arriving is forgotten after 30 s")
 # A row that goes back to a value it had before (an item put on and taken off again; Holger, 8 Dec 2026): its
 # fingerprint was announced before, but now it is the newest, so it is taken, not dropped as an older one
-for a in gb9.ADDONS.values():
-    if a.folder == LONG[3]:
-        a.state = "loaded"
-gb9.PR.RefreshOwnRows("addons"); gb9.PR.StoreOwnRows()
-check(list(gb9.PR.RowMessages("addons", gb9.PR.OwnRow("addons")).values()) == old,
+check(borin_turns("loaded") == old,
       "back again: the row is the one of two changes ago, its fingerprint too")
 ga9.PR.OnFingerprints(c9.guid(BORIN), ga9.PR.DecodeFingerprints(gb9.PR.OwnFingerprints()), True)   # the F message
 for msg in old:
@@ -526,7 +529,6 @@ c17.clients[LEAD].execute("""
     _G.REAL_SEND = PR.GameAPI.SendAddonMessage
     PR.GameAPI.SendAddonMessage = function() return Enum.SendAddonMessageResult.InvalidMessage end""")
 dropped = gl17.PR.net.dropped
-start = len(c17.sent)
 c17.slash(LEAD, ""); c17.run(3)
 check(gl17.PR.net.dropped == dropped + 1 and gl17.PR.QueueSize() == 0,
       "send queue: a message the game refuses as invalid is dropped and counted, not retried (%d)"
@@ -538,7 +540,7 @@ c17.g(CIRA).LOCKDOWN = True
 gc17 = c17.g(CIRA)
 gc17.BAGS[0].free = gc17.BAGS[0].free - 1; c17.fire(CIRA, "BAG_UPDATE_DELAYED"); c17.run(3)
 queued = gc17.PR.QueueSize()
-cira17 = c17.members.pop(2); roster_update(c17)
+c17.members.pop(2); roster_update(c17)
 c17.g(CIRA).LOCKDOWN = False
 start = len(c17.sent)
 c17.run(10)

@@ -36,12 +36,21 @@ def full_queries(w):
     return [s_ for s_, m, _ in w.sent if is_query(m, everyone=True)]
 
 
+def hal_joins(w):
+    """Hal Greaves, without AllSet, joins the group, and every AllSet in it hears so"""
+    w.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
+    roster_update(w)
+
+
+def lockdown(w, on):
+    """The game refuses every client's add-on messages (on), or lets them through again"""
+    for n_ in w.clients:
+        w.g(n_).LOCKDOWN = on
+
+
 wa = World(party()[:3])
 check(wa.look("Borin Stonehand", "Cira Moonwhisper") is None, "auto: no state before anything happens in the group")
-wa.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
-wa.sync_roster()
-for n_ in list(wa.clients):
-    wa.fire(n_, "GROUP_ROSTER_UPDATE")
+hal_joins(wa)
 wa.run(5)
 check(all(wa.look(n_, "Hal Greaves") == "missing" for n_ in wa.clients)
       and wa.look("Borin Stonehand", "Cira Moonwhisper") == "installed"
@@ -55,10 +64,7 @@ check(all(wa.g(n_).PR.RowStatus(wa.guid("Borin Stonehand"), "addons") == "here" 
 pb = party()[:3]
 pb[0]["addon"] = False
 wb = World(pb)
-wb.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
-wb.sync_roster()
-for n_ in list(wb.clients):
-    wb.fire(n_, "GROUP_ROSTER_UPDATE")
+hal_joins(wb)
 wb.run(5)
 check(wb.look("Borin Stonehand", "Hal Greaves") is None, "auto: without the leader's AllSet, the others wait for it")
 wb.run(15)
@@ -184,16 +190,13 @@ w12b = World(party()[:4])
 w12b.slash(LEAD, ""); w12b.run(30)
 for n in w12b.clients:
     w12b.g(n).COMBAT = True; w12b.fire(n, "PLAYER_REGEN_DISABLED")
-w12b.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
-w12b.sync_roster()
-for n in list(w12b.clients):
-    w12b.fire(n, "GROUP_ROSTER_UPDATE")
+hal_joins(w12b)
 w12b.run(30)
-before = len([1 for s, m, _ in w12b.sent if is_query(m, True)])
+before = len(full_queries(w12b))
 for n in list(w12b.clients):                     # they leave combat one after the other, 1 s apart
     w12b.g(n).COMBAT = False; w12b.fire(n, "PLAYER_REGEN_ENABLED"); w12b.run(1)
 w12b.run(40)
-full = [s for s, m, _ in w12b.sent if is_query(m, True)][before:]
+full = full_queries(w12b)[before:]
 check(full == [LEAD], "after a fight: one query to the whole group, the leader's (%r)" % full)
 check(all(w12b.look(n, "Hal Greaves") == "missing" for n in w12b.clients),
       "after a fight: every AllSet shows the joiner without AllSet: %r"
@@ -202,11 +205,11 @@ check(all(w12b.look(n, "Hal Greaves") == "missing" for n in w12b.clients),
 # 12c. A check of silent players refused in a fight stays theirs: no query to the whole group after it
 w12c = World(party()[:4])
 w12c.slash(LEAD, ""); w12c.run(30)
-before = len([1 for s, m, _ in w12c.sent if is_query(m, True)])
+before = len(full_queries(w12c))
 w12c.g(LEAD).COMBAT = True
 w12c.g(LEAD).PR.StartCheck(True, w12c.clients[LEAD].eval('{ ["%s"] = true }' % w12c.members[1]["guid"]))
 w12c.g(LEAD).COMBAT = False; w12c.fire(LEAD, "PLAYER_REGEN_ENABLED"); w12c.run(30)
-after = len([1 for s, m, _ in w12c.sent if is_query(m, True)])
+after = len(full_queries(w12c))
 check(after == before, "a silence check refused in a fight doesn't come back as a check of the whole group (%d -> %d)"
       % (before, after))
 
@@ -218,20 +221,16 @@ for n in w12d.clients:
     w12d.g(n).LOCKDOWN = True; w12d.fire(n, "GROUP_JOINED")
 w12d.run(5)
 check(all(w12d.g(n).PR.lockdownAt for n in w12d.clients), "lockdown: every client saw a refusal")
-before = len([1 for s, m, _ in w12d.sent if is_query(m, True)])
-w12d.members.append(dict(name="Hal Greaves", cls="WARRIOR", addon=False, online=True, guid="Player-1-00000097"))
-w12d.sync_roster()
-for n in list(w12d.clients):
-    w12d.fire(n, "GROUP_ROSTER_UPDATE")
+before = len(full_queries(w12d))
+hal_joins(w12d)
 w12d.run(60)
-check(len([1 for s, m, _ in w12d.sent if is_query(m, True)]) == before and
+check(len(full_queries(w12d)) == before and
       w12d.look(LEAD, "Borin Stonehand") == "installed" and w12d.look(LEAD, "Hal Greaves") == "checking",
       "lockdown: no automatic check, Borin stays green, the joiner checking: %s, %s"
       % (w12d.look(LEAD, "Borin Stonehand"), w12d.look(LEAD, "Hal Greaves")))
-for n in w12d.clients:
-    w12d.g(n).LOCKDOWN = False
+lockdown(w12d, False)
 w12d.run(200)
-full = [s for s, m, _ in w12d.sent if is_query(m, True)][before:]
+full = full_queries(w12d)[before:]
 check(full == [LEAD] and w12d.look(LEAD, "Hal Greaves") == "missing" and
       w12d.look(LEAD, "Borin Stonehand") == "installed",
       "lockdown over: one automatic check, the joiner orange, Borin green (%r)" % full)
@@ -375,8 +374,7 @@ w41 = World(party())
 w41.check(LEAD)
 cira41 = w41.guid("Cira Moonwhisper")
 had41 = w41.g(LEAD).PR.HasRow(cira41, "addons")
-for n in w41.clients:
-    w41.g(n).LOCKDOWN = True
+lockdown(w41, True)
 w41.slash(LEAD, "")
 w41.run(20)
 r41 = w41.last(LEAD)
@@ -386,8 +384,7 @@ check((r41["installed"], r41["missing"], r41["offline"]) == (3, ["Dax Ironfoot"]
 check(w41.look(LEAD, "Borin Stonehand") == "installed" and w41.look(LEAD, "Cira Moonwhisper") == "installed"
       and had41 and w41.g(LEAD).PR.HasRow(cira41, "addons"),
       "lockdown: nobody with AllSet becomes Not installed, their rows are kept")
-for n in w41.clients:
-    w41.g(n).LOCKDOWN = False
+lockdown(w41, False)
 w41.run(60)
 check(w41.last(LEAD)["installed"] == 3, "lockdown over: nothing changed")
 # a player who joined during the lockdown: Checking, then has AllSet
@@ -402,8 +399,7 @@ for n in w41b.clients:
 w41b.slash(LEAD, "")
 w41b.run(5)
 check(w41b.look(LEAD, "Hal Greaves") == "checking", "lockdown: a player never heard from is Checking, not Not installed")
-for n in w41b.clients:
-    w41b.g(n).LOCKDOWN = False
+lockdown(w41b, False)
 w41b.run(60)
 check(w41b.look(LEAD, "Hal Greaves") == "installed" and w41b.allset_lines(LEAD) == [],
       "lockdown over: their answer makes them has AllSet, no chat line")

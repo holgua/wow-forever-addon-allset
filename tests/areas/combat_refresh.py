@@ -59,15 +59,16 @@ gq = wq.g(LEAD)
 BQ = "Borin Stonehand"
 bq = wq.guid(BQ)
 gq.PR.ShowPartyPanel(); play(wq, LEAD, 6)
-DUR = """function(guid)
+ROW_TEXT = """function(guid, row)
     for _, col in pairs(AllSetPartyPanel.columns) do
-        if col.guid == guid then return col.rows.Durability and col.rows.Durability.text end
+        if col.guid == guid then return col.rows[row] and col.rows[row].text end
     end
 end"""
 
 
-def dur():
-    return wq.clients[LEAD].eval(DUR)(bq)
+def borin_row(row):
+    """What Borin's column on the leader's party panel says in this row"""
+    return wq.clients[LEAD].eval(ROW_TEXT)(bq, row)
 
 
 def chest(cur):
@@ -76,7 +77,7 @@ def chest(cur):
 
 
 chest(60); play(wq, LEAD, 10)
-before_q = dur()
+before_q = borin_row("Durability")
 for n_ in wq.clients:
     wq.g(n_).COMBAT = True; wq.g(n_).LOCKDOWN = True
     wq.fire(n_, "PLAYER_REGEN_DISABLED")
@@ -87,9 +88,9 @@ for n_ in wq.clients:
     wq.fire(n_, "PLAYER_REGEN_ENABLED")
 wq.g(LEAD).SECRET_UNITS = None
 play(wq, LEAD, 40)
-mid_q = dur()
+mid_q = borin_row("Durability")
 chest(20); play(wq, LEAD, 40)
-after_q = dur()
+after_q = borin_row("Durability")
 check(mid_q != before_q and after_q != mid_q, "party after an encounter: %r -> %r -> %r" % (before_q, mid_q, after_q))
 
 
@@ -97,11 +98,6 @@ check(mid_q != before_q and after_q != mid_q, "party after an encounter: %r -> %
 # Rows announced in a fight that never arrived: the asks run out (RowSync.lua: 6 tries, then given up) and the row would
 # stay as it was until the player's next change. After the fight everything open is asked for again.
 # ---------------------------------------------------------------------------
-BAGS = """function(guid)
-    for _, col in pairs(AllSetPartyPanel.columns) do
-        if col.guid == guid then return col.rows.Bags and col.rows.Bags.text end
-    end
-end"""
 wq.clients[BQ].execute("""
 local send = PR.GameAPI.SendAddonMessage
 SWALLOW_ROWS = false
@@ -109,18 +105,18 @@ PR.GameAPI.SendAddonMessage = function(p, m, ch, t)
     if SWALLOW_ROWS and m:sub(1, 1) == "I" then return Enum.SendAddonMessageResult.Success end
     return send(p, m, ch, t)
 end""")
-bags0 = wq.clients[LEAD].eval(BAGS)(bq)
+bags0 = borin_row("Bags")
 wq.clients[BQ].execute("SWALLOW_ROWS = true")
 wq.g(BQ).BAGS[0].free = wq.g(BQ).BAGS[0].free - 5
 wq.fire(BQ, "BAG_UPDATE_DELAYED")
 play(wq, LEAD, 120)
-check(wq.clients[LEAD].eval(BAGS)(bq) == bags0, "rows lost in the fight: Borin's bags are as they were: %r" % bags0)
+check(borin_row("Bags") == bags0, "rows lost in the fight: Borin's bags are as they were: %r" % bags0)
 wq.clients[BQ].execute("SWALLOW_ROWS = false")
 for n_ in wq.clients:
     wq.g(n_).COMBAT = False
     wq.fire(n_, "PLAYER_REGEN_ENABLED")
 play(wq, LEAD, 20)
-bags1 = wq.clients[LEAD].eval(BAGS)(bq)
+bags1 = borin_row("Bags")
 check(bags1 != bags0, "after the fight the party panel asks again and shows Borin's bags: %r -> %r" % (bags0, bags1))
 
 
@@ -172,7 +168,6 @@ local f = AllSetDetailsPanel
 SAVED_TICK = f.Tick
 f.Tick = function() TICKED = TICKED + 1; error('tick failed') end
 """)
-dpf = gq.AllSetDetailsPanel
 gq.PR.ShowDetailsPanel(bq)
 cl.execute("AllSetDetailsPanel.Tick = function() TICKED = TICKED + 1; error('tick failed') end")
 play(wq, LEAD, 3)
@@ -195,7 +190,6 @@ OK_FRAME = b
 """)
 play(wq, LEAD, 2)
 check(cl.eval("OK_FRAME:GetAlpha()") == 0, "a motion channel that errors doesn't stop the others")
-out = []
 wq.clients[LEAD].execute("PRINTED = {}; local add = DEFAULT_CHAT_FRAME.AddMessage; DEFAULT_CHAT_FRAME.AddMessage = function(self, m) table.insert(PRINTED, m) end")
 wq.slash(LEAD, "errors")
 check(cl.eval("#PRINTED") >= 2 and "boom" in str(cl.eval("table.concat(PRINTED, '|')")),

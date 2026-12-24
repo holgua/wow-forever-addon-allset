@@ -62,12 +62,18 @@ check(e20 is not None and e20.heard is not None and e20.fp == e20.heard and e20.
 w20.run(121)
 check(w20.look(LEAD, "Cira Moonwhisper") == "broken", "a broken rule stays like no AllSet does")
 
+
+def cira_reloads(bugsack):
+    """Cira turns BugSack on or off ("loaded", "disabled") with Details installed, and reloads"""
+    w20.members[2]["addons"] = {"BugSack": bugsack, "BugGrabber": "loaded", "Details": "loaded"}
+    add_client(w20, "Cira Moonwhisper")
+    w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
+    w20.run(15)
+
+
 # 21. Cira turns BugSack on, installs Details and reloads: her hello brings the new row, no re-check
 q_before = len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD])
-w20.members[2]["addons"] = {"BugSack": "loaded", "BugGrabber": "loaded", "Details": "loaded"}
-add_client(w20, "Cira Moonwhisper")
-w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
-w20.run(15)
+cira_reloads("loaded")
 check(w20.look(LEAD, "Cira Moonwhisper") == "installed", "after her reload Cira is green")
 check(len([1 for s_, m, _ in w20.sent if is_query(m) and s_ == LEAD]) == q_before,
       "a changed row needs no new check from the leader")
@@ -147,10 +153,7 @@ check(held(w24, L24, "Raider 03 Longlastname").count(" O") == 5 and names[0] + "
 
 # 25. Changing the list sends nothing: the rule judges the rows the leader holds again
 w20.require(LEAD, "BugSack")
-w20.members[2]["addons"] = {"BugSack": "disabled", "BugGrabber": "loaded", "Details": "loaded"}
-add_client(w20, "Cira Moonwhisper")
-w20.fire("Cira Moonwhisper", "PLAYER_ENTERING_WORLD", False, True)
-w20.run(15)
+cira_reloads("disabled")
 check(w20.look(LEAD, "Cira Moonwhisper") == "broken", "Cira reloaded with BugSack off: the rule broken again")
 sent_before = len(w20.sent)
 w20.set_required(LEAD, ["Details"])

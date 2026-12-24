@@ -13,6 +13,12 @@ def logged_in(w, *names):
     return w
 
 
+def borin_without(w, item):
+    """Borin runs an AllSet from before this item"""
+    w.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == '%s' then "
+                                         "table.remove(PR.ITEMS, i) end end; PR.IndexItems()" % item)
+
+
 # What the leader holds about a player, read from the decoded rows (the details panel draws bags as bars and the
 # equipment as a paper doll; these read the values under them)
 def bags(w, viewer, member):
@@ -106,7 +112,7 @@ o = w34.open(LEAD, LEAD)
 check(G(o, "Bags") == "Bags: Bags = 16/30 used", "panel: yourself, no special bags: %r" % G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
 w34b = World(party()[:2])
-w34b.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'space' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
+borin_without(w34b, "space")
 w34b.check(LEAD)
 check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Bags = Unknown, older AllSet"
       and not any(is_kind(m, "K", "space") for _, m, _ in w34b.sent),
@@ -430,7 +436,7 @@ check(not gb37.PR.ITEM_BY_NAME.durability.decode("unknown").known and words(w37.
 check(words(dd.slots[3], True) == "50%" and words(dd.slots[2], True) == "less than 5%",
       "durability: plain (the Durability hover's list of slots): the step without about, the edges still in words")
 w38 = World(party()[:3])
-w38.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'equipment' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
+borin_without(w38, "equipment")
 w38.check(LEAD)
 check(w38.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without equipment is not judged on durability")
 # Rounding: never 0% while something is left, never 100% while something is missing
@@ -570,7 +576,7 @@ check(w40.look(LEAD, "Borin Stonehand") == "broken" and w40.look(LEAD, "Dax Iron
 # The details panel says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
 # everything seems to be alright"): the reagents rule made the badge thumbs-down while the panel had no reagent row
 # (only the debug panel, removed that morning, showed the count). Its own row in Consumables, keyed by the reagent.
-RED_B, GREEN_B, YELLOW_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22), (0.68, 0.54, 0.15)
+RED_B, GREEN_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22)
 reagent_rows = {}
 for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnshade", LEAD):
     w40.open(LEAD, who_)
@@ -602,7 +608,6 @@ check(",reagents=" not in w40.g(LEAD).PR.OwnFingerprints(), "a Warrior sends no 
 v40 = [w40.g(LEAD).PR.Violation(w40.guid(n), "reagents") for n in ("Borin Stonehand", "Dax Ironfoot")]
 check(w40.last(LEAD)["broken"] == ["Borin Stonehand", "Dax Ironfoot"] and [v and v.label for v in v40] == ["Ankh", "Ammo"],
       "rules: Borin carries no Ankh, Dax no Ammo, each named")
-g40 = w40.g(LEAD)
 check("Players in sync = 5 of 5;" in w40.sync(LEAD), "sync report: a Warrior sends no reagent row and is in sync: "
       + w40.sync(LEAD))
 
@@ -660,7 +665,7 @@ check((reagent_count(w40c, LEAD, "Dax Ironfoot"), reagent_count(w40c, LEAD, "Eli
       and w40c.look(LEAD, "Dax Ironfoot") == "installed",
       "no ammo slot or spell book in the game: Unknown, not judged")
 w40d = World(reagent_party()[:2])
-w40d.clients["Borin Stonehand"].execute("for i = #PR.ITEMS, 1, -1 do if PR.ITEMS[i].name == 'reagents' then table.remove(PR.ITEMS, i) end end; PR.IndexItems()")
+borin_without(w40d, "reagents")
 w40d.check(LEAD)
 check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reagents is not judged on them")
 
@@ -734,20 +739,23 @@ check(helm.wear == 85 and bt.empty == 0 and ct.empty == 1 and 0 < bt.loss and 0 
       and gl40f.PR.CheckGrade(b40f, "fit") == gl40f.PR.CheckGrade(c40f, "fit") == "good",
       "fit: an Old helm keeps 15%%, more than an empty Head slot's 0%%, both slots to fix, Fit green for both: %r"
       % ((helm.wear, bt.empty, ct.empty, bt.wear, ct.wear, bt.loss, ct.loss, todo(b40f), todo(c40f)),))
-# Relics (Holger, 8 Dec 2026: an Idol of Shifting Tides at 0%% Old made his Druid Not ready): an idol, libram or totem
-# ages three times slower, and age alone takes it no further than Worn while no Pawn upgrade for the Ranged slot is in
-# the bags; with one there it ages in full. Cira, a level 40 Druid in gear of her level, wears an idol of item level 16
-# that requires no level (aged from its item level, 24 levels behind) and has no durability.
-RELIC_LUA = """
-EQUIP_LOC = { [50018] = "INVTYPE_RELIC" }
+# A Pawn that finds the bag items named in PAWN_UP (the item each replaces, false when it fills an empty slot) 10% better
+PAWN_LUA = """
 PawnIsInitialized = true
-PAWN_UP = {}
 function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
 function PawnIsItemAnUpgrade(item)
     local u = PAWN_UP[item.ID]
     if u == nil then return nil end
     return { { LocalizedScaleName = "Balance", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
 end
+"""
+# Relics (Holger, 8 Dec 2026: an Idol of Shifting Tides at 0%% Old made his Druid Not ready): an idol, libram or totem
+# ages three times slower, and age alone takes it no further than Worn while no Pawn upgrade for the Ranged slot is in
+# the bags; with one there it ages in full. Cira, a level 40 Druid in gear of her level, wears an idol of item level 16
+# that requires no level (aged from its item level, 24 levels behind) and has no durability.
+RELIC_LUA = PAWN_LUA + """
+EQUIP_LOC = { [50018] = "INVTYPE_RELIC" }
+PAWN_UP = {}
 GEAR_DB = { [60010] = { "INVTYPE_RELIC", 30 } }
 """
 p40r = party()[:3]
@@ -836,16 +844,9 @@ check(g41.PR.Violation(wren41, "reagents") is None and g41.PR.ReagentBelowLevel(
 # A Pawn upgrade for an off hand the player can't use yet (Holger, 8 Dec 2026: a level 8 Rogue's empty Off Hand was red and
 # had Pawn's arrow, Dual Wield comes at 10): neither counts, at level 8 and at 12 without Dual Wield; with Dual Wield (1180
 # is Daggers, 674 Dual Wield) at level 12 both do.
-OFFHAND_LUA = """
+OFFHAND_LUA = PAWN_LUA + """
 EQUIP_LOC = { [60020] = "INVTYPE_WEAPONOFFHAND" }
-PawnIsInitialized = true
 PAWN_UP = { [60020] = false }
-function PawnGetItemData(link) return { Link = link, ID = tonumber(link:match("item:(%d+)")) } end
-function PawnIsItemAnUpgrade(item)
-    local u = PAWN_UP[item.ID]
-    if u == nil then return nil end
-    return { { LocalizedScaleName = "Rogue", PercentUpgrade = 0.1, ExistingItemLink = u or nil } }
-end
 GEAR_DB = { [60020] = { "INVTYPE_WEAPONOFFHAND", 5 } }
 """
 
