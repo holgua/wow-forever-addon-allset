@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "379-alpha", {
+        { "The Dungeons tab's scroll bar shows when there is more to scroll.", "The list's bar (and the side panel's) no longer stays hidden beside dungeons that don't fit." },
+    } },
     { "378-alpha", {
         { "", "No change for players." },
     } },

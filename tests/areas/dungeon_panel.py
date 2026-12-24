@@ -419,6 +419,22 @@ check_eq(fades()[0], True, "body: its foot is darker while more is below")
 f.scroll.SetVerticalScroll(f.scroll, f.content.GetHeight(f.content) - body())
 play(w, LEAD, 1)
 check_eq(fades()[0], False, "body: scrolled to its end, no darker foot")
+# the scroll bar of the list and of the side panel follow what is out of sight at once, whenever the game's template
+# hasn't said so yet (Holger's self test on 377-alpha: hidden beside 916 of content in a 675 high frame); the fake client
+# has no window template here, so each gets a bar of its own that starts the wrong way round
+for _name, _what in (("AllSetDungeonScroll", "list"), ("AllSetDungeonDetailsScroll", "side panel")):
+    _content = "AllSetDungeonPanel.content" if _what == "list" else "AllSetDungeonPanel.side.content"
+    _more, _shown = w.clients[LEAD].execute("""
+        local sc, content = %s, %s
+        local bar = CreateFrame("Slider", nil, sc)
+        sc.ScrollBar = bar
+        local more = content:GetHeight() > sc:GetHeight() + 0.5
+        bar:SetShown(not more)
+        AllSetDungeonPanel.SyncBar(sc, content)
+        return more, bar:IsShown()""" % (_name, _content))
+    check_eq(bool(_shown), bool(_more), "scroll bar: the %s's follows what is out of sight, at once" % _what)
+    if _what == "list":
+        check(_more, "scroll bar: the list has more than its frame shows, so the bar is the point of this check")
 f.scroll.SetVerticalScroll(f.scroll, 0)
 play(w, LEAD, 1)
 

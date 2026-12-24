@@ -1627,14 +1627,20 @@ end
 local function QuestPanelPlaced(qp, pp)
     local a, b = Rect(qp), Rect(pp)
     if not (a and b) then return "not on screen" end
-    -- { left, bottom, right, top } in screen pixels; 4 units apart at the panel's scale (2 until 23 Dec 2026)
+    -- { left, bottom, right, top } in screen pixels; 4 units apart at the panel's scale (2 until 23 Dec 2026), on the
+    -- right beyond the window's side tabs, which stand right of its edge (the game's, 377-alpha: 36 pixels more)
     local gap = 4 * (qp:GetEffectiveScale() or 1)
-    local right, left = math.abs(a[1] - b[3] - gap) <= 1, math.abs(b[1] - a[3] - gap) <= 1
+    local edge = b[3]
+    for _, tab in pairs(Windows.WindowTabButtons(pp) or {}) do
+        local r = Rect(tab)
+        if r then edge = math.max(edge, r[3]) end
+    end
+    local right, left = math.abs(a[1] - edge - gap) <= 1, math.abs(b[1] - a[3] - gap) <= 1
     local screen = UIParent:GetWidth() * UIParent:GetEffectiveScale()
-    if not (right or left) and screen - b[3] - gap < a[3] - a[1] and b[1] - gap < a[3] - a[1] then
+    if not (right or left) and screen - edge - gap < a[3] - a[1] and b[1] - gap < a[3] - a[1] then
         return nil, "no room beside the party panel, on screen over its edge"
     end
-    if not (right or left) then return ("%.0f from the party panel, not 4"):format(a[1] - b[3]) end
+    if not (right or left) then return ("%.0f from the party panel's tabs, not 4"):format(a[1] - edge) end
     if math.abs(a[4] - b[4]) > 1 then return ("top edge %.0f off the party panel's"):format(a[4] - b[4]) end
 end
 local function QuestLit(f, id)
