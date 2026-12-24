@@ -178,7 +178,6 @@ local function ApplyWidth(t, w) t:SetWidth(math.max(0.01, w)); t:SetShown(w > 0.
 local function ApplyRed(t, v) t.cr = v; t:SetColorTexture(v, t.cg or 0, t.cb or 0) end
 local function ApplyGreen(t, v) t.cg = v; t:SetColorTexture(t.cr or 0, v, t.cb or 0) end
 local function ApplyBlue(t, v) t.cb = v; t:SetColorTexture(t.cr or 0, t.cg or 0, v) end
-local function ApplyHeight(r, h) r:SetHeight(h) end
 local bands = {}                     -- in PR.DUNGEON_BANDS' order: { id, name, head, arrow, label, rule, box, lamps, list }
 -- Each header sits under the band above as that band's box is drawn now (Holger, 22 Dec 2026: the tiles overlapped the
 -- bands below while a band opened or folded): the box's revealed height is what moves, the headers follow it on the
