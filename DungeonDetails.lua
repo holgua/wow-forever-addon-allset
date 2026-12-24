@@ -175,7 +175,10 @@ s.scroll = CreateFrame("ScrollFrame", "AllSetDungeonDetailsScroll", s.body, f.wi
 s.scroll:SetPoint("TOPLEFT", s, "TOPLEFT", LEFT - IN, -(BANNER_H + 4))
 s.scroll:SetSize(CW + 2 * IN, 100)
 -- As high as the window leaves it (h: the window's height, set by DungeonPanel.lua before it draws)
-function s.SetRoom(h) s.scroll:SetHeight(h - TOP - FOOT - BANNER_H - 7) end
+function s.SetRoom(h)
+    s.scroll:SetHeight(h - TOP - FOOT - BANNER_H - 7)
+    f.SyncBar(s.scroll, s.content)
+end
 s.content = CreateFrame("Frame", nil, s.scroll)
 s.content:SetSize(CW + 2 * IN, 100)
 s.scroll:SetScrollChild(s.content)
@@ -197,6 +200,7 @@ local function ApplyPlaces()
         y = y + (r.drawnH or 0)
     end
     s.content:SetHeight(math.max(1, y + 10))
+    f.SyncBar(s.scroll, s.content)
 end
 local function ApplyBlockH(r, h)
     r.drawnH = h

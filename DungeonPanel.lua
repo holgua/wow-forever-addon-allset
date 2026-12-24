@@ -267,6 +267,21 @@ f.scroll:SetScrollChild(f.content)
 f.scroll.scrollBarHideable = true
 if f.scroll.ScrollBar then f.scroll.ScrollBar:Hide() end
 PR.MouseScrollBar(f.scroll)
+-- ... and shown or hidden here too, the moment the content or the scroll frame changes its height: the template learns of a
+-- new range only on its next layout, and in game (377-alpha) the bar stayed hidden beside 916 of content in a 675 high
+-- frame (also used by the Dungeons tab's side panel)
+function f.SyncBar(scroll, content)
+    local bar = scroll.ScrollBar
+    if not bar then return end
+    local more = (content:GetHeight() or 0) > (scroll:GetHeight() or 0) + 0.5
+    bar:SetShown(more)
+    if bar.ScrollUpButton then bar.ScrollUpButton:SetShown(more) end
+    if bar.ScrollDownButton then bar.ScrollDownButton:SetShown(more) end
+end
+local function ApplyContentHeight(c, h)
+    c:SetHeight(h)
+    f.SyncBar(f.scroll, c)
+end
 
 -- The foot of a scrolling part (the list, the side panel) is darker while there is more below it: no text looks cut off
 local FADE_H = 44
@@ -683,9 +698,10 @@ Redraw = function()
         end
     end
     ApplyBands()                                                  -- a band that came or went with the faction
-    Motion.To(f, "content", "height", y, "layout", ApplyHeight, f.content)
+    Motion.To(f, "content", "height", y, "layout", ApplyContentHeight, f.content)
     local h = BodyHeight()
     f.scroll:SetHeight(h)                                         -- snap: by the screen's height alone
+    f.SyncBar(f.scroll, f.content)
     f:SetHeight(TOP + HEAD_H + SEP + h + FOOT)                    -- snap: as above
     f.side.SetRoom(TOP + HEAD_H + SEP + h + FOOT)
     f.side.Draw(tiles[selected].d, players, members, opening)
