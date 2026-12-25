@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "386-alpha", {
+        { "The changelog window no longer lies through the AllSet window.", "/allset changelog opens it in front, and the one you click last stays in front, like AllSet's other windows." },
+    } },
     { "385-alpha", {
         { "A dungeon dims only when it is really too low for your party.", "Its tile on the Dungeons tab goes dim when nobody gets experience from at least half of the kills. That also counts the game's rule that one player more than 12 levels above an enemy stops its experience for the whole group. Until now a dungeon could go dim while most of its enemies still gave experience." },
         { "Two dungeons have corrected levels.", "Alcaz Island Prison starts at 51 instead of 52, and the Scarlet Monastery (Library) goes up to 41 instead of 38." },
