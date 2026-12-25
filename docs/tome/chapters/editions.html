@@ -1,4 +1,23 @@
+<!-- Chapter: every edition, from the entries of results.json -->
+<style>
+.en{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px;margin-bottom:4px}.en>*{background:var(--plane);padding:16px 18px 18px}.en h2{font-size:26px;line-height:1.1;margin:0 0 4px}.en.dr>*{background:none;border:2px dashed color-mix(in srgb,var(--ink) 45%,transparent)}
+.en .why{font-size:20px;line-height:1.35;font-weight:700;margin:0 0 14px;max-width:62ch}.en dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 18px;margin:0}.en dt{color:var(--mute)}.en dd{margin:0;overflow-wrap:anywhere}
+.en ul{margin:0;padding-left:18px}.en li{margin-bottom:4px}.en summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}.fx2{border-top:1.5px solid var(--ink);margin-top:16px;padding-top:14px}.fx2 .why{font-size:16.5px;margin-bottom:8px}
+@media(max-width:759px){.en{grid-template-columns:1fr;gap:0;margin-bottom:12px}.en>:first-child{padding-bottom:0}.en.dr>:first-child{border-bottom:0}.en.dr>:last-child{border-top:0}.en dl{grid-template-columns:1fr;gap:2px}.en dd{margin-bottom:10px}}
+</style>
+<div id="el"></div>
 <script>
-chapter({title:'Editions',
-todo:'List every edition with its date, what changed, why, your decision and what it moved. The first entry is the move itself.'})
+const EDITIONS=J('json-editions'),dated=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+chapter({title:'Editions',question:'What changed in the math, when and why?',
+formula:()=>{const e=EDITIONS.filter(e=>e.edition).pop();return`Edition ${e.edition}, ${dated(e.date)}`},
+words:()=>'An edition is the math as you said yes to it. A corrected fact about a dungeon adds an entry to its edition and starts no new one. No result can move without an entry here.',
+open(){const el=(t,x,...c)=>{const e=document.createElement(t);if(x)e.className=x;e.append(...c);return e};       // an entry is text, never markup
+const moved=l=>{if(!l.length)return'Nothing. Every result stayed as it was.';const u=el('ul','',...l.map(x=>el('li','',x)));if(l.length<4)return u;const d=el('details','',el('summary','',`${l.length} kinds of results`),u);return d};
+const row=(t,x)=>[el('dt','',t),el('dd','',x)];
+// newest first; the entries of one edition together: what started it, then the facts corrected in it
+const by=[];for(const e of EDITIONS){const o=by[by.length-1];o&&e.edition==o[0].edition?o.push(e):by.push([e])}
+$('el').append(...by.reverse().map(([e,...more])=>el('section','en'+(e.edition?'':' dr'),
+el('div','',el('h2','',e.edition?'Edition '+e.edition:'This draft'),e.date?dated(e.date):'Not an edition yet'),
+el('div','',el('p','why',e.why),el('dl','',...row('Your decision',e.decision?`“${e.decision}”`:'Still open'),...row('What it moved',moved(e.moved))),
+...more.map(c=>el('div','fx2',el('p','why',c.why),el('dl','',...row('Corrected on',dated(c.date)),...row('What it moved',moved(c.moved)))))))))}})
 </script>

@@ -13,7 +13,8 @@ dungeons, with one entry for every time a result moved. tests/areas/tome_checks.
   python scripts/tome_draft.py page "<name>" [ref] [notes.txt]  builds _tome/draft.html: the whole book with the draft's own
                                                   page first. notes: its lead on the first line, then "# Heading" and lines
   python scripts/tome_draft.py keep "<why>"       a corrected fact: keeps the results as they are now, with an entry
-  python scripts/tome_draft.py keep --edition "<why>"   the same as the next edition: after Holger's yes to the draft
+  python scripts/tome_draft.py keep --edition "<why>" "<his yes>"   the same as the next edition: after Holger's yes to the
+                                                  draft, in his own words or the option he picked
   python scripts/tome_draft.py blind <chapter>    what a fresh Claude gets to write the chapter's formula from: its words, its
                                                   numbers, the questions
   python scripts/tome_draft.py blind <chapter> <answer.js>   whether the formula it wrote gives the book's results
@@ -252,13 +253,15 @@ def dumps(kept_):
         ",\n".join("%s: {\n%s\n}" % (j(v), ",\n".join("%s: %s" % (j(c), j(x)) for c, x in cases.items())) for v, cases in kept_["results"].items()))
 
 
-def keep(why, edition=False):
-    """Writes results.json: the results as they are now, and an entry that says why they moved"""
+def keep(why, decision=None):
+    """Writes results.json: the results as they are now, and an entry that says why they moved. decision: Holger's yes in his
+    words, which makes it the next edition; the chapter Editions shows every entry"""
     was = kept() or {"entries": [], "results": {}}
     now = results()
     moved = moves(was["results"], now)
     last = was["entries"][-1]["edition"] if was["entries"] else 0
-    entry = dict(edition=last + 1 if edition or not last else last, date=datetime.date.today().isoformat(), why=why,
+    assert last or decision, "the first entry is an edition"
+    entry = dict(edition=last + 1 if decision else last, date=datetime.date.today().isoformat(), why=why, decision=decision,
                  moved=in_words(checks()["values"], moved), results=print_of(now))
     with open(RESULTS, "w", encoding="utf-8", newline="\n") as f:
         f.write(dumps(dict(entries=was["entries"] + [entry], results=now)))
@@ -452,7 +455,8 @@ def draft(name, ref="origin/main", notes="", cases=2000):
 
 def draft_page(data):
     """The whole book with the draft's page first, its own storage and its own name"""
-    page = tome.page_html(draft=tome._fill(tome.source("draft.html"), {"DRAFT": tome._json(data)}))
+    own = dict(edition=None, date=None, why=html.unescape(data["name"]), decision=None, moved=data["moves"])
+    page = tome.page_html(draft=tome._fill(tome.source("draft.html"), {"DRAFT": tome._json(data)}), editions=tome.entries() + [own])
     return page.replace("const KEY='tome-1'", "const KEY='tome-draft'").replace("<title>Tome of Formulae</title>", "<title>Draft: %s</title>" % data["name"])
 
 
@@ -522,8 +526,8 @@ def main(args):
         with open(os.path.join(tome.OUT, "draft.html"), "w", encoding="utf-8", newline="\n") as f:
             f.write(page)
         print("built _tome/draft.html\nsha256 " + tome.sha256(page))
-    elif what == "keep" and more and more[-1] != "--edition":
-        entry = keep(more[-1], more[0] == "--edition")
+    elif what == "keep" and (len(more) == 1 and more[0] != "--edition" or len(more) == 3 and more[0] == "--edition" and more[2].strip()):
+        entry = keep(*more[-2:]) if len(more) == 3 else keep(more[0])
         print("edition %d, %s\n%s" % (entry["edition"], entry["why"], "\n".join(entry["moved"]) or "no result moved"))
     elif what == "blind" and len(more) == 1:
         print(blind(more[0]))

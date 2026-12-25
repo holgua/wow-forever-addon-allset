@@ -123,9 +123,14 @@ def _script(chapters, party, opening, read=chapter):
         "CHAPTER_SCRIPTS": "\n".join("{adding=%s;\n%s}" % (json.dumps(c), read(c)[2]) for c in chapters)})
 
 
-def page_html(facts=None, names=None, draft=None):
+def entries():
+    """Every entry of the editions, as python scripts/tome_draft.py keep wrote them: edition, date, why, decision, moved"""
+    return [{k: e.get(k) for k in ("edition", "date", "why", "decision", "moved")} for e in json.loads(source("results.json"))["entries"]]
+
+
+def page_html(facts=None, names=None, draft=None, editions=None):
     """The book: every chapter with the formulas, the numbers and the dungeons in it. draft: the page of a draft, put first
-    (scripts/tome_draft.py)"""
+    (scripts/tome_draft.py); editions: the entries, with the draft's own"""
     import dungeons                  # it reads the numbers from here
     if facts is None:
         facts, names = dungeons.load()
@@ -138,13 +143,15 @@ def page_html(facts=None, names=None, draft=None):
         style, markup, _ = read(c)
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
+    pages.append('<script type="application/json" id="json-editions">%s</script>' % _json(entries() if editions is None else editions))
     return _fill(source("book.html"), {
-        "CSS": source("book.css"), "CHAPTERS": "\n".join(pages), "CONTENTS": _json(contents),
+        "CSS": source("book.css"), "CONTENTS": _json(contents),
         "NUMBERS": _json(numbers()),
         "DUNGEONS": "[\n%s\n]" % _lines(_json(d) for d in dungeons.page_facts(facts, names)),
         "SPELLS": "{\n%s\n}" % _lines("%s:%s" % (_json(i), _json(dict(name=names["spell"][i], **s)))
                                       for i, s in dungeons.load_spells()["spells"].items()),
-        "SCRIPT": _script(ids, True, _fill(source("open.js"), {"TIPS": source("tips.js")}), read)})
+        "SCRIPT": _script(ids, True, _fill(source("open.js"), {"TIPS": source("tips.js")}), read),
+        "CHAPTERS": "\n".join(pages)})             # last: an entry's text is never taken for a mark
 
 
 def tester_html():
