@@ -450,7 +450,7 @@ def draft(name, ref="origin/main", notes="", cases=2000):
         code=[["%s.js" % part] + x for part in ("player", "party") for x in _pieces(old[part.upper()], new[part.upper()])],
         texts=[dict(t, old=t["old"] and {k: t["old"][k] for k in ("formula", "words")}, new={k: t["new"][k] for k in ("formula", "words")}) for t in texts],
         facts=dungeons.changes(ref) or [], moves=in_words(hand["values"], moved), parties=list(hand["parties"]), examples=examples, laws=laws,
-        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
+        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), last=pair("last", d["name"]), scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
                   for d in new["DUNGEONS"]],
         players=[dict(name=n, moved=any(m[1] == n for m in moved), phrase=pair("phrase", n),
                       **{k: [round(x, 1) if k != "shown" else x for x in pair(v, n)] for k, v in (("shown", "shown"), ("power", "power"), ("pace", "pace"))})
@@ -520,8 +520,8 @@ def main(args):
     elif what == "moves" and len(more) < 2:
         ref, hand = (more or ["origin/main"])[0], checks()
         with edition_at(ref):
-            old = book()
-        moved = moves(results(**old), results())
+            old = results()
+        moved = moves(old, results())
         print("\n".join(in_words(hand["values"], moved)) or "Nothing moves against %s" % ref)
     elif what == "page" and 0 < len(more) < 4:
         notes = more.pop() if more[-1].endswith(".txt") else None
