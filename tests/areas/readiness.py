@@ -13,20 +13,20 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def panel_open(w, viewer, guid):
-    """The viewer's details panel on this player, drawn now: what it shows (World.details)"""
-    w.g(viewer).PR.ShowDetailsPanel(guid)
+    """The player's column on the viewer's Details tab, drawn now: what it shows (World.details)"""
+    w.g(viewer).OPEN_COLUMN(guid)
     return w.details(viewer)
 
 
 @contextlib.contextmanager
 def phrase_hover(w, viewer):
-    """The pointer on the phrase of the panel open now, for the length of the block: the hover's lines"""
+    """The pointer on the header of the column open now, for the length of the block: its hover's lines about readiness
+    (the name with the score, Fix these, Improve these, what the score is), without its Hearthstone, Experience and
+    Mail (character_header.py)"""
     g = w.g(viewer)
-    hv = g.AllSetDetailsPanel.sub3Hover
-    g.CLEAR_TIPS()
-    hv.sc.OnEnter(hv)
-    yield [str(x) for x in g.SHOWN_TIP().lines.values()]
-    hv.sc.OnLeave(hv)
+    lines = [str(x) for x in g.DEBUG_HOVER("Header", 0, None, True).lines.values()]
+    yield lines[:lines.index("Hearthstone")] + lines[-1:] if "Hearthstone" in lines else lines
+    g.HIDE_TIPS()
 
 
 # 1. Unit: the eleven phrases, best first, "Born ready" only at 100, then each band 10 wide, one table; their colour
@@ -97,37 +97,22 @@ check(score_with(50)[0] == 50 < half < 100, "score: Power counts whole, a run tw
 for x in (100, 81, 79, 51, 49, 12):
     check(score_with(x)[1] == gf(score_with(x)[0]), "score: %r: the colour from the score, not the checks" % x)
 
-# 4. Where it shows: the details panel's header leads with the phrase in its grade's colour
+# 4. Where it shows: the column's header, in its grade's colour
 hexc = lambda grade: c.eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % grade)[:10]
-pb = g.PR.ReadinessPhrase(B)
 dt = panel_open(w, LEAD, B)
-check(dt["sub2"] == "Westfall" and dt["sub3"] == "%s%s|r" % (hexc(pb.grade), pb.text),
+pb = g.PR.ReadinessPhrase(B)
+check(dt["zone"] == "Westfall" and dt["phrase"] == "%s%s|r" % (hexc(pb.grade), pb.text),
       "details: the location, then the phrase on its own line in its colour (Holger's option A): %r %r"
-      % (dt["sub2"], dt["sub3"]))
-# The phrase's tooltip (Holger's pick, 6 Dec 2026): on the words, above them; "Readiness", the score in the phrase's
-# colour, then the checks that fail with their points of their share
-hov = g.AllSetDetailsPanel.sub3Hover
-check(hov.shown and c.eval("AllSetDetailsPanel.sub3Hover.tip == PR.READINESS_TIP"),
-      "details: the phrase takes the mouse")
-
-
-# Where its tooltip goes (Holger's screenshot, 7 Dec 2026: above the phrase it covered the header, which showed through
-# the game's see-through tooltip): above the whole window when the screen has room, else beside it, never over it
-def place(top, left, tip_h=120, tip_w=220):
-    c.execute("AllSetDetailsPanel.GetRect = function() return %d, %d - 600, 340, 600 end; "
-              "local T = PR.HoverTip(); T.h, T.w = %d, %d" % (left, top, tip_h, tip_w))
-    hov.sc.OnEnter(hov)
-    pts = c.eval("(rawget(AllSetTooltip, 'point') or '') .. ' ' .. (rawget(AllSetTooltip, 'relPoint') or '')")
-    hov.sc.OnLeave(hov)
-    return hov.placed, pts
-
-
-check(place(600, 600) == ("above", "BOTTOM TOP"), "readiness tooltip: room above: above the window %r" % (place(600, 600),))
-check(place(850, 400) == ("right", "TOPLEFT TOPRIGHT"),
-      "readiness tooltip: no room above: right of the window and its tabs %r" % (place(850, 400),))
-check(place(850, 1250) == ("left", "TOPRIGHT TOPLEFT"),
-      "readiness tooltip: no room above or right: left of the window %r" % (place(850, 1250),))
-c.execute("AllSetDetailsPanel.GetRect = nil; AllSetTooltip.h, AllSetTooltip.w = nil, nil")
+      % (dt["zone"], dt["phrase"]))
+# The header takes the mouse as one (Holger's pick C, 11 Dec 2026): its hover names what to fix
+check(c.eval("""(function()
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid == COLUMN then
+            local h = col.hd
+            for _, c in ipairs(col.head) do if c == h.hover then return h.hover.shown and h.phrase.shown and h.hover.mouse end end
+        end
+    end
+end)()"""), "details: the header with the phrase takes the mouse")
 
 
 def phrase_tip(guid):
@@ -162,17 +147,16 @@ dc = w.details(LEAD)
 # the hover's longer labels where it has no category (Required AddOns, Equipment Condition), what Readiness is last
 TIP = g.PR.READINESS_TIP
 ABOUT = TIP.about.text
-phr = g.PR.ReadinessPhraseFor(score(C)).text
 # Holger's pick B (7 Dec 2026): the reasons, red, under "Fix these" (Holger, 7 Dec 2026; "Not ready because of" before),
 # then the orange rows under "Improve these"; a long value (the paper doll's slots) goes on over the next lines
 have_, all_ = dc["rows"]["System/AddOns"].split("/")
 # The unified hover (Holger, 13 Dec 2026): the score on the title's badge, the explanation in the footer. By category
 # (Holger, 9 Dec 2026): Consumables a heading over its four rows, indented
 check(TIP.reasons == "Fix these" and tc == [
-          "%s  %d%%" % (phr, score(C)), " ", "Fix these", "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"],
+          "Cira Moonwhisper  %d%%" % score(C), " ", "Fix these", "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"],
           "Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
           "    Mana potions  0 left", " ", "Improve these", "Required AddOns  %d missing" % (int(all_) - int(have_)), " ", ABOUT],
-      "tooltip: Cira: the phrase, the score, her red rows, Consumables over its four, then the orange ones, what it is: %r" % tc)
+      "tooltip: Cira: her name, the score, her red rows, Consumables over its four, then the orange ones, what it is: %r" % tc)
 check(ABOUT == "How ready this player is for a dungeon run: 100% with nothing left to improve. "
                "What hurts a run more lowers it more.", "tooltip: the explanation, what Readiness is: %r" % ABOUT)
 # Every line is a panel row with the same key (or the hover's label for it) and value, and every counted row the
@@ -200,14 +184,14 @@ c.execute("_G.SAVED_GRADE = PR.Grade; PR.Grade = function() return 'good' end")
 tb = phrase_tip(B)
 all_good = score(B)
 c.execute("PR.Grade = _G.SAVED_GRADE")
-check(tb == ["%s  %d%%" % (g.PR.ReadinessPhraseFor(all_good).text, all_good), " ", ABOUT],
-      "tooltip: nothing fails: the phrase, the score and what it is, no heading: %r" % tb)
-# Dax (no AllSet): no phrase, nothing to hover
-g.PR.ShowDetailsPanel(D)
-g.PR.RefreshDetailsPanel()
-check(not hov.shown, "details: no phrase (no AllSet): nothing takes the mouse there")
-g.PR.ShowDetailsPanel(B)
-g.PR.RefreshDetailsPanel()
+check(tb == ["Borin Stonehand  %d%%" % all_good, " ", ABOUT],
+      "tooltip: nothing fails: the name, the score and what it is, no heading: %r" % tb)
+# Dax (no AllSet): no phrase and no score, his state in the phrase's place and in his header's hover
+dd = panel_open(w, LEAD, D)
+td = phrase_tip(D)
+check(dd["phrase"] == dd["state"] == "No AllSet" and td[:3] == ["Dax Ironfoot", " ", "No AllSet"]
+      and len(td) == 5 and ABOUT not in td,
+      "details: no AllSet: no phrase, the hover says so and names no score: %r %r %r" % (dd["phrase"], dd["state"], td))
 
 # the badge's line: the phrase alone, in the same colour
 lines = [(l[1], tuple(round(x, 2) for x in l[2].values())) for l in g.PR.BadgeTooltipLines(C).values()]
@@ -216,7 +200,7 @@ check(pc.grade == g.PR.ReadinessGradeFor(score(C))
       and lines == [(pc.text, tuple(round(x, 2) for x in g.PR.GRADE_TEXT[pc.grade].values()))],
       "badge: Cira's line is her phrase in her score's colour: %r" % lines)
 check([l[1] for l in g.PR.BadgeTooltipLines(D).values()] == ["No AllSet"], "badge: no AllSet")
-g.PR.HideDetailsPanel()
+g.PR.HidePartyPanel()
 
 # 5. Without grades (the layer rule): no score; the panel shows the location alone, the badge the state, the minimap
 # button its name
@@ -226,11 +210,11 @@ check(score(B) is None, "no grades: no score")
 check([l[1] for l in g.PR.BadgeTooltipLines(B).values()] == ["Has AllSet"]
       and [l[1] for l in g.PR.BadgeTooltipLines(C).values()] == ["Has AllSet"],
       "no grades: no check judges, the badge says the state: %r" % [l[1] for l in g.PR.BadgeTooltipLines(C).values()])
-g.PR.ShowDetailsPanel(B)
-g.PR.RefreshDetailsPanel()
-check(w.details(LEAD)["sub2"] == "Westfall" and w.details(LEAD)["sub3"] == "",
+g.OPEN_COLUMN(B)
+g.PR.RefreshPartyPanel()
+check(w.details(LEAD)["zone"] == "Westfall" and w.details(LEAD)["phrase"] == "",
       "no grades: the location alone, no third line")
-g.PR.HideDetailsPanel()
+g.PR.HidePartyPanel()
 c.execute("PR.Grade = _G.SAVED_GRADE")
 
 # 6. The minimap button's hover is no longer the readiness hover (Holger, 12 Dec 2026): AllSet, the version, the two clicks
@@ -240,64 +224,27 @@ check(len(mm) == 4 and "Left-click" in mm[2] and "Right-click" in mm[3] and not 
       "minimap: the one hover, no readiness lines: %r" % mm)
 
 # 6a. Integration (Holger's pick C, 11 Dec 2026): a score of 57, "Kind of ready", orange in all three places: the header,
-# the phrase's hover (title and score) and the badge's line; "Fix these" keeps the red check's red
+# the header's hover (its score) and the badge's line; "Fix these" keeps the red check's red
 ME = w.guid(LEAD)
 c.execute("_G.SAVED_CG6 = PR.CheckGrade; PR.CheckGrade = function(g, id) return id == 'talents' and 'bad' or 'good' end; "
           "_G.SAVED_CC6 = PR.CheckCosts; PR.CheckCosts = function() return 57, 0, false end")
 ORANGE = tuple(g.PR.GRADE_TEXT.warn.values())
 rgb = lambda i: tuple(round(x, 2) for x in g.SHOWN_TIP().colors[i].values())[:3]
 check(score(ME) == 57 and g.PR.ReadinessPhrase(ME).text == "Kind of ready", "one red check: 57, Kind of ready")
-sub3 = panel_open(w, LEAD, ME)["sub3"]
-check(sub3 == "%sKind of ready|r" % hexc("warn"), "one red check: the header's phrase in orange: %r" % sub3)
+phr = panel_open(w, LEAD, ME)["phrase"]
+check(phr == "%sKind of ready|r" % hexc("warn"), "one red check: the header's phrase in orange: %r" % phr)
 with phrase_hover(w, LEAD) as ht:
     hc = [rgb(i) for i in range(1, len(ht) + 1)]
     badge_ = tip_badge(g)
 fix = ht.index("Fix these") if "Fix these" in ht else -1
-check(ht[:1] == ["Kind of ready  57%"] and hc[0] == ORANGE and badge_ == ("57%", tuple(round(x, 2) for x in ORANGE))
+check(ht[:1] == ["%s  57%%" % LEAD] and hc[0] == ORANGE and badge_ == ("57%", tuple(round(x, 2) for x in ORANGE))
       and fix > 0 and hc[fix] == (1, 0.82, 0) and hc[fix + 1] == tuple(g.PR.GRADE_TEXT.bad.values()),
-      "one red check: the hover's title and score in orange, Fix these gold (a heading), its row in red: %r %r %r" % (ht, hc, badge_))
-g.PR.HideDetailsPanel()
+      "one red check: the hover's score in orange, Fix these gold (a heading), its row in red: %r %r %r" % (ht, hc, badge_))
+g.PR.HidePartyPanel()
 g.HIDE_TIPS()
 bl = [(l[1], tuple(l[2].values())) for l in g.PR.BadgeTooltipLines(ME).values()]
 check(bl == [("Kind of ready", ORANGE)], "one red check: the badge's line in orange: %r" % bl)
 c.execute("PR.CheckGrade, PR.CheckCosts = _G.SAVED_CG6, _G.SAVED_CC6")
-
-# 6b. The details panel's side tabs (Holger's pick A, 8 Dec 2026): under the player's name, their readiness hover as it
-# is, the same lines as their panel's phrase; a player without a score, the badge's line; filled again when their
-# state moves, while the panel shows someone else
-g.PR.ShowDetailsPanel(B)
-g.PR.RefreshDetailsPanel()
-tab_of = lambda guid: [t for t in list(c.eval("AllSetDetailsPanel.tabs").values()) if t.shown and t.guid == guid][0]
-g.HIDE_TIPS()
-c.execute("PR.HoverTip():SetOwner(UIParent, 'ANCHOR_NONE'); PR.DetailsTooltip(PR.READINESS_TIP, %r)" % C)
-cira_tip = list(g.AllSetTooltip.lines.values())
-g.HIDE_TIPS()
-tc_ = tab_of(C)
-tc_.sc.OnEnter(tc_)
-tab_tip = list(g.SHOWN_TIP().lines.values())
-# one hover (13 Dec 2026): her name with the score on its badge, the phrase under it, then the phrase's hover below
-# its header line
-phr_c = g.PR.ReadinessPhrase(C).text
-check(tab_tip == ["Cira Moonwhisper  %d%%" % score(C), phr_c] + cira_tip[1:] and len(cira_tip) > 3 and ABOUT in tab_tip
-      and cira_tip[0] == "%s  %d%%" % (phr_c, score(C)),
-      "side tab: Cira's name, then her readiness hover as her phrase shows it: %r vs %r" % (tab_tip, cira_tip))
-cc = g.RAID_CLASS_COLORS["DRUID"]
-check(c.eval("TIP_OWNER().guid") == C
-      and tuple(round(x, 2) for x in list(g.SHOWN_TIP().doubles[1].values())[2:5]) == tuple(round(x, 2) for x in (cc.r, cc.g, cc.b)),
-      "side tab: the hover belongs to the tab, the name in the class colour")
-# her state moves while the pointer stays on the tab: the panel's tick fills the hover again
-c.execute("PR.Put(%r, 'game.level', (PR.Get(%r, 'game.level') or 1) + 1, 'local')" % (C, C))
-c.execute("_G.TAB_TIP_FILLS = 0; local f = PR.DetailsTabTooltip; PR.DetailsTabTooltip = function(...) "
-          "TAB_TIP_FILLS = TAB_TIP_FILLS + 1; return f(...) end")
-c.execute("AllSetDetailsPanel.Tick(); AllSetDetailsPanel.Tick()")
-check(c.eval("TAB_TIP_FILLS") == 1, "side tab: her cache moved: the hover is filled again, once: %r" % c.eval("TAB_TIP_FILLS"))
-tc_.sc.OnLeave(tc_)
-td_ = tab_of(D)
-td_.sc.OnEnter(td_)
-check(list(g.SHOWN_TIP().lines.values()) == ["Dax Ironfoot", " ", "No AllSet"],
-      "side tab: no AllSet, no score: the name and the badge's line: %r" % list(g.SHOWN_TIP().lines.values()))
-td_.sc.OnLeave(td_)
-g.PR.HideDetailsPanel()
 
 # 7. One judge (Holger's architecture decision, 7 Dec 2026): every check in Checks.lua is a panel row, and the
 # panel colours that row with the check's grade, the one the phrase's tooltip and the rules read. Walked for every player
@@ -328,7 +275,7 @@ for who in (B, C, w.guid(LEAD)):
             got = got and tuple(round(x, 2) for x in got)
             if got != TEXT_RGB.get(grade):
                 bad_rows.append((who, ch.id, grade, got))
-g.PR.HideDetailsPanel()
+g.PR.HidePartyPanel()
 check(not bad_rows and len(seen_ids) >= 8,
       "checks: each graded check's row in the panel has the check's colour (%d checks seen): %r" % (len(seen_ids), bad_rows))
 # The rules break exactly when their check says so: Cira's two, her required add-ons (never red, Holger, 22 Dec 2026: a
@@ -436,7 +383,7 @@ def reds_of(who):
                 if cr.eval("PR.CheckGrade(%r, %r)" % (guid, x.id)) == gr_} for gr_ in ("bad", "warn")}
     tip_, fix_, improve_ = hover_of(guid)
     ok = ({k.split("/", 1)[1] for k in reds} == by["bad"] == fix_ and by["warn"] == improve_
-          and ("|cffff4d4d" in (d["sub3"] or "")) == (gr.PR.ReadinessGradeFor(gr.PR.Readiness(guid)) == "bad"))
+          and ("|cffff4d4d" in (d["phrase"] or "")) == (gr.PR.ReadinessGradeFor(gr.PR.Readiness(guid)) == "bad"))
     if who != LEAD:
         gr.TICK()
         ok = ok and gr.BADGE_OF(guid) == "installed"
@@ -447,7 +394,7 @@ for who in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper"):
     ok, *rest_ = reds_of(who)
     check(ok and rest_[0], "red rows: %s: drawn red, the red checks and the hover's Fix these are the same: %r" % (who, rest_))
 B_ = wr.guid("Borin Stonehand")
-gr.PR.ShowDetailsPanel(B_)
+gr.OPEN_COLUMN(B_)
 _db = wr.details(LEAD)
 check(sorted(k for k, v in _db["empties"].items() if tuple(round(x, 2) for x in v) == LIT_RED_)
       == ["Consumables/Buff food", "Consumables/Healing potions"]

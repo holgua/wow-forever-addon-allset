@@ -592,12 +592,21 @@ class World:
         return judged(g, self.guid(member), g.LOOK_OF(self.guid(member)))
 
     def open(self, viewer, member):
-        """Open the member's details panel and return it as drawn (details())"""
+        """Open the AllSet window on its Details tab (once; it stays open) and return the member's column as drawn
+        (details())"""
         g = self.g(viewer)
         g.NOW = self.now
         g.TICK()
-        g.PR.ShowDetailsPanel(self.guid(member))
+        g.OPEN_COLUMN(self.guid(member))
         return self.details(viewer)
+
+    def close(self, viewer):
+        """Close the AllSet window; its last watch message (Watch.lua) reaches the others, so their changes go out at
+        the normal pace again"""
+        g = self.g(viewer)
+        g.NOW = self.now
+        g.PR.HidePartyPanel()
+        self.run(1)
 
     def row(self, viewer, member, item):
         """The member's row of that item as the viewer holds it, decoded (PR.Row), and its status (PR.RowStatus)"""
@@ -647,49 +656,58 @@ class World:
         return dict(l.split(" = ", 1) for l in self.sync(viewer).split("; ") if " = " in l)
 
     def details(self, viewer):
-        """The open details panel as drawn: {name, groups (one string per category), rows ("Category/Key" -> value),
-        colors, bars, ...}, as it lands: what moves (Motion.lua, since the details panel moves, 9 Dec 2026) is put at its
-        target first, which motion_guard.py and details_panel.py prove is what motion off draws"""
+        """The column of the player opened last (open(), click_minimap) as drawn on the Details tab: {name, groups (one
+        string per group of values), rows ("Group/Key" -> its words in full), short (the words a narrow cell shows for
+        them), textColors, bars, doll, level, zone, phrase, state, ...}, as it lands: what moves (Motion.lua) is put at
+        its target first, which motion_guard.py and party_panel.py prove is what motion off draws. None while the tab is
+        closed or has no column for the player"""
         g = self.g(viewer)
         g.NOW = self.now
-        g.PR.RefreshDetailsPanel()
-        g.PR.Motion.Settle(g.AllSetDetailsPanel)
-        d = g.DEBUG_PANEL("AllSetDetailsPanel")
+        g.PR.RefreshPartyPanel()
+        g.PR.Motion.Settle(g.AllSetPartyPanel)
+        d = g.DEBUG_COLUMN()
         if d is None:
             return None
+        rgb = lambda c, n=None: tuple(x if n is None else round(x, n) for x in c.values()) if c else None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
         tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
         # an empty bar's track (0 left), its colour; every bar's track (15 Dec 2026: the grade's colour dimmed or lit)
-        empties = {k: tuple(v.empty.values()) for k, v in d.bars.items() if v.empty}
-        tracks = {k: tuple(v.track.values()) for k, v in d.bars.items() if v.track}
-        tcolors = {k: tuple(v.values()) for k, v in d.textColors.items()}
-        f = g.AllSetDetailsPanel
-        doll = {}
-        if d.doll:
-            for c in d.doll.values():
-                doll[c.slot] = {"x": c.x, "y": c.y, "icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed),
-                              "border": tuple(round(x, 2) for x in c.border.values()) if c.border else None,
-                              "frame": [tuple(x.values()) for x in c.frame.values()],
-                              "textColor": tuple(round(x, 2) for x in c.textColor.values()) if c.textColor else None,
-                              "dashed": bool(c.dashed),
-                              "bar": round(c.bar, 2) if c.bar is not False else None,
-                              "barColor": tuple(round(x, 2) for x in c.barColor.values()) if c.barColor else None,
-                              "barAt": list(c.barAt.values()) if c.barAt else None,
-                              "dark": [list(x.values()) if hasattr(x, "values") else x for x in c.dark.values()] if c.dark else None,
-                              "fillW": c.fillW,
-                              "hammer": tuple(round(x, 2) for x in c.hammer.values()) if c.hammer else None}
-        return {"title": d.title, "name": d.name, "groups": list(d.groups.values()), "rows": dict(d.rows.items()),
-                "bars": bars, "tails": tails, "empties": empties, "tracks": tracks, "textColors": tcolors,
-                "doll": doll, "notice": (dict(d.notice.items()) if d.notice else None), "sub1": f.sub1.text, "sub2": f.sub2.text if f.sub2.shown else "",
-                "sub3": f.sub3.text if f.sub3.shown else "", "titleColor": (f.title.r, f.title.g, f.title.b),
-                "level": f.head.Drawn().level, "head": head_drawn(f.head)}
+        empties = {k: rgb(v.empty) for k, v in d.bars.items() if v.empty}
+        tracks = {k: rgb(v.track) for k, v in d.bars.items() if v.track}
+        doll = {slot: {"icon": c.icon, "text": c.text, "dimmed": bool(c.dimmed), "border": rgb(c.border, 2),
+                       "textColor": rgb(c.textColor, 2), "dashed": bool(c.dashed),
+                       "bar": round(c.bar, 4) if c.bar is not False else None, "barColor": rgb(c.barColor, 2),
+                       "hammer": rgb(c.hammer, 2), "arrow": bool(c.arrow)} for slot, c in d.doll.items()} if d.doll else {}
+        hd = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == d.guid).hd
+        head = hd.Drawn()
+        return {"guid": d.guid, "name": d.name, "content": d.content, "groups": list(d.groups.values()),
+                "rows": dict(d.rows.items()), "short": dict(d.short.items()), "bars": bars, "tails": tails,
+                "empties": empties, "tracks": tracks, "textColors": {k: rgb(v) for k, v in d.textColors.items()},
+                "doll": doll, "level": head.level, "classLine": "%s %s" % (hd.level.text, hd["class"].text),
+                "zone": head.zone or "", "phrase": hd.phrase.text if hd.phrase.shown else "", "state": head.state,
+                "head": head_drawn(hd), "log": rgb(d.log, 4), "logWord": d.logWord}
 
-    def hover(self, viewer, row, index):
-        """GameTooltip's lines and colours with the mouse on the details panel's row block (1, 2, ...) or key (0)"""
-        t = self.g(viewer).DEBUG_HOVER(row, index, "AllSetDetailsPanel")
+    def hover(self, viewer, row, index=0):
+        """The hover's lines and colours with the mouse on a value of the column opened last: "Bags/Bags", a paper doll
+        slot ("Equipment/", -slot), "Quests/Quest log" (the folded Quests' lamp) or "Header"; None without one"""
+        t = self.g(viewer).DEBUG_HOVER(row, index)
         if t is None:
             return None
         return list(t.lines.values()), [tuple(round(x, 2) for x in c.values()) for c in t.colors.values()]
+
+    def click(self, viewer, row):
+        """A left click on a value of the column opened last; whether it takes one (Bags, Unspent talent points)"""
+        return self.g(viewer).DEBUG_CLICK(row, 0)
+
+    def fold(self, viewer, *categories):
+        """The Details tab's folded categories ("quests" shows the Quest log lamp), every other one open"""
+        lua = self.clients[viewer]
+        g = lua.globals()
+        g.NOW = self.now
+        g.PR.SetSetting("partyFolded", lua.table_from({c: True for c in categories}) if categories else None)
+        if g.AllSetPartyPanel.shown:
+            g.AllSetPartyPanel.Refresh()
+            g.PR.Motion.Settle(g.AllSetPartyPanel)
 
     def prints(self, name):
         return list(self.g(name).PRINTS.values())
@@ -990,12 +1008,12 @@ def head_drawn(h):
 
 
 def V(o, path):
-    """A row's value on the details panel (w.open, w.details): V(o, "Bags/Bags") -> "24 / 36 used" """
+    """A row's value in the player's column (w.open, w.details): V(o, "Bags/Bags") -> "24/36 used" """
     return o["rows"].get(path)
 
 
 def G(o, name):
-    """A category of the details panel as drawn: "Bags: Bags = 24 / 36 used; Reagent Bag = 2 / 6 used" """
+    """A group of the column's values as drawn: "System: AddOns = 1/1; Framerate = 60 fps; Network = 40 ms" """
     for x in o["groups"]:
         if x == name or x.startswith(name + ":"):
             return x
@@ -1022,10 +1040,14 @@ SOLO = "Solo Person"
 
 
 def click_minimap(w, who):
+    """A left click on the minimap button (the AllSet window on its Details tab, when it isn't open yet): your own
+    column as drawn"""
     g = w.g(who)
     g.NOW = w.now
-    mb = g.PR.MinimapButton()
-    g.PR.ShowOwnDetailsPanel(mb, True)   # the minimap button no longer opens it (22 Dec 2026); the panel's place is the same
+    g.COLUMN = g.UnitGUID("player")
+    if not g.AllSetPartyPanel.shown:
+        mb = g.PR.MinimapButton()
+        mb.sc.OnClick(mb, "LeftButton")
     return w.details(who)
 
 
@@ -1129,8 +1151,10 @@ def details_party():
 
 
 def tip_now(w, viewer):
-    """The tooltip as it is now, after the panel's next redraw"""
-    w.details(viewer)
+    """The hover as it is now, after the Details tab's next looks (twice a second in the game): one fills it with what
+    came, the next with the names that first look asked the game for"""
+    for _ in range(3):
+        w.details(viewer)
     return list(w.g(viewer).SHOWN_TIP().lines.values())
 
 

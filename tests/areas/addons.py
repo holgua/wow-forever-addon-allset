@@ -271,9 +271,8 @@ check(not [m for m in kinds_sent(wa_, start) if is_kind(m, "K")],
 # a player without AllSet
 wa_.open(LEAD, "Dax Ironfoot")
 d_ = wa_.details(LEAD)
-check(d_["rows"]["System/AddOns"] == "Unknown" and "System/AddOns" not in d_["bars"]
-      and wa_.hover(LEAD, "System/AddOns", 0) is None,
-      "addons: a player without AllSet: the key in its place, Unknown, no bar, no tooltip")
+check(d_["state"] == "No AllSet" and d_["rows"] == {} and d_["bars"] == {} and wa_.hover(LEAD, "System/AddOns") is None,
+      "addons: a player without AllSet: No AllSet once in the header, no AddOns bar, no hover: %r" % d_)
 # Required add-ons (Holger's pick C, 4 Dec 2026): AllSet ships with Pawn and Questie required. The bar is green when
 # every one is loaded, red otherwise; its tooltip lists them, AllSet first, versions in green, the state in orange
 pr = party()
