@@ -23,6 +23,7 @@ from harness import *  # noqa: F401,F403
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import dungeons  # noqa: E402
 import tome  # noqa: E402
+import tome_draft  # noqa: E402
 
 SPEC = tome.numbers()["party"]
 PYRAMID = tome.numbers()["player"]
@@ -89,7 +90,9 @@ PARTIES = ([party(FIVE, dice.randint(8, 60)) for _ in range(50)] + [party(some(5
            + [party(FIVE, n, 0, 88) for n in (12, 30, 60)] + [party(FIVE, 30, 0, 0)]                  # nobody has any Power
            + [[dict(m, power=None) for m in party(FIVE, n)] for n in (18, 40)]                         # nobody's Power known
            + [[dict(m, level=n) for m, n in zip(party(FIVE, 20), levels)]                              # one far above the others
-              for levels in ([31, 21, 21, 21, 20], [60] * 5, [36, 21, 21, 21, 20], [21, 20, 34, 22, 21], [60, 44, 44, 44, 43])])
+              for levels in ([31, 21, 21, 21, 20], [60] * 5, [36, 21, 21, 21, 20], [21, 20, 34, 22, 21], [60, 44, 44, 44, 43])]
+           # the parties whose results every edition of the tome keeps (docs/tome/results.json)
+           + [[dict(role=m["role"], level=m["level"], power=m.get("power", 70)) for m in p] for p in tome_draft.checks()["parties"].values()])
 
 JS = """const RUNS=%s,D=%s,P=%s;
 const near=x=>x===Infinity?'endless':x;

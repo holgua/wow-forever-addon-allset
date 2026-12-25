@@ -87,7 +87,12 @@ def chapter_ids():
 
 def chapter(name):
     """A chapter's source: its style, its markup and its script"""
-    text = re.sub(r"\A<!--.*?-->\n", "", source("chapters/%s.html" % name), flags=re.S)
+    return parts(source("chapters/%s.html" % name))
+
+
+def parts(text):
+    """A chapter's file in its three parts"""
+    text = re.sub(r"\A<!--.*?-->\n", "", text, flags=re.S)
     style = re.match(r"<style>\n(.*?)</style>\n", text, re.S)
     text = text[style.end():] if style else text
     markup, script = re.fullmatch(r"(.*?)<script>\n(.*)</script>\n?", text, re.S).groups()
@@ -110,31 +115,36 @@ def _fill(text, marks):
     return text
 
 
-def _script(chapters, party, opening):
+def _script(chapters, party, opening, read=chapter):
     """The book's script with these chapters, with Part 2's math or without it"""
     return _fill(source("book.js"), {
         "PLAYER": math("player") + source("player-view.js"), "PARTY": math("party") + source("party-view.js") if party else "",
         "SETS": source("sets.js") if party else "", "OPEN": opening,
-        "CHAPTER_SCRIPTS": "\n".join("{adding=%s;\n%s}" % (json.dumps(c), chapter(c)[2]) for c in chapters)})
+        "CHAPTER_SCRIPTS": "\n".join("{adding=%s;\n%s}" % (json.dumps(c), read(c)[2]) for c in chapters)})
 
 
-def page_html(facts=None, names=None):
-    """The book: every chapter with the formulas, the numbers and the dungeons in it"""
+def page_html(facts=None, names=None, draft=None):
+    """The book: every chapter with the formulas, the numbers and the dungeons in it. draft: the page of a draft, put first
+    (scripts/tome_draft.py)"""
     import dungeons                  # it reads the numbers from here
     if facts is None:
         facts, names = dungeons.load()
-    ids, pages = chapter_ids(), []
+    ids, pages, contents = chapter_ids(), [], json.loads(source("contents.json"))
+    read = chapter
+    if draft:
+        ids, contents = ["draft"] + ids, [{"title": "The draft", "color": "e", "chapters": ["draft"]}] + contents
+        read = lambda c: parts(draft) if c == "draft" else chapter(c)
     for c in ids:
-        style, markup, _ = chapter(c)
+        style, markup, _ = read(c)
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
     return _fill(source("book.html"), {
-        "CSS": source("book.css"), "CHAPTERS": "\n".join(pages), "CONTENTS": _json(json.loads(source("contents.json"))),
+        "CSS": source("book.css"), "CHAPTERS": "\n".join(pages), "CONTENTS": _json(contents),
         "NUMBERS": _json(numbers()),
         "DUNGEONS": "[\n%s\n]" % _lines(_json(d) for d in dungeons.page_facts(facts, names)),
         "SPELLS": "{\n%s\n}" % _lines("%s:%s" % (_json(i), _json(dict(name=names["spell"][i], **s)))
                                       for i, s in dungeons.load_spells()["spells"].items()),
-        "SCRIPT": _script(ids, True, _fill(source("open.js"), {"TIPS": source("tips.js")}))})
+        "SCRIPT": _script(ids, True, _fill(source("open.js"), {"TIPS": source("tips.js")}), read)})
 
 
 def tester_html():

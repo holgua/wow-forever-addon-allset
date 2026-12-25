@@ -9,13 +9,13 @@ Run alone: python tests/run_tests.py power_pace   (the harness: tests/harness.py
 """
 import json
 import random
-import shutil
-import subprocess
 
 from harness import *  # noqa: F401,F403
 
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import tome  # noqa: E402
+import tome_draft  # noqa: E402
+from tome_draft import BREAKS, CLASSES, NODE, NO_MANA, REAGENT, RELIC_CLASSES, SLOTS, applies, best, kit, pet_food  # noqa: E402
 
 SPEC = tome.numbers()["player"]
 SCALES = SPEC["scales"]
@@ -74,140 +74,21 @@ check(set(ALLOWED) <= set(rules_files), "spec: the list of allowed numbers names
 
 # ------------------------------------------------------------------------------------------------------------------
 # 2. Players: what a client holds about one, as facts; the add-on reads them from its cache, the page as its readings
-CLASSES = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
-NO_MANA = ("WARRIOR", "ROGUE")
-REAGENT = {"HUNTER": "Ammo", "ROGUE": "Weapon poison", "WARLOCK": "Soul Shards", "SHAMAN": "Ankh", "DRUID": "Rebirth seeds"}
-CASTER_TREE = {"DRUID": (1, 3), "SHAMAN": (1, 3), "PALADIN": (1,)}
 CHECK = {"Network": "network", "Framerate": "framerate", "Fit": "fit", "Unspent talent points": "talents",
          "Healing potions": "healthPotions", "Mana potions": "manaPotions", "Pet food": "petFood", "Buff food": "buffFood",
          "Durability": "durability", "Drinks": "drinks", "Bags": "bags", "AddOns": "required",
          **{s: "reagents" for s in REAGENT.values()}}
 SIGNALS = list(SCALES)
-# the page's 17 slots (SL) as the game numbers them, and which of them can break
-SLOTS = [16, 17, 1, 5, 7, 3, 10, 6, 8, 13, 14, 2, 15, 9, 11, 12, 18]
-BREAKS = {16, 17, 1, 5, 7, 3, 10, 6, 8, 9, 18}
-RELIC_CLASSES = ("PALADIN", "DRUID", "SHAMAN")          # their ranged slot holds a relic: few exist, an empty one never counts
-LEVELS = {"Unspent talent points": SPEC["talentPoints"]["fromLevel"], "Weapon poison": SPEC["weaponPoison"]["fromLevel"],
-          "Healing potions": SPEC["healingPotions"]["fromLevel"], "Mana potions": SPEC["manaPotions"]["fromLevel"],
-          "Buff food": SPEC["buffFood"]["fromLevel"], "Soul Shards": SPEC["soulShards"]["fromLevel"]}
-
-
-def best(cls="WARRIOR", level=60, **more):
-    """A player with nothing to improve; more: other facts (None: not known). health, mana, drinks: how many that count,
-    or kit: every potion and drink as it is, (kind, level it needs, what it restores or None, how many), judged against
-    maxima, the full health and mana (None: not known). petFood: the same, or petItems: (item level, how many) for a pet
-    of petLevel. slots: levels behind, rarity, durability. pawn: the slots with a better item in the bags and by how many
-    percent (None: its scales disagree); relic: the ranged slot holds one"""
-    p = dict(cls=cls, role="DAMAGER", level=level, tree=2, net=(40, 60), fps=60, points=0, buff=10, health=5, mana=5,
-             drinks=20, reagent=1000, learned=True, poison=(True, True), stones=(False, False), pet=True, petFood=20,
-             free=40, missing=0, slots={s: (0, 2, 100) for s in SLOTS}, kit=None, maxima=None, petLevel=None,
-             petItems=None, pawn={}, relic=False)
-    p.update(more)
-    return p
-
-
-def kind(p):
-    """The page's role: 0 weapon user, 1 tank, 2 caster or healer, 3 Hunter"""
-    if p["role"] == "TANK":
-        return 1
-    if p["role"] == "HEALER":
-        return 2
-    if p["cls"] == "HUNTER":
-        return 3
-    if p["cls"] in CASTER_TREE and p["tree"]:
-        return 2 if p["tree"] in CASTER_TREE[p["cls"]] else 0
-    return 2 if p["cls"] in ("MAGE", "PRIEST", "WARLOCK", "DRUID") else 0
-
-
-def applies(p, s):
-    if s in REAGENT.values():
-        return REAGENT.get(p["cls"]) == s and not (s == "Weapon poison" and p["poison"] == ("none", "none"))
-    if s in ("Mana potions", "Drinks"):
-        return p["cls"] not in NO_MANA
-    if s == "Pet food":
-        return p["cls"] == "HUNTER" and p["pet"]
-    if s == "Durability":
-        return p["slots"] is None or any(x and x[2] is not None for x in p["slots"].values())
-    return True
-
-
-def kit(p):
-    """The potions and drinks a player carries: (kind, level, restores, count)"""
-    return p["kit"] if p["kit"] is not None else [(k, p["level"], None, p[f]) for k, f in
-                                                  (("health", "health"), ("mana", "mana"), ("drink", "drinks"))]
-
-
-def pet_food(p):
-    """The pet's level and the food for it: (item level, count)"""
-    lv = p["petLevel"] or p["level"]
-    return lv, p["petItems"] if p["petItems"] is not None else [(lv, p["petFood"])]
-
-
-def readings(p):
-    """The page's readings (V), the signals that wait (WAITS), and what the page's own math judges: every potion, drink
-    and pet food (food, pet) and the player's own slots (OWN)"""
-    lv, slots = p["level"], p["slots"] or {}
-    durs = [x[2] for x in slots.values() if x and x[2] is not None]
-    hand = lambda x: 1 if x in (True, "none") else 0
-    v = {"Network": p["net"], "Framerate": (p["fps"],), "Unspent talent points": (p["points"],),
-         "Healing potions": (0,), "Mana potions": (0,), "Buff food": (p["buff"],), "Pet food": p["petFood"] is not None and (0,) or None,
-         "Ammo": (p["reagent"],), "Rebirth seeds": (p["reagent"],), "Ankh": (p["reagent"],),
-         "Weapon poison": p["poison"] and tuple(map(hand, p["poison"])),
-         "Soul Shards": (p["reagent"],) + (tuple(map(int, p["stones"])) if p["stones"] else (0, 0)),
-         "Durability": (min(durs) if durs else 100, 0, 0, 0, 0, 0, 0),
-         "Drinks": (0, int(p["cls"] == "MAGE" and lv >= SPEC["drinks"]["mageFromLevel"])),
-         "Bags": (p["free"], lv), "AddOns": (p["missing"],), "Fit": (lv, kind(p), 0, 0, 0, 0, 0)}
-    if p["buff"] is None:           # food, drinks and potions are one row
-        v.update({"Healing potions": None, "Mana potions": None, "Drinks": None})
-    waits = []
-    for s in SIGNALS:
-        if not applies(p, s):
-            v[s] = None
-        elif (v[s] is None or None in v[s] or lv < LEVELS.get(s, 0)
-              or s in ("Ammo", "Rebirth seeds", "Ankh", "Soul Shards") and not p["learned"]
-              or s in ("Fit", "Durability") and p["slots"] is None):
-            waits.append(s)
-            v[s] = None
-    if "Soul Shards" not in waits and applies(p, "Soul Shards") and not p["stones"] and p["reagent"] < 3:
-        waits.append("Soul Shards")         # stones not known, and the shards don't cover them all
-        v["Soul Shards"] = None
-    items = [dict({"up": s in p["pawn"], "better": p["pawn"].get(s), "relic": s == 18 and p["relic"]},
-                  **({"behind": x[0], "rarity": x[1], "broken": x[2] == 0} if x else
-                     {"empty": p["slots"] is not None, "can": s != 18 or p["cls"] not in RELIC_CLASSES}))
-             for s, x in ((s, slots.get(s)) for s in SLOTS)]
-    pet, food = pet_food(p)
-    return {"v": v, "waits": waits, "items": items, "level": lv, "kit": kit(p), "max": p["maxima"] or (None, None),
-            "pet": pet, "petFood": food}
-
-
-JS = """const M=%s,P=%s;{%s
-const N=Object.fromEntries(S.map((q,i)=>[q[0],i])),B=best();
-const sum=(l,f)=>l.reduce((n,x)=>n+(f(x)?x[x.length-1]:0),0);
-console.log(JSON.stringify(P.map(p=>{V=best();
-const c={"Healing potions":sum(p.kit,([k,l,r])=>k=="health"&&potionCounts(l,p.level,r,p.max[0])),"Mana potions":sum(p.kit,([k,l,r])=>k=="mana"&&potionCounts(l,p.level,r,p.max[1])),
-Drinks:sum(p.kit,([k,l])=>k=="drink"&&foodCounts(l,p.level)),"Pet food":sum(p.petFood,([l])=>petEats(l,p.pet))};
-for(const s in p.v)if(p.v[s])V[N[s]]=s in c?[c[s],...p.v[s].slice(1)]:p.v[s];
-WAITS.clear();p.waits.forEach(s=>WAITS.add(N[s]));
-OWN={wear:p.items.map((x,i)=>x.behind!=null?itemWear(x,p.level):x.empty&&(x.can||x.up)&&slotCounts(SL[i][2],p.level,x.up)?100:null),broken:p.items.map(x=>!!x.broken)};
-if(OWN.wear.every(x=>x==null))WAITS.add(N.Fit);
-const m=mix(),color={},waits=S.map(q=>q[0]).filter(s=>WAITS.has(N[s]));for(const s in p.v)if(p.v[s]&&!WAITS.has(N[s]))color[s]=colorOf(N[s]);
-return{...m,color,waits,power1:S.map((q,i)=>q[3]?both(i):cost(i)),minutes1:S.map((q,i)=>q[3]?cost(i):0)}})))}"""
-NODE = shutil.which("node")
+LEVELS = tome_draft.levels(SPEC)
 check(NODE is not None, "spec: node runs the page's math (missing: the add-on's math can't be compared with its spec)")
 
 
 def page(rows):
-    """What the page's own math says about each player"""
-    if not NODE:
-        return []
-    js = JS % (json.dumps(SPEC), json.dumps(rows), tome.math("player"))
-    out = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True)
-    if out.returncode:
-        check(False, "spec: the page's math runs in node: %s" % out.stderr[-400:])
-        return []
-    return json.loads(out.stdout)
+    """What the page's own math says about each player, asked through docs/tome/checks.js"""
+    return tome_draft.asked("return ROWS.map(askTome(N,PLAYER,PARTY,[]).player)", ROWS=rows, **dict(BOOK, DUNGEONS=[])) if NODE else []
 
 
+BOOK = tome_draft.book()
 w = World([dict(name="Arin Lightbringer", cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall")])
 g, client = w.g(LEAD), w.clients[LEAD]
 g.PR.SetRequired(client.table_from(["Need One", "Need Two", "Need Three"]))
@@ -300,7 +181,7 @@ COLOR = {0: "good", 1: "warn", 2: "bad"}
 def compare(players, label):
     """The page and the add-on on the same players: the differences, as text"""
     ours = [says(p) for p in players]
-    rows = [readings(p) for p in players]
+    rows = [tome_draft.readings(p, SPEC) for p in players]
     theirs, bad, most = page(rows), [], 0.0
     for p, o, t in zip(players, ours, theirs):
         d = max(abs(o[k] - t[k]) for k in ("power", "minutes", "readiness"))
@@ -383,6 +264,8 @@ FACT = {"net": "Network", "fps": "Framerate", "points": "Unspent talent points",
         "buff": "Buff food"}
 unknown = [best(**{k: None}) for k in FACT] + [best(c, reagent=None, poison=None) for c in REAGENT] + [best("HUNTER", petFood=None)]
 compare(unknown, "not known")
+# the players whose results every edition of the tome keeps (docs/tome/results.json): the add-on gives them too
+compare([tome_draft.written(p) for p in tome_draft.checks()["players"].values()], "the tome's fixed set")
 # every value that counts from a level, right below it and at it, at its worst
 gates = [(s, lv, best(CLASS_OF.get(s, "PRIEST"), lv + d, **worst)) for s, lv, worst in (
     ("Unspent talent points", LEVELS["Unspent talent points"], dict(points=3)), ("Healing potions", LEVELS["Healing potions"], dict(health=0)),
@@ -476,8 +359,8 @@ check(up == [], "law: one value worse never raises Readiness: %s" % up[:2])
 check(moved == [], "law: drinks, bags and add-ons never move Power, so no dungeon: %s" % moved[:2])
 # No value costs more than the page's weight for it (its biggest cost, over every edge above)
 if NODE:
-    weights = json.loads(subprocess.run([NODE, "-"], input="const M=%s;{%s;console.log(JSON.stringify(S.map((q,i)=>[q[0],q[1],q[3],TWO[i]?TWO[i].max:0])))}"
-                                        % (json.dumps(SPEC), tome.math("player")), capture_output=True, text=True).stdout)
+    weights = tome_draft.asked("const T=askTome(N,PLAYER,PARTY,[]).T;return T.S.map((q,i)=>[q[0],q[1],q[3],T.TWO[i]?T.TWO[i].max:0])",
+                               **dict(BOOK, DUNGEONS=[]))
     over = []
     for i, (name, power, minutes, second) in enumerate(weights):
         for t in [t for ts in single.values() for t in ts] + said:

@@ -11,6 +11,10 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 | `contents.json` | the parts and the order of the chapters |
 | `chapters/<name>.html` | one chapter: its style, its markup, its script |
 | `book.html`, `book.css`, `book.js`, `open.js`, `tips.js` | the shell: the bar, the contents, which chapter is open, what is kept between visits, the one tooltip |
+| `checks.json` | what is written by hand for the checks and approved by Holger: the examples, the laws with their exceptions, the chain (what each chapter takes and gives), the fixed set of players and parties |
+| `checks.js` | asks the formulas for the checks: it isn't in the page, and it works nothing of the math out itself |
+| `results.json` | what the edition gives for the fixed set and every dungeon, with an entry for each time a result moved. Written by `python scripts/tome_draft.py keep`, never by hand |
+| `draft.html` | the first page of a draft, put before the book by `python scripts/tome_draft.py page` |
 | `tester.html`, `tester.js` | the testers' page: chapter 1 alone with an introduction, public (https://claude.ai/artifact/GqigSVdGKahmccfHrJ2Vkj), so nothing about dungeons is in it. The version it names is typed: change it when a change to chapter 1 ships |
 
 `python scripts/tome.py page` builds both pages into `_tome/` (open those, not the source); `sha256` and `sha256 tester` print their checksums, which the code janitor compares with the published ones every night. The dungeons and bosses come from `docs/dungeons/`.
@@ -23,7 +27,11 @@ A chapter not written yet is `chapter({title, todo, need})`: what it is to show,
 
 ## A change
 
-1. The number in `numbers.json`, or the formula in `player.js` or `party.js`, and the sentence that says it. A number of the math is never typed into a sentence (`tests/areas/tome_book.py` has the list of the others with their reasons).
-2. Build it, show Holger a private preview, wait for his OK.
-3. `python scripts/tome.py` and `python scripts/dungeons.py`, then the add-on's code; `python tests/run_tests.py power_pace thunder_dome tome_book` compares the two.
+The skill `.claude/skills/tome/SKILL.md` has the steps, from an idea to an edition. In short:
+
+1. The number in `numbers.json`, or the formula in `player.js` or `party.js`, the sentence that says it, and its examples and laws in `checks.json`. A number of the math is never typed into a sentence (`tests/areas/tome_book.py` has the list of the others with their reasons).
+2. `python tests/run_tests.py tome_checks tome_book`, the blind rebuild of a new or changed chapter, then the draft (`python scripts/tome_draft.py page "<name>"`), private, and Holger's OK.
+3. `python scripts/tome.py` and `python scripts/dungeons.py`, the add-on's code, `python scripts/tome_draft.py keep --edition "<why>"`; `python tests/run_tests.py power_pace thunder_dome climb` compares the add-on and the public pages with the book.
 4. One pull request; after the merge the artifacts in the same thread, their checksums compared at once.
+
+A corrected fact about a dungeon that moves a result needs `python scripts/tome_draft.py keep "<why>"` in the same pull request: the edition stays.
