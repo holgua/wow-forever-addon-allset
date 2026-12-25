@@ -1431,6 +1431,16 @@ check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWind
       "windows: the details panel's Bags row takes the bag window beside the details panel")
 P.HideDetailsPanel(); play(w, LEAD, 1)
 check(not bw.shown, "windows: closing the details panel closes its bag window")
+# Another player's tab (network.py has the rest of the watch): one W names Cira, Borin's lease ends at once
+P.HidePartyPanel(); P.ShowDetailsPanel(B); play(w, LEAD, 2)
+gb_, gc_ = w.g(BORIN), w.g(CIRA)
+check(gb_.PR.Watched() and not gc_.PR.Watched(), "watch: the details panel on Borin alone: only he is watched")
+start = len(w.sent)
+P.ShowDetailsPanel(C); play(w, LEAD, 1)
+ws = watches(w, start)
+check(len(ws) == 1 and ws[0]["ids"] == C[-8:] and not gb_.PR.Watched() and gc_.PR.Watched(),
+      "watch: switching to Cira's tab is one W; Borin's lease ends at once, Cira's starts: %r" % ws)
+P.HideDetailsPanel(); play(w, LEAD, 1)
 
 zw = beside_the_party_panel(shown=False)
 zg = zw.g(LEAD)

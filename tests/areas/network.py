@@ -147,8 +147,9 @@ _err6b = []
 try:
     c6b.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6b.run(2)
     for _m in (LEAD, BORIN, CIRA):
-        g6b.PR.ShowDetailsPanel(c6b.guid(_m)); g6b.TICK()
-        c6b.details(LEAD); c6b.sync(LEAD)
+        _o6b = c6b.open(LEAD, _m)
+        assert _o6b and _o6b["name"] == _m, "no column for %s: %r" % (_m, _o6b)
+        c6b.sync(LEAD)
         g6b.TICK()
     c6b.run(5)
 except Exception as e:  # a Lua error in AllSet
@@ -314,7 +315,7 @@ c12.g(CIRA).LOCKDOWN = False; c12.resume(CIRA); c12.run(5)
 check(c12.look(LEAD, CIRA) == "installed", "clock jump: the F message waiting on a sleeping computer still goes out")
 
 # C13. The watch (Holger, 6 Dec 2026: "one player looks at the status panel of another player: they want to see changes
-# instantly"). An open details panel says whom it shows (W); that player's AllSet sends its changes within 2 s instead
+# instantly"). The open Details tab says whom it shows (W); each of those players's AllSet sends its changes within 2 s instead
 # of 30 s, and the rows right after them, nobody asks. The lease ends by itself 75 s after the last W: nothing has to
 # arrive for it to end.
 def watches(w, start, sender=LEAD):
@@ -326,14 +327,25 @@ p13[1]["contents"] = {0: {1: [4542, 9], 2: [3220, 9]}}
 c13 = World(p13)
 c13.check(LEAD); c13.settle(); c13.run(70)              # past everyone's first hello: F messages may follow it
 gb13, gl13 = c13.g(BORIN), c13.g(LEAD)
-B13 = c13.guid(BORIN)
+B13, C13 = c13.guid(BORIN), c13.guid(CIRA)
+ALL13 = B13[-8:] + C13[-8:]                # Dax has no AllSet and Eli is offline: nobody to tell
+
+
+def show13():
+    gl13.PR.ShowPartyPanel(); play(c13, LEAD, 1)
+
+
+def hide13():
+    gl13.PR.HidePartyPanel(); play(c13, LEAD, 1)
+
+
 check(not gb13.PR.Watched(), "watch: nobody watches before a panel opens")
 start = len(c13.sent)
-gl13.PR.ShowDetailsPanel(B13); play(c13, LEAD, 1)
+show13()
 w13 = watches(c13, start)
-check(len(w13) == 1 and w13[0]["ids"] == B13[-8:] and w13[0]["items"] == "b" and gb13.PR.Watched(),
-      "watch: the panel opens on Borin, one W names him and his Bags rows' list, his AllSet knows it is watched: %r"
-      % w13)
+check(len(w13) == 1 and w13[0]["ids"] == ALL13 and "b" in w13[0]["items"] and gb13.PR.Watched(),
+      "watch: the Details tab opens, one W names every player with AllSet and the bags' lists, Borin's AllSet knows it "
+      "is watched: %r" % w13)
 _wb = c13.sync_rows(BORIN)["Now/Watched by"]
 check(re.match(r"^1 player · lease ends in 7[45] s$", _wb), "watch: Borin's sync report says one player watches him: " + _wb)
 # A change right after another one: watched, it goes out within 2 s, not when the 30 s are over
@@ -346,10 +358,10 @@ for _ in range(40):
     if gl13.PR.RowFp(B13, "food") == gb13.PR.OwnRow("food").fp != fp13:
         break
 check(gl13.PR.RowFp(B13, "food") == gb13.PR.OwnRow("food").fp != fp13 and c13.now - t13 <= 3.1,
-      "watch: watched, a change 2 s after another one is on the leader's panel within 3 s (%.1f s)" % (c13.now - t13))
+      "watch: watched, a change 2 s after another one is in the leader's cache within 3 s (%.1f s)" % (c13.now - t13))
 k13 = [m for s_, m, _ in c13.sent[start:] if is_kind(m, "K", "food")]
 check(not k13, "watch: the food rows came right after their F messages, nobody asked for them %r" % k13)
-# The Bags rows' list follows a change in the bags too while the panel shows him (223-alpha self test: fetched only on a
+# The bags' list follows a change in the bags too while the tab shows him (223-alpha self test: fetched only on a
 # hover, the list held was far behind the Bags row when the next hover came), unasked
 start = len(c13.sent)
 gb13.BAGS[0].free = gb13.BAGS[0].free - 1; c13.fire(BORIN, "BAG_UPDATE_DELAYED"); play(c13, LEAD, 4)
@@ -363,18 +375,11 @@ check(not k13, "watch: the bag list came right after its F message, nobody asked
 start = len(c13.sent)
 play(c13, LEAD, 100, step=1)
 w13 = watches(c13, start)
-check(3 <= len(w13) <= 4 and all(x["ids"] == B13[-8:] for x in w13) and gb13.PR.Watched(),
+check(3 <= len(w13) <= 4 and all(x["ids"] == ALL13 for x in w13) and gb13.PR.Watched(),
       "watch: renewed every 30 s while the panel is open (%d W in 100 s), still watched" % len(w13))
-# Another player's tab: one W names Cira, Borin's lease ends at once
-start = len(c13.sent)
-C13 = c13.guid(CIRA)
-gl13.PR.ShowDetailsPanel(C13); play(c13, LEAD, 1)
-w13 = watches(c13, start)
-check(len(w13) == 1 and w13[0]["ids"] == C13[-8:] and not gb13.PR.Watched() and c13.g(CIRA).PR.Watched(),
-      "watch: switching to Cira's tab is one W; Borin's lease ends at once, Cira's starts: %r" % w13)
 # Closing the panel: one W naming nobody, the lease ends at once, and nothing more is sent
 start = len(c13.sent)
-gl13.PR.HideDetailsPanel(); play(c13, LEAD, 1)
+hide13()
 w13 = watches(c13, start)
 check(len(w13) == 1 and w13[0]["ids"] == "" and not c13.g(CIRA).PR.Watched(),
       "watch: closing the panel is one W naming nobody; the lease ends at once %r" % w13)
@@ -382,17 +387,17 @@ start = len(c13.sent)
 c13.run(120)
 check(watches(c13, start) == [], "watch: a closed panel sends nothing more")
 # The closing W lost (the watcher behind a loading screen, a crash): the lease ends by itself 75 s after the last W
-gl13.PR.ShowDetailsPanel(B13); play(c13, LEAD, 1)
+show13()
 check(gb13.PR.Watched(), "watch: watched again")
 c13.loading.add(BORIN)                    # Borin hears nothing more: the closing W never arrives
-gl13.PR.HideDetailsPanel(); play(c13, LEAD, 1)
+hide13()
 c13.loading.discard(BORIN)
 c13.run(60)
 check(gb13.PR.Watched(), "watch: the closing W lost, the lease still runs 60 s later (75 s in all)")
 c13.run(20)
 check(not gb13.PR.Watched(), "watch: the closing W lost, the lease ends by itself 75 s after the last W")
 # The watcher crashes (its timers stop, nothing more from it): the lease ends by itself
-gl13.PR.ShowDetailsPanel(B13); play(c13, LEAD, 1)
+show13()
 c13.suspend(LEAD); c13.run(80)
 check(not gb13.PR.Watched(), "watch: a watcher that stops sending (a crash, a sleeping computer): the lease ends after 75 s")
 c13.resume(LEAD); play(c13, LEAD, 3)
@@ -423,14 +428,15 @@ check(gb13.PR.Watched() and all(m["ids"] for m in watches(c13, start)), "watch: 
 c13.clients[LEAD].execute("PR.GameAPI.UnitIsAFK = AFK_BEFORE")
 # 10 minutes without the mouse on the panel: the watch ends; the panel still updates at the usual speed
 play(c13, LEAD, 600, step=5)
-check(not gb13.PR.Watched() and gl13.AllSetDetailsPanel.shown,
+check(not gb13.PR.Watched() and gl13.AllSetPartyPanel.shown,
       "watch: 10 minutes without the mouse on the panel, the watch ends (the panel stays open)")
-gl13.PR.HideDetailsPanel(); play(c13, LEAD, 1)
+hide13()
 
 # The windows: the talent and bag windows' rows are named in the W, and pushed when they change; bag contents at most
 # every 6 s (3 to 5 parts each)
-gl13.PR.ShowDetailsPanel(B13); play(c13, LEAD, 1)
-gl13.PR.ToggleBagWindow(""); play(c13, LEAD, 3)
+show13()
+c13.open(LEAD, BORIN)
+check(c13.click(LEAD, "Bags/Bags"), "watch: Borin's Bags take a click"); play(c13, LEAD, 3)
 start = len(c13.sent)
 check(gb13.PR.WatchedItems()["bagContents"], "watch: the bag window open, its row is named in the W")
 for i in range(6):
@@ -441,7 +447,7 @@ play(c13, LEAD, 7)
 check(2 <= len(rows13) <= 3 and gl13.PR.RowFp(B13, "bagContents") == gb13.PR.OwnRow("bagContents").fp,
       "watch: bag contents sent while the bag window shows them, at most every 6 s (%d in 12 s, six changes), the "
       "newest here once the 6 s are over" % len(rows13))
-gl13.PR.HideDetailsPanel(); play(c13, LEAD, 1)
+hide13()
 
 # Rows go out right after their F message only while another AllSet is in the group: alone with players without AllSet,
 # nobody would take them
