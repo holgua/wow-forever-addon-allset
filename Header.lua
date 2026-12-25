@@ -558,7 +558,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.mail:ClearAllPoints()
         h.mail:SetPoint("TOPLEFT", fr, "TOPLEFT", cx + math.floor(nw / 2) + 3, -(nameY + 2))    -- snap: after the name
         h.pip:ClearAllPoints()
-        h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", cx - math.floor(nw / 2) - S.pip - S.pipGap, -(nameY + S.pipDown))   -- snap: before the name
+        h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", cx - math.floor(nw / 2) - S.pip - S.pipGap, -(nameY + S.pipDown))  -- snap: before it
         if zoneY then One(h.zone, zoneY) end
         -- (a phrase that goes fades out where it stood)
         if phraseY or h.phraseAt then One(h.phrase, phraseY or h.phraseAt) end
