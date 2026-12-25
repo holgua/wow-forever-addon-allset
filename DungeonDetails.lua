@@ -98,7 +98,7 @@ function PR.DungeonDetailsModel(d, players, members)
     local m = { name = d.name, levels = d.start == d.last and tostring(d.start) or (d.start .. "-" .. d.last), zone = d.zone,
                 bars = {}, players = {}, bosses = {}, quests = {} }
     local fights = {}                        -- by the enemy's name: { label, name, its levels and grade }
-    if d.pull == d.boss then fights[1] = { "Pull and boss", d.pull, ch and ch.one }
+    if d.pull == d.boss then fights[1] = { "Pull and boss", d.pull, ch and ch.pull }
     else fights[1], fights[2] = { "Hardest pull", d.pull, ch and ch.pull }, { "Highest boss", d.boss, ch and ch.boss } end
     if ch then
         m.at = ch.party

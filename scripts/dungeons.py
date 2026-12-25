@@ -5,7 +5,7 @@ docs/dungeons/dungeons.json holds every fact once, as IDs and numbers: no names,
 docs/dungeons/names.json has one English name per ID. This writes DungeonData.lua from both, the only place the add-on has
 its dungeons; tests/areas/dungeon_data.py fails when the file isn't what they give. scripts/climb.py writes the Dungeon
 Climb page from the same two. What follows from the facts is never
-typed: the highest boss and its weight, the number of quests, the quest filter's list (here), the start levels
+typed: a boss's Power, the highest boss, the number of quests, the quest filter's list (here), the start levels
 (DungeonRating.lua). docs/dungeons/README.md has every field.
 
 docs/dungeons/thunder-dome.html, the Thunder Dome, is the spec of the math that grades a party against a dungeon (Holger, 24
@@ -13,7 +13,8 @@ Dec 2026: "another code-connected artifact like the double pyramid"): every numb
 block, which becomes PR.DUNGEON_SPEC in DungeonData.lua. The page itself is built from it, the facts above and the double
 pyramid's numbers; tests/areas/thunder_dome.py runs its math against the add-on's.
 
-docs/dungeons/spells.json holds what each spell of a boss does, by its spell ID, for that page alone.
+docs/dungeons/spells.json holds what each spell of a boss does, by its spell ID, for that page alone, and
+docs/dungeons/fights.json the words behind the numbers a boss's Power is counted from: his helpers, his spells, by boss.
 
 docs/dungeons/bosses.json holds what the boss window tells of a boss, by its NPC ID (a group by its name in dungeons.json).
 It becomes AllSet_Bosses/BossTexts.lua, an add-on of its own that the game loads with the first click on a boss.
@@ -40,15 +41,20 @@ FACTS = "docs/dungeons/dungeons.json"
 NAMES = "docs/dungeons/names.json"
 TEXTS = "docs/dungeons/bosses.json"
 SPELLS = "docs/dungeons/spells.json"
+FIGHTS = "docs/dungeons/fights.json"
 PAGE = "docs/dungeons/thunder-dome.html"
 LUA = os.path.join(REPO, "DungeonData.lua")
 TEXTS_LUA = os.path.join(REPO, "AllSet_Bosses", "BossTexts.lua")
 PAGE_OUT = os.path.join(REPO, "_thunder-dome", "index.html")
 SIDES = ("Alliance", "Horde")
 TIMED = ("recorded", "videos", "half")          # where a run time comes from (docs/dungeons/README.md)
-# What a boss's entry has for the Thunder Dome alone: known, but in no math (docs/dungeons/README.md)
+# What a boss's entry has for the math: his Power is counted from it, or was set by hand (docs/dungeons/README.md)
+POWER_FACTS = ("counted", "byHand")
+# What it has for the Thunder Dome alone: known, but in no math
 FIGHT_FACTS = ("wowheadLevel", "health", "healthFrom", "spells")
 MEASURED = ("classic", "forever")                 # whose health it is
+TIMERS = ("logged", "original timer", "middle timer")      # where a spell's timer comes from: recorded groups, Classic, a guess
+CONTROLS = ("stun", "fear", "confuse", "silence", "charm", "disarm")
 # What a spell does, in the words of spells.json
 DOES = ("Stuns", "Fears", "Sleeps", "Mind control", "Transforms", "Holds in place", "Silences", "Disarms", "Knocks back", "Calls help",
         "Heals", "Cuts healing", "Shields", "Hits harder", "Weakens", "Damage to all near", "Damage")
@@ -63,17 +69,19 @@ HEAD = """-- Layer: shared
 -- ("Alliance", "Horde" or "both"), zone, last (the last level that still gives experience; no start: DungeonRating.lua
 -- works each out once at load, with the function that scores a party), runs (how many runs its quests take), quests (the
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
--- the hardest pull (pull, its name, and pullParts, each part { level, weight }: adds at their own level) and the highest
--- boss (boss, bossLevel and bossParts). Rares and optional bosses don't count.
+-- the hardest pull (pull, its name, and pullParts) and the highest boss (boss, bossLevel and bossParts), often one and the
+-- same. A fight's parts are its enemies by level, each { level, Power }: a boss's Power and his helpers', more by what his
+-- control takes from the party. Rares and optional bosses don't count.
 -- PR.DUNGEON_SPEC: the numbers of the math that grades a party against a dungeon (DungeonRating.lua), as the Thunder Dome,
--- its spec, has them; highestBoss: what a boss weighs in bossParts, and each of its adds.
+-- its spec, has them; byHand, the Power of a boss nobody has counted and of each of his adds, is in the parts already.
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.
 -- PR.DUNGEON_DETAILS: each dungeon's bosses and quests by its name, for its side panel and the quest panel, the highest level
 -- first; a function that makes them (GameData.lua keeps the one shown), so the 36 others cost next to nothing. A boss: name,
 -- npc (the game's NPC ID, whose model the boss window draws; a pair's or a group's first), level (or "52-53"; none: not
--- known), adds (none: not known), more (at least that many), later (how many more join during the fight), kind ("rare" or
+-- known), parts (his fight's, the same wherever he stands; none without a level), adds (none: not known), more (at least
+-- that many), later (how many more join during the fight), kind ("rare" or
 -- "optional"), drops, each { item ID, chance in percent (none: not known) }. A quest: id, faction (none: everyone who can
 -- enter), level, from (the level it can be taken at), giver, zone and x, y (where the giver is), xp (none: not known),
 -- rewards (item IDs). Quest and item names come from the game.
@@ -117,6 +125,11 @@ def load_spells():
     return _read(SPELLS)
 
 
+def load_fights():
+    """The words behind the counted bosses' numbers"""
+    return _read(FIGHTS)
+
+
 def load_page():
     """The Thunder Dome's source"""
     return open(os.path.join(REPO, PAGE), encoding="utf-8").read()
@@ -143,14 +156,44 @@ def _top(level):
     return max(v or 0 for v in _list(level))
 
 
-def highest_boss(dungeon):
-    """The highest boss, the one with the most adds among equals, the later one among those; no rares, no optional ones"""
+def fight(boss, numbers=None):
+    """A boss's fight, the same wherever he stands: [level, Power] of him and of his helpers, or None without a level. Counted:
+    his Power from his health and damage (times an ordinary elite's, whose Power is 100), and all of it more by what his
+    control takes from the party. Else set by hand, else the Thunder Dome's rule for a boss nobody has counted (`byHand`).
+    The page's fightOf is the spec of this"""
+    level, rule = _top(boss["level"]), (numbers or spec())["byHand"]
+    if "counted" in boss:
+        c = boss["counted"]
+        parts = [[level, 100 * (c["health"] * c["damage"]) ** 0.5]] + [[lv, n * power] for lv, n, power in c["helpers"]]
+        return [[lv, power / (1 - c["control"])] for lv, power in parts]
+    if "byHand" in boss:
+        return boss["byHand"]
+    return [[level, rule["boss"]]] + ([[level, rule["add"] * boss["adds"]]] if boss["adds"] else []) if level else None
+
+
+def pull_boss(dungeon):
+    """The boss of the hardest pull, None for a pack"""
+    npcs = set(_list(dungeon["pull"]["npc"]))
+    return None if "count" in dungeon["pull"] else next(b for b in dungeon["bosses"] if npcs == set(_list(b["npc"])))
+
+
+def pull_fight(dungeon, numbers=None):
+    """The hardest pull's fight"""
+    pull, boss = dungeon["pull"], pull_boss(dungeon)
+    return fight(boss, numbers) if boss else [[pull["level"], pull["count"] * pull["power"]]]
+
+
+def highest_boss(dungeon, numbers=None):
+    """The highest boss, the one with the most Impact among equals, the later one among those; no rares, no optional ones"""
+    numbers = numbers or spec()
+
+    def rank(b):
+        return _top(b["level"]), sum(power * numbers["impact"]["perLevel"] ** level for level, power in fight(b, numbers) or [])
     best = None
     for b in dungeon["bosses"]:
-        rank = (_top(b["level"]), b["adds"] or 0)
-        if "kind" not in b and (best is None or rank >= best[0]):
-            best = (rank, b)
-    return best[1]
+        if "kind" not in b and (best is None or rank(b) >= rank(best)):
+            best = b
+    return best
 
 
 def quests_of(dungeon, side):
@@ -185,14 +228,18 @@ def _wrap(parts, first, rest):
 
 
 def _parts(parts):
-    return "{ %s }" % ", ".join("{ %s, %s }" % (lv, ("%.3f" % w).rstrip("0").rstrip(".")) for lv, w in parts)
+    """A fight's parts, those of one level together"""
+    by_level = {}
+    for level, power in parts:
+        by_level[level] = by_level.get(level, 0) + power
+    return "{ %s }" % ", ".join("{ %d, %s }" % (lv, ("%.4f" % p).rstrip("0").rstrip(".")) for lv, p in by_level.items())
 
 
 def _runs(r):
     return "-".join(str(v) for v in dict.fromkeys(r))
 
 
-def _range(names, d, weighs):
+def _range(names, d, numbers):
     home = "Horde" if d["faction"] == "Horde" else "Alliance"
     out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
            "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"],
@@ -204,11 +251,10 @@ def _range(names, d, weighs):
             out.append("hordeQuests = %d" % len(quests_of(d, "Horde")))
     if d.get("new"):
         out.append("new = true")
-    boss = highest_boss(d)
-    level = _top(boss["level"])
-    parts = [[level, weighs["boss"]]] + ([[level, weighs["add"] * boss["adds"]]] if boss["adds"] else [])
-    fights = ["pull = " + _q(who(names, d["pull"])), "pullParts = " + _parts(d["pull"]["parts"]),
-              "boss = " + _q(who(names, boss)), "bossLevel = %d" % level, "bossParts = %s }," % _parts(parts)]
+    boss = highest_boss(d, numbers)
+    fights = ["pull = " + _q(who(names, pull_boss(d) or d["pull"])), "pullParts = " + _parts(pull_fight(d, numbers)),
+              "boss = " + _q(who(names, boss)), "bossLevel = %d" % _top(boss["level"]),
+              "bossParts = %s }," % _parts(fight(boss, numbers))]
     return _wrap(out + [""], "    { ", "      ").rstrip() + "\n" + _wrap(fights, "      ", "      ")
 
 
@@ -231,11 +277,11 @@ def giver(names, quest):
     return names[kind][str(i)]
 
 
-def _details(names, d):
+def _details(names, d, numbers):
     out = ["    [%s] = function() return {" % _q(names["dungeon"][d["id"]]), "      bosses = {"]
     for b in highest_first(d["bosses"]):
         f = ["name = " + _q(who(names, b)), "npc = %d" % _list(b["npc"])[0]]
-        f += ["level = " + _levels(b["level"])] if b["level"] else []
+        f += ["level = " + _levels(b["level"]), "parts = " + _parts(fight(b, numbers))] if b["level"] else []
         f += ["adds = %d" % b["adds"]] if b["adds"] is not None else []
         f += ["more = true"] if b.get("more") else []
         f += ["later = %d" % b["later"]] if b.get("later") else []
@@ -267,7 +313,7 @@ def lua(facts=None, names=None, page=None):
     numbers = spec(page)
     out = [HEAD + "PR.DUNGEON_BANDS = { %s }\n" % ", ".join("{ %d, %d }" % tuple(b) for b in facts["bands"]),
            "PR.DUNGEON_SPEC = %s\n" % readiness_spec._lua(numbers), "PR.DUNGEON_RANGES = {"]
-    out += [_range(names, d, numbers["highestBoss"]) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
+    out += [_range(names, d, numbers) for d in facts["dungeons"]] + ["}\n", "PR.DUNGEONS = {"]
     for i in facts["instances"]:
         ids = [str(q) for q in filter_quests(facts, i["key"])]
         ids[0], ids[-1] = "quests = { " + ids[0], ids[-1] + " } },"
@@ -275,7 +321,7 @@ def lua(facts=None, names=None, page=None):
             ids = ["quests = { %s } }," % filter_quests(facts, i["key"])[0]]
         out.append(_wrap(["key = " + _q(i["key"]), "name = " + _q(names["instance"][i["key"]]),
                           "map = %s" % (i.get("map") or "nil")] + ids, "    { ", "        "))
-    out += ["}\n", "PR.DUNGEON_DETAILS = {"] + [_details(names, d) for d in facts["dungeons"]]
+    out += ["}\n", "PR.DUNGEON_DETAILS = {"] + [_details(names, d, numbers) for d in facts["dungeons"]]
     return "\n".join(out + ["}", ""])
 
 
@@ -303,33 +349,33 @@ def texts_lua(facts=None, names=None, texts=None):
 
 # ----- The Thunder Dome -----
 
-def page_facts(facts, names):
-    """The dungeons as the Thunder Dome takes them: both fights, the levels and the run time, the boss of the hardest pull as
-    he stands in the file (none for a pack), from which the page counts that pull again, and what is known about every boss:
-    `fights`, with the places of the hardest pull's (`pullAt`) and the highest boss (`bossAt`) among them"""
-    texts, named, out = load_texts(), load_spells()["named"], []
+def page_facts(facts, names, numbers=None):
+    """The dungeons as the Thunder Dome takes them: the levels, the run time and what is known about every boss (`fights`),
+    with the places of the hardest pull's (`pull`; none for a pack, which is `pack`) and the highest boss (`boss`) among them"""
+    texts, named, words, out = load_texts(), load_spells()["named"], load_fights(), []
     for d in facts["dungeons"]:
-        pull, boss = d["pull"], highest_boss(d)
+        pull, own = d["pull"], pull_boss(d)
         entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"], "last": d["lastLevel"],
-                 "minutes": d["minutes"], "how": d["minutesFrom"], "pullName": who(names, pull), "pull": pull["parts"],
-                 "bossName": who(names, boss), "bossLevel": _top(boss["level"]), "bossAdds": boss["adds"] or 0}
-        own = next((b for b in d["bosses"] if set(_list(b["npc"])) & set(_list(pull["npc"]))), None)
-        if own:
-            entry["pullBoss"] = {"level": _top(own["level"]), "adds": own["adds"] or 0, "later": own.get("later", 0)}
-        else:
-            entry["pack"] = [pull["count"], names["npc"][str(pull["npc"])], pull["parts"][0][0]]
-        entry.update(fights=[_fight(names, b, texts, named) for b in d["bosses"]], bossAt=d["bosses"].index(boss),
-                     pullAt=d["bosses"].index(own) if own else None)
-        out.append(entry)
+                 "minutes": d["minutes"], "how": d["minutesFrom"], "pull": d["bosses"].index(own) if own else None,
+                 "boss": d["bosses"].index(highest_boss(d, numbers))}
+        if not own:
+            entry["pack"] = {"n": pull["count"], "name": names["npc"][str(pull["npc"])], "level": pull["level"], "power": pull["power"]}
+        out.append(dict(entry, fights=[_fight(names, b, texts, named, words) for b in d["bosses"]]))
     return out
 
 
-def _fight(names, boss, texts, named):
+def _fight(names, boss, texts, named, words):
     """What is known about a boss, as the Thunder Dome's pyramid shows it"""
     key = text_key(boss)
-    keep = {k: boss[k] for k in ("level", "adds", "more", "later", "kind") + FIGHT_FACTS if k in boss}
-    return dict({"name": who(names, boss)}, **keep, **{k: v for k, v in (("named", named.get(key)),
-                                                                        ("fight", texts.get(key, {}).get("fight"))) if v})
+    out = dict({"name": who(names, boss)}, **{k: boss[k] for k in ("level", "adds", "byHand") + FIGHT_FACTS if k in boss})
+    out.update({"kind": boss["kind"]} if "kind" in boss else {})
+    out.update((k, v) for k, v in (("named", named.get(key)), ("fight", texts.get(key, {}).get("fight"))) if v)
+    if "counted" in boss:
+        w = words[key]
+        helpers = [dict(level=lv, n=n, power=p, **said) for (lv, n, p), said in zip(boss["counted"]["helpers"], w["helpers"])]
+        kept = [dict({k: v for k, v in h.items() if k != "count"}, n=h["count"]) for h in w.get("kept", [])]
+        out["counted"] = dict(boss["counted"], **dict(w, helpers=helpers, kept=kept))
+    return out
 
 
 def page_html(facts=None, names=None, page=None):
@@ -338,7 +384,7 @@ def page_html(facts=None, names=None, page=None):
         facts, names = load()
     page, pyramid = page or load_page(), readiness_spec.load()
     numbers = {k: pyramid[v] for k, v in (("split", "split"), ("colors", "readinessColors"), ("phrases", "phrases"))}
-    lines = ",\n".join(json.dumps(d, ensure_ascii=False) for d in page_facts(facts, names))
+    lines = ",\n".join(json.dumps(d, ensure_ascii=False) for d in page_facts(facts, names, spec(page)))
     spells = ",\n".join("%s:%s" % (_q(i), json.dumps(dict(name=names["spell"][i], **s), ensure_ascii=False))
                        for i, s in load_spells()["spells"].items())
     for mark, text in (("@PYRAMID@", json.dumps(numbers, ensure_ascii=False)), ("@FACTS@", "[\n%s\n]" % lines),
@@ -415,6 +461,9 @@ def faults(facts=None, names=None):
             bad("minutes %s from %s" % (d.get("minutes"), d.get("minutesFrom")))
         if not any("kind" not in b and b["level"] for b in d["bosses"]):
             bad("no boss that counts")
+        pull = d["pull"]
+        if set(pull) != {"npc", "count", "level", "power"} and (set(pull) != {"npc"} or pull["npc"] not in [b["npc"] for b in d["bosses"]]):
+            bad("a hardest pull that is neither a pack nor one of its bosses: %s" % pull)
         for b in d["bosses"]:
             if b.get("kind") not in (None, "rare", "optional"):
                 bad("a boss of kind " + str(b["kind"]))
@@ -428,6 +477,13 @@ def faults(facts=None, names=None):
                 bad("boss %s: health %s" % (b["npc"], b["health"]))
             if ("health" in b) != (b.get("healthFrom") in MEASURED):
                 bad("boss %s: health from %s" % (b["npc"], b.get("healthFrom")))
+            c = b.get("counted")
+            if c and not (set(c) == {"health", "damage", "control", "helpers"} and c["health"] > 0 and c["damage"] > 0
+                          and 0 <= c["control"] < 1 and b["level"] and b["adds"] is not None
+                          and all(_is_id(lv) and n > 0 and power > 0 for lv, n, power in c["helpers"])):
+                bad("boss %s: counted %s" % (b["npc"], c))
+            if "byHand" in b and (c or not 1 <= len(b["byHand"]) <= 2 or not all(_is_id(lv) and p > 0 for lv, p in b["byHand"])):
+                bad("boss %s: Power by hand %s" % (b["npc"], b["byHand"]))
             if not all(_is_id(i) for i in b.get("spells", [])) or len(set(b.get("spells", []))) < len(b.get("spells", [])):
                 bad("boss %s: spells %s" % (b["npc"], b["spells"]))
             if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
@@ -495,6 +551,32 @@ def spell_faults(facts=None, spells=None):
     return out
 
 
+def fight_faults(facts=None, fights=None):
+    """What is wrong in the words behind the counted bosses' numbers, one line each"""
+    facts = load()[0] if facts is None else facts
+    fights = load_fights() if fights is None else fights
+    counted = {text_key(b): b["counted"] for d in facts["dungeons"] for b in d["bosses"] if "counted" in b}
+    out = ["%s: nothing on %s, but the boss is counted" % (FIGHTS, k) for k in counted if k not in fights]
+    out += ["%s: %s is no counted boss of %s" % (FIGHTS, k, FACTS) for k in fights if k not in counted]
+    for k, w in fights.items():
+        def bad(text):
+            out.append("%s: %s: %s" % (FIGHTS, k, text))
+        if set(w) - {"kept"} != {"recorded", "hits", "levels", "helpers", "spells"} or not 0 <= w["hits"] <= 100 or w["levels"] != sorted(w["levels"]):
+            bad("not its fields, or a number out of place")
+            continue
+        if k in counted and len(w["helpers"]) != len(counted[k]["helpers"]):
+            bad("%d helpers in words, %d in numbers" % (len(w["helpers"]), len(counted[k]["helpers"])))
+        if not all(h.get("what") and set(h) <= {"what", "why"} for h in w["helpers"]):
+            bad("a helper without a name")
+        if not all(h.get("what") and set(h) - {"why"} == {"what", "level", "count", "power"} for h in w.get("kept", [])):
+            bad("a helper kept out without a name, level, count or Power")
+        for s in w["spells"]:
+            if (set(s) - {"name", "again", "timer", "damage", "control", "how", "heals", "harder"} or not s.get("name") or not s["again"] > 0
+                    or s["timer"] not in TIMERS or s.get("how", "stun") not in CONTROLS):
+                bad("spell %s" % s)
+    return out
+
+
 def missing_texts(facts=None, names=None, texts=None):
     """What the boss texts lack, one line a dungeon: "The Deadmines: Miner Johnson (story)" """
     if facts is None:
@@ -532,10 +614,10 @@ def readable(facts, names):
         out[(name, "", "zone")] = n("zone", d["zone"])
         for k, v in d.get("enemies", {}).items():         # not in the file before 23 Dec 2026
             out[(name, "enemies", k)] = str(v)
-        out[(name, "hardest pull", "")] = "%s, %s" % (who(names, d["pull"]), d["pull"]["parts"])
+        out[(name, "hardest pull", "")] = "%s%s" % (who(names, d["pull"]), "".join(", %s %s" % (k, v) for k, v in d["pull"].items() if k != "npc"))
         for b in d["bosses"]:
             boss = " and ".join(n("npc", i) for i in _list(b["npc"]))
-            for k in ("level", "adds", "more", "later", "kind", "wowheadLevel"):
+            for k in ("level", "adds", "more", "later", "kind", "wowheadLevel") + POWER_FACTS:
                 if k in b:
                     out[(name, boss, k)] = str(b[k])
             if "health" in b:
@@ -576,7 +658,7 @@ def changes(ref):
 
 def main(args):
     if args == ["check"]:
-        wrong = faults() + text_faults() + spell_faults()
+        wrong = faults() + text_faults() + spell_faults() + fight_faults()
         for path, text in () if wrong else ((LUA, lua()), (TEXTS_LUA, texts_lua())):
             if (open(path, encoding="utf-8").read() if os.path.exists(path) else "") != text:
                 wrong.append("%s isn't what docs/dungeons/ gives: run python scripts/dungeons.py" % os.path.basename(path))
@@ -607,7 +689,7 @@ def main(args):
     if args:
         print(__doc__)
         return 2
-    wrong = faults() + text_faults() + spell_faults()
+    wrong = faults() + text_faults() + spell_faults() + fight_faults()
     if wrong:
         print("\n".join(wrong))
         return 1

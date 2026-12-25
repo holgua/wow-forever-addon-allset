@@ -2716,6 +2716,13 @@ local function BossFaults()
         end
     end
     if n ~= #m.drops then Fault(("%d drops drawn, %d known"):format(n, #m.drops)) end
+    -- One boss, one fight (25 Dec 2026): the level he needs here is the one under his bar of the side panel's chart
+    for _, bar in ipairs(Windows.DungeonDetailsDrawn().model.bars) do
+        local needs = bar.name == m.name and bar.level:match("[%d%.]+$")
+        if needs and (m.needs or ""):match("[%d%.]+$") ~= needs then
+            Fault(('"%s", the chart says %s'):format(m.needs or "no level", needs))
+        end
+    end
     if bp:GetHeight() > Windows.dungeonPanel:GetHeight() + 1 then Fault("higher than the AllSet window") end
     return out, n
 end

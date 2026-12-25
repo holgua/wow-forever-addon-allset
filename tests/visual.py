@@ -1912,15 +1912,15 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         "side tabs, the level bands with the dungeons around 20 lit; the side panel of the dungeon selected", dump(w, LEAD, dp_))
     ok(dp_.title.GetText(dp_.title) == "AllSet" and gd_.PR.WindowTab() == "dungeons",
        "dungeons tab: the window's title is AllSet, its Dungeons tab shows")
-    # The Deadmines clicked, its first boss in the boss window, the boss with the most drops (it scrolls), and then one of
+    # The Deadmines clicked, Edwin VanCleef (its second line) in the boss window, the boss with the most drops (it scrolls), and then one of
     # its quests in the quest panel
     vc_ = gd_.PR.DungeonPanelTiles()["The Deadmines"]
     vc_.sc.OnClick(vc_, "LeftButton")
     dd_ = gd_.PR.DungeonDetailsDrawn()
-    dd_.bosses[1].click.sc.OnClick(dd_.bosses[1].click, "LeftButton")
+    dd_.bosses[2].click.sc.OnClick(dd_.bosses[2].click, "LeftButton")
     land(w, LEAD)
     bp_ = gd_.AllSetBossPanel
-    ok(gd_.PR.BossPanelShows() == 1 and dd_.bosses[1].on.shown, "dungeons tab: a click on a boss opens the boss window, its line lit")
+    ok(gd_.PR.BossPanelShows() == 1 and dd_.bosses[2].on.shown, "dungeons tab: a click on a boss opens the boss window, its line lit")
     add("dungeon-boss", "Boss window from the Dungeons tab: Edwin VanCleef's name and level on the painting (his model is the "
         "game's: not drawn here), the level he needs with the party's on the strip, his story, his fight and where to find "
         "him, his drops and who each is for", dump(w, LEAD, bp_))

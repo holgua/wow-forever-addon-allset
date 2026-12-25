@@ -49,7 +49,7 @@ def load():
 
 def ratings(facts, names):
     """What DungeonRating.lua says, per dungeon id: { start, last, pull, boss (both fights at the start, percent of what
-    five typical players can take) }, the order of each faction's dungeons, and the percent up to which a party is ready"""
+    five typical players have) }, the order of each faction's dungeons, and the percent up to which a party is ready"""
     from lupa.lua51 import LuaRuntime             # the game's Lua
     lua = LuaRuntime()
     files = [open(os.path.join(REPO, f), encoding="utf-8").read()
@@ -109,7 +109,7 @@ def hover(facts, names, own, rating, limit, dungeon, side, lang):
     """The sentences behind a dungeon's level range: its fights, its last level, its runs, its enemies"""
     texts, names, r = own["texts"][lang], names_in(names, own, lang), rating[dungeon["id"]]
     boss, pull, enemies = dungeons.highest_boss(dungeon), dungeon["pull"], dungeon["enemies"]
-    own_levels = len({level for level, _ in pull["parts"]}) > 1
+    own_levels = len({level for level, _ in dungeons.pull_fight(dungeon)}) > 1
     out = [say(texts, "hoverFightsAdds" if own_levels else "hoverFights", start=r["start"], limit=limit,
                pull=fighter(names, texts, dungeon, pull), pullShare=r["pull"],
                boss=fighter(names, texts, dungeon, boss), bossLevel=dungeons._top(boss["level"]), bossShare=r["boss"])]
@@ -153,7 +153,7 @@ def data(facts=None, names=None, own=None):
     keep = ("faction", "zone", "new", "runs", "bosses", "quests")
     return {"ladders": ladders,
             "dungeons": {d["id"]: dict({k: d[k] for k in keep if k in d}, bosses=[
-                {k: v for k, v in b.items() if k not in dungeons.FIGHT_FACTS} for b in d["bosses"]]) for d in facts["dungeons"]},
+                {k: v for k, v in b.items() if k not in dungeons.FIGHT_FACTS + dungeons.POWER_FACTS} for b in d["bosses"]]) for d in facts["dungeons"]},
             "sources": {str(q): k for k, ids in own["sources"]["quests"].items() for q in ids},
             "names": {"en": english, "de": {k: own["names"].get(k, {}) for k in english}},
             "texts": {k: dict(own["texts"][k], page={n: t for n, t in own["texts"][k]["page"].items()

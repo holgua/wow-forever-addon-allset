@@ -1,0 +1,614 @@
+{
+ "261306": {"recorded": false, "hits": 87, "levels": [9.3, 10.3], "helpers": [],
+  "spells": [
+   {"name": "Anvilmar's Curse", "again": 60, "timer": "logged", "control": 2.4},
+   {"name": "Mind Blast", "again": 20, "timer": "logged", "damage": 13}
+  ]},
+ "261316": {"recorded": true, "hits": 26, "levels": [12.0, 12.5], "helpers": [{"what": "Dark Iron Summoner", "why": "No guide says to hold it"}],
+  "spells": [
+   {"name": "Combust", "again": 23.5, "timer": "logged", "damage": 14},
+   {"name": "Fire Nova", "again": 9, "timer": "logged", "damage": 60}
+  ]},
+ "261311": {"recorded": true, "hits": 58, "levels": [11.2, 11.5], "helpers": [],
+  "spells": [
+   {"name": "Charge", "again": 23, "timer": "logged", "damage": 8},
+   {"name": "Knock Away", "again": 17, "timer": "logged", "damage": 34}
+  ]},
+ "261319": {"recorded": true, "hits": 73, "levels": [12.9, 14.9], "helpers": [{"what": "stone golems", "why": "No guide says to hold them"}],
+  "spells": [
+   {"name": "Heroic Strike", "again": 10.7, "timer": "logged", "damage": 21},
+   {"name": "Intimidating Shout", "again": 69, "timer": "logged", "control": 8, "how": "fear"},
+   {"name": "Rend", "again": 23, "timer": "logged", "damage": 5}
+  ]},
+ "11517": {"recorded": false, "hits": 87, "levels": [11.9, 12.9], "helpers": [{"what": "Ragefire Troggs", "why": "Warcraft Tavern: kill them first (\"some crowd control can be helpful\")"}],
+  "spells": [
+   {"name": "Cleave", "again": 11.9, "timer": "original timer", "damage": 13}
+  ]},
+ "11520": {"recorded": false, "hits": 59, "levels": [10.4, 11.3], "helpers": [],
+  "spells": [
+   {"name": "Uppercut", "again": 15.4, "timer": "original timer", "damage": 17},
+   {"name": "Fire Nova", "again": 19.6, "timer": "original timer", "damage": 24}
+  ]},
+ "11518": {"recorded": false, "hits": 83, "levels": [11.9, 13.0], "helpers": [{"what": "Searing Blade Cultists", "why": "Both guides: kill them first"}],
+  "spells": [
+   {"name": "Curse of Weakness", "again": 16.1, "timer": "original timer"},
+   {"name": "Immolate", "again": 20.3, "timer": "original timer", "damage": 17}
+  ]},
+ "11519": {"recorded": false, "hits": 72, "levels": [9.7, 10.7], "helpers": [], "kept": [{"level": 15, "count": 2, "power": 100, "what": "Searing Blade Cultists", "why": "Cleared before the pull"}],
+  "spells": [
+   {"name": "Sinister Strike", "again": 14.4, "timer": "original timer", "damage": 13},
+   {"name": "Poison", "again": 17.6, "timer": "original timer", "damage": 15}
+  ]},
+ "250483": {"recorded": false, "hits": 91, "levels": [11.1, 12.7], "helpers": [], "kept": [{"level": 16, "count": 3, "power": 37, "what": "broodlings", "why": "Warcraft Tavern: she can be pulled alone from range"}],
+  "spells": [
+   {"name": "Leech Poison", "again": 22.4, "timer": "middle timer", "damage": 9}
+  ]},
+ "250660": {"recorded": false, "hits": 75, "levels": [11.9, 13.6], "helpers": [],
+  "spells": [
+   {"name": "Knockout", "again": 28, "timer": "middle timer", "damage": 25, "control": 8.5, "how": "stun"}
+  ]},
+ "256097": {"recorded": false, "hits": 100, "levels": [12.7, 14.5], "helpers": [],
+  "spells": [
+   {"name": "Anti-Magic Shield", "again": 14, "timer": "middle timer"}
+  ]},
+ "250657": {"recorded": false, "hits": 50, "levels": [14.2, 15.8], "helpers": [],
+  "spells": [
+   {"name": "Flamestrike", "again": 19.6, "timer": "middle timer", "damage": 50}
+  ]},
+ "3671": {"recorded": false, "hits": 6, "levels": [15.8, 16.2], "helpers": [{"what": "Deviate Guardian", "why": "Stands beside her"}], "kept": [{"level": 20, "count": 1, "power": 100, "what": "Druid of the Fang", "why": "Warcraft Tavern: hold or interrupt druids"}],
+  "spells": [
+   {"name": "Thorns Aura", "again": 70, "timer": "original timer", "damage": 46},
+   {"name": "Sleep", "again": 25.9, "timer": "original timer", "control": 10.8, "how": "stun"},
+   {"name": "Healing Touch", "again": 28.7, "timer": "original timer", "heals": true},
+   {"name": "Lightning Bolt", "again": 4, "timer": "original timer", "damage": 48}
+  ]},
+ "3653": {"recorded": false, "hits": 100, "levels": [12.6, 13.7], "helpers": [],
+  "spells": []},
+ "3669": {"recorded": false, "hits": 35, "levels": [15.2, 15.8], "helpers": [{"what": "Deviate Pythons", "why": "No guide says to hold them"}],
+  "spells": [
+   {"name": "Druid's Slumber", "again": 23.1, "timer": "original timer", "control": 13.5, "how": "stun"},
+   {"name": "Cobrahn Serpent Form", "again": 420, "timer": "original timer", "control": 1.9, "harder": true},
+   {"name": "Lightning Bolt", "again": 5.1, "timer": "original timer", "damage": 65}
+  ]},
+ "3670": {"recorded": false, "hits": 39, "levels": [17.0, 18.2], "helpers": [{"what": "Deviate Shambler", "why": "No guide says to hold it"}], "kept": [{"level": 20, "count": 1, "power": 100, "what": "Druid of the Fang", "why": "Both guides: keep it out of the fight"}],
+  "spells": [
+   {"name": "Thunderclap", "again": 11.9, "timer": "original timer", "damage": 47, "control": 4.9},
+   {"name": "Sleep", "again": 22.4, "timer": "original timer", "control": 13.5, "how": "stun"},
+   {"name": "Healing Touch", "again": 31.5, "timer": "original timer", "heals": true},
+   {"name": "Lightning Bolt", "again": 13.6, "timer": "original timer", "damage": 14}
+  ]},
+ "3674": {"recorded": false, "hits": 40, "levels": [15.8, 16.5], "helpers": [],
+  "spells": [
+   {"name": "Chained Bolt", "again": 5.5, "timer": "original timer", "damage": 60}
+  ]},
+ "3673": {"recorded": false, "hits": 11, "levels": [14.8, 15.4], "helpers": [],
+  "spells": [
+   {"name": "Sleep", "again": 21, "timer": "original timer", "control": 16.1, "how": "stun"},
+   {"name": "Healing Touch", "again": 168, "timer": "original timer"},
+   {"name": "Lightning Bolt", "again": 3.7, "timer": "original timer", "damage": 90}
+  ]},
+ "5775": {"recorded": false, "hits": 61, "levels": [15.8, 16.9], "helpers": [],
+  "spells": [
+   {"name": "Grasping Vines", "again": 20.3, "timer": "original timer", "damage": 39, "control": 4.6, "how": "stun"}
+  ]},
+ "3654": {"recorded": false, "hits": 55, "levels": [17.8, 19.3], "helpers": [],
+  "spells": [
+   {"name": "Naralex's Nightmare", "again": 30.1, "timer": "original timer", "control": 9.8, "how": "stun"},
+   {"name": "Thundercrack", "again": 15.4, "timer": "original timer", "damage": 45, "control": 10, "how": "stun"},
+   {"name": "Terrify", "again": 21, "timer": "original timer", "control": 3.8, "how": "fear"}
+  ]},
+ "3914": {"recorded": false, "hits": 96, "levels": [17.2, 19.9], "helpers": [{"what": "Bleak Worgs", "why": "Both guides: kill them first"}, {"what": "Shadowfang Moonwalker", "why": "Both guides: kill it first"}],
+  "spells": [
+   {"name": "Soul Drain", "again": 35, "timer": "original timer", "damage": 4}
+  ]},
+ "3886": {"recorded": false, "hits": 100, "levels": [15.1, 16.2], "helpers": [],
+  "spells": [
+   {"name": "Butcher Drain", "again": 8.8, "timer": "original timer"}
+  ]},
+ "3887": {"recorded": false, "hits": 100, "levels": [17.8, 18.9], "helpers": [],
+  "spells": [
+   {"name": "Veil of Shadow", "again": 39.9, "timer": "original timer", "control": 13.6}
+  ]},
+ "644": {"recorded": true, "hits": 91, "levels": [14.4, 14.5], "helpers": [], "kept": [{"level": 18, "count": 2, "power": 123, "what": "Defias Watchmen", "why": "Method: pull him without them, or Polymorph one"}],
+  "spells": [
+   {"name": "Rhahk'Zor Slam", "again": 19.2, "timer": "logged", "damage": 9, "control": 7.6, "how": "stun"}
+  ]},
+ "642": {"recorded": true, "hits": 100, "levels": [15.4, 15.4], "helpers": [],
+  "spells": [
+   {"name": "Distracting Pain", "again": 48, "timer": "logged", "control": 0.7},
+   {"name": "Terrify", "again": 72, "timer": "logged", "control": 2.7, "how": "fear"}
+  ]},
+ "1763": {"recorded": true, "hits": 70, "levels": [16.6, 17.8], "helpers": [{"what": "Goblin Craftsman", "why": "Kill it"}, {"what": "Goblin Engineer", "why": "Kill it"}],
+  "spells": [
+   {"name": "Molten Metal", "again": 31.1, "timer": "logged", "damage": 29, "control": 1.6}
+  ]},
+ "646": {"recorded": true, "hits": 89, "levels": [18.7, 20.6], "helpers": [{"what": "Defias Blackguards", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Smite Slam", "again": 13.6, "timer": "logged", "damage": 11, "control": 10.6, "how": "stun"}
+  ]},
+ "647": {"recorded": true, "hits": 73, "levels": [17.1, 19.1], "helpers": [{"what": "Defias Squallshaper and Pirate", "why": "Kill them first"}, {"what": "weak pirate", "why": "Kill it first"}],
+  "spells": [
+   {"name": "Cleave", "again": 31, "timer": "logged", "damage": 15},
+   {"name": "Poisoned Harpoon", "again": 46.5, "timer": "logged", "damage": 12}
+  ]},
+ "639": {"recorded": true, "hits": 82, "levels": [17.7, 19.1], "helpers": [{"what": "Defias Blackguards", "why": "The first two are killed"}], "kept": [{"level": 20, "count": 2, "power": 100, "what": "more Blackguards", "why": "Method: crowd controlled or ignored"}],
+  "spells": [
+   {"name": "Thrash", "again": 18.2, "timer": "logged", "damage": 18},
+   {"name": "VanCleef's Allies", "again": 127.3, "timer": "logged"}
+  ]},
+ "4278": {"recorded": false, "hits": 100, "levels": [17.7, 18.9], "helpers": [], "kept": [{"level": 21, "count": 1, "power": 100, "what": "Haunted Servitor", "why": "The room is cleared before"}, {"level": 22, "count": 1, "power": 100, "what": "Wailing Guardsman", "why": "The room is cleared before"}],
+  "spells": [
+   {"name": "Holy Light", "again": 23.8, "timer": "original timer", "heals": true},
+   {"name": "Divine Protection", "again": 3.5, "timer": "original timer"},
+   {"name": "Hammer of Justice", "again": 28, "timer": "middle timer", "control": 6.3, "how": "stun"},
+   {"name": "Screams of the Past", "again": 28, "timer": "middle timer", "control": 3.9, "how": "silence"}
+  ]},
+ "4279": {"recorded": false, "hits": 100, "levels": [20.1, 21.7], "helpers": [{"what": "Vile Bats", "why": "Kill them first"}],
+  "spells": []},
+ "4274": {"recorded": false, "hits": 92, "levels": [18.5, 19.6], "helpers": [],
+  "spells": [
+   {"name": "Toxic Saliva", "again": 50.4, "timer": "original timer", "damage": 8}
+  ]},
+ "3927": {"recorded": false, "hits": 100, "levels": [19.8, 20.9], "helpers": [{"what": "Worgs he calls", "why": "Called during the fight"}], "kept": [{"level": 19, "count": 4, "power": 121, "what": "Worgs", "why": "Pulled before"}],
+  "spells": [
+   {"name": "Call Bleak Worg", "again": 22.8, "timer": "original timer"},
+   {"name": "Call Slavering Worg", "again": 26, "timer": "original timer"},
+   {"name": "Call Lupine Horror", "again": 34.3, "timer": "original timer"}
+  ]},
+ "4275": {"recorded": false, "hits": 24, "levels": [22.4, 23.9], "helpers": [],
+  "spells": [
+   {"name": "Arugal's Curse", "again": 24.5, "timer": "original timer", "control": 9.8, "how": "charm"},
+   {"name": "Thundershock", "again": 21, "timer": "original timer", "damage": 10, "control": 13.2, "how": "stun"},
+   {"name": "Shadow Port", "again": 56, "timer": "original timer"},
+   {"name": "Shadow Port", "again": 56, "timer": "original timer"},
+   {"name": "Shadow Port", "again": 56, "timer": "original timer"},
+   {"name": "Void Bolt", "again": 6, "timer": "original timer", "damage": 66}
+  ]},
+ "4887": {"recorded": true, "hits": 74, "levels": [19.4, 19.5], "helpers": [],
+  "spells": [
+   {"name": "Trample", "again": 15, "timer": "logged", "damage": 25}
+  ]},
+ "4831": {"recorded": false, "hits": 41, "levels": [21.2, 21.9], "helpers": [{"what": "Blackfathom Myrmidon", "why": "One is killed"}], "kept": [{"level": 23, "count": 1, "power": 123, "what": "Blackfathom Myrmidon", "why": "One is crowd controlled"}],
+  "spells": [
+   {"name": "Frost Nova", "again": 15.4, "timer": "original timer", "damage": 8},
+   {"name": "Slow", "again": 15.4, "timer": "original timer", "control": 1.2},
+   {"name": "Forked Lightning", "again": 6, "timer": "logged", "damage": 52}
+  ]},
+ "12902": {"recorded": false, "hits": 53, "levels": [19.1, 19.7], "helpers": [],
+  "spells": [
+   {"name": "Lightning Bolt", "again": 9, "timer": "logged", "damage": 47}
+  ]},
+ "4832": {"recorded": true, "hits": 57, "levels": [21.8, 22.4], "helpers": [],
+  "spells": [
+   {"name": "Mind Blast", "again": 11.2, "timer": "original timer", "damage": 43},
+   {"name": "Sleep", "again": 27, "timer": "logged", "control": 9.3, "how": "stun"}
+  ]},
+ "4829": {"recorded": true, "hits": 77, "levels": [24.3, 24.4], "helpers": [],
+  "spells": [
+   {"name": "Poison Cloud", "again": 30, "timer": "logged", "damage": 23},
+   {"name": "Frenzied Rage", "again": 60, "timer": "logged", "harder": true}
+  ]},
+ "1696": {"recorded": false, "hits": 87, "levels": [16.9, 18.0], "helpers": [],
+  "spells": [
+   {"name": "Thrash", "again": 24.5, "timer": "original timer", "damage": 13},
+   {"name": "Enrage", "again": 168, "timer": "original timer"}
+  ]},
+ "1663": {"recorded": false, "hits": 95, "levels": [19.2, 20.4], "helpers": [],
+  "spells": [
+   {"name": "Strike", "again": 21, "timer": "original timer", "damage": 5},
+   {"name": "Intimidating Shout", "again": 25.2, "timer": "original timer", "control": 13.8, "how": "fear"}
+  ]},
+ "1666": {"recorded": false, "hits": 98, "levels": [19.8, 20.9], "helpers": [],
+  "spells": [
+   {"name": "Shield Slam", "again": 23.7, "timer": "original timer", "damage": 2, "control": 2.6, "how": "stun"},
+   {"name": "Defensive Stance", "again": 252, "timer": "original timer"}
+  ]},
+ "1717": {"recorded": false, "hits": 62, "levels": [23.4, 24.3], "helpers": [{"what": "Defias Prisoners", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Bloodlust", "again": 14, "timer": "original timer", "harder": true},
+   {"name": "Chain Lightning", "again": 21.7, "timer": "original timer", "damage": 38}
+  ]},
+ "1716": {"recorded": false, "hits": 100, "levels": [24.1, 25.4], "helpers": [{"what": "Defias Convicts", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Smoke Bomb", "again": 28, "timer": "original timer", "control": 13.2, "how": "stun"},
+   {"name": "Battle Shout", "again": 39.2, "timer": "original timer"}
+  ]},
+ "260322": {"recorded": false, "hits": 35, "levels": [23.8, 26.8], "helpers": [],
+  "spells": [
+   {"name": "Dust Storm", "again": 19.6, "timer": "middle timer", "damage": 44, "control": 2.3},
+   {"name": "Fatal Bite", "again": 22.4, "timer": "middle timer", "damage": 21, "heals": true},
+   {"name": "Tendon Rip", "again": 22.4, "timer": "middle timer"}
+  ]},
+ "260325": {"recorded": false, "hits": 94, "levels": [26.9, 31.1], "helpers": [{"what": "Hunters", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Enrage", "again": 22.4, "timer": "middle timer", "harder": true},
+   {"name": "Rend", "again": 22.4, "timer": "middle timer", "damage": 6},
+   {"name": "Terrifying Roar", "again": 28, "timer": "middle timer", "control": 12.7, "how": "fear"}
+  ]},
+ "260326": {"recorded": false, "hits": 70, "levels": [26.0, 27.8], "helpers": [],
+  "spells": [
+   {"name": "Arcing Smash", "again": 19.6, "timer": "middle timer", "damage": 3},
+   {"name": "Thunderclap", "again": 19.6, "timer": "middle timer", "damage": 12, "control": 2.5},
+   {"name": "War Stomp", "again": 28, "timer": "middle timer", "damage": 15, "control": 11.8, "how": "stun"}
+  ]},
+ "7079": {"recorded": false, "hits": 42, "levels": [24.2, 25.1], "helpers": [],
+  "spells": [
+   {"name": "Toxic Volley", "again": 17.5, "timer": "original timer", "damage": 58}
+  ]},
+ "7361": {"recorded": false, "hits": 100, "levels": [26.2, 27.2], "helpers": [{"what": "Chomper", "why": "No guide says to hold it"}],
+  "spells": []},
+ "6235": {"recorded": false, "hits": 41, "levels": [26.6, 27.2], "helpers": [],
+  "spells": [
+   {"name": "Shock", "again": 25.9, "timer": "original timer", "damage": 24},
+   {"name": "Chain Bolt", "again": 38.5, "timer": "original timer", "damage": 27},
+   {"name": "Megavolt", "again": 29.3, "timer": "original timer", "damage": 8}
+  ]},
+ "247126": {"recorded": true, "hits": 53, "levels": [26.9, 28.0], "helpers": [{"what": "Skeletons he raises", "why": "Raised every 16 s, live 30 s"}],
+  "spells": [
+   {"name": "Disarm", "again": 47.6, "timer": "logged", "control": 1.3, "how": "disarm"},
+   {"name": "Raise Dead", "again": 19.5, "timer": "logged"},
+   {"name": "Strike", "again": 4.6, "timer": "logged", "damage": 17},
+   {"name": "Thrash", "again": 6, "timer": "logged", "damage": 20},
+   {"name": "Unholy Frenzy", "again": 17.6, "timer": "logged", "damage": 9, "harder": true}
+  ]},
+ "245999": {"recorded": false, "hits": 41, "levels": [25.5, 25.7], "helpers": [],
+  "spells": [
+   {"name": "Arcane Bolt", "again": 12, "timer": "logged", "damage": 59},
+   {"name": "Focal Blast", "again": 24, "timer": "logged"}
+  ]},
+ "246016": {"recorded": true, "hits": 100, "levels": [30.4, 32.4], "helpers": [{"what": "Mana Phantoms", "why": "Kill them first"}, {"what": "Arcane Manalings", "why": "Summoned every 16 s"}],
+  "spells": [
+   {"name": "Manamorph", "again": 20.8, "timer": "logged", "control": 9.8, "how": "confuse"},
+   {"name": "Silence", "again": 38, "timer": "logged", "control": 5.5, "how": "silence"},
+   {"name": "Summon Manaling", "again": 19.1, "timer": "logged"}
+  ]},
+ "246008": {"recorded": true, "hits": 62, "levels": [27.4, 27.6], "helpers": [],
+  "spells": [
+   {"name": "Debilitate", "again": 21, "timer": "logged"},
+   {"name": "Drain Vitality", "again": 13, "timer": "logged", "damage": 38}
+  ]},
+ "246017": {"recorded": true, "hits": 45, "levels": [29.2, 30.5], "helpers": [],
+  "spells": [
+   {"name": "Arcing Smash", "again": 13, "timer": "logged", "damage": 14},
+   {"name": "Arcane Explosion", "again": 10, "timer": "logged", "damage": 41}
+  ]},
+ "246003": {"recorded": true, "hits": 72, "levels": [28.1, 28.2], "helpers": [],
+  "spells": [
+   {"name": "Entangle", "again": 20.4, "timer": "logged", "damage": 11},
+   {"name": "Fel Timbers", "again": 26, "timer": "logged"},
+   {"name": "Trample", "again": 15.4, "timer": "logged", "damage": 18}
+  ]},
+ "246020": {"recorded": true, "hits": 13, "levels": [29.5, 29.9], "helpers": [],
+  "spells": [
+   {"name": "Arcane Explosion", "again": 13, "timer": "logged", "damage": 25},
+   {"name": "Bounding Mana", "again": 24, "timer": "logged", "damage": 18},
+   {"name": "Evocation", "again": 65.3, "timer": "logged"},
+   {"name": "Mass Polymorph", "again": 65.3, "timer": "logged", "control": 7, "how": "confuse"},
+   {"name": "Slow", "again": 32.3, "timer": "logged", "control": 0.4},
+   {"name": "Arcane Bolt", "again": 4, "timer": "logged", "damage": 44}
+  ]},
+ "6229": {"recorded": false, "hits": 73, "levels": [26.0, 27.1], "helpers": [],
+  "spells": [
+   {"name": "Trample", "again": 34.3, "timer": "original timer", "damage": 13},
+   {"name": "Arcing Smash", "again": 18.2, "timer": "original timer", "damage": 3},
+   {"name": "Crowd Pummel", "again": 35.4, "timer": "original timer", "damage": 11}
+  ]},
+ "7800": {"recorded": true, "hits": 95, "levels": [28.5, 28.6], "helpers": [],
+  "spells": [
+   {"name": "Knock Away", "again": 46.2, "timer": "logged", "damage": 5},
+   {"name": "Activate Bomb B", "again": 168, "timer": "original timer"}
+  ]},
+ "3983": {"recorded": false, "hits": 51, "levels": [27.9, 28.6], "helpers": [{"what": "Scarlet Torturer or Scryer", "why": "Method: burn it down first"}],
+  "spells": [
+   {"name": "Shadow Word: Pain", "again": 14, "timer": "original timer", "damage": 31},
+   {"name": "Immolate", "again": 22.4, "timer": "middle timer", "damage": 18}
+  ]},
+ "4543": {"recorded": false, "hits": 3, "levels": [30.2, 31.3], "helpers": [],
+  "spells": [
+   {"name": "Flame Shock", "again": 53.2, "timer": "original timer", "damage": 5},
+   {"name": "Flame Spike", "again": 16.8, "timer": "original timer", "damage": 32},
+   {"name": "Fire Nova", "again": 14.7, "timer": "original timer", "damage": 36},
+   {"name": "Shadow Bolt", "again": 4.5, "timer": "original timer", "damage": 25}
+  ]},
+ "4424": {"recorded": false, "hits": 100, "levels": [24.1, 25.0], "helpers": [{"what": "Boar Spirit", "why": "He summons it"}],
+  "spells": [
+   {"name": "Battle Shout", "again": 70, "timer": "original timer"},
+   {"name": "Summon Boar Spirit", "again": 52.5, "timer": "original timer"},
+   {"name": "Chain Heal", "again": 21.7, "timer": "original timer", "heals": true}
+  ]},
+ "4428": {"recorded": false, "hits": 11, "levels": [23.5, 24.2], "helpers": [], "kept": [{"level": 29, "count": 1, "power": 100, "what": "Death's Head Acolyte", "why": "Method: crowd control (Warcraft Tavern: kill it first)"}, {"level": 28, "count": 1, "power": 100, "what": "Razorfen Groundshaker", "why": "Method: crowd control (Warcraft Tavern: kill it second)"}],
+  "spells": [
+   {"name": "Dominate Mind", "again": 17.5, "timer": "original timer", "control": 14.6, "how": "charm"},
+   {"name": "Shadow Bolt", "again": 3.8, "timer": "original timer", "damage": 90}
+  ]},
+ "4420": {"recorded": false, "hits": 27, "levels": [28.3, 28.9], "helpers": [], "kept": [{"level": 29, "count": 2, "power": 71, "what": "Razorfen Spearhides", "why": "Both guides: crowd control, else kill them first"}],
+  "spells": [
+   {"name": "Battle Shout", "again": 36.1, "timer": "logged"},
+   {"name": "Thunderclap", "again": 13, "timer": "logged", "damage": 12, "control": 4.1},
+   {"name": "Thorns Aura", "again": 10, "timer": "logged", "damage": 62}
+  ]},
+ "4422": {"recorded": false, "hits": 82, "levels": [27.9, 28.9], "helpers": [],
+  "spells": [
+   {"name": "Rampage", "again": 39.2, "timer": "original timer", "damage": 12, "control": 4.4, "how": "stun"},
+   {"name": "Left for Dead", "again": 39.2, "timer": "original timer", "damage": 6},
+   {"name": "Enrage", "again": 168, "timer": "original timer", "harder": true}
+  ]},
+ "4421": {"recorded": false, "hits": 19, "levels": [29.3, 29.9], "helpers": [],
+  "spells": [
+   {"name": "Renew", "again": 30, "timer": "logged", "heals": true},
+   {"name": "Purity", "again": 30, "timer": "logged"},
+   {"name": "Chain Bolt", "again": 6, "timer": "logged", "damage": 81}
+  ]},
+ "3974": {"recorded": false, "hits": 100, "levels": [28.5, 29.6], "helpers": [], "kept": [{"level": 34, "count": 3, "power": 98, "what": "Scarlet Tracking Hounds", "why": "Method: crowd control recommended, and/or cleave (Warcraft Tavern: kill them first)"}],
+  "spells": [
+   {"name": "Bloodlust", "again": 28, "timer": "original timer", "harder": true}
+  ]},
+ "6487": {"recorded": false, "hits": 53, "levels": [32.8, 34.2], "helpers": [],
+  "spells": [
+   {"name": "Arcane Explosion", "again": 11.2, "timer": "original timer", "damage": 47},
+   {"name": "Silence", "again": 24.5, "timer": "original timer", "control": 7.1, "how": "silence"},
+   {"name": "Polymorph", "again": 28, "timer": "original timer", "control": 11.9, "how": "confuse"},
+   {"name": "Arcane Bubble", "again": 11.2, "timer": "original timer"}
+  ]},
+ "3975": {"recorded": false, "hits": 43, "levels": [35.8, 36.9], "helpers": [],
+  "spells": [
+   {"name": "Rushing Charge", "again": 6.3, "timer": "original timer", "harder": true},
+   {"name": "Whirlwind", "again": 35, "timer": "original timer", "damage": 53},
+   {"name": "Cleave", "again": 16.8, "timer": "original timer", "damage": 4},
+   {"name": "Enrage", "again": 168, "timer": "original timer", "harder": true}
+  ]},
+ "6910": {"recorded": false, "hits": 4, "levels": [34.3, 34.9], "helpers": [{"what": "Stonevault Rockchewer", "why": "Warcraft Tavern: not elite, kill it"}], "kept": [{"level": 37, "count": 1, "power": 37, "what": "Stonevault Rockchewer", "why": "Method: crowd control one"}],
+  "spells": [
+   {"name": "Chain Lightning", "again": 30.1, "timer": "original timer", "damage": 36},
+   {"name": "Lightning Bolt", "again": 3.9, "timer": "original timer", "damage": 61}
+  ]},
+ "7228": {"recorded": false, "hits": 74, "levels": [35.5, 36.7], "helpers": [],
+  "spells": [
+   {"name": "Arcing Smash", "again": 19.6, "timer": "middle timer", "damage": 3},
+   {"name": "War Stomp", "again": 28, "timer": "middle timer", "damage": 13, "control": 10.1, "how": "stun"},
+   {"name": "Knock Away", "again": 15.4, "timer": "middle timer", "damage": 10}
+  ]},
+ "7023": {"recorded": false, "hits": 100, "levels": [36.7, 37.5], "helpers": [{"what": "Obsidian Shards", "why": "Weak, one per 20% health"}],
+  "spells": [
+   {"name": "Summon Obsidian Shard", "again": 420, "timer": "original timer"},
+   {"name": "Splintered Obsidian", "again": 5040, "timer": "original timer"}
+  ]},
+ "7355": {"recorded": false, "hits": 75, "levels": [34.8, 35.7], "helpers": [],
+  "spells": [
+   {"name": "Web Spray", "again": 9.8, "timer": "original timer"},
+   {"name": "Curse of Tuten'kash", "again": 28, "timer": "original timer", "control": 3.7},
+   {"name": "Virulent Poison", "again": 22.4, "timer": "middle timer", "damage": 25}
+  ]},
+ "7357": {"recorded": false, "hits": 3, "levels": [34.7, 35.3], "helpers": [],
+  "spells": [
+   {"name": "Fire Nova", "again": 18.9, "timer": "original timer", "damage": 36},
+   {"name": "Fireball", "again": 3.3, "timer": "original timer", "damage": 61}
+  ]},
+ "8567": {"recorded": false, "hits": 100, "levels": [34.2, 35.3], "helpers": [],
+  "spells": [
+   {"name": "Enrage", "again": 168, "timer": "original timer"}
+  ]},
+ "7358": {"recorded": false, "hits": 3, "levels": [37.8, 39.2], "helpers": [{"what": "Frost Spectres", "why": "Below 33% health"}],
+  "spells": [
+   {"name": "Amnennar's Wrath", "again": 16.8, "timer": "original timer"},
+   {"name": "Frost Nova", "again": 17.5, "timer": "original timer", "damage": 24},
+   {"name": "Summon Frost Spectres", "again": 168, "timer": "original timer"},
+   {"name": "Frostbolt", "again": 3.3, "timer": "original timer", "damage": 73}
+  ]},
+ "258905": {"recorded": false, "hits": 53, "levels": [31.8, 33.6], "helpers": [],
+  "spells": [
+   {"name": "Monstrous Slam", "again": 28, "timer": "middle timer", "damage": 37, "control": 4.4, "how": "stun"},
+   {"name": "Rotted Strike", "again": 19.6, "timer": "middle timer", "damage": 10, "control": 3},
+   {"name": "Undying Oath", "again": 22.4, "timer": "middle timer"}
+  ]},
+ "258924": {"recorded": false, "hits": 62, "levels": [32.5, 34.1], "helpers": [], "kept": [{"level": 37, "count": 2, "power": 100, "what": "guards", "why": "Method: crowd control or kill first"}],
+  "spells": [
+   {"name": "Cleave", "again": 19.6, "timer": "middle timer", "damage": 10},
+   {"name": "Harpoon", "again": 14, "timer": "middle timer", "damage": 28}
+  ]},
+ "260042": {"recorded": false, "hits": 29, "levels": [33.1, 34.6], "helpers": [],
+  "spells": [
+   {"name": "Embrine", "again": 19.6, "timer": "middle timer"},
+   {"name": "Waterbolt Volley", "again": 19.6, "timer": "middle timer", "damage": 71}
+  ]},
+ "260202": {"recorded": false, "hits": 64, "levels": [33.8, 35.3], "helpers": [], "kept": [{"level": 38, "count": 3, "power": 100, "what": "waves of guardians", "why": "The first is killed, the rest ignored or crowd controlled"}],
+  "spells": [
+   {"name": "Bloodbolt", "again": 19.6, "timer": "middle timer", "damage": 36}
+  ]},
+ "260243": {"recorded": false, "hits": 29, "levels": [35.6, 37.6], "helpers": [],
+  "spells": [
+   {"name": "Deluge", "again": 19.6, "timer": "middle timer", "damage": 3},
+   {"name": "Drench", "again": 14, "timer": "middle timer", "damage": 9},
+   {"name": "Fear", "again": 28, "timer": "middle timer", "control": 1.6, "how": "fear"},
+   {"name": "Poison Bolt Volley", "again": 19.6, "timer": "middle timer", "damage": 59}
+  ]},
+ "4542": {"recorded": false, "hits": 100, "levels": [33.3, 34.4], "helpers": [],
+  "spells": [
+   {"name": "Curse of Blood", "again": 35, "timer": "original timer"},
+   {"name": "Sleep", "again": 42, "timer": "original timer", "control": 1, "how": "stun"},
+   {"name": "Fear", "again": 56, "timer": "original timer"},
+   {"name": "Dispel Magic", "again": 168, "timer": "original timer"},
+   {"name": "Heal", "again": 168, "timer": "original timer", "heals": true},
+   {"name": "Power Word: Shield", "again": 42, "timer": "original timer", "heals": true}
+  ]},
+ "3976": {"recorded": false, "hits": 91, "levels": [38.4, 39.1], "helpers": [{"what": "High Inquisitor Whitemane", "why": "She fights beside him, health 1.33 and damage 2.81 times an ordinary elite’s"}],
+  "spells": [
+   {"name": "Crusader Strike", "again": 14, "timer": "original timer", "damage": 9},
+   {"name": "Hammer of Justice", "again": 63, "timer": "original timer", "control": 4.4, "how": "stun"}
+  ]},
+ "258966": {"recorded": false, "hits": 97, "levels": [36.0, 37.7], "helpers": [],
+  "spells": [
+   {"name": "Bloodlust", "again": 22.4, "timer": "middle timer", "harder": true},
+   {"name": "Force Compliance", "again": 19.6, "timer": "middle timer"},
+   {"name": "Knockdown", "again": 28, "timer": "middle timer", "damage": 3, "control": 2.5, "how": "stun"}
+  ]},
+ "264773": {"recorded": false, "hits": 70, "levels": [39.2, 43.3], "helpers": [{"what": "Shamans", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Demoralizing Shout", "again": 19.6, "timer": "middle timer"},
+   {"name": "Mortal Strike", "again": 15.4, "timer": "middle timer", "damage": 21, "control": 4.8},
+   {"name": "Thunderclap", "again": 19.6, "timer": "middle timer", "damage": 10, "control": 2.5}
+  ]},
+ "258972": {"recorded": false, "hits": 33, "levels": [38.4, 40.8], "helpers": [],
+  "spells": [
+   {"name": "Enrage", "again": 22.4, "timer": "middle timer", "harder": true},
+   {"name": "Rending Whirl", "again": 19.6, "timer": "middle timer", "damage": 66},
+   {"name": "Strike", "again": 15.4, "timer": "middle timer", "damage": 1}
+  ]},
+ "259281": {"recorded": false, "hits": 94, "levels": [39.2, 41.8], "helpers": [{"what": "wolves", "why": "No guide says to hold them"}],
+  "spells": [
+   {"name": "Command: Kill!", "again": 19.6, "timer": "middle timer"},
+   {"name": "Strike", "again": 15.4, "timer": "middle timer", "damage": 6}
+  ]},
+ "258964": {"recorded": false, "hits": 39, "levels": [39.5, 42.4], "helpers": [], "kept": [{"level": 43, "count": 3, "power": 100, "what": "gnolls and a Twilight member", "why": "Crowd control them"}],
+  "spells": [
+   {"name": "Convert", "again": 28, "timer": "middle timer", "control": 17.8, "how": "charm"},
+   {"name": "Shadow Bolt Volley", "again": 19.6, "timer": "middle timer", "damage": 61}
+  ]},
+ "258968": {"recorded": false, "hits": 62, "levels": [40.4, 42.0], "helpers": [], "kept": [{"level": 44, "count": 2, "power": 100, "what": "guards", "why": "Warcraft Tavern: crowd control or kill first"}],
+  "spells": [
+   {"name": "Crushing Slam", "again": 19.6, "timer": "middle timer", "damage": 38},
+   {"name": "Mugg's Fury", "again": 22.4, "timer": "middle timer"},
+   {"name": "Set of Maces", "again": 22.4, "timer": "middle timer"},
+   {"name": "Set of Mauls", "again": 22.4, "timer": "middle timer"}
+  ]},
+ "7206": {"recorded": false, "hits": 100, "levels": [37.4, 38.5], "helpers": [],
+  "spells": [
+   {"name": "Sand Storms", "again": 52.5, "timer": "original timer"}
+  ]},
+ "7291": {"recorded": false, "hits": 52, "levels": [40.4, 41.2], "helpers": [], "kept": [{"level": 41, "count": 2, "power": 100, "what": "Shadowforge Geologists", "why": "Method: crowd control and stuns, else kill them first (Warcraft Tavern: kill them first)"}],
+  "spells": [
+   {"name": "Flame Shock", "again": 17.5, "timer": "original timer", "damage": 9},
+   {"name": "Flame Lash", "again": 23.1, "timer": "original timer", "damage": 1},
+   {"name": "Fire Nova", "again": 15.4, "timer": "original timer", "damage": 37},
+   {"name": "Amplify Flames", "again": 30.4, "timer": "original timer"}
+  ]},
+ "4854": {"recorded": false, "hits": 9, "levels": [38.5, 39.0], "helpers": [], "kept": [{"level": 44, "count": 1, "power": 100, "what": "Stonevault Geomancer", "why": "Both guides: crowd control"}, {"level": 44, "count": 1, "power": 120, "what": "Stonevault Brawler", "why": "Both guides: crowd control"}, {"level": 40, "count": 1, "power": 100, "what": "Jadespine Basilisk", "why": "Warcraft Tavern: crowd control, else kill it first"}],
+  "spells": [
+   {"name": "Tremor Totem", "again": 175, "timer": "original timer"},
+   {"name": "Chain Bolt", "again": 36.4, "timer": "original timer", "damage": 19},
+   {"name": "Shrink", "again": 42, "timer": "original timer"},
+   {"name": "Bloodlust", "again": 45.5, "timer": "original timer"},
+   {"name": "Lightning Bolt", "again": 3.9, "timer": "original timer", "damage": 72}
+  ]},
+ "2748": {"recorded": false, "hits": 100, "levels": [43.7, 46.2], "helpers": [{"what": "Vault Warder", "why": "Woken at a third and two thirds of his health"}, {"what": "Earthen", "why": "He wakes them, weak"}],
+  "spells": []},
+ "7604": {"recorded": false, "hits": 100, "levels": [45.4, 48.1], "helpers": [{"what": "Murta Grimgut", "why": "No guide says to hold them"}, {"what": "Oro Eyegouge"}, {"what": "Raven"}],
+  "spells": []},
+ "7272": {"recorded": false, "hits": 65, "levels": [39.7, 40.6], "helpers": [],
+  "spells": [
+   {"name": "Fevered Plague", "again": 22.4, "timer": "original timer", "damage": 36}
+  ]},
+ "7271": {"recorded": false, "hits": 5, "levels": [41.5, 42.3], "helpers": [{"what": "Zombies he wakes", "why": "Weak"}],
+  "spells": [
+   {"name": "Awaken Zul'Farrak Zombie", "again": 25.2, "timer": "original timer"},
+   {"name": "Shadow Bolt Volley", "again": 19.6, "timer": "original timer", "damage": 64},
+   {"name": "Ward of Zum'rah", "again": 32.9, "timer": "original timer"},
+   {"name": "Healing Wave", "again": 26.6, "timer": "original timer", "heals": true},
+   {"name": "Shadow Bolt", "again": 4.9, "timer": "original timer", "damage": 31}
+  ]},
+ "7795": {"recorded": false, "hits": 5, "levels": [39.6, 40.2], "helpers": [],
+  "spells": [
+   {"name": "Ward of Zum'rah", "again": 28.7, "timer": "original timer"},
+   {"name": "Shadow Bolt Volley", "again": 27.3, "timer": "original timer", "damage": 63},
+   {"name": "Healing Wave", "again": 21.7, "timer": "original timer", "heals": true},
+   {"name": "Shadow Bolt", "again": 4.8, "timer": "original timer", "damage": 32}
+  ]},
+ "7275": {"recorded": false, "hits": 25, "levels": [42.8, 43.5], "helpers": [{"what": "Nekrum Gutchewer", "why": "Comes with him"}],
+  "spells": [
+   {"name": "Psychic Scream", "again": 37.8, "timer": "original timer", "control": 8.9, "how": "fear"},
+   {"name": "Heal", "again": 27.3, "timer": "original timer", "heals": true},
+   {"name": "Renew", "again": 44.1, "timer": "original timer", "heals": true},
+   {"name": "Shadow Bolt", "again": 6, "timer": "original timer", "damage": 76}
+  ]},
+ "8127": {"recorded": false, "hits": 59, "levels": [44.3, 45.5], "helpers": [{"what": "Antu'sul's Minions", "why": "Called at 75% health"}],
+  "spells": [
+   {"name": "Earth Shock", "again": 9.8, "timer": "original timer", "damage": 41},
+   {"name": "Earthgrab Totem", "again": 24.5, "timer": "original timer"},
+   {"name": "Healing Ward", "again": 24.5, "timer": "original timer"},
+   {"name": "Antu'sul's Minion", "again": 420, "timer": "original timer"},
+   {"name": "Flash Heal", "again": 25.9, "timer": "original timer", "heals": true},
+   {"name": "Healing Wave of Antu'sul", "again": 168, "timer": "original timer", "heals": true}
+  ]},
+ "7267": {"recorded": false, "hits": 82, "levels": [43.7, 44.7], "helpers": [{"what": "Ruuzlu", "why": "No guide says to hold him"}],
+  "spells": [
+   {"name": "Berserker Stance", "again": 339.5, "timer": "original timer"},
+   {"name": "Cleave", "again": 18.9, "timer": "original timer", "damage": 8},
+   {"name": "Wide Slash", "again": 21.7, "timer": "original timer", "damage": 10},
+   {"name": "Enrage", "again": 171.5, "timer": "original timer", "harder": true}
+  ]},
+ "12236": {"recorded": false, "hits": 44, "levels": [42.7, 44.0], "helpers": [], "kept": [{"level": 44, "count": 2, "power": 123, "what": "Putridus Shadowstalkers", "why": "Warcraft Tavern: crowd control by a Hunter or Warlock (Method: kill them first)"}],
+  "spells": [
+   {"name": "Smoke Bomb", "again": 22.4, "timer": "original timer", "control": 11.6, "how": "stun"},
+   {"name": "Blink", "again": 35, "timer": "original timer"},
+   {"name": "Multi-Shot", "again": 11.9, "timer": "original timer", "damage": 56}
+  ]},
+ "13282": {"recorded": false, "hits": 30, "levels": [44.8, 46.7], "helpers": [{"what": "Noxxion's Spawns", "why": "Weak"}],
+  "spells": [
+   {"name": "Toxic Volley", "again": 12.6, "timer": "original timer", "damage": 67},
+   {"name": "Uppercut", "again": 16.8, "timer": "original timer", "damage": 3}
+  ]},
+ "12258": {"recorded": false, "hits": 71, "levels": [42.4, 43.5], "helpers": [],
+  "spells": [
+   {"name": "Thrash", "again": 24.5, "timer": "original timer", "damage": 10},
+   {"name": "Puncture", "again": 19.6, "timer": "original timer", "damage": 7},
+   {"name": "Cleave", "again": 12.6, "timer": "original timer", "damage": 13}
+  ]},
+ "12225": {"recorded": false, "hits": 61, "levels": [44.4, 45.2], "helpers": [{"what": "Corrupt Forces of Nature", "why": "He summons them"}],
+  "spells": [
+   {"name": "Entangling Roots", "again": 28, "timer": "original timer", "damage": 8},
+   {"name": "Wrath", "again": 11.2, "timer": "original timer", "damage": 31},
+   {"name": "Corrupt Forces of Nature", "again": 28, "timer": "original timer"}
+  ]},
+ "13601": {"recorded": false, "hits": 39, "levels": [45.3, 46.2], "helpers": [],
+  "spells": [
+   {"name": "Bomb", "again": 10.5, "timer": "original timer", "damage": 16},
+   {"name": "Goblin Dragon Gun", "again": 25.2, "timer": "original timer", "damage": 46}
+  ]},
+ "12203": {"recorded": false, "hits": 55, "levels": [45.1, 46.2], "helpers": [],
+  "spells": [
+   {"name": "Trample", "again": 11.2, "timer": "original timer", "damage": 31},
+   {"name": "Knock Away", "again": 21, "timer": "original timer", "damage": 14},
+   {"name": "Summon Shardlings", "again": 84, "timer": "original timer", "control": 4.7, "how": "stun"}
+  ]},
+ "13596": {"recorded": false, "hits": 62, "levels": [45.0, 46.0], "helpers": [],
+  "spells": [
+   {"name": "Fatal Bite", "again": 18.2, "timer": "original timer", "damage": 29, "heals": true},
+   {"name": "Puncture", "again": 11.2, "timer": "original timer", "damage": 9}
+  ]},
+ "12201": {"recorded": false, "hits": 41, "levels": [47.2, 50.0], "helpers": [],
+  "spells": [
+   {"name": "Repulsive Gaze", "again": 56, "timer": "original timer", "control": 10.9, "how": "fear"},
+   {"name": "Dust Field", "again": 28, "timer": "original timer", "damage": 47},
+   {"name": "Boulder", "again": 28, "timer": "original timer", "damage": 5, "control": 2, "how": "stun"},
+   {"name": "Thrash", "again": 26.6, "timer": "original timer", "damage": 7}
+  ]},
+ "255997": {"recorded": false, "hits": 26, "levels": [48.7, 52.5], "helpers": [{"what": "Enchantresses", "why": "Kill them first"}],
+  "spells": [
+   {"name": "Blizzard", "again": 19.6, "timer": "middle timer"},
+   {"name": "Frost Nova", "again": 19.6, "timer": "middle timer", "damage": 11},
+   {"name": "Frostbolt Volley", "again": 19.6, "timer": "middle timer", "damage": 50}
+  ]},
+ "255391": {"recorded": false, "hits": 82, "levels": [44.3, 46.0], "helpers": [], "kept": [{"level": 49, "count": 2, "power": 100, "what": "guards", "why": "The room is cleared before"}],
+  "spells": [
+   {"name": "Mortal Strike", "again": 15.4, "timer": "middle timer", "damage": 18, "control": 4.9}
+  ]},
+ "256236": {"recorded": false, "hits": 60, "levels": [46.3, 47.9], "helpers": [], "kept": [{"level": 50, "count": 2, "power": 100, "what": "guards", "why": "Cleared separately"}],
+  "spells": [
+   {"name": "Drain Life", "again": 22.4, "timer": "middle timer", "damage": 36},
+   {"name": "Rend", "again": 22.4, "timer": "middle timer", "damage": 5}
+  ]},
+ "257016": {"recorded": false, "hits": 52, "levels": [47.2, 48.7], "helpers": [], "kept": [{"level": 51, "count": 2, "power": 100, "what": "Chaplains", "why": "Crowd controlled or killed first"}],
+  "spells": [
+   {"name": "Deadly Poison", "again": 14, "timer": "middle timer", "damage": 5},
+   {"name": "Grievous Garrote", "again": 15.4, "timer": "middle timer", "damage": 42}
+  ]},
+ "zarla-blazeroar": {"recorded": false, "hits": 28, "levels": [49.2, 53.5], "helpers": [],
+  "spells": [
+   {"name": "Fear", "again": 28, "timer": "middle timer", "control": 14.4, "how": "fear"},
+   {"name": "Fireball", "again": 14, "timer": "middle timer", "damage": 9},
+   {"name": "Flame Breath", "again": 19.6, "timer": "middle timer", "damage": 7},
+   {"name": "Flamestrike", "again": 19.6, "timer": "middle timer", "damage": 15},
+   {"name": "Searing Scales", "again": 19.6, "timer": "middle timer", "damage": 38},
+   {"name": "Thrash", "again": 22.4, "timer": "middle timer", "damage": 3}
+  ]}
+}

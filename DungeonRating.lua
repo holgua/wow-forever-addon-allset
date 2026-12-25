@@ -6,13 +6,14 @@
 -- https://claude.ai/artifact/6ZLKPc5LnyqDqpZPTGpSs4): every number comes from there (PR.DUNGEON_SPEC, DungeonData.lua), and
 -- tests/areas/thunder_dome.py runs the page's own math against this. A change starts on the page, never here.
 --
--- In short: a dungeon is two fights, its hardest pull and its highest boss, each a list of parts, a weight at a level. A
--- member brings their role's weight times their Power (PR.Power; Pace changes nothing here), less against enemies above
--- their level. What the party can take, against the fight's weight, gives the score, and the worse fight counts. A
--- dungeon's grade and phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). An empty seat gets a stand-in
--- (PR.DungeonStandIns), a player whose Power isn't known (no AllSet, offline) counts as a typical one. Nobody in the party
--- gets experience above the dungeon's last level (every level known): nobodyXp, a tile then dimmed; only the real players
--- count for it.
+-- In short: both sides are counted in one unit, Impact (25 Dec 2026). A dungeon is two fights, its hardest pull and its
+-- highest boss, each a list of parts, a Power at a level. An enemy's Impact is Power x what the level is worth, a
+-- member's role x Power (PR.Power; Pace changes nothing here) x what theirs is worth, less against enemies far above
+-- them. The fight's Impact as a share of the party's gives the score, and the worse fight counts. A dungeon's grade and
+-- phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). An empty seat gets a stand-in
+-- (PR.DungeonStandIns), a player whose Power isn't known (no AllSet, offline) counts as a typical one. Nobody in the
+-- party gets experience above the dungeon's last level (every level known): nobodyXp, a tile then dimmed; only the real
+-- players count for it.
 -- Each dungeon's start comes from the same math, worked out once at load (one source, no start numbers shipped;
 -- PR.DungeonStart, d.start). The side panel's chart (PR.DungeonChart) puts the party and the two fights on one scale, in
 -- levels of a standard party (tank, healer, three damage, one level, typical Power): the party's bar is the level of the
@@ -28,8 +29,6 @@ local REFERENCE = { { role = "TANK" }, { role = "HEALER" }, { role = "DAMAGER" }
 
 local M = {
     ROLE_WEIGHT = { TANK = S.roles.Tank, HEALER = S.roles.Healer, DAMAGER = S.roles.Damage },
-    CAPACITY = S.canTake,           -- what a standard party at the pull's own level and 100 Power can take
-    FULL = 0,                       -- that party's strength: its roles' weights
     MISSING = S.missing,            -- a missing tank, a missing healer: each; fades in with a weak one's Power
     TYPICAL = S.typical.power,      -- the Power of a player who came as most do: stand-ins, players AllSet can't read, the
                                     -- standard party
@@ -37,18 +36,23 @@ local M = {
     SCORE = S.score,                -- pullScore's corners: { ratio, score }, in order
     OVER = 2,                       -- a ratio above this reads "over 200%"
 }
-for _, m in ipairs(REFERENCE) do M.FULL = M.FULL + M.ROLE_WEIGHT[m.role] end
 PR.DUNGEON_MODEL = M
 
--- The level curve: how much heavier a pull x levels above a player weighs for that player
-function PR.DungeonCurve(x)
-    local c = S.curve
-    if x < 0 then return c.below ^ x end
-    if x <= c.cliffAt then return c.above ^ x end
-    return c.above ^ c.cliffAt * c.cliff ^ (x - c.cliffAt)
+-- What Power 100 is worth at a level, in Impact, the one unit for players and enemies
+local I = S.impact
+local function Value(level) return I.unit * I.perLevel ^ (level - I.unitLevel) end
+-- The cliff: how much less a player's Impact counts against an enemy that many levels above them (crushing blows, spells
+-- that miss); 1 until it starts
+local function Steep(above) return above > I.cliffAt and I.cliff ^ (above - I.cliffAt) or 1 end
+
+-- A fight's Impact (parts: a list of { level, Power })
+function PR.DungeonImpact(parts)
+    local sum = 0
+    for _, part in ipairs(parts) do sum = sum + part[2] / 100 * Value(part[1]) end
+    return sum
 end
 
--- A ratio (pull / capacity) as a score from 0 to 100
+-- A ratio (the fight's Impact / the party's) as a score from 0 to 100
 function PR.DungeonPullScore(ratio)
     local s = M.SCORE
     if ratio <= s[1][1] then return s[1][2] end
@@ -70,28 +74,27 @@ local function RatioFor(score)
 end
 M.REF_RATIO = { green = RatioFor(PR.READINESS_GRADES[1].min), warn = RatioFor(PR.READINESS_GRADES[2].min) }
 
--- The ratio of a pull (parts: a list of { level, weight }) to what members can take; members: a list of { level, role,
+-- The ratio of a fight's Impact (parts: a list of { level, Power }) to the party's; members: a list of { level, role,
 -- power } (role as the game says it: "TANK", "HEALER", "DAMAGER", "NONE" or nil; power nil: typical). nil without a
 -- member of known level; endless when they have no Power at all.
 function PR.DungeonRatio(parts, members)
-    local weight = 0
-    for _, part in ipairs(parts) do weight = weight + part[2] end
-    local strength, tank, healer, any = 0, 0, 0, false
+    local fight = PR.DungeonImpact(parts)
+    local party, tank, healer, any = 0, 0, 0, false
     for _, m in ipairs(members) do
         local power = (m.power or M.TYPICAL) / 100
         if m.level then
             any = true
-            local load = 0
-            for _, part in ipairs(parts) do load = load + part[2] * PR.DungeonCurve(part[1] - m.level) end
-            strength = strength + (M.ROLE_WEIGHT[m.role] or M.ROLE_WEIGHT.DAMAGER) * power / (load / weight)
+            local steep = 0                   -- the fight's Impact as it weighs on this member
+            for _, part in ipairs(parts) do steep = steep + part[2] / 100 * Value(part[1]) * Steep(part[1] - m.level) end
+            party = party + (M.ROLE_WEIGHT[m.role] or M.ROLE_WEIGHT.DAMAGER) * power * Value(m.level) * fight / steep
         end
         if m.role == "TANK" then tank = math.max(tank, power)
         elseif m.role == "HEALER" then healer = math.max(healer, power) end
     end
     if not any then return nil end
     local fade = 1 - M.MISSING
-    local capacity = M.CAPACITY * strength / M.FULL * (M.MISSING + fade * tank) * (M.MISSING + fade * healer)
-    return capacity > 0 and weight / capacity or math.huge
+    party = party * (M.MISSING + fade * tank) * (M.MISSING + fade * healer)
+    return party > 0 and fight / party or math.huge
 end
 
 -- The roles missing from a party: tank, healer (two booleans)
@@ -245,52 +248,39 @@ local function FightGrade(level, fight)
 end
 -- The tile hover's chart, for the players guids (members: Members(guids)), in levels of a standard party:
 --   { party, partyGrade (its level and its grade on the worse fight), pull, boss (each { green, warn: the levels it
---     needs; grade: "good" when the party's level reaches green, "warn" orange, else "bad" }), one (the harder of
---     the two when both are the same enemy, else nil) }; nil when no level is known
+--     needs; grade: "good" when the party's level reaches green, "warn" orange, else "bad" }); one and the same table when
+--     both are the same enemy }; nil when no level is known
 function PR.DungeonChart(d, guids, members)
     local party = Seated(members or Members(guids))
     local level, grade = PartyLevel(d, party)
     if not level then return nil end
-    local out = { party = level, partyGrade = grade, pull = Need(d.pullParts), boss = Need(d.bossParts) }
+    local out = { party = level, partyGrade = grade, pull = Need(d.pullParts) }
+    out.boss = d.pull == d.boss and out.pull or Need(d.bossParts)
     for _, fight in ipairs({ out.pull, out.boss }) do
         fight.grade = FightGrade(level, fight)
     end
-    if d.pull == d.boss then out.one = out.pull.green >= out.boss.green and out.pull or out.boss end
     return out
 end
--- The levels any boss of the dungeon (b, an entry of PR.DungeonDetails) needs, in the chart's levels: { green, warn, atLeast
--- (true: its adds aren't known, so it may need more) }; a fight of the chart has the chart's numbers, any other boss its level
--- and its adds, weighed as the highest boss; nil without a level
-local function BossNeed(d, b)
-    local level = tonumber(tostring(b.level or ""):match("(%d+)$"))
-    if not level then return nil end
-    local W = S.highestBoss
-    local out
-    if b.name == d.boss then out = Need(d.bossParts) end
-    if b.name == d.pull then
-        local pull = Need(d.pullParts)
-        if not out or pull.green >= out.green then out = pull end
-    end
-    if not out then
-        local parts = { { level, W.boss } }
-        if (b.adds or 0) > 0 then parts[2] = { level, W.add * b.adds } end
-        out = Need(parts)
-    end
+-- The levels a boss (b, an entry of PR.DungeonDetails) needs, in the chart's levels: { green, warn, atLeast (true: its adds
+-- aren't known, so it may need more) }; the same number wherever the boss stands, the chart's too; nil without a level
+local function BossNeed(b)
+    if not b.parts then return nil end
+    local out = Need(b.parts)
     out.atLeast = b.adds == nil
     return out
 end
 -- Any boss of the dungeon for the players guids (the boss window, Holger, 23 Dec 2026): BossNeed's, with party (the party's
 -- level, the chart's; nil when no level is known) and grade (the party's on this boss); nil without a level
 function PR.DungeonBossFight(d, b, guids, members)
-    local out = BossNeed(d, b)
+    local out = BossNeed(b)
     if not out then return nil end
     out.party = PartyLevel(d, Seated(members or Members(guids)))
     out.grade = out.party and FightGrade(out.party, out) or nil
     return out
 end
 -- The places of a dungeon's bosses (PR.DungeonDetails) in the order the side panel lists them (Holger, 23 Dec 2026: "needs be
--- sorted by difficulty to kill"): the level each needs, the highest first (a pull's adds and the weights count, so a boss
--- of a lower level with many adds comes before one of a higher level with none), then by level, a boss with no level last,
+-- sorted by difficulty to kill"): the level each needs, the highest first (Power and helpers count, so a strong
+-- boss of a lower level comes before a weak one of a higher level), then by level, a boss with no level last,
 -- the rest as the dungeon's file has them. The same for every party, so made once per dungeon shown
 local orderOf, order
 function PR.DungeonBossOrder(d)
@@ -299,7 +289,7 @@ function PR.DungeonBossOrder(d)
         local key = {}
         order = {}
         for i, b in ipairs(bosses) do
-            local need = BossNeed(d, b)
+            local need = BossNeed(b)
             key[i] = { need and need.green or -1, tonumber(tostring(b.level or ""):match("(%d+)$")) or -1 }
             order[i] = i
         end
