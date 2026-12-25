@@ -94,7 +94,7 @@ for what, change, names_too, want in MISTAKES:
     found = broken(change, names_too)
     check(any(want in f for f in found), "dungeon file: %s is found" % what, found)
 
-# What the bosses' spells do (docs/dungeons/spells.json, 24 Dec 2026), for the Thunder Dome
+# What the bosses' spells do (docs/dungeons/spells.json, 24 Dec 2026), for the Tome of Formulae
 SPELLS = dungeons.load_spells()
 ONE = next(iter(SPELLS["spells"]))
 FIGHTS = dungeons.load_fights()
@@ -106,7 +106,7 @@ def broken_fights(change):
     return dungeons.fight_faults(FACTS, fights)
 
 
-# The words behind the counted bosses' numbers (docs/dungeons/fights.json, 25 Dec 2026), for the Thunder Dome
+# The words behind the counted bosses' numbers (docs/dungeons/fights.json, 25 Dec 2026), for the Tome of Formulae
 check_eq(dungeons.fight_faults(FACTS, FIGHTS), [], "boss fights: no fault as they are")
 for what, change, want in (
         ("a counted boss without his words", lambda f: f.pop("639"), "nothing on 639, but the boss is counted"),

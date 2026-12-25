@@ -63,7 +63,7 @@ g = w.g(LEAD)
 PR = g.PR
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Unit: the model, as results typed here on purpose: a change on the Thunder Dome, its spec (thunder_dome.py), shows here
+# Unit: the model, as results typed here on purpose: a change in the Tome of Formulae, its spec (thunder_dome.py), shows here
 # ---------------------------------------------------------------------------------------------------------------------
 vc = find(g, "The Deadmines")
 check_eq([round(PR.DungeonImpact(w.clients[LEAD].eval(t)), 1) for t in ("{ { 60, 100 } }", "{ { 59, 100 } }", "{ { 61, 250 } }", "{ { 60, 100 }, { 60, 50 } }")],

@@ -1,0 +1,199 @@
+"""The Tome of Formulae itself (docs/tome/, scripts/tome.py; Holger, 25 Dec 2026): it builds, always the same; every chapter
+opens in a browser with its words, its picture and no error, at the numbers as they are and with every one of them moved; an
+empty chapter says what is to do; every number of the math has one place on "Every number", within its slider; every tooltip
+answers; a number typed into a sentence is on a list with its reason. And the testers' page: chapter 1 alone, with nothing
+about dungeons in it. That the formulas are the add-on's: power_pace.py and thunder_dome.py.
+
+Run alone: python tests/run_tests.py tome_book   (the harness: tests/harness.py; needs Chrome or Chromium)
+"""
+import json
+import shutil
+import subprocess
+import tempfile
+
+from harness import *  # noqa: F401,F403
+
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+import tome  # noqa: E402
+
+BROWSER = next((b for b in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                            "/opt/pw-browsers/chromium") if shutil.which(b)), None)
+check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chrome or Chromium)")
+
+# ------------------------------------------------------------------------------------------------------------------
+# 1. The parts and the build
+EMPTY = ["map", "words", "example", "experience", "runs", "measured", "certainty", "editions", "open-questions"]
+IDS = tome.chapter_ids()
+check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
+         "tome: every chapter of the contents has its file, and no other file is there")
+PAGE, TESTER = tome.page_html(), tome.tester_html()
+check(PAGE == tome.page_html() and TESTER == tome.tester_html(), "tome: built twice, the same bytes: the checksum can be compared")
+check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfilled")
+check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\nreturn" in TESTER,
+      "tome: the testers' page is public, so nothing about dungeons is in it")
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# 2. No number of the math typed into a sentence
+def texts(code):
+    """The texts of a script as they are typed: what stands in quotes and backticks, a worked out part as one mark"""
+    out, stack, i, text = [], [], 0, ""           # stack: "`" inside a template, "{" inside its ${...}, other braces "x"
+    held = []
+    while i < len(code):
+        c, two = code[i], code[i:i + 2]
+        if stack and stack[-1] == "`":
+            if c == "\\":
+                text, i = text + code[i + 1].replace("n", " "), i + 2
+            elif two == "${":
+                held.append(text + "\u00a4")
+                stack.append("{")
+                text, i = "", i + 2
+            else:
+                if c == "`":
+                    stack.pop()
+                    out.append(text)
+                    text = ""
+                else:
+                    text += c
+                i += 1
+        elif two == "//" and (i == 0 or code[i - 1] in " \n;,"):
+            i = code.find("\n", i) if "\n" in code[i:] else len(code)
+        elif two == "/*":
+            i = code.index("*/", i) + 2
+        elif c in "'\"":
+            m = re.compile(r"%s((?:[^%s\\\n]|\\.)*)%s" % (c, c, c)).match(code, i)
+            out.append(m[1].replace("\\n", " "))
+            i = m.end()
+        else:
+            if c == "`":
+                stack.append("`")
+            elif c == "{":
+                stack.append("x")
+            elif c == "}" and stack and stack.pop() == "{":
+                text = held.pop()
+            i += 1
+    return out
+
+
+def sentences(name):
+    """What a reader sees of a file, piece by piece"""
+    source = tome.source(name)
+    if name.endswith(".html"):
+        source = re.sub(r"<!--.*?-->|<style>.*?</style>", "", source, flags=re.S)
+        markup, _, script = source.partition("<script>")
+        found = [markup] + texts(script.replace("</script>", ""))
+    else:
+        found = texts(source)
+    for text in found:
+        for piece in re.split(r"<[^>]*>", text.replace("\u00a4\"", "\"")):
+            piece = " ".join(piece.split())
+            if re.search(r"[A-Za-z\u2019]{3,}", piece) and re.search(r"(?<![\w.#-])\d+([.,]\d+)?(?![\w-])", piece) \
+                    and " " in piece and not re.search(r"[={}]|--|\bvar\(|^[MmLH\d .]+$|px", piece):
+                yield piece
+
+
+# The start of a sentence that has a number typed, and why that is no number of the math
+TYPED = {
+    "Power 100": "100 is what Power is counted to", "(100 \u00d7 \u221a(health": "the formula, for an ordinary elite", "An ordinary elite enemy has Power 100": "the unit itself", "An ordinary elite enemy of his level has Power 100": "the unit itself",
+    "A damage player with Power 100": "the unit itself", "\u00a4 lost to a tank or healer below Power 100": "Power at its best",
+    "Lost to a tank or healer below Power 100": "Power at its best", "Impact of a damage player with Power 100": "the unit itself",
+    "They are different problems": "Power and Pace at their best", "100 \u00d7 what each signal leaves": "Power at its best",
+    "How strong the player is in a fight, 0 to 100": "Power's range", "Power is 100 \u00d7": "the formula, for an ordinary elite", "What an item lacks to Fit 100%": "Fit at its best",
+    "For one item. Worn is what its Fit lacks to 100%": "Fit at its best",
+    "exactly 100": "the score at its best", "It compares players with themselves": "the score at its best, two levels as examples",
+    "The most \u00a4 can take off": "the score at its best", "At its worst \u00a4 stops the party": "the score at its best",
+    "10% less Power": "an example", "Average and Max of the last 15 minutes": "how it is measured (measured.html)",
+    "Average of the last 15 minutes": "how it is measured (measured.html)", "One lasts 15 minutes": "the game's own, and an expectation",
+    "The chance that it breaks in the run": "an expectation", "The length of the run Pace is worked out for": "measured, what the number was chosen from",
+    "The middle of its two numbers": "a potion's own words", "An older AllSet that doesn\u2019t send it": "the score below its best",
+    "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
+    "One player further above an enemy": "the date of the game's rule", "Age limit at level": "the names of two numbers",
+    "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
+    "The black line is how strong": "how a dungeon's last level was chosen", "Five typical players are orange": "how a dungeon's last level was chosen",
+    "Show up to which level": "how a dungeon's last level was chosen", "Explain what Min, Avg and Max mean": "what to write there",
+    "Run time and Pace were a switch": "what the Thunder Dome had",
+    "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
+    "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
+    "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",
+    "2. Worn items lose worth": "a heading", "3. Worn out items break": "a heading",
+}
+FILES = ["player.js", "player-view.js", "party.js", "party-view.js", "sets.js", "open.js", "tester.html"] + ["chapters/%s.html" % c for c in IDS]
+seen, loose = set(), []
+for name in FILES:
+    for text in sentences(name):
+        why = [t for t in TYPED if text.startswith(t)]
+        seen.update(why)
+        loose += [] if why else ["%s: %s" % (name, text)]
+check(loose == [], "tome: a number typed into a sentence is on the list with its reason", loose[:12])
+check_eq(sorted(set(TYPED) - seen), [], "tome: every sentence on that list is still in the book")
+
+# ------------------------------------------------------------------------------------------------------------------
+# 3. In a browser: every chapter opens, with the numbers as they are and with all of them moved
+LOOK = """
+const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>REPORT.errors.push((open?.id||'contents')+': '+e.message));
+try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
+const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
+REPORT.chapters=visit();
+const rows=B.sets().flatMap(g=>g.rows),fixed=FIXED(NUM).map(r=>r[0]);
+REPORT.numbers={rows:rows.map(r=>r.path),fixed,out:rows.filter(r=>{const v=B.get(r.path);return typeof v!='number'||v<r.lo||v>r.hi}).map(r=>r.path)};
+// every number moved by one step inside its slider; a curve's points keep their order
+for(const r of rows){const v=B.get(r.path),n=B.sets().flatMap(g=>g.rows).find(x=>x.path==r.path);B.set(r.path,+(v+r.step<=n.hi?v+r.step:v-r.step).toFixed(4))}
+REPORT.moved=Object.keys(B.changed()).length;REPORT.after=visit();B.reset();REPORT.back=Object.keys(B.changed()).length;REPORT.again=visit()}catch(e){REPORT.errors.push((open?.id||'')+': '+e.message+' '+(e.stack||'').split('\\n')[1])}
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\\\u003c');document.body.append(out);
+"""
+
+
+def look(page, script):
+    """The page in a browser with a script at the end of its own: what the script reports"""
+    page = re.sub(r'<link rel="stylesheet"[^>]*>', "", page)               # no font from the network
+    head, tail = page.rsplit("}</script></body>", 1)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "page.html")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(head + script + "}</script></body>" + tail)
+        ran = subprocess.run([BROWSER, "--headless", "--no-sandbox", "--disable-gpu", "--window-size=1280,900",
+                              "--user-data-dir=" + os.path.join(folder, "profile"), "--dump-dom", "file://" + path],
+                             capture_output=True, text=True, encoding="utf-8", timeout=120)
+    found = re.search(r'id="report">(.*?)</script>', ran.stdout, re.S)
+    return json.loads(found[1]) if found else {"errors": ["no report: " + ran.stderr[-300:]]}
+
+
+if BROWSER:
+    said = look(PAGE, LOOK)
+    check(said["errors"] == [], "tome: every chapter opens with no error, before and after every number is moved", said["errors"][:4])
+if BROWSER and not said["errors"]:
+    first, after = said["chapters"], said["after"]
+    check_eq(list(first), IDS, "tome: the chapters in the order of the contents")
+    check_eq([i for i, c in first.items() if c["todo"]], EMPTY, "tome: the empty chapters are the ones known as empty")
+    check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
+    full = [i for i in IDS if i not in EMPTY]
+    check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
+                                   and (first[i]["sources"] or i == "numbers"))] == [],
+          "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
+    for when, chapters in (("as they are", first), ("all moved", after)):
+        check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
+        check_eq([(i, c["tips"][:5]) for i, c in chapters.items() if c["tips"]], [], "tome: every tooltip answers, the numbers " + when)
+    numbers = [".".join(map(str, p)) for p in (lambda f: f(f, tome.numbers(), ()))(
+        lambda f, v, p: [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in f(f, c, p + (k,))]
+        if isinstance(v, (dict, list)) else [p])]
+    listed = said["numbers"]["rows"] + said["numbers"]["fixed"]
+    phrases = [n for n in numbers if n.startswith("player.phrases.")]
+    check_eq(sorted(set(numbers) - set(phrases) - set(listed)), [], "tome: every number of the math is on \u201cEvery number\u201d")
+    check_eq(sorted(n for n in set(listed) if listed.count(n) > 1 or n not in numbers and n != "player.phrases"), [],
+             "tome: each once, and none that the math doesn't have")
+    check_eq(said["numbers"]["out"], [], "tome: every number lies within its slider")
+    check(said["moved"] >= len(said["numbers"]["rows"]) and said["back"] == 0 and said["again"] == first,
+          "tome: every slider moves its number, and going back gives the book as it was", (said["moved"], len(said["numbers"]["rows"]), said["back"], [i for i in IDS if said["again"][i] != first[i]]))
+    check_eq([i for i in full if i != "colors" and first[i]["text"] and first[i]["text"] == after[i]["text"]], [],
+             "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
+    WORDS = ("readiness", "pace", "impact", "score", "start-level")        # these say numbers of the math in their words
+    check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
+
+    tester = look(TESTER, """
+const REPORT={errors:[],text:document.body.innerText};try{REPORT.score=B.player.mix().shown;REPORT.signals=document.querySelectorAll('#s button').length;for(const e of document.querySelectorAll('[data-t]')){const[t,a]=e.dataset.t.split(':');if(!view.tip(t,a,e,40))REPORT.errors.push(e.dataset.t)}}catch(e){REPORT.errors.push(e.message)}
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\\\u003c');document.body.append(out);""")
+    check(tester["errors"] == [], "tome: the testers' page opens with every tooltip", tester["errors"][:4])
+    if not tester["errors"]:
+        check(tester["score"] == 100 and tester["signals"] == len(tome.numbers()["player"]["scales"])
+              and "How AllSet works out Readiness" in tester["text"] and not re.search(r"Impact|undefined|NaN", tester["text"]),
+              "tome: the testers' page starts at 100 with every signal and doesn't name what isn't public")

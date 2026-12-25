@@ -3,7 +3,7 @@
 -- phrase that says it. The phrase is shown in a player's header on the Details tab and in the badge's lines in the
 -- unit tooltip; the number only in the header's hover, with the rows to fix (PR.ReadinessFails).
 --
--- The score (Holger, 21 and 22 Dec 2026; the double pyramid, docs/readiness/pyramid.html, is the spec, its math compared
+-- The score (Holger, 21 and 22 Dec 2026; the Tome of Formulae, docs/tome/, is the spec, its math compared
 -- with this on every test run, tests/areas/power_pace.py):
 --   Power      100 x (1 - loss) for everything that makes the player weaker in a fight: gear, talents, poison, food ...
 --   Pace       100 x run / (run + minutes stopped) for everything that makes the group wait: a trip to repair, drinks ...

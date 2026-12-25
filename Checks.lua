@@ -8,7 +8,7 @@
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); judge(guid), which
 -- returns up to three things: the grade, and what the value costs a run, in percent of the player's Power and in
--- minutes of the group's time (Costs.lua, the double pyramid's math; nil: nothing).
+-- minutes of the group's time (Costs.lua, the Tome of Formulae's math; nil: nothing).
 --   grade  "good", "warn", "bad"; NONE (graded, but no word: the panel shows it white and it counts nothing); false
 --          (doesn't apply to this player: no row in the panel); NOT_YET (doesn't count yet at this level) or nil (not
 --          known yet): both cost nothing and keep the score below 100.

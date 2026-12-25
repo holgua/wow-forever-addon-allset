@@ -1,4 +1,4 @@
-"""The readiness math against its spec, the double pyramid (docs/readiness/pyramid.html; Holger, 22 Dec 2026: the page,
+"""The readiness math against its spec, the Tome of Formulae (docs/tome/, its player part; Holger, 22 Dec 2026: the page,
 the add-on's code and the test cases never drift apart): the add-on's numbers are the page's (ReadinessSpec.lua, and no
 copy in another rules file), and the page's own math, run in node, agrees with the add-on's on every edge of every value
 and on random players with a fixed seed: Power, the minutes stopped, Readiness and each value's colour, to 0.001. The
@@ -15,15 +15,15 @@ import subprocess
 from harness import *  # noqa: F401,F403
 
 sys.path.insert(0, os.path.join(REPO, "scripts"))
-import readiness_spec  # noqa: E402
+import tome  # noqa: E402
 
-SPEC = readiness_spec.load()
+SPEC = tome.numbers()["player"]
 SCALES = SPEC["scales"]
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. One home for every number
-check(readiness_spec.main(["check"]) == 0,
-      "spec: ReadinessSpec.lua is what docs/readiness/pyramid.html gives (python scripts/readiness_spec.py writes it)")
+check(tome.main(["check"]) == 0,
+      "spec: ReadinessSpec.lua is what docs/tome/numbers.json gives (python scripts/tome.py writes it)")
 check("ReadinessSpec.lua" in open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8").read(),
       "spec: ReadinessSpec.lua is in AllSet.toc")
 
@@ -200,7 +200,7 @@ def page(rows):
     """What the page's own math says about each player"""
     if not NODE:
         return []
-    js = JS % (json.dumps(SPEC), json.dumps(rows), readiness_spec.math())
+    js = JS % (json.dumps(SPEC), json.dumps(rows), tome.math("player"))
     out = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True)
     if out.returncode:
         check(False, "spec: the page's math runs in node: %s" % out.stderr[-400:])
@@ -477,7 +477,7 @@ check(moved == [], "law: drinks, bags and add-ons never move Power, so no dungeo
 # No value costs more than the page's weight for it (its biggest cost, over every edge above)
 if NODE:
     weights = json.loads(subprocess.run([NODE, "-"], input="const M=%s;{%s;console.log(JSON.stringify(S.map((q,i)=>[q[0],q[1],q[3],TWO[i]?TWO[i].max:0])))}"
-                                        % (json.dumps(SPEC), readiness_spec.math()), capture_output=True, text=True).stdout)
+                                        % (json.dumps(SPEC), tome.math("player")), capture_output=True, text=True).stdout)
     over = []
     for i, (name, power, minutes, second) in enumerate(weights):
         for t in [t for ts in single.values() for t in ts] + said:

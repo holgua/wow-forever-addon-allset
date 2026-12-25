@@ -4,7 +4,7 @@ One page, https://allset-forever.pages.dev/, for players a leader sent the link 
 (Holger, 14 Dec 2026). Plain HTML, CSS and JavaScript, no library and no generator.
 
 - `index.html`, `site.css`, `site.js`: the page, by hand. The readiness phrases are written in by the build where the
-  page says `<!-- build: readiness phrases from docs/readiness/pyramid.html -->`; every picture is `img/<name>.jpg`, cut by the build.
+  page says `<!-- build: readiness phrases from docs/tome/numbers.json -->`; every picture is `img/<name>.jpg`, cut by the build.
 - `_headers`: the HTTP headers Cloudflare Pages sends with every file (a content security policy that lets the page
   load only its own files and Cloudflare Web Analytics' beacon, and the usual hardening); `scripts/site.py`'s `HEADERS`
   must match.

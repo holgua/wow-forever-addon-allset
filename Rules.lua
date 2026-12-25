@@ -357,7 +357,7 @@ end
 -- warlock makes them on the spot) and never count. Without the player's level, only the potions' share is judged.
 -- A hunter's pet gets less happiness from food far below its level and refuses it 30 levels below, so pet food counts
 -- when its item level is at most PET_FOOD_LEVEL_WINDOW below the pet's level (the pet's level is in the row).
--- The three numbers are the double pyramid's (ReadinessSpec.lua; Holger, 23 Dec 2026).
+-- The three numbers are the Tome of Formulae's (ReadinessSpec.lua; Holger, 23 Dec 2026).
 PR.FOOD_LEVEL_WINDOW = PR.SPEC.food.levelsBelow
 PR.POTION_MIN_SHARE = PR.SPEC.potions.leastPercent
 PR.PET_FOOD_LEVEL_WINDOW = PR.SPEC.petFood.levelsBelow

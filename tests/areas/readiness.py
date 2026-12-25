@@ -50,7 +50,7 @@ check([pf(n) for n in (100, 99, 90, 89, 50, 49, 40, 39, 9, 0)]
       == ["Born ready", "Properly ready", "Properly ready", "As ready as it gets", "Kind of ready", "Ready-adjacent",
           "Ready-adjacent", "Not ready, but trying", "Technically present", "Technically present"],
       "phrases: each score finds its band")
-# One place names them (Holger, 6 Dec 2026: "we will swap out one or the other phrase"), the pyramid, and with it
+# One place names them (Holger, 6 Dec 2026: "we will swap out one or the other phrase"), the tome, and with it
 # ReadinessSpec.lua: no other Lua file has one
 texts = [t for _, t, _ in phrases]
 elsewhere = []
@@ -72,7 +72,7 @@ w.deliver()
 w.run(5)
 
 # 3. The score (Holger, 22 Dec 2026): Power and the minutes stopped as the checks' costs give them (Checks.lua), put
-# together and rounded; the math against the pyramid's own is power_pace.py's. Borin has AllSet and breaks no rule that
+# together and rounded; the math against the tome's own is power_pace.py's. Borin has AllSet and breaks no rule that
 # is on; Cira breaks two (BugSack disabled, 2 unspent talent points); Dax (no AllSet) and Eli (offline): none
 check(w.look(LEAD, "Borin Stonehand") == "installed" and 50 <= score(B) <= 99, "readiness: 50 to 99 (%r)" % score(B))
 check(w.look(LEAD, "Cira Moonwhisper") == "broken" and 0 <= score(C) < score(B),

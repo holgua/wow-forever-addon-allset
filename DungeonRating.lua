@@ -2,9 +2,9 @@
 -- AllSet: how ready the party is for each dungeon (20 Dec 2026). A judgement, so it lives with the rules: the dungeon
 -- panel (DungeonPanel.lua) only draws what this says.
 --
--- The math's spec is the Thunder Dome, docs/dungeons/thunder-dome.html (24 Dec 2026; its copy to look at:
--- https://claude.ai/artifact/6ZLKPc5LnyqDqpZPTGpSs4): every number comes from there (PR.DUNGEON_SPEC, DungeonData.lua), and
--- tests/areas/thunder_dome.py runs the page's own math against this. A change starts on the page, never here.
+-- The math's spec is the Tome of Formulae, docs/tome/ (chapters 6 to 9; Holger, 25 Dec 2026): every number comes from
+-- there (PR.DUNGEON_SPEC, DungeonData.lua), and tests/areas/thunder_dome.py runs the tome's own math against this. A
+-- change starts in the tome, never here.
 --
 -- In short: both sides are counted in one unit, Impact (25 Dec 2026). A dungeon is two fights, its hardest pull and its
 -- highest boss, each a list of parts, a Power at a level. An enemy's Impact is Power x what the level is worth, a

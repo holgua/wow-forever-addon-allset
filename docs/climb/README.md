@@ -29,4 +29,4 @@ The public page https://claude.ai/artifact/MW2pCG9gwPRowtgmJQu5po: every dungeon
 2. After the merge, compare `python scripts/climb.py sha256` with the public page's checksum (`list_files` of the claude-artifacts server, artifact `a60475d3-6e4b-4733-b438-646b6b689f14`). When they differ, the thread that merged builds the page and updates the artifact with `_climb/index.html`.
 3. Corrected numbers and facts go out with the merge. A change to how the page looks or what it says waits for Holger's OK, on a private preview.
 
-The code janitor compares the two checksums every night. A change to the rating (`DungeonRating.lua`, the double pyramid's colours) changes the page too.
+The code janitor compares the two checksums every night. A change to the rating (`DungeonRating.lua`, the Tome of Formulae's colours) changes the page too.
