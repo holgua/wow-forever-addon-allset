@@ -63,7 +63,7 @@ One subject a night in turn, only when something in it changed; `scan` names it.
 
 **Fix it yourself** when it is small, clearly right and can be undone: a private name in a file or in one of this project's own pull request texts, a missing text filter, a public text that no longer says what AllSet shares. A pull request text keeps its edit history, so tell Holger that the old version can be deleted there by hand. A change to code comes with a test that fails without it.
 
-One pull request, by the repository's rules (`CLAUDE.md`; label `janitor`; a fragment only for something players notice, in neutral words). CI and the merge as the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`), with one difference: it doesn't wait for other pull requests to be gone, only for the merge queue. Not merged within 60 minutes: leave it open and say so.
+The pull request follows the repository's rules (`CLAUDE.md`; label `janitor`; a fragment only for something players notice, in neutral words). CI and the merge as the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`), with one difference: it doesn't wait for other pull requests to be gone, only for the merge queue. Not merged within 60 minutes: leave it open and say so.
 
 **Ask** for everything else: an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with kind and place but never the match, and what you recommend. A hole that could hurt players before they update is asked about before any public change. Clear your entry once it is answered or gone.
 
