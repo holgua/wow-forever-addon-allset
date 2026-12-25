@@ -429,9 +429,13 @@ local function TipEnter(self)
     if not (GameTooltip and self.guid and (self.tip ~= nil or self.other or self.qlog or self.list)) then return end
     -- beside the cell, left of it where the screen has no room right of it (the header's one overlay too, Holger's
     -- pick C, 11 Dec 2026)
-    PR.TooltipBeside(self, TipFill, TipFrame(self))
+    -- The stamp first: it asks the game for what the hover shows (the spells' names), so a name that arrives after the
+    -- filling moves it and CheckTip fills the hover again (25 Dec 2026: taken after the filling, the first hover of
+    -- "Spells to learn" stayed on Loading... until pointed at again)
     if self.tip ~= nil then self.stampA, self.stampB = PR.DetailsTipStamp(self.tip, self.guid)
+    elseif self.other then self.stampA = PR.OthersTipStamp(self.guid)
     elseif self.list then self.stampA = self.col.stamp end
+    PR.TooltipBeside(self, TipFill, TipFrame(self))
 end
 local function TipLeave() PR.HideTips() end
 local function Click(self, button)
@@ -2500,6 +2504,8 @@ local function CheckTip()
     if owner.tip ~= nil then
         local a, b = PR.DetailsTipStamp(owner.tip, owner.guid)
         if a ~= owner.stampA or b ~= owner.stampB then TipEnter(owner) end
+    elseif owner.other then
+        if PR.OthersTipStamp(owner.guid) ~= owner.stampA then TipEnter(owner) end
     elseif owner.list and owner.stampA ~= owner.col.stamp then TipEnter(owner) end
 end
 
