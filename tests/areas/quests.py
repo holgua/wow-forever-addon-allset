@@ -19,6 +19,21 @@ def quest_party():
     return p
 
 
+def logged_in(w):
+    """Every member logs in, and the world goes on for 4 seconds"""
+    for n_ in w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    w.run(4)
+    return w
+
+
+def cira_log(w, *entries):
+    """Cira's quest log from now on: a header's name, or a quest's (ID, level, ready)"""
+    lua = w.clients[C]
+    rows = [{"header": e} if isinstance(e, str) else {"id": e[0], "level": e[1], "ready": e[2]} for e in entries]
+    w.g(C).QUESTS = lua.table_from([lua.table_from(r) for r in rows])
+
+
 # Unit: the decoders, the difficulty colours, the bar's rule
 w = World(quest_party())
 g = w.g(LEAD)
@@ -45,9 +60,7 @@ check(g.LOAD_TESTS().BarFault("12/35", 0, 35, 3, 9) is None and g.LOAD_TESTS().B
       "quests: the self test reads the Quest log bar: the ready quests and the tail after them fill it as far as the log")
 
 # The rows on Cira's client: the log without headers, hidden quests and the quests of the most it holds
-for n_ in w.clients:
-    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-w.run(4)
+logged_in(w)
 gc = w.g(C)
 check(gc.PR.OwnRow("quests").value == "3-8-35", "quests: Cira's inline value: 3 ready, 8 in her log, 35 at most: %s"
       % gc.PR.OwnRow("quests").value)
@@ -114,14 +127,19 @@ check(off.n >= 5 and off.worst <= 0.5,
 
 
 
-def tip(world, viewer):
-    t = world.g(viewer).DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True)
-    world.run(2)
-    t = world.g(viewer).DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True)
-    return None if t is None else list(t.lines.values())
+def hover(world):
+    """The lines of the Quest log bar's hover on the leader's panel"""
+    return list(world.g(LEAD).DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True).lines.values())
 
 
-lines = tip(w, LEAD)
+def tip(world, seconds=2):
+    """The hover once the quest list it asked for has had time to come"""
+    hover(world)
+    world.run(seconds)
+    return hover(world)
+
+
+lines = tip(w)
 check(g.PR.Row(cira, "questList") is not None, "quests: the list fetched once the mouse is on the bar")
 # one hover (13 Dec 2026): the count on the badge, gold headings, an empty section goes
 check(lines == ["Quest log  8/35", " ", "Ready to turn in", "[15] Patrolling Westfall",
@@ -140,13 +158,8 @@ g.HIDE_TIPS()
 
 # Cira turns in The Defias Brotherhood: kept with when, and the leader's panel shows it within 2 s
 w.run(30)
-gc.QUESTS = w.clients[C].table_from([w.clients[C].table_from({"id": 135, "level": 18, "ready": False}),
-                                     w.clients[C].table_from({"id": 153, "level": 18, "ready": True}),
-                                     w.clients[C].table_from({"id": 103, "level": 19, "ready": False}),
-                                     w.clients[C].table_from({"id": 151, "level": 15, "ready": False}),
-                                     w.clients[C].table_from({"id": 102, "level": 15, "ready": True}),
-                                     w.clients[C].table_from({"id": 9, "level": 14, "ready": False}),
-                                     w.clients[C].table_from({"id": 176, "level": 24, "ready": False})])
+cira_log(w, (135, 18, False), (153, 18, True), (103, 19, False), (151, 15, False), (102, 15, True), (9, 14, False),
+         (176, 24, False))
 w.fire(C, "QUEST_TURNED_IN", 65, 500, 0)
 w.fire(C, "QUEST_REMOVED", 65)
 kept = list(gc.PR.Setting("turnedIn")[cira].values())
@@ -157,7 +170,7 @@ dp = w.details(LEAD)
 check(dp["rows"]["Quests/Quest log"] == "7/35",
       "quests: the leader's panel follows the turn-in within 3 s (quick): %s" % dp["rows"]["Quests/Quest log"])
 w.run(125)
-lines = tip(w, LEAD)
+lines = tip(w)
 check(lines[:5] == ["Quest log  7/35", " ", "Turned in", "[17] The Defias Brotherhood  2 min ago", " "]
       and "[17] The Defias Brotherhood" not in lines[5:],
       "quests: the turned-in quest under Turned in, gone from Ready to turn in: %r" % lines)
@@ -196,13 +209,13 @@ check(P.QuestRecent(now_ - 24 * 3600 + 1) and not P.QuestRecent(now_ - 24 * 3600
       "quests: recent is less than 24 hours ago by the realm's clock")
 w.run(3)
 g.EPOCH = g.EPOCH + 24 * 3600 - 150
-lines = tip(w, LEAD)
+lines = tip(w)
 recent_ = lines[lines.index("Turned in") + 1:lines.index("Ready to turn in") - 1]
 check(len(recent_) == 3 and all("23 h 5" in l_ for l_ in recent_)
       and P.RecentTurnIns(P.Row(w.guid(C), "questList")) == 3,
       "quests: turn-ins older than 24 hours leave Turned in, the last 3 stay with their times: %r" % recent_)
 g.EPOCH = g.EPOCH + 3600
-lines = tip(w, LEAD)
+lines = tip(w)
 check("Turned in" not in lines and gc.PR.OwnRow("questList").value.count(",t") == 5,
       "quests: none within 24 hours: the section goes; the row still sends the 5: %r" % lines[:5])
 g.EPOCH = g.EPOCH - 24 * 3600 + 150 - 3600
@@ -224,33 +237,25 @@ DE = {65: "Die Bruderschaft der Defias", 135: "Die Bruderschaft der Defias", 153
 pde = quest_party()
 pde[0]["quest_titles"] = DE
 pde[0]["quest_loadable"] = {102: "Westfall patrouillieren", 176: "Gesucht: \"Hogger\""}
-wd = World(pde)
-for n_ in wd.clients:
-    wd.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-wd.run(4)
+wd = logged_in(World(pde))
 wd.check(LEAD)
 gd = wd.g(LEAD)
 gd.PR.ShowDetailsPanel(wd.guid(C))
 wd.run(1)
-first = gd.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True)
-wd.run(1)
-first = list(gd.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True).lines.values())
+first = tip(wd, 1)
 check("[15] Loading..." in first and "[18] Rote Lederkopftücher" in first,
       "quests: the leader's game names each quest in its own language; one it doesn't know yet is Loading...: %r" % first)
 check(102 in list(gd.QUEST_LOADS.values()) and 176 in list(gd.QUEST_LOADS.values()),
       "quests: the leader's game is asked to load the quests it doesn't know")
 wd.run(3)
-later = list(gd.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True).lines.values())
+later = hover(wd)
 check("[15] Westfall patrouillieren" in later and "[24] Gesucht: \"Hogger\"" in later,
       "quests: the titles appear once the game has loaded them: %r" % later)
 
 # No quest log API: unknown, not an error
 pn = quest_party()
 pn[2]["no_questlog"] = True
-wn = World(pn)
-for n_ in wn.clients:
-    wn.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-wn.run(4)
+wn = logged_in(World(pn))
 check(wn.g(C).PR.OwnRow("quests").value == "unknown-api" and wn.g(C).PR.OwnRow("questList").value == "unknown-api",
       "quests: without the game's quest log API both rows are unknown-api")
 wn.check(LEAD)
@@ -273,10 +278,7 @@ ph[2]["quests"] = ["Westfall", (65, 17, True), "Druid", (5921, 16, False), "Cook
                    "Seasonal", (7045, 10, False), "Elwynn Forest", (176, 24, False)]
 ph[2]["quests_done"] = [12, 135, 9999]
 ph[1]["quests"] = [(135, 18, False), (65, 17, False), (12, 16, False), (5921, 16, False), (9999, 30, False)]
-wh = World(ph)
-for n_ in wh.clients:
-    wh.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-wh.run(4)
+wh = logged_in(World(ph))
 gh = wh.g(C)
 check(gh.PR.OwnRow("questList").value == "r65.17@1436,o5921.16:c11,o1102.26:p185,o6624.15:p129,o1141.10:p356,"
                                         "o214.22@291,o7045.10,o176.24@1429",
@@ -284,8 +286,7 @@ check(gh.PR.OwnRow("questList").value == "r65.17@1436,o5921.16:c11,o1102.26:p185
       "as its skill line, Seasonal as nothing: %s" % gh.PR.OwnRow("questList").value)
 # a German druid: the female class name is a class header too
 gh.LOCALIZED_CLASS_NAMES_FEMALE = wh.clients[C].table_from({"DRUID": "Druidin"})
-gh.QUESTS = wh.clients[C].table_from([wh.clients[C].table_from({"header": "Druidin"}),
-                                      wh.clients[C].table_from({"id": 5921, "level": 16, "ready": False})])
+cira_log(wh, "Druidin", (5921, 16, False))
 gh.PR.ForgetQuestHeaders()
 gh.PR.RefreshOwnRows("questList")
 check(gh.PR.OwnRow("questList").value == "o5921.16:c11", "headers: a female class name (Druidin) places a class quest too: %s"
@@ -295,8 +296,7 @@ gh.C_TradeSkillUI = None
 gh.C_SkillInfo = wh.clients[C].eval("""{ GetNumSkillLines = function() return 2 end, GetSkillLineInfo = function(i)
     if i == 1 then return { name = "Professions", isHeader = true, isAbandonable = false, skillID = 11 } end
     return { name = "Kochkunst", isHeader = false, isAbandonable = true, skillID = COOKING } end }""")
-gh.QUESTS = wh.clients[C].table_from([wh.clients[C].table_from({"header": "Kochkunst"}),
-                                      wh.clients[C].table_from({"id": 1102, "level": 26, "ready": False})])
+cira_log(wh, "Kochkunst", (1102, 26, False))
 gh.PR.ForgetQuestHeaders()
 gh.PR.RefreshOwnRows("questList")
 check(gh.PR.OwnRow("questList").value == "o1102.26:p", "headers: a profession only the skill window names: \":p\": %s"

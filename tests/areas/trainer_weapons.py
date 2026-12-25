@@ -35,6 +35,13 @@ def trainer_party():
     return p
 
 
+def at_trainer(w, who, trainer, seconds=2):
+    """This player opens this trainer's window, and the world goes on"""
+    w.g(who).TRAINER = trainer_table(w.clients[who], trainer)
+    w.fire(who, "TRAINER_SHOW")
+    w.run(seconds)
+
+
 w48 = World(trainer_party())
 for n_ in w48.clients:
     w48.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
@@ -70,17 +77,14 @@ check([x for x, _ in sp48] == ["none", "good", "none", "none"] and len({y for _,
       "trainer: spells to learn, new ones too, have no colour and never move readiness: %r" % sp48)
 
 # A profession trainer, then a pet trainer: not the class trainer, nothing kept
-gc48.TRAINER = trainer_table(w48.clients[C48], dict(tradeskill=True, services=MAGE_TRAINER["services"]))
-w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
-gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]))
-w48.fire(C48, "TRAINER_SHOW"); w48.run(1)
+at_trainer(w48, C48, dict(tradeskill=True, services=MAGE_TRAINER["services"]), 1)
+at_trainer(w48, C48, dict(services=[dict(name="Growl", rank="Rank 2", kind="available", level=10, cost=100)]), 1)
 check(saved(gc48, "trainer") is None, "trainer: a profession trainer and a pet trainer are not the class trainer")
 
 # The class trainer, its Frost header closed and the unavailable spells hidden, as the player left them
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 start = len(w48.sent)
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+at_trainer(w48, C48, MAGE_TRAINER)
 visit48 = saved(gc48, "trainer")[C]
 kept = [(s_.name, s_.rank, s_.level, s_.cost) for s_ in visit48.spells.values()]
 check(visit48.level == 18 and gc48.EPOCH <= visit48.at <= gc48.time() and kept == [("Frostbolt", "Rank 4", 18, 1800), ("Frost Nova", "", 10, 400),
@@ -95,11 +99,10 @@ check(gc48.TRAINER_FILTER.unavailable is False and gc48.TRAINER_FILTER.available
 # Forever's list right after a filter changes (Holger's level 8 Druid, 7 Dec 2026): the new spells are there, their
 # requirements not yet (the fake client gives none in that frame), so read at once every higher rank lost its rank and
 # Ice Barrier's talent went unnoticed. AllSet turns the filters on, reads PR.TRAINER_READ_DELAY later, then puts them back.
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 _at = saved(gc48, "trainer")[C].at
 w48.now += 5
-w48.fire(C48, "TRAINER_SHOW"); w48.run(0.2)
+at_trainer(w48, C48, MAGE_TRAINER, 0.2)
 waiting48 = (gc48.TRAINER_FILTER.unavailable, saved(gc48, "trainer")[C].at == _at)
 w48.run(0.6)
 check(waiting48 == (True, True) and gc48.TRAINER_FILTER.unavailable is False and saved(gc48, "trainer")[C].at > _at
@@ -110,21 +113,19 @@ check(waiting48 == (True, True) and gc48.TRAINER_FILTER.unavailable is False and
 _at = saved(gc48, "trainer")[C].at
 gc48.TRAINER_FILTER.unavailable = False
 w48.now += 5
-w48.fire(C48, "TRAINER_SHOW"); w48.run(0.2)
+at_trainer(w48, C48, MAGE_TRAINER, 0.2)
 gc48.TRAINER = None
 w48.run(1)
 check(saved(gc48, "trainer")[C].at == _at and gc48.TRAINER_FILTER.unavailable is False,
       "trainer: the window closed before the read: the visit before stays, the filter is put back")
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 # The read fails half way (review of item reading, 5 Dec 2026): before, the error left every filter on and every header
 # open in the player's trainer window. Now the window goes back as the player left it, no error reaches the player and
 # the visit kept before stays.
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 w48.clients[C48].execute("""SAVED_COST = GetTrainerServiceCost
 GetTrainerServiceCost = function() error("the game broke mid read") end""")
 _at = saved(gc48, "trainer")[C].at
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+at_trainer(w48, C48, MAGE_TRAINER)
 w48.clients[C48].execute("GetTrainerServiceCost = SAVED_COST")
 check_all("trainer: a read that fails half way",
           filters_put_back=(gc48.TRAINER_FILTER.unavailable, gc48.TRAINER_FILTER.available) == (False, True),
@@ -132,18 +133,16 @@ check_all("trainer: a read that fails half way",
           visit_before_kept=saved(gc48, "trainer")[C].at == _at)
 # A client whose filter call takes true/false only (Holger's error, 0.104-alpha), the player's own filter state false
 gc48.TRAINER_FILTER_BOOLEAN_ONLY = True
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
 gc48.TRAINER_FILTER.unavailable = False
 gc48.TRAINER_FILTER.used = False
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+at_trainer(w48, C48, MAGE_TRAINER)
 check(saved(gc48, "trainer")[C].level == 18 and gc48.TRAINER_FILTER.unavailable is False
       and gc48.TRAINER_FILTER.used is False and gc48.TRAINER_FILTER.available is True,
       "trainer: a client taking only true/false for a filter: no error, the visit is kept, the player's filters put back")
 gc48.TRAINER_FILTER_BOOLEAN_ONLY = None
 gc48.TRAINER_FILTER.used = True
 gc48.TRAINER_FILTER.unavailable = False
-gc48.TRAINER = trainer_table(w48.clients[C48], MAGE_TRAINER)
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
+at_trainer(w48, C48, MAGE_TRAINER)
 check(gc48.PR.OwnRow("trainer").value == "2_18_-_0",
       "trainer: 2 spells the player has the level for and hasn't learned, none came in after the visit: %s"
       % gc48.PR.OwnRow("trainer").value)
@@ -226,22 +225,20 @@ check(gc48.PR.OwnRow("trainer").value == "2_18_20_1", "trainer: a higher rank le
       % gc48.PR.OwnRow("trainer").value)
 
 # The next visit: green again, the list now from this visit
-gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+at_trainer(w48, C48, dict(services=[
     dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", True)]),
     dict(name="Frostbolt", rank="Rank 5", kind="unavailable", level=26, cost=6000, reqs=[("Frostbolt (Rank 4)", False)])]))
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "1_24_-_0", "trainer: a new visit: Level 24, nothing after it: %s"
       % gc48.PR.OwnRow("trainer").value)
 
 # Forever's trainer (Holger's level 22 Paladin, 4 Dec 2026): learned spells aren't listed, and a requirement the player
 # has can come back as not met. Six spells to learn, not four: a rank whose lower rank is in the spellbook counts.
-gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+at_trainer(w48, C48, dict(services=[
     dict(name="Frostbolt", rank="Rank 4", kind="available", level=18, cost=1800, reqs=[("Frostbolt (Rank 3)", False)]),
     dict(name="Arcane Intellect", rank="Rank 3", kind="available", level=24, cost=3000,
          reqs=[("Arcane Intellect (Rank 2)", None)]),
     dict(name="Ice Barrier", rank="Rank 2", kind="unavailable", level=20, cost=2000, reqs=[("Ice Barrier (Rank 1)", False)]),
     dict(name="Cone of Cold", rank="Rank 1", kind="available", level=24, cost=3000, reqs=[("", False)])]))
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("spells").value == "18:1800:4:::Frostbolt,24:3000:3:::Arcane Intellect,24:3000:0:::Cone of Cold",
       "trainer: a requirement said not met but in the spellbook counts as met, a talent's missing first rank still "
       "doesn't, a requirement without a name doesn't block: %s" % gc48.PR.OwnRow("spells").value)
@@ -254,7 +251,7 @@ for i_, sp_ in enumerate([("Seal of the Crusader", "Rank 1"), ("Devotion Aura", 
                           ("Seal of Righteousness", "Rank 1"), ("Seal of Righteousness", "Rank 2"),
                           ("Seal of Righteousness", "Rank 3")]):
     gc48.BOOK[n_book + 1 + i_] = w48.clients[C48].table_from(list(sp_))
-gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
+at_trainer(w48, C48, dict(services=[
     dict(name="Righteous Fury", kind="available", level=16, cost=1000),
     dict(name="Seal of Fury", kind="available", level=22, cost=2000),
     dict(name="Seal of the Crusader", rank="Rank 2", kind="available", level=12, cost=1000,
@@ -262,7 +259,6 @@ gc48.TRAINER = trainer_table(w48.clients[C48], dict(services=[
     dict(name="Devotion Aura", rank="Rank 3", kind="available", level=20, cost=1800, reqs=[("Devotion Aura (Rank 2)", True)]),
     dict(name="Exorcism", kind="available", level=20, cost=1800),
     dict(name="Seal of Justice", kind="available", level=22, cost=2000)]))
-w48.fire(C48, "TRAINER_SHOW"); w48.run(2)
 check(gc48.PR.OwnRow("trainer").value == "6_24_-_0", "trainer: Holger's Paladin trainer: 6 spells to learn, not 4: %s"
       % gc48.PR.OwnRow("trainer").value)
 check(gc48.PR.OwnRow("spells").value == "12:1000:2:::Seal of the Crusader,16:1000:0:::Righteous Fury,"
@@ -316,8 +312,7 @@ for n_ in wde.clients:
     wde.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
 wde.run(4)
 gde, gle = wde.g(C48), wde.g(LEAD)
-gde.TRAINER = trainer_table(wde.clients[C48], german_rogue_party()[2]["trainer"])
-wde.fire(C48, "TRAINER_SHOW"); wde.run(2)
+at_trainer(wde, C48, german_rogue_party()[2]["trainer"])
 check(gde.PR.OwnRow("spells").value == "8:200:2:6760,8:200:0:5277",
       "spells, mixed languages: a German client's row holds IDs and rank numbers, no German word: %s"
       % gde.PR.OwnRow("spells").value)
@@ -530,8 +525,7 @@ TRAINER51 = dict(services=[
     dict(name="Exorcism", kind="unavailable", level=36, cost=9000),
     dict(name="Turn Undead", kind="unavailable", level=38, cost=10000),
     dict(name="Exorcism", kind="unavailable", level=44, cost=12000)])
-g51.TRAINER = trainer_table(l51, TRAINER51)
-w51.fire(P51, "TRAINER_SHOW"); w51.run(2)
+at_trainer(w51, P51, TRAINER51)
 check(g51.PR.OwnRow("trainer").value == "3_22_-_0" and g51.PR.OwnRow("spells").value
       == "12:720:2:::Seal of the Crusader,20:2790:0:::Exorcism,22:3060:0:::Seal of Justice",
       "trainer, ranks without a rank: Holger's visit at 22: Seal of the Crusader 2, Exorcism and Seal of Justice to "
@@ -559,12 +553,11 @@ check(g51.PR.OwnRow("trainer").value == "3_22_36_1", "trainer, ranks without a r
       % g51.PR.OwnRow("trainer").value)
 # The next visit, at 36 with the first ranks in the spellbook: the trainer lists the higher ranks alone, and they are
 # kept (Turn Undead at 38 too, listed once)
-g51.TRAINER = trainer_table(l51, dict(services=[
+at_trainer(w51, P51, dict(services=[
     dict(name="Seal of Justice", kind="available", level=22, cost=3060),
     dict(name="Exorcism", kind="available", level=36, cost=9000),
     dict(name="Turn Undead", kind="unavailable", level=38, cost=10000),
     dict(name="Exorcism", kind="unavailable", level=44, cost=12000)]))
-w51.fire(P51, "TRAINER_SHOW"); w51.run(2)
 kept51 = [(s_.name, s_.level, s_.higher) for s_ in saved(g51, "trainer")[w51.guid(P51)].spells.values()]
 check(kept51 == [("Seal of Justice", 22, None), ("Exorcism", 36, True), ("Turn Undead", 38, True), ("Exorcism", 44, True)],
       "trainer, ranks without a rank: at the trainer, a spell without a rank that the spellbook has is a higher rank, "

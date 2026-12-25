@@ -65,17 +65,16 @@ check(rn.unship(_PROMO, "204") == "# AllSet\n\n## 205-alpha\n\n- Five.\n\n## 204
       "release notes: unship takes a promoted version that never shipped out of the changelog, the rest kept")
 check(rn.unship(rn.release(LOG, [], "94", "0.93-alpha"), "94") == LOG,
       "release notes: unship takes out a stable version promoted on top, leaving the changelog as before it")
-for _v, _why in (("204-alpha", "an alpha"), ("203", "a version not in the changelog"), ("204-beta", "a beta (none since 8 Dec 2026)")):
+for _log, _v, _why in ((_PROMO, "204-alpha", "an alpha"), (_PROMO, "203", "a version not in the changelog"),
+                       (_PROMO, "204-beta", "a beta (none since 8 Dec 2026)"),
+                       (rn.release(LOG, [("1-a.md", GOOD)], "94", "0.93-alpha"), "94",
+                        "a stable version with changes of its own")):
     try:
-        rn.unship(_PROMO, _v)
-        check(False, "release notes: unship refuses %s" % _why)
+        rn.unship(_log, _v)
+        _ok = False
     except ValueError:
-        check(True, "release notes: unship refuses %s" % _why)
-try:
-    rn.unship(rn.release(LOG, [("1-a.md", GOOD)], "94", "0.93-alpha"), "94")
-    check(False, "release notes: unship refuses a stable version with changes of its own")
-except ValueError:
-    check(True, "release notes: unship refuses a stable version with changes of its own")
+        _ok = True
+    check(_ok, "release notes: unship refuses %s" % _why)
 
 # The fragments waiting in changes/ now follow the format (the release refuses to run otherwise)
 _dir = os.path.join(REPO, "changes")

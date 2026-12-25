@@ -113,23 +113,24 @@ with _tf.TemporaryDirectory() as _d:
         with open(os.path.join(_d, path), "w") as f:
             f.write(text)
 
+    def _commit(message):
+        _git("add", "-A")
+        _git("commit", "-q", "-m", message)
+
     _git("init", "-q")
     for _f in ("Core.lua", "AllSet.toc", "Changelog.lua", "CHANGELOG.md", "docs/RELEASING.md", "tests/x.py", "Media/a.tga"):
         _write(_f, "1")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "one")
+    _commit("one")
     _git("tag", "198-alpha")
     for _f in ("Changelog.lua", "CHANGELOG.md", "docs/RELEASING.md", "tests/x.py", "tests/y.lua"):
         _write(_f, "2")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "docs, tests and the changelog")
+    _commit("docs, tests and the changelog")
     check(ver.changed("198-alpha", cwd=_d) == [],
           "version: docs, tests, CHANGELOG.md and Changelog.lua since 198-alpha don't stop its promotion")
     _write("Core.lua", "2")
     _write("Media/a.tga", "2")
     _write("AllSet.toc", "2")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "an add-on change")
+    _commit("an add-on change")
     check(ver.changed("198-alpha", cwd=_d) == ["AllSet.toc", "Core.lua", "Media/a.tga"],
           "version: Lua, the .toc and Media/ changed since 198-alpha stop its promotion (their alpha is on its way)")
     # The merge queue's go (Holger, 8 Dec 2026): the next pull request may merge once the last one's version is tagged
@@ -138,31 +139,26 @@ with _tf.TemporaryDirectory() as _d:
           "version: tagged says a merge of docs, tests and the changelog needs no version (no release comes for it)")
     check(ver.tagged("HEAD", cwd=_d) is None, "version: tagged has no version for an add-on change still being released")
     _write("CHANGELOG.md", "3")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "Release 199-alpha")
+    _commit("Release 199-alpha")
     _git("tag", "199-alpha")
     _write("Core.lua", "3")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "a later add-on change")
+    _commit("a later add-on change")
     _git("tag", "200-alpha")
     check(ver.tagged("HEAD~1", cwd=_d) == "199-alpha" and ver.tagged("HEAD~2", cwd=_d) == "199-alpha",
           "version: tagged names the first version on top of a commit (its Release commit's), not a later one")
     _write("Core.lua", "4")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "an add-on change on its way")
+    _commit("an add-on change on its way")
     _r = [_sp.run([sys.executable, os.path.join(REPO, "scripts", "version.py"), "tagged", c], cwd=_d,
                   capture_output=True, text=True) for c in ("HEAD~1", "HEAD")]
     check((_r[0].returncode, _r[0].stdout.strip(), _r[1].returncode, _r[1].stdout) == (0, "200-alpha", 1, ""),
           "version: python scripts/version.py tagged prints the version, and fails while it is on its way")
     _write("docs/RELEASING.md", "4")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "docs on top of it")
+    _commit("docs on top of it")
     check(ver.tagged("HEAD", cwd=_d) is None,
           "version: tagged waits for a docs merge too while an add-on change before it has no version yet")
     # AllSet-Tests' files are add-on files too (8 Dec 2026): its zip carries the same version as AllSet's
     _write("AllSet-Tests/SelfTest.lua", "5")
     _write("AllSet-Tests/AllSet-Tests.toc", "5")
-    _git("add", "-A")
-    _git("commit", "-q", "-m", "a change to AllSet-Tests")
+    _commit("a change to AllSet-Tests")
     check(ver.changed("200-alpha", cwd=_d) == ["AllSet-Tests/AllSet-Tests.toc", "AllSet-Tests/SelfTest.lua", "Core.lua"],
           "version: AllSet-Tests' Lua and .toc count as add-on files (both zips carry one version)")
