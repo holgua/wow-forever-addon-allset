@@ -110,6 +110,7 @@ const g=[...PLAYER_SETS(N.player),...PARTY_SETS(N.party,{})].map(([id,,rows])=>[
 GROUPS["split"].append("player.split.pace")
 GROUPS["keeps"].append("party.seats")
 GROUPS["experience"] += ["party.experience.maxLevel", "party.gray.none"] + ["party.gray.steps.%d.%s" % (i, k) for i, s in enumerate(NUMBERS["party"]["gray"]["steps"]) for k in s]
+GROUPS["rounded"] += ["player.measured.experience.steps.%d" % i for i in range(len(NUMBERS["player"]["measured"]["experience"]["steps"]))]
 GROUPS["runs"] += [p for p, _ in leaves(NUMBERS["party"]["runs"], ("party", "runs")) if p not in GROUPS["runs"]]
 GROUPS["score"] += ["party.score.%d.1" % i for i in range(len(NUMBERS["party"]["score"]))]
 GROUP = {p: g for g, paths in GROUPS.items() for p in paths}
@@ -167,6 +168,8 @@ NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same a
            "player.split.power": "the rest of split.pace, which the formula reads: together they are 100, checked below",
            "player.gear.slotFromLevel.back": "no slot counts before emptyFromLevel, which is later",
            "player.gear.itemCurve.0.0": "the curve is flat there",
+           "player.measured.experience.steps.5": "no level takes enough for this step",
+           "player.measured.experience.steps.6": "no level takes enough for this step",
            "player.scales.Bags.redBelow": "stands for no free slot at all, so anything below one slot is the same"}
 
 
@@ -294,7 +297,7 @@ def breaks(code):
 
 
 BREAK = """const vm=require('vm'),same=(a,b)=>a===b||typeof a=='number'&&typeof b=='number'&&Math.abs(a-b)<=2e-4*Math.max(1,Math.abs(b));
-const SMALL={...SET,parties:PART=='player'?{}:SET.parties},DS=PART=='player'?[]:DUNGEONS,PL=['readiness','power','gear','pace','colors'],MINE=k=>k=='edges'||LAWS.find(x=>x.id==k).part==PART;
+const SMALL={...SET,parties:PART=='player'?{}:SET.parties},DS=PART=='player'?[]:DUNGEONS,PL=['readiness','power','gear','pace','colors','measured'],MINE=k=>k=='edges'||LAWS.find(x=>x.id==k).part==PART;
 const text=x=>JSON.stringify(x),X=EXAMPLES.filter(e=>PL.includes(e.chapter)==(PART=='player'));
 const go=(pl,pa)=>{const A=askTome(N,pl,pa,DS),out={};const R=A.results(SMALL);out.r=R;return A};
 const base=askTome(N,PLAYER,PARTY,DS),R0=base.results(SMALL),E0=text(X.map(e=>base.ask[e.chapter](e.in))),SOON=['most','slots-sliders','steps','shares','alone','experience'],names=[...new Set([...SOON,...Object.keys(base.LAWS)])].filter(MINE);

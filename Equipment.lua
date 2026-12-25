@@ -52,7 +52,9 @@ end
 -- didn't give (a secret value). "-" when no slot has durability; "unknown-api" without GetInventoryItemDurability. At
 -- most 19 characters, so it travels inline (Items.lua): an item crosses at most 21 steps between two repairs, and a
 -- death (10% off everything) is one change.
-local STEP = 5
+-- The step and what a step of 0 counts as: the Tome of Formulae's (chapter "How values are measured"). Every AllSet reads
+-- the characters as these steps: another step needs a new key
+local STEP, LEAST = PR.SPEC.measured.durability.step, PR.SPEC.measured.durability.least
 local DIGITS = "0123456789abcdefghijk"
 local BROKEN = "x"
 -- The step of cur out of max points, 0 to 100; nil for a broken item (0 points)
@@ -100,6 +102,12 @@ local function ReadDurability()
     local value = table.concat(chars):gsub("%-+$", "")
     return value == "" and "-" or value
 end
+-- A step as everybody judges it, this player too: { percent, 100, about, step }; nil (broken): 0%
+local function Judged(step)
+    if not step then return { 0, 100, step = true } end
+    if step == 0 then return { LEAST, 100, about = "less", step = true } end
+    return { step, 100, about = step == 100 and "more" or "about", step = true }
+end
 -- { known, slots = { [slot] = { percent, 100, about } or false (not given) } }: about says how the percent is meant,
 -- "about" (within 2.5% of it), "less" (above 0, less than 5%: percent 1), "more" (more than 95%: percent 100); nil for a
 -- broken item (0%, exact). step: a 5% step, not points. A slot not in slots has no durability.
@@ -110,24 +118,25 @@ local function DecodeDurability(value)
         local c = value:sub(slot, slot)
         local n = DIGITS:find(c, 1, true)
         if n then
-            local step = (n - 1) * STEP
-            if step == 0 then out.slots[slot] = { 1, 100, about = "less", step = true }
-            elseif step == 100 then out.slots[slot] = { 100, 100, about = "more", step = true }
-            else out.slots[slot] = { step, 100, about = "about", step = true } end
+            out.slots[slot] = Judged((n - 1) * STEP)
         elseif c == BROKEN then
-            out.slots[slot] = { 0, 100, step = true }
+            out.slots[slot] = Judged(nil)
         elseif c == "?" then
             out.slots[slot] = false
         end
     end
     return out
 end
--- "1:45/50,5:90/100,7:?" -> { [slot] = { current, max } or false }
+-- This player's own, "1:45/50,5:90/100,7:?" -> { [slot] = the step as the group gets it, with points = { current, max },
+-- or false }: judged by the step, so their own screen says what the others' say (Holger, 25 Dec 2026)
 local function DecodeExact(text)
     local out = {}
     for slot, v in (text or ""):gmatch("(%d+):([%d/?]+)") do
         local cur, max = v:match("^(%d+)/(%d+)$")
-        out[tonumber(slot)] = cur and { tonumber(cur), tonumber(max) } or false
+        cur, max = tonumber(cur), tonumber(max)
+        local d = cur and Judged(PR.DurabilityStep(cur, max)) or false
+        if d then d.points = { cur, max } end
+        out[tonumber(slot)] = d
     end
     return out
 end
@@ -178,11 +187,12 @@ end
 
 
 -- A player's gear as the panel, the wear model and the rules use it: the equipment row with each item's durability
--- from the durability row (this player's own: exact, from the cache's game.durability), or nil without the equipment
--- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability, enchant, suffix } } }: durability is { current, max } for
--- this player's own, { percent, 100, about, step } for another player's 5% step (DecodeDurability above), false when
--- the game didn't give it, nil for an item without durability or while the durability row isn't here. Made again only
--- when one of its rows changed (the cache puts a new table in for a new row).
+-- from the durability row (this player's own: the same steps from the cache's game.durability), or nil without the equipment
+-- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability, enchant, suffix } } }: durability is
+-- { percent, 100, about, step }, the 5% step (DecodeDurability above), this player's own with points = { current, max },
+-- which only an item's own hover shows; false when the game didn't give it, nil for an item without
+-- durability or while the durability row isn't here. Made again only when one of its rows changed (the cache puts
+-- a new table in for a new row).
 local gearOf = setmetatable({}, { __mode = "k" })     -- [equipment row] = { dur, exact, out }
 function PR.Gear(guid)
     local row = PR.Row(guid, "equipment")

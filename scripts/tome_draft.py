@@ -186,7 +186,7 @@ def the_set(numbers, hand=None):
     """The fixed set with these numbers: its players as the book reads them (a level a signal counts from is a number)"""
     hand = hand or checks()
     return {"players": {n: readings(written(p), numbers["player"]) for n, p in hand["players"].items()},
-            "readings": hand["readings"], "parties": hand["parties"]}
+            "readings": hand["readings"], "parties": hand["parties"], "measured": hand.get("measured")}
 
 
 def book(numbers=None, facts=None, names=None):
@@ -298,6 +298,9 @@ NAMES = {
     "runs": "`enemies`: [enemy level, how many of them stand in the dungeon]. `killsPerRun`: how many enemies a run kills, spread over the levels as "
             "`enemies` are. `otherDungeons`: [start level, last level] of every other dungeon of the faction. "
             "`experienceForEachOfFive`: from one elite enemy in a dungeon, not rounded.",
+    "measured": "`secondsSinceLoadingScreen`: 0 while one shows, null when there was none. `secondsUntouched`: since the player last did anything. "
+                "`backgroundCap` null: it is off. `minutes`: how long the readings span. `min` null: there is nothing to show. "
+                "`item`: `judgedAs` is its durability in percent. `sent`: what the level takes, as it is sent; `left` and `rested` too.",
     "start-level": "A fight: a list of [level, Power]. A player: `{ role: \"Tank\", \"Healer\" or \"Damage\", level, power }`. "
                    "`lastLevel`: worked out in the chapter What still gives experience; `start` is never above it.",
 }

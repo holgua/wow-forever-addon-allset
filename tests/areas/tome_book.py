@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "example", "measured", "certainty", "open-questions"]
+EMPTY = ["map", "example", "certainty", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -104,15 +104,15 @@ TYPED = {
     "For one item. Worn is what its Fit lacks to 100%": "Fit at its best",
     "exactly 100": "the score at its best", "It compares players with themselves": "the score at its best, two levels as examples",
     "The most \u00a4 can take off": "the score at its best", "At its worst \u00a4 stops the party": "the score at its best",
-    "10% less Power": "an example", "Average and Max of the last 15 minutes": "how it is measured (measured.html)",
-    "Average of the last 15 minutes": "how it is measured (measured.html)", "One lasts 15 minutes": "the game's own, and an expectation",
+    "10% less Power": "an example", "0 ms: the game": "what the game gives before it has measured",
+    "The game measures latency about every": "the game's own", "Every loss of a point": "a broken item",
+    "One lasts 15 minutes": "the game's own, and an expectation",
     "The chance that it breaks in the run": "an expectation", "The length of the run Pace is worked out for": "measured, what the number was chosen from",
     "The middle of its two numbers": "a potion's own words", "An older AllSet that doesn\u2019t send it": "the score below its best",
     "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
     "One player further above an enemy": "the date of the game's rule", "Blizzard gave the first in": "a date",
     "Level by level, from the start level": "the least there is: one run", "Age limit at level": "the names of two numbers",
     "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
-    "Explain what Min, Avg and Max mean": "what to write there",
     "Run time and Pace were a switch": "what the Thunder Dome had",
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
     "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
@@ -174,7 +174,7 @@ if BROWSER and not said["errors"]:
         lambda f, v, p: [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in f(f, c, p + (k,))]
         if isinstance(v, (dict, list)) else [p])]
     listed = said["numbers"]["rows"] + said["numbers"]["fixed"]
-    lists = ("player.phrases", "party.runs.levelUp", "party.runs.kill.fade")         # each is one line there
+    lists = ("player.phrases", "party.runs.levelUp", "party.runs.kill.fade", "player.measured.experience.steps")         # each is one line there
     inside = [n for n in numbers if n.startswith(tuple(x + "." for x in lists))]
     check_eq(sorted(set(numbers) - set(inside) - set(listed)), [], "tome: every number of the math is on \u201cEvery number\u201d")
     check_eq(sorted(n for n in set(listed) if listed.count(n) > 1 or n not in numbers and n not in lists), [],
@@ -184,7 +184,7 @@ if BROWSER and not said["errors"]:
           "tome: every slider moves its number, and going back gives the book as it was", (said["moved"], len(said["numbers"]["rows"]), said["back"], [i for i in IDS if said["again"][i] != first[i]]))
     check_eq([i for i in full if i != "colors" and first[i]["text"] and first[i]["text"] == after[i]["text"]], [],
              "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
-    WORDS = ("readiness", "pace", "impact", "score", "start-level")        # these say numbers of the math in their words
+    WORDS = ("readiness", "pace", "measured", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
 
     # Words and units: every value of checks.json once, with its range, its unit and its chapter

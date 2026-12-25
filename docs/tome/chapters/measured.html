@@ -1,5 +1,83 @@
+<!-- Chapter: what happens to a value before it is judged or sent: framerate and latency, what doesn't count, what is rounded -->
+<style>
+:scope{--y:light-dark(#4f8f83,#6fb3a6);--no:light-dark(#c3c3bc,#5a5a55)}
+section{margin:0 0 38px}section>h2{font-size:24px;line-height:1.15;margin:0 0 4px}section>p{margin:0 0 14px;max-width:80ch}
+.top{background:var(--sure);padding:16px 20px}.th{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:6px 34px;align-items:end;margin:0 0 14px}.th div{line-height:1.1}.th b{display:block;font-size:40px;font-weight:800}.th small{font-size:15px}.th p{margin:0;font-size:15px;text-align:right}
+.pl{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px 34px}.pl h3{font-size:16px;margin:0 0 4px}
+svg{width:100%;height:auto;overflow:visible;display:block}svg text{font-size:12px;fill:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:10px 0 0}.key span::before{content:'';display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-2px;background:var(--y)}.key .n::before{background:var(--no)}
+.ev{margin:14px 0 0}.ev .btn[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+table{border-collapse:collapse;width:100%;max-width:860px}td:nth-child(2){min-width:130px}th,td{text-align:left;padding:8px 18px 8px 0;border-top:1px solid var(--plane);vertical-align:top}thead th{border:0;font-size:14px;color:var(--mute);font-weight:400}tbody th{font-weight:700}
+.two{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px 34px;align-items:start}.two label{display:block;margin-bottom:10px}.two output{float:right;font-weight:700}
+.sc{position:relative;height:104px}.sc .z{position:absolute;left:0;right:0;top:38px;height:26px;display:flex}.sc .z i{height:100%}.sc .st{position:absolute;top:38px;height:26px;width:1px;background:var(--bg);opacity:.7}.sc .m{position:absolute;white-space:nowrap;font-size:15px;line-height:1.2}.sc .m b{font-size:18px}.sc .up{top:0}.sc .dn{top:80px}.sc .tk{position:absolute;width:3px;margin-left:-1px;background:var(--ink)}.sc .tk.a{top:24px;height:27px}.sc .tk.b{top:51px;height:27px}
+.br{display:grid;grid-template-columns:110px minmax(0,1fr) 74px;gap:4px 14px;align-items:center;font-variant-numeric:tabular-nums}.br span{position:relative;height:24px;background:var(--plane)}.br i{position:absolute;inset:0 auto 0 0;background:var(--y)}.br b{text-align:right}
+.ls{margin:14px 0 0}.ls td{font-variant-numeric:tabular-nums}.ls td:last-child{font-weight:700}
+.wide{overflow-x:auto}
+@media(max-width:759px){.pl,.two{grid-template-columns:1fr}.th{grid-template-columns:repeat(3,auto);gap:6px 22px}.th b{font-size:26px;white-space:nowrap}.th p{grid-column:1/-1;text-align:left}.br{grid-template-columns:78px minmax(0,1fr) 52px}}
+</style>
+<section class="top"><div class="row"><div class="seg" id="wh"></div></div><div class="th" id="th"></div>
+<div class="pl"><div><h3 id="h1"></h3><div id="tl"></div></div><div><h3 id="h2"></h3><div id="so"></div></div></div>
+<div class="key"><span>Counts</span><span class="n">Doesn’t count</span></div>
+<div class="row ev" id="ev"></div></section>
+<section><h2>What doesn’t count</h2><p id="nt"></p><div class="wide"><table><thead><tr><th></th><th>Framerate</th><th>Latency</th></tr></thead><tbody id="nc"></tbody></table></div></section>
+<section><h2>Durability goes to the nearest step</h2><p id="dt"></p><div class="two"><div><label for="du" data-t="du">Points left <output id="duo"></output><input type="range" id="du" min="0" max="120"></label></div><div class="sc" id="sc"></div></div></section>
+<section><h2>Experience goes in steps</h2><p id="xt"></p><div class="two"><div><label for="xl" data-t="xl">The player’s level <output id="xlo"></output><input type="range" id="xl" min="1" max="59"></label><label for="xd" data-t="xd">Experience they have <output id="xdo"></output><input type="range" id="xd" min="0" max="999"></label><label for="xr" data-t="xr">Rest <output id="xro"></output><input type="range" id="xr" min="0" max="150"></label></div><div><div class="br" id="xb"></div><div class="wide"><table class="ls"><thead><tr><th></th><th>In the game</th><th>As it is sent</th></tr></thead><tbody id="xs"></tbody></table></div></div></div></section>
+<section><h2>Everything else is sent as it is</h2><p>Free slots, talent points, items and their levels, potions, food and reagents are whole numbers in the game already. Two more values are rounded to a whole number: how much better Pawn finds an item, and what a potion restores, the middle of its two numbers.</p></section>
 <script>
-chapter({title:'How values are measured',
-todo:'Explain what Min, Avg and Max mean for framerate and network: the 5th, 50th and 95th percentile of 15 minutes. Say what is skipped (loading screens, AFK, the game in the background) and what is rounded before it is shared, such as durability and experience.',
-need:'This math is in the add-on, but no page has it and no test compares it with one.'})
+chapter({title:'How values are measured',question:'What happens to a value before AllSet judges it?',
+formula:()=>{const p=B.get('player.measured.percentile');return`Min, Avg, Max = the readings that count, sorted, at ${p.min}%, ${p.avg}% and ${p.max}% of the list`},
+words:()=>{const m=B.get('player.measured');return`Every player’s own AllSet reads their framerate every ${m.every.framerate==1?'second':m.every.framerate+' seconds'} and their latency every ${m.every.latency} seconds. It rounds each reading to a whole number, a half goes up, and keeps those of the last ${m.minutes} minutes, the oldest included. Where a place in the list falls between two readings, the higher place is taken. Avg is the middle reading, not the sum divided by their number. With fewer than ${Math.ceil(100/(100-m.percentile.max))} readings Max is simply the highest, so in the first ${Math.round(m.every.latency*Math.ceil(100/(100-m.percentile.max))/60)} minutes one spike is a player’s Max latency.`},
+uses:['lately','skipped','rounded'],
+open(){const T=B.player,{ME,readingCounts,inBackground,minAvgMax,durabilityStep,experienceSent,f1,n0}=T,UP=B.get('party.runs.levelUp'),W=()=>innerWidth<760,CAP=30;
+// the example's quarter of an hour: what can happen in it, from which second to which
+const HAPPENS=[['fight','A fight that lags',610,760],['loading','A loading screen',150,172],['afk','AFK',250,370],['window','Another window in front',420,560]],on=new Set(['loading','afk','window']);
+let what='framerate',points=33,level=21,done=870,rest=8;
+const noise=t=>{const x=Math.sin(t*12.9898)*43758.5453;return x-Math.floor(x)};
+const at=t=>HAPPENS.find(([k,,a,b])=>on.has(k)&&t>a&&t<=b)?.[0]||'';
+const readings=()=>{const lat=what=='latency',every=ME.every[what],end=60*ME.minutes,out=[],h=k=>HAPPENS.find(x=>x[0]==k);
+for(let t=every;t<=end;t+=every){const k=at(t),n=noise(t),l=h('loading'),w=h('window');
+const value=lat?(k=='fight'?(n>.45?300+Math.round(120*n):95+Math.round(60*n)):48+Math.round(26*n)):k=='loading'?6+10*n:k=='window'?CAP-.4+.8*n:k=='fight'?15+13*n:on.has('loading')&&t>l[3]&&t<=l[3]+4?18+10*n:54+9*n;
+out.push({at:t,value,loaded:!on.has('loading')||t<=l[2]?null:Math.max(0,t-l[3]),afk:k=='afk',still:k=='window'?t-w[2]:0,cap:CAP})}return out};
+const why=r=>r.loaded!=null&&r.loaded<ME.skip.afterLoading?(r.loaded?'Right after a loading screen':'A loading screen'):r.afk?'AFK':inBackground(r)?'The game is in the background':'';
+const NAMES=[['min','Min'],['avg','Avg'],['max','Max']],unit=()=>what=='latency'?' ms':' fps';
+let all,counts,three;
+const top=()=>{all=readings();const lat=what=='latency';counts=all.filter(r=>readingCounts(r,lat));const now=all[all.length-1].at;three=minAvgMax(counts,now);const every=minAvgMax(all,now),u=unit();
+$('wh').innerHTML=[['framerate','Framerate'],['latency','Latency']].map(([k,t])=>`<button data-w="${k}" aria-pressed="${k==what}">${t}</button>`).join('');
+$('th').innerHTML=NAMES.map(([k,t])=>`<div data-t="m:${k}"><small>${t}</small><b>${three[k]}${u}</b></div>`).join('')+`<p>From ${n0(three.readings)} of ${n0(all.length)} readings, over ${three.minutes} min.${three.readings<all.length?`<br>If all of them counted: ${every.min}, ${every.avg} and ${every.max}${u}.`:''}</p>`;
+$('ev').innerHTML=HAPPENS.map(([k,t])=>`<button class="btn" data-e="${k}" data-t="e:${k}" aria-pressed="${on.has(k)}">${t}</button>`).join('');
+// both pictures share one scale: over time on the left, sorted on the right
+const most=Math.max(...all.map(r=>r.value))*1.08,h=230,w=W()?360:760,v=W()?360:430,base=h-24,Y=x=>base-(base-10)*x/most,X=t=>44+(w-44)*t/(60*ME.minutes),bw=Math.max(1,(w-44)/all.length*(lat?.6:1)),is=new Set(counts);
+const lines=x0=>NAMES.map(([k])=>`<path d="M${x0} ${Y(three[k])}H${x0==44?w:v}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".6"/>`).join('');
+$('h1').textContent=`The last ${ME.minutes} minutes`;$('h2').textContent='The same readings, sorted';
+$('tl').innerHTML=`<svg data-t="time" viewBox="0 0 ${w} ${h}" role="img" aria-label="Every reading over time">${all.map(r=>`<rect x="${(X(r.at)-bw).toFixed(1)}" y="${Y(r.value).toFixed(1)}" width="${(bw+(lat?0:.3)).toFixed(2)}" height="${(base-Y(r.value)).toFixed(1)}" fill="var(--${is.has(r)?'y':'no'})"/>`).join('')}${lines(44)}${scale(most,Y)}<path d="M44 ${base}H${w}" stroke="var(--ink)"/>${[0,1,2,3].map(i=>ME.minutes*i/3).map(m=>`<text x="${X(60*m)}" y="${h-6}" text-anchor="${m==0?'start':m==ME.minutes?'end':'middle'}">${m==ME.minutes?'now':f1(ME.minutes-m)+' min ago'}</text>`).join('')}</svg>`;
+const s=counts.map(r=>r.value).sort((a,b)=>a-b),sw=v/s.length;
+$('so').innerHTML=`<svg data-t="sort" viewBox="0 0 ${v} ${h}" role="img" aria-label="The readings that count, from the lowest to the highest">${s.map((x,i)=>`<rect x="${(i*sw).toFixed(2)}" y="${Y(x).toFixed(1)}" width="${(sw*(lat?.8:1)+(lat?0:.3)).toFixed(2)}" height="${(base-Y(x)).toFixed(1)}" fill="var(--y)"/>`).join('')}${lines(0)}<path d="M0 ${base}H${v}" stroke="var(--ink)"/>${NAMES.map(([k,t])=>{const p=ME.percentile[k],x=(Math.ceil(p*s.length/100)-.5)*sw;return`<path d="M${x} ${Y(three[k])}V${base+5}" stroke="var(--ink)" stroke-width="2.5"/><text x="${x}" y="${h-6}" text-anchor="${p<15?'start':p>85?'end':'middle'}" font-weight="700"${p<15?` dx="-${Math.min(x,8)}"`:p>85?` dx="${Math.min(v-x,8)}"`:''}>${t}, ${p}%</text>`}).join('')}</svg>`};
+const scale=(most,Y)=>{const s=[10,20,50,100,200,500].find(s=>most/s<=5)||1000;return Array.from({length:Math.floor(most/s)+1},(_,i)=>i*s).map(x=>`<text x="38" y="${Y(x)+4}" text-anchor="end">${x}</text>`).join('')};
+const table=()=>{const k=ME.skip,N='Doesn’t count',Y='Counts';
+$('nt').textContent=`AllSet takes it that another window is in front when three things come together: the game’s framerate cap for the background is on, the framerate, not rounded yet, is at most ${k.overCap} fps above it, and for ${k.still} seconds or longer the player hasn’t moved the mouse, walked, cast or fought. The game doesn’t tell it. When none of the last ${ME.minutes} minutes counts, the ${ME.minutes} minutes up to the newest reading that counts are used instead, as if it were now. The tooltip in the game also says how many minutes the three are from: from the oldest reading used until now, always rounded up, and at least one.`;
+$('nc').innerHTML=[[`A loading screen, and less than ${k.afterLoading} seconds since it went`,N,N],['The player is AFK',N,Y],['Another window is in front',N,Y],['0 ms: the game hasn’t measured it yet','',`${N}, and is read again a second later`],['The game keeps the value secret','Can’t be read','Can’t be read']].map(([a,b,c])=>`<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')};
+const FULL=120,colorAt=x=>['good','warn','bad'][T.band('Durability',x)];
+const durability=()=>{const d=ME.durability,x=100*points/FULL,s=durabilityStep(points,FULL),c=B.get('player.scales.Durability'),trip=v=>T.M.durability.tripMinutes*T.line(T.M.durability.breaks,v)/100;
+$('du').value=points;$('duo').textContent=`${points} of ${FULL}`;
+$('dt').textContent=`Every loss of a point would be a message to the group, so only steps of ${d.step}% are sent. Halfway between two steps goes up. An item that isn’t broken never becomes 0: it counts as ${d.least}%. The player’s own AllSet judges the same step, so everybody sees the same color and the same Readiness. The tooltip of your own item still shows its exact points.`;
+const pos=v=>`left:clamp(0px,calc(${v}% - 60px),calc(100% - 200px))`;
+$('sc').innerHTML=`<div class="z"><i class="bad" style="width:${c.redBelow}%"></i><i class="warn" style="width:${c.orangeBelow-c.redBelow}%"></i><i class="good" style="flex:1"></i></div>${Array.from({length:Math.ceil(100/d.step)-1},(_,i)=>`<u class="st" style="left:${(i+1)*d.step}%"></u>`).join('')}<div class="tk a" style="left:${x}%"></div><div class="tk b" style="left:${s}%"></div><div class="m up" style="${pos(x)}" data-t="exact">In the game <b>${f1(x)}%</b></div><div class="m dn" style="${pos(s)}" data-t="judged">Judged as <b>${s}%</b>, ${{good:'green',warn:'orange',bad:'red'}[colorAt(s)]}, ${f1(trip(s))} min</div>`};
+const experience=()=>{const full=UP[level-1],has=Math.min(full-1,Math.round(full*done/1000)),r=Math.round(full*rest/100),x=experienceSent(has,full,r),real=100*has/full;
+$('xl').value=level;$('xlo').textContent=level;$('xd').value=done;$('xdo').textContent=n0(has);$('xr').value=rest;$('xro').textContent=n0(r);
+const st=ME.experience.steps;$('xt').textContent=`Otherwise every kill would be a message. A step is the largest of ${st.slice(0,-1).map(n0).join(', ')} and ${n0(st[st.length-1])} that isn’t above ${ME.experience.most}% of the level, and never less than ${n0(st[0])}. What the level takes and the rest go to the nearest step, halfway goes up. What is left always goes up, but never above what the level takes as it is sent. The percent comes from the rounded numbers and always goes down. It is only shown, nothing judges it.`;
+$('xb').innerHTML=[['In the game',real,f1(real)],['As it is sent',x.done,x.done]].map(([t,p,s])=>`${t}<span><i style="width:${p}%"></i></span><b>${s}%</b>`).join('');
+$('xs').innerHTML=[[`One step, ${f1(100*x.step/full)}% of the level`,'',n0(x.step)],['The level takes',n0(full),n0(x.all)],['Left to the next level',n0(full-has),n0(x.left)],['Rest',n0(r),n0(x.rest)]].map(([a,b,c])=>`<tr><th>${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')};
+const draw=()=>{top();table();durability();experience()};
+$('wh').onclick=e=>{const b=e.target.closest('button');if(b){what=b.dataset.w;top()}};
+$('ev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.e;on.has(k)?on.delete(k):on.add(k);top();$('ev').querySelector(`[data-e="${k}"]`).focus()};
+$('du').oninput=e=>{points=+e.target.value;durability()};
+$('xl').oninput=e=>{level=+e.target.value;experience()};$('xd').oninput=e=>{done=+e.target.value;experience()};$('xr').oninput=e=>{rest=+e.target.value;experience()};
+draw();
+return{tip:(t,a,el,x)=>{const b=el.getBoundingClientRect(),u=unit(),p=(x-b.left)/b.width;
+if(t=='time'){const w=W()?360:760,s=(p*w-44)/(w-44)*60*ME.minutes,r=all.reduce((q,y)=>Math.abs(y.at-s)<Math.abs(q.at-s)?y:q),c=readingCounts(r,what=='latency');return[`${Math.round(r.value)}${u}`,c?'Counts.':`${why(r)}: doesn’t count.`]}
+if(t=='sort'){const s=counts.map(r=>r.value).sort((a,b)=>a-b),i=Math.max(0,Math.min(s.length-1,Math.floor(p*s.length)));return[`${Math.round(s[i])}${u}`,`Number ${n0(i+1)} of ${n0(s.length)}, from the lowest.`]}
+if(t=='m'){const k=ME.percentile[a],n=three.readings,i=Math.ceil(k*n/100);return[`${NAMES.find(q=>q[0]==a)[1]}: ${three[a]}${u}`,`${k}% of ${n0(n)} readings is ${f1(k*n/100)}, so number ${n0(i)} of the sorted list.`]}
+if(t=='e')return{fight:['A fight that lags','Everything in it counts, that is what the numbers are for.'],loading:['A loading screen','The game stands still while it loads, which says nothing about playing.'],afk:['AFK','Nobody plays, so the framerate says nothing. Latency is the same with or without the player.'],window:['Another window in front',`The game slows itself down to its cap, here ${CAP} fps. That is no lag.`]}[a];
+if(t=='exact')return['In the game',`${points} of ${FULL} points.`];if(t=='judged')return['As everybody judges it','The color, and the minutes the group waits on average for a trip to repair if this is the most worn item.'];
+if(t=='du')return['Points left',`Of an item with ${FULL} points.`];if(t=='xl')return['The player’s level','It decides how much experience the level takes.'];if(t=='xd')return['Experience they have','Since the last level.'];return['Rest','At most one and a half levels.']},resize:draw}}})
 </script>

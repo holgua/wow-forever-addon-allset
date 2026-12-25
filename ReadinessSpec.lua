@@ -99,4 +99,12 @@ ns.PR.SPEC = {
     bags = { enough = 8, percentOfLevel = 20, minutesIfFull = 8 },
     addOns = { minutes = 2 },
     ankh = { minutes = 2, fromLevel = 30 },
+    measured = {
+        minutes = 15,
+        percentile = { min = 5, avg = 50, max = 95 },
+        every = { framerate = 1, latency = 30 },
+        skip = { afterLoading = 5, still = 10, overCap = 0.5 },
+        durability = { step = 5, least = 1 },
+        experience = { most = 1, steps = { 100, 200, 500, 1000, 2000, 5000, 10000 } },
+    },
 }

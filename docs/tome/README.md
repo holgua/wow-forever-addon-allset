@@ -31,7 +31,7 @@ The skill `.claude/skills/tome/SKILL.md` has the steps, from an idea to an editi
 
 1. The number in `numbers.json`, or the formula in `player.js` or `party.js`, the sentence that says it, and its examples and laws in `checks.json`. A number of the math is never typed into a sentence (`tests/areas/tome_book.py` has the list of the others with their reasons).
 2. `python tests/run_tests.py tome_checks tome_book`, the blind rebuild of a new or changed chapter, then the draft (`python scripts/tome_draft.py page "<name>"`), private, and Holger's OK.
-3. `python scripts/tome.py` and `python scripts/dungeons.py`, the add-on's code, `python scripts/tome_draft.py keep --edition "<why>" "<his yes, in his words>"`; `python tests/run_tests.py power_pace thunder_dome climb` compares the add-on and the public pages with the book.
+3. `python scripts/tome.py` and `python scripts/dungeons.py`, the add-on's code, `python scripts/tome_draft.py keep --edition "<why>" "<his yes, in his words>"`; `python tests/run_tests.py power_pace thunder_dome measured climb` compares the add-on and the public pages with the book.
 4. One pull request; after the merge the artifacts in the same thread, their checksums compared at once.
 
 A corrected fact about a dungeon that moves a result needs `python scripts/tome_draft.py keep "<why>"` in the same pull request: the edition stays.

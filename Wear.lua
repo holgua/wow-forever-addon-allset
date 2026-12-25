@@ -60,7 +60,7 @@ function PR.AgeWear(age, limit) return PR.Curve(AGE.wear, age / limit) end
 PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = AGE.pawnBetter[1], AGE.pawnBetter[2], AGE.pawnBetter[3]
 local PAWN = { { 0, 0 }, { PR.PAWN_WARN, WEAR_YELLOW }, { PR.PAWN_RED, WEAR_RED }, { PR.PAWN_MAX, WEAR_MAX } }
 function PR.PawnWear(pct) return PR.Curve(PAWN, pct or 0) end
--- An item's durability left in percent, exact (another player's 5% step as its percent), nil for an item with no
+-- An item's durability left in percent (its 5% step, this player's own too), nil for an item with no
 -- durability points or none known
 function PR.DurabilityLeft(d) return d and d[2] > 0 and d[1] * 100 / d[2] or nil end
 

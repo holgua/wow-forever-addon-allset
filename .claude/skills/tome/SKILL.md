@@ -57,7 +57,7 @@ Don't repair the answer and count it. Fixing it by hand is only a way to find ou
 
 1. `python scripts/tome.py` and `python scripts/dungeons.py` write the numbers into the add-on; the add-on's formulas follow by hand (`Costs.lua`, `Grades.lua`, `Checks.lua`, `Wear.lua`, `Readiness.lua`, `DungeonRating.lua`).
 2. `python scripts/tome_draft.py keep --edition "<what changed and why, in a sentence>" "<his yes, in his words or the option he picked>"` keeps the results as the next edition; `keep "<why>"` for a corrected fact. The chapter Editions shows both sentences. Read what it prints: every line of it must be on the page Holger said yes to.
-3. `python tests/run_tests.py tome_checks tome_book power_pace thunder_dome climb`: the add-on, the book and the public pages give the same. Moved starts also need `python scripts/climb.py runs`.
+3. `python tests/run_tests.py tome_checks tome_book power_pace thunder_dome measured climb`: the add-on, the book and the public pages give the same. Moved starts also need `python scripts/climb.py runs`.
 4. One pull request with the tome, the written files, the add-on, the tests and a changelog fragment when players see a difference (CLAUDE.md, "Git and releases", the merge queue).
 
 ## 6. After the merge

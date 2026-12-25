@@ -14,7 +14,7 @@
 <script>
 chapter({title:'Pace',question:'How often does the group wait for this player?',
 formula:()=>`Pace = 100 × ${B.get('player.runMinutes')} ÷ (${B.get('player.runMinutes')} + minutes stopped)`,
-words:()=>`Drinking, repairing, emptying bags and running back cost minutes of a ${B.get('player.runMinutes')} minute run.`,
+words:()=>`Drinking, repairing, emptying bags, running back and waiting for a missing add-on cost minutes of a ${B.get('player.runMinutes')} minute run.`,
 uses:['run','drinks','durability','bags','addOns','ankh','soulShards'],
 open(){const T=B.player,{V,S,PACE,RUN,cost,off,mix,f1,n0,axis,setReading,signalBox,fillBox,boxInput,plotAt,TIP,WAITS}=T;
 if(!PACE.includes(T.sel))T.sel=S.findIndex(q=>q[0]=='Drinks');
