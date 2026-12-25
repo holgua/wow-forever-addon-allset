@@ -18,7 +18,8 @@
 -- PR.DUNGEON_DETAILS: each dungeon's bosses and quests by its name, for its side panel and the quest panel, the highest level
 -- first; a function that makes them (GameData.lua keeps the one shown), so the 36 others cost next to nothing. A boss: name,
 -- npc (the game's NPC ID, whose model the boss window draws; a pair's or a group's first), level (or "52-53"; none: not
--- known), parts (his fight's, the same wherever he stands; none without a level), adds (none: not known), more (at least that many), later (how many more join during the fight), kind ("rare" or
+-- known), parts (his fight's, the same wherever he stands; none without a level), adds (none: not known), more (at least
+-- that many), later (how many more join during the fight), kind ("rare" or
 -- "optional"), drops, each { item ID, chance in percent (none: not known) }. A quest: id, faction (none: everyone who can
 -- enter), level, from (the level it can be taken at), giver, zone and x, y (where the giver is), xp (none: not known),
 -- rewards (item IDs). Quest and item names come from the game.
