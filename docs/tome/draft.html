@@ -16,9 +16,9 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <script>
 const DR=@DRAFT@;
 chapter({title:DR.name,question:DR.lead,formula:()=>DR.sum[0],words:()=>DR.sum[1],
-open(){const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),SET=Object.fromEntries(B.sets().flatMap(g=>g.rows.map(r=>[r.path,[g.title,r]]))),num=(p,v)=>v==null?'none':typeof v=='number'&&SET[p]?B.show(v,SET[p][1].unit):esc(JSON.stringify(v));
+open(){const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),SET=Object.fromEntries(B.sets().flatMap(g=>g.rows.map(r=>[r.path,[g.title,r]]))),OWN=Object.fromEntries(FIXED(B.num).map(r=>[r[0],r[1]])),num=(p,v)=>v==null?'none':typeof v=='number'&&SET[p]?B.show(v,SET[p][1].unit):esc(JSON.stringify(v));
 const two=(a,b,f=esc)=>a===b?f(a):`${f(a)} → <b>${f(b)}</b>`,chip=s=>`<span class="cp ${party.grade(s)}">${s}</span>`,T=x=>LIST.find(y=>y.id==x)?.title||x;
-const N=DR.numbers.length?`<h3>Numbers</h3><table><thead><tr><th>Number</th><th>Now</th><th>Draft</th></tr></thead>${DR.numbers.map(([p,a,b])=>`<tr><td>${SET[p]?`${SET[p][0]}: ${SET[p][1].label}`:esc(p)}</td><td>${num(p,a)}</td><td class="mv">${num(p,b)}</td></tr>`).join('')}</table>`:'';
+const N=DR.numbers.length?`<h3>Numbers</h3><table><thead><tr><th>Number</th><th>Now</th><th>Draft</th></tr></thead>${DR.numbers.map(([p,a,b])=>`<tr><td>${SET[p]?`${SET[p][0]}: ${SET[p][1].label}`:esc(OWN[p]||p)}</td><td>${num(p,a)}</td><td class="mv">${num(p,b)}</td></tr>`).join('')}</table>`:'';
 const W=DR.texts.length?`<div class="sd"><b>Now</b><b>Draft</b>${DR.texts.map(t=>`<h3>${esc(t.title)}</h3>${[t.old,t.new].map(x=>`<div>${x?`<b>${x.formula}</b>${x.words}`:'Not in the book yet'}</div>`).join('')}`).join('')}</div>`:'';
 const C=DR.code.length?`<details><summary>The formulas as they are written</summary><div class="sd"><b>Now</b><b>Draft</b>${DR.code.map(([p,a,b])=>`<div><pre>${esc(a)||'(nothing)'}</pre></div><div><pre>${esc(b)||'(taken out)'}</pre></div>`).join('')}</div></details>`:'';
 const F=DR.facts.length?`<h3>Facts about dungeons</h3><ul>${DR.facts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
