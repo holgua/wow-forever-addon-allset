@@ -1,0 +1,8 @@
+[
+{"title": "Before you start", "color": "e", "chapters": ["map", "words", "example"]},
+{"title": "Part 1. A player", "color": "a", "numbered": true, "chapters": ["readiness", "power", "gear", "pace", "colors"]},
+{"title": "Part 2. A party against a dungeon", "color": "b", "numbered": true, "chapters": ["impact", "boss-power", "score", "start-level"]},
+{"title": "Part 3. Experience", "color": "c", "numbered": true, "chapters": ["experience", "runs"]},
+{"title": "Part 4. How we know", "color": "d", "numbered": true, "chapters": ["measured", "certainty"]},
+{"title": "At the back", "color": "e", "chapters": ["numbers", "editions", "open-questions"]}
+]

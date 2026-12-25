@@ -1,0 +1,32 @@
+<!-- Chapter: Power, what each signal leaves of a player's strength -->
+<style>
+.pn{display:grid;grid-template-columns:210px 1fr;gap:4px 24px;align-items:center;background:var(--pow);padding:14px 18px}.pn strong{font-size:58px;line-height:1;font-weight:800}.pn strong small{display:block;font-size:16px}.pn p{margin:0;font-size:17px;font-variant-numeric:tabular-nums}
+.li{display:grid;gap:3px;margin:3px 0 18px}.li>div{display:grid;grid-template-columns:190px 240px 1fr 210px;gap:4px 24px;align-items:center;background:color-mix(in srgb,var(--pow) 45%,transparent);padding:4px 18px;min-height:52px}.li>.on{background:var(--pow)}
+.li button{background:none;border:0;padding:8px 0;text-align:left;font-weight:700;min-height:44px}.li button:hover{text-decoration:underline;text-underline-offset:3px}.li label{font-size:13px;line-height:1.2}.li output{float:right;font-weight:700}.li input{display:block;height:22px}
+.wf{height:26px;display:flex;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 9%,transparent),transparent 0)}.wf i{background:var(--pb)}.wf u{background:var(--red)}.li b{font-variant-numeric:tabular-nums}.li b small{display:block;font-weight:400;font-size:13px}
+@media(max-width:1000px){.li>div{grid-template-columns:1fr 1fr;padding:8px 14px}.wf{grid-column:1}}
+@media(max-width:600px){.pn{grid-template-columns:1fr}.li>div{grid-template-columns:1fr 110px;gap:2px 14px}.li label{grid-column:1/-1;grid-row:2}}
+</style>
+<div class="pn" data-t="P"><strong id="P"></strong><p id="Pf"></p></div>
+<div class="li" id="li"></div>
+<div class="sg" id="d"></div>
+<script>
+chapter({title:'Power',question:'How strong is this player in a fight?',
+formula:()=>'Power = 100 × (1 − loss) × (1 − loss) × …',
+words:()=>'Everything that makes a player weaker takes its share of what the others leave: gear, talents, lag, framerate, poison, potions, food, ammo.',
+uses:['network','framerate','talentPoints','ammo','weaponPoison','potions','healingPotions','manaPotions','buffFood','petFood','rebirthSeeds','soulShards'],
+open(){const T=B.player,{V,S,POWER,FI,DU,powerCost,powerMost,mix,f1,n0,axis,setReading,every,signalBox,fillBox,boxInput,plotAt,TIP,WAITS,slotWear}=T;
+if(!POWER.includes(T.sel))T.sel=FI;
+// one row per signal: what goes into the last one's Power, and what this one leaves of it
+$('li').innerHTML=POWER.map(i=>{const r=axis(i);return`<div data-i="${i}"><button data-i="${i}">${S[i][0]}</button><label>${r.name} <output></output><input type="range" min="${r.min}" max="${r.max}" step="${r.step}"></label><span class="wf" data-t="wf:${i}"><i></i><u></u></span><b></b></div>`}).join('');
+const draw=()=>{let p=100;const m=mix();$('P').innerHTML=`<small>Power</small>${Math.round(m.power)}`;
+const l=POWER.map(i=>powerCost(i)).filter(c=>c>.05);$('Pf').textContent=l.length?`100 × ${l.map(c=>(1-c/100).toFixed(2)).join(' × ')} = ${f1(m.power)}`:'Nothing is lost.';
+[...$('li').children].forEach((e,k)=>{const i=POWER[k],c=powerCost(i),q=p*(1-c/100),r=axis(i),v=i==FI?V[FI][2]:V[i][0];e.classList.toggle('on',i==T.sel);e.querySelector('button').setAttribute('aria-pressed',i==T.sel);e.querySelector('input').value=v;e.querySelector('output').textContent=n0(v)+r.unit;
+const[a,b]=e.querySelector('.wf').children;a.style.width=q+'%';b.style.width=p-q+'%';e.lastChild.innerHTML=WAITS.has(i)?'<small>doesn’t count</small>':c>.05?`× ${(1-c/100).toFixed(2)}<small>costs ${f1(c)}%, ${f1(powerMost(i))}% at most</small>`:`× 1<small>costs nothing, ${f1(powerMost(i))}% at most</small>`;p=q});B.save()};
+const pick=i=>{T.sel=i;$('d').innerHTML=signalBox(i);fillBox($,i);draw()};
+$('li').onclick=e=>{const b=e.target.closest('button');if(b){pick(+b.dataset.i);$('d').scrollIntoView({block:'nearest'})}};
+$('li').oninput=e=>{const i=+e.target.closest('[data-i]').dataset.i,v=+e.target.value;if(i==FI){WAITS.delete(i);every(V[FI],v)}else setReading(i,0,v);pick(i)};
+$('d').oninput=e=>{if(boxInput(e,T.sel,$)){fillBox($,T.sel);draw()}};
+pick(T.sel);
+return{tip:(t,a,el,x)=>t=='plot'?plotAt(+a,x,el.getBoundingClientRect()):t=='wf'?[S[a][0],'Blue: the Power that is left after this signal. Red: what it takes.','Each one takes its share of what the ones above it leave.']:TIP[t](a)}}})
+</script>

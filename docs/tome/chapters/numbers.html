@@ -1,0 +1,34 @@
+<!-- Chapter: every number of the math that can be moved, and the text that starts a draft -->
+<style>
+.ef{position:sticky;top:52px;z-index:5;background:var(--bg);border:2px solid var(--ink);display:grid;grid-template-columns:repeat(4,1fr) auto;gap:0 18px;align-items:center;padding:8px 16px;margin-bottom:14px;font-size:14px;line-height:1.25}.ef b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.ef .row{margin:0;gap:4px}
+.gp{display:grid;grid-template-columns:260px minmax(0,1fr);gap:4px 34px;border-top:1px solid var(--plane);padding:14px 0;scroll-margin-top:150px}.gp h2{font-size:19px;margin:0 0 4px;line-height:1.2}.gp p{margin:0;font-size:14px;color:var(--mute)}.gp>div+div{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 28px;align-content:start}.gp label{font-size:14px;line-height:1.3;display:block;align-self:end}.gp output{float:right;font-weight:700;margin-left:8px}.gp .mv{box-shadow:-10px 0 var(--bg),-14px 0 var(--hi)}.gp .mv output{background:var(--hi);color:#111;padding:0 5px}.gp.at{background:linear-gradient(90deg,color-mix(in srgb,var(--hi) 28%,transparent),transparent 260px)}
+.pr{display:grid;grid-template-columns:1fr 1fr;gap:14px;border-left:3px solid var(--plane);padding-left:10px}
+#q{border:1.5px solid var(--ink);background:var(--bg);min-height:44px;padding:5px 12px;width:min(100%,360px)}.no{padding:30px 0;font-size:18px}
+#tx{width:100%;min-height:110px;font:14px/1.4 ui-monospace,monospace;border:1.5px solid var(--ink);background:var(--bg);color:inherit;padding:10px;margin-bottom:12px}.fd{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 28px;margin:0;font-size:14px}.fd div{display:flex;justify-content:space-between;gap:10px}.fd dt{color:var(--mute)}.fd dd{margin:0;font-weight:700;text-align:right}
+@media(max-width:900px){.ef{grid-template-columns:repeat(2,1fr)}.ef .row{grid-column:1/-1}.gp{grid-template-columns:1fr}}@media(max-width:600px){.ef{position:static}}
+</style>
+<div class="ef"><div>Your example player<b id="e1"></b></div><div id="e2w"><span id="e2n"></span><b id="e2"></b></div><div>Ready for<b id="e3"></b></div><div>Start levels moved<b id="e4"></b></div><div class="row"><button class="btn" id="cp">Copy the changes</button></div></div>
+<textarea id="tx" hidden readonly aria-label="The changes"></textarea>
+<div class="row"><input type="search" id="q" placeholder="Find a number" aria-label="Find a number"><span id="qn"></span></div>
+<div id="gs"></div>
+<script>
+chapter({title:'Every number',question:'Where is the number I want to change?',
+formula:()=>'One list, one home for each number',
+words:()=>'Move any number and the whole book follows on your screen. “Copy the changes” gives you the text that starts a draft.',
+open(){const SET=B.sets(),P=party;
+// the start levels with AllSet's own numbers, once
+const base=(()=>{const c=B.changed();for(const k in c)put(k,B.was(k));const o=P.D.map(P.start);for(const k in c)put(k,c[k]);return o})();
+$('gs').innerHTML=SET.map(g=>`<section class="gp${B.group==g.id?' at':''}" id="g-${g.id}"><div><h2>${g.title}</h2><p>${g.note||''}</p></div><div>${g.rows.map((r,i)=>{const p=g.pair!=null&&i>=g.pair&&(i-g.pair)%2;return(g.pair!=null&&i>=g.pair&&!p?'<div class="pr">':'')+`<label data-p="${r.path}">${r.label} <output></output><input type="range" min="${r.lo}" max="${r.hi}" step="${r.step}"></label>`+(p?'</div>':'')}).join('')}</div></section>`).join('')+`<section class="gp" id="g-fixed"><div><h2>Set, with no slider</h2><p>They follow from another number, are the game’s own, or are words.</p></div><dl class="fd">${FIXED(B.num).map(([,n,v])=>`<div><dt>${n}</dt><dd>${v}</dd></div>`).join('')}</dl></section>`;
+const row=p=>$('gs').querySelector(`[data-p="${p}"]`),unit=Object.fromEntries(SET.flatMap(g=>g.rows.map(r=>[r.path,r])));
+const one=l=>{const r=unit[l.dataset.p],v=B.get(r.path);l.querySelector('input').value=v;l.querySelector('output').textContent=B.show(v,r.unit);const m=v!=B.was(r.path);l.classList.toggle('mv',m);l.title=m?`AllSet: ${B.show(B.was(r.path),r.unit)}`:''};
+const effect=()=>{const m=B.player.mix(),r=P.rated(),l=P.listed(),now=P.D.map(P.start);$('e1').textContent=`Readiness ${m.shown}`;$('e2n').textContent='Your party on '+P.cur().name;$('e2').textContent=r.ready;$('e3').textContent=`${l.filter(d=>P.grade(P.rate(d,P.real()).ready)=='good').length} of ${l.length} dungeons`;const n=now.filter((s,i)=>s!=base[i]).length;$('e4').textContent=n?`${n} of ${now.length}`:'none';$('cp').disabled=!Object.keys(B.changed()).length};
+$('gs').querySelectorAll('[data-p]').forEach(one);effect();
+$('gs').oninput=e=>{const l=e.target.closest('[data-p]'),r=unit[l.dataset.p],v=+e.target.value;B.set(r.path,v);
+// a curve's points and Pawn's steps stay between their neighbors, so those follow this one
+const G=SET.find(g=>g.rows.includes(r));B.sets().find(g=>g.id==G.id).rows.forEach(n=>{Object.assign(unit[n.path],n);const i=row(n.path).querySelector('input');i.min=n.lo;i.max=n.hi});
+one(l);effect();$('tx').hidden=true;B.save()};
+const text=()=>'Tome changes: '+JSON.stringify(B.changed());
+$('cp').onclick=()=>{const t=$('tx');t.value=text();t.hidden=false;t.focus();t.select();navigator.clipboard?.writeText(t.value).then(()=>{$('cp').textContent='Copied';setTimeout(()=>$('cp')&&($('cp').textContent='Copy the changes'),1500)}).catch(()=>{})};
+$('q').oninput=e=>{const w=e.target.value.trim().toLowerCase().split(/\s+/).filter(Boolean);let n=0;for(const g of SET){const s=$('g-'+g.id);let any=0;for(const r of g.rows){const h=(g.title+' '+r.label).toLowerCase(),y=w.every(x=>h.includes(x));row(r.path).hidden=!y;any+=y}s.hidden=!any;n+=any}$('g-fixed').hidden=!!w.length;$('qn').textContent=w.length?n?`${n} found`:'No number with that name.':''};
+if(B.group){const s=$('g-'+B.group);B.group=null;requestAnimationFrame(()=>s?.scrollIntoView())}}})
+</script>

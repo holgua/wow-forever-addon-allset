@@ -1,0 +1,35 @@
+<!-- Chapter: Pace, a run's minutes with every stop in it -->
+<style>
+.pn{display:grid;grid-template-columns:210px 1fr;gap:4px 24px;align-items:center;background:var(--pac);padding:14px 18px}.pn strong{font-size:58px;line-height:1;font-weight:800}.pn strong small{display:block;font-size:16px}.pn p{margin:0;font-size:17px;font-variant-numeric:tabular-nums}
+.tm{display:flex;height:84px;margin:18px 0 4px;background:var(--pac)}.tm i{font-style:normal;background:var(--red);color:#fff;font-size:13px;line-height:1.2;padding:8px 0 0 6px;white-space:nowrap;overflow:hidden}.tm i b{display:block;font-size:15px}.tm span{border-right:2px solid var(--bg)}
+.ax{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin:0 0 20px}
+.li{display:grid;gap:3px;margin:3px 0 18px}.li>div{display:grid;grid-template-columns:200px minmax(0,1fr) 230px;gap:4px 24px;align-items:center;background:color-mix(in srgb,var(--pac) 45%,transparent);padding:4px 18px;min-height:52px}.li>.on{background:var(--pac)}
+.li button{background:none;border:0;padding:8px 0;text-align:left;font-weight:700;min-height:44px}.li button:hover{text-decoration:underline;text-underline-offset:3px}.li label{font-size:13px;line-height:1.2}.li output{float:right;font-weight:700}.li input{display:block;height:22px}.li b small{display:block;font-weight:400;font-size:13px}
+@media(max-width:600px){.pn{grid-template-columns:1fr}.li>div{grid-template-columns:1fr 130px;gap:2px 14px}.li label{grid-column:1/-1;grid-row:2}}
+</style>
+<div class="pn" data-t="Z"><strong id="Z"></strong><p id="Zf"></p></div>
+<div class="tm" id="tm"></div><div class="ax" id="ax"></div>
+<div class="li" id="li"></div>
+<div class="sg" id="d"></div>
+<script>
+chapter({title:'Pace',question:'How often does the group wait for this player?',
+formula:()=>`Pace = 100 × ${B.get('player.runMinutes')} ÷ (${B.get('player.runMinutes')} + minutes stopped)`,
+words:()=>`Drinking, repairing, emptying bags and running back cost minutes of a ${B.get('player.runMinutes')} minute run.`,
+uses:['run','drinks','durability','bags','addOns','ankh','soulShards'],
+open(){const T=B.player,{V,S,PACE,RUN,cost,off,mix,f1,n0,axis,setReading,signalBox,fillBox,boxInput,plotAt,TIP,WAITS}=T;
+if(!PACE.includes(T.sel))T.sel=S.findIndex(q=>q[0]=='Drinks');
+$('li').innerHTML=PACE.map(i=>{const r=axis(i);return`<div data-i="${i}"><button data-i="${i}">${S[i][0]}</button><label>${r.name} <output></output><input type="range" min="${r.min}" max="${r.max}" step="${r.step}"></label><b></b></div>`}).join('');
+const draw=()=>{const m=mix(),L=PACE.filter(i=>cost(i)>.05),all=RUN+m.minutes;$('Z').innerHTML=`<small>Pace</small>${Math.round(m.pace)}`;
+$('Zf').textContent=L.length?`100 × ${RUN} ÷ (${RUN} + ${f1(m.minutes)}) = ${f1(m.pace)}`:'The party never stops for this player.';
+// the run as it goes: played in equal stretches, a stop after each
+$('tm').innerHTML=(L.length?L:[null]).map(i=>`<span data-t="play" style="flex:${RUN/Math.max(1,L.length)}"></span>`+(i==null?'':`<i style="flex:0 0 ${100*cost(i)/all}%" data-t="st:${i}"><span style="border:0">${S[i][0]}</span><b>${f1(cost(i))} min</b></i>`)).join('');
+for(const e of $('tm').querySelectorAll('i'))for(const x of e.children){x.style.width='fit-content';if(x.offsetWidth+8>e.clientWidth)x.style.display='none'}
+$('ax').innerHTML=`<span>Start</span><span>${f1(all)} min instead of ${RUN}</span>`;
+[...$('li').children].forEach((e,k)=>{const i=PACE[k],c=cost(i),r=axis(i);e.classList.toggle('on',i==T.sel);e.querySelector('button').setAttribute('aria-pressed',i==T.sel);e.querySelector('input').value=V[i][0];e.querySelector('output').textContent=n0(V[i][0])+r.unit;e.lastChild.innerHTML=WAITS.has(i)?'<small>doesn’t count</small>':c>.05?`${f1(c)} min<small>${f1(off(c))}% of Readiness, ${f1(S[i][3])} min at most</small>`:`No stop<small>${f1(S[i][3])} min at most</small>`});B.save()};
+const pick=i=>{T.sel=i;$('d').innerHTML=signalBox(i);fillBox($,i);draw()};
+$('li').onclick=e=>{const b=e.target.closest('button');if(b){pick(+b.dataset.i);$('d').scrollIntoView({block:'nearest'})}};
+$('li').oninput=e=>{const i=+e.target.closest('[data-i]').dataset.i;setReading(i,0,+e.target.value);pick(i)};
+$('d').oninput=e=>{if(boxInput(e,T.sel,$)){fillBox($,T.sel);draw()}};
+pick(T.sel);
+return{tip:(t,a,el,x)=>t=='plot'?plotAt(+a,x,el.getBoundingClientRect()):t=='play'?['Playing',`${RUN} minutes of the run are played, whatever stops it.`]:t=='st'?[`${S[a][0]} stops the party ${f1(cost(+a))} min`,'All five wait. When in the run it happens doesn’t matter for the number.']:TIP[t](a),resize:draw}}})
+</script>

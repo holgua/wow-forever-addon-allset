@@ -1,0 +1,20 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tome of Formulae</title>
+<meta name="claude:search" content="The book of AllSet's math, browsed chapter by chapter: how 17 signals become a player's Power, Pace and Readiness, how a party and a dungeon are compared in Impact, and from which level a dungeon can be started. Every chapter has its formula, the same in plain words and a picture to play with. All numbers can be moved, and the whole book follows.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
+<style>
+@CSS@
+</style></head><body>
+<header id="bar"><div><a id="home" href="#contents">Contents</a><b id="here"></b><button id="prev" aria-label="Previous chapter">←</button><button id="next" aria-label="Next chapter">→</button></div>
+<div id="ed" hidden style="max-width:none"><span id="edt"></span><button id="edr">Back to AllSet’s numbers</button></div></header>
+<main id="page"></main>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+@CHAPTERS@
+<script type="application/json" id="contents">@CONTENTS@</script>
+<!-- the numbers and the formulas are AllSet's own: python scripts/tome.py writes them into the add-on. Facts about dungeons come from docs/dungeons/ -->
+<script type="application/json" id="json-numbers">@NUMBERS@</script>
+<script type="application/json" id="json-dungeons">@DUNGEONS@</script>
+<script type="application/json" id="json-spells">@SPELLS@</script>
+<script>{
+@SCRIPT@
+}</script></body></html>
