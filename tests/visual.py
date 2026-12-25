@@ -2194,8 +2194,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gs_.PR.HideDetailsPanel()
     gs_.PR.ShowPartyPanel()
     ws.run(3)
-    gs_.NOW = ws.now
-    gs_.PR.RefreshPartyPanel()
+    land(ws, solo[0]["name"])
     add("solo-party-panel", "Party panel alone: one column, yours", dump(ws, solo[0]["name"], gs_.AllSetPartyPanel))
     gs_.PR.HidePartyPanel()
     gs_.PR.Slash("dungeons")
