@@ -66,8 +66,10 @@ HEAD = """-- Layer: shared
 -- numbers). Never edit by hand: change those, then run the script.
 -- PR.DUNGEON_BANDS: the dungeon panel's level columns.
 -- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
--- ("Alliance", "Horde" or "both"), zone, last (the last level that still gives experience; no start: DungeonRating.lua
--- works each out once at load, with the function that scores a party), runs (how many runs its quests take), quests (the
+-- ("Alliance", "Horde" or "both"), zone, last (the last level where about 9 of 10 kills give experience; no start:
+-- DungeonRating.lua works each out once at load, with the function that scores a party), kills (how the kills spread over
+-- the enemies' levels, each { level, how many }; none: all of them give experience up to the highest level), runs (how
+-- many runs take a group from its start through its last level), quests (the
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
 -- the hardest pull (pull, its name, and pullParts) and the highest boss (boss, bossLevel and bossParts), often one and the
 -- same. A fight's parts are its enemies by level, each { level, Power }: a boss's Power and his helpers', more by what his
@@ -242,8 +244,12 @@ def _runs(r):
 def _range(names, d, numbers):
     home = "Horde" if d["faction"] == "Horde" else "Alliance"
     out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
-           "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"],
-           "runs = " + _q(_runs(d["runs"][home])), "quests = %d" % len(quests_of(d, home))]
+           "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"]]
+    if "byLevel" in d["enemies"]:
+        levels = ["{ %d, %s }" % (lv, n) for lv, n in d["enemies"]["byLevel"]]
+        levels[0], levels[-1] = "kills = { " + levels[0], levels[-1] + " }"
+        out += levels
+    out += ["runs = " + _q(_runs(d["runs"][home])), "quests = %d" % len(quests_of(d, home))]
     if d["faction"] == "both":
         if d["runs"]["Horde"] != d["runs"]["Alliance"]:
             out.append("hordeRuns = " + _q(_runs(d["runs"]["Horde"])))
@@ -360,6 +366,8 @@ def page_facts(facts, names, numbers=None):
                  "boss": d["bosses"].index(highest_boss(d, numbers))}
         if not own:
             entry["pack"] = {"n": pull["count"], "name": names["npc"][str(pull["npc"])], "level": pull["level"], "power": pull["power"]}
+        if "byLevel" in d["enemies"]:
+            entry["kills"] = d["enemies"]["byLevel"]
         out.append(dict(entry, fights=[_fight(names, b, texts, named, words) for b in d["bosses"]]))
     return out
 
@@ -493,6 +501,10 @@ def faults(facts=None, names=None):
             bad("enemies %s" % e)
         if ("xpShare" in e) != (d["lastLevel"] < 60) or not all(v is None or 0 <= v <= 100 for v in e.get("xpShare", [])):
             bad("xpShare %s with last level %d" % (e.get("xpShare"), d["lastLevel"]))
+        by = e.get("byLevel", [])
+        if bool(by) != (d["lastLevel"] < 60) or [lv for lv, _ in by] != sorted({lv for lv, _ in by}) or not all(
+                1 <= lv <= 60 + 3 and n > 0 for lv, n in by):
+            bad("byLevel %s with last level %d" % (by, d["lastLevel"]))
         for q in d["quests"]:
             if not all(_is_id(i) for i in [q["id"], q["zone"]] + (q["rewards"] or [])):
                 bad("quest %s: an ID that isn't one" % q["id"])

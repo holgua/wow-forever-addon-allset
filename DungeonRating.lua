@@ -11,9 +11,11 @@
 -- member's role x Power (PR.Power; Pace changes nothing here) x what theirs is worth, less against enemies far above
 -- them. The fight's Impact as a share of the party's gives the score, and the worse fight counts. A dungeon's grade and
 -- phrase are readiness's (PR.ReadinessGradeFor, PR.ReadinessPhraseFor). An empty seat gets a stand-in
--- (PR.DungeonStandIns), a player whose Power isn't known (no AllSet, offline) counts as a typical one. Nobody in the
--- party gets experience above the dungeon's last level (every level known): nobodyXp, a tile then dimmed; only the real
--- players count for it.
+-- (PR.DungeonStandIns), a player whose Power isn't known (no AllSet, offline) counts as a typical one. A tile is
+-- dimmed (nobodyXp) when nobody in the party gets experience from at least half of the dungeon's kills (Holger, 25 Dec
+-- 2026: "dim under half"; until then when everyone was above its last level), by the game's two rules: an enemy grey to a
+-- player gives them nothing, and one player more than 12 levels above an enemy stops its experience for the whole group
+-- (Blizzard, 14 Nov 2026: https://us.forums.blizzard.com/en/wow/t/2416343). Only the real players count for it.
 -- Each dungeon's start comes from the same math, worked out once at load (one source, no start numbers shipped;
 -- PR.DungeonStart, d.start). The side panel's chart (PR.DungeonChart) puts the party and the two fights on one scale, in
 -- levels of a standard party (tank, healer, three damage, one level, typical Power): the party's bar is the level of the
@@ -108,7 +110,7 @@ function PR.DungeonMissing(members)
 end
 
 -- The lowest level where five players of that level (tank, healer, three damage) with typical Power score
--- green on both pulls, at most the dungeon's last level with experience
+-- green on both pulls, at most the dungeon's last level
 function PR.DungeonStart(d)
     local green = PR.READINESS_GRADES[1].min
     for level = 1, d.last do
@@ -175,11 +177,31 @@ local function Score(ratio, bossRatio)
     return math.floor(math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio)) + 0.5)
 end
 
+-- The share of a dungeon's kills (d.kills, by the enemies' levels; none listed: every one) that give experience to the
+-- player they give the most, 0 to 1. That is always the lowest one: what is grey to them is grey to everyone. Nobody has
+-- any at the highest level. With a level not known only the players above the enemies count: one alone can stop it
+local X = S.experience
+local function PayingShare(d, members)
+    if not d.kills then return 1 end
+    local lowest, highest, known = math.huge, 0, true
+    for _, m in ipairs(members) do
+        if m.level then lowest, highest = math.min(lowest, m.level), math.max(highest, m.level) else known = false end
+    end
+    if known and lowest >= X.maxLevel then return 0 end
+    local sum, pays = 0, 0
+    for _, k in ipairs(d.kills) do
+        sum = sum + k[2]
+        if k[1] >= highest - X.above and not (known and PR.QuestDifficulty(k[1], lowest) == "trivial") then
+            pays = pays + k[2]
+        end
+    end
+    return pays / sum
+end
+
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:
 --   { score, grade, phrase, ratio (the hardest pull's), bossRatio, worse ("pull" or "boss": the fight that counts),
--- noXp (a list of the players who get no experience there), nobodyXp (true when nobody does) }; nil when no
--- level is known. The fights are rated with the stand-ins of a party under five; noXp and nobodyXp read only the real
--- players.
+-- xpShare (PayingShare), nobodyXp (true when that is too little to come for) }; nil when no level is known. The fights are
+-- rated with the stand-ins of a party under five; xpShare and nobodyXp read only the real players.
 -- members: Members(guids), when the caller already has them.
 function PR.DungeonRating(d, guids, list)
     list = list or Members(guids)
@@ -188,15 +210,11 @@ function PR.DungeonRating(d, guids, list)
     if not ratio then return nil end
     local bossRatio = PR.DungeonRatio(d.bossParts, party)
     local score = Score(ratio, bossRatio)
-    local noXp, known = {}, true
-    for _, m in ipairs(list) do
-        if not m.level then known = false
-        elseif m.level > d.last then noXp[#noXp + 1] = m.guid end
-    end
-    local nobodyXp = known and #noXp == #list
+    local xpShare = PayingShare(d, list)
     local grade = PR.ReadinessGradeFor(score)
     return { score = score, grade = grade, phrase = PR.ReadinessPhraseFor(score).text, ratio = ratio,
-             bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", noXp = noXp, nobodyXp = nobodyXp }
+             bossRatio = bossRatio, worse = ratio >= bossRatio and "pull" or "boss", xpShare = xpShare,
+             nobodyXp = xpShare < X.share }
 end
 
 -- How many of the dungeons (a list of PR.DUNGEON_RANGES entries) the party is ready for: green or orange (Holger, 22 Dec

@@ -82,6 +82,8 @@ MISTAKES = [
     ("an unknown faction", lambda f: bandanas(f).update(faction="both"), None, "quest 214: faction both"),
     ("runs missing for a faction", lambda f: dungeon(f, "deadmines")["runs"].pop("Horde"), None, "runs for Alliance"),
     ("a run time without its source", lambda f: dungeon(f, "deadmines").pop("minutesFrom"), None, "minutes 34 from None"),
+    ("a dungeon whose kills nobody has by level", lambda f: dungeon(f, "deadmines")["enemies"].pop("byLevel"), None, "deadmines: byLevel []"),
+    ("a level's kills twice", lambda f: dungeon(f, "deadmines")["enemies"]["byLevel"].append([20, 5]), None, "deadmines: byLevel"),
     ("a dungeon without a run time", lambda f: dungeon(f, "deadmines").pop("minutes"), None, "minutes None from recorded"),
     ("a dungeon of no instance", lambda f: dungeon(f, "deadmines").update(instance="mines"), None, "no instance mines"),
     ("a quest told two ways", lambda f: dungeon(f, "blackfathom")["quests"][

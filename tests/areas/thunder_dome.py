@@ -88,7 +88,9 @@ PARTIES = ([party(FIVE, dice.randint(8, 60)) for _ in range(50)] + [party(some(5
            + [party(["Damage"] + FIVE[1:], n) for n in (20, 45, 60)]                                  # no tank
            + [party(["Tank"] + ["Damage"] * 4, n) for n in (20, 45, 60)]                             # no healer
            + [party(FIVE, n, 0, 88) for n in (12, 30, 60)] + [party(FIVE, 30, 0, 0)]                  # nobody has any Power
-           + [[dict(m, power=None) for m in party(FIVE, n)] for n in (18, 40)])                        # nobody's Power known
+           + [[dict(m, power=None) for m in party(FIVE, n)] for n in (18, 40)]                         # nobody's Power known
+           + [[dict(m, level=n) for m, n in zip(party(FIVE, 20), levels)]                              # one far above the others
+              for levels in ([31, 21, 21, 21, 20], [60] * 5, [36, 21, 21, 21, 20], [21, 20, 34, 22, 21], [60, 44, 44, 44, 43])])
 
 JS = """const RUNS=%s,D=%s,P=%s;
 const near=x=>x===Infinity?'endless':x;
@@ -97,7 +99,7 @@ console.log(JSON.stringify(RUNS.map(([M,PYR,n,pace])=>{M.paceCounts=pace;
 return{
 dungeons:D.map(d=>[start(d),...[pullOf(d),bossOf(d)].flatMap(q=>[needs(q,PYR.colors.green),needs(q,PYR.colors.orange)])]),
 parties:P.slice(0,n).map(p=>{p=p.map(m=>({...m,power:m.power??M.typical.power}));return D.map(d=>{const r=rate(d,p);
-return[r.ready,grade(r.ready),phrase(r.ready),near(r.pull),near(r.boss),r.worse,r.noXp,partyLevel(d,r)]})})}})))"""
+return[r.ready,grade(r.ready),phrase(r.ready),near(r.pull),near(r.boss),r.worse,r.noXp,r.xpShare,partyLevel(d,r)]})})}})))"""
 
 
 def page_says(runs):
@@ -124,7 +126,7 @@ def addon_says(page, pyr, n):
     shipped = page == PAGE and pyr == PYRAMID
     files = [source("ReadinessSpec.lua") if shipped else readiness_spec.lua(pyr),
              source("DungeonData.lua") if shipped else dungeons.lua(FACTS, NAMES, page),
-             source("Readiness.lua"), source("DungeonRating.lua")]
+             source("Grades.lua"), source("Readiness.lua"), source("DungeonRating.lua")]
     says = lua.eval("""function(files, names, parties)
         local ns = { PR = {} }
         local PR = ns.PR
@@ -138,7 +140,7 @@ def addon_says(page, pyr, n):
             for k, name in ipairs(names) do
                 local d = by[name]
                 local r, c = PR.DungeonRating(d, guids, members), PR.DungeonChart(d, guids, members)
-                row[k] = { r.score, r.grade, r.phrase, near(r.ratio), near(r.bossRatio), r.worse, r.nobodyXp, c.party }
+                row[k] = { r.score, r.grade, r.phrase, near(r.ratio), near(r.bossRatio), r.worse, r.nobodyXp, r.xpShare, c.party }
                 out.dungeons[k] = { d.start, c.pull.green, c.pull.warn, c.boss.green, c.boss.warn }
             end
             out.parties[i] = row
@@ -184,14 +186,14 @@ def replaced(spec, path, value):
     return spec
 
 
-FEW = 12
+FEW = 15
 places = leaves(SPEC)
 runs = [(PAGE, PYRAMID, len(PARTIES), "no"), (PAGE, PYRAMID, len(PARTIES), "score")]
 runs += [(with_spec(PAGE, replaced(SPEC, path, changed(n))), PYRAMID, FEW, "no") for path, n in places]
 edges = [("green", 5), ("orange", 5)]
 runs += [(PAGE, with_spec(PYRAMID, replaced(pyramid, ("readinessColors", k), pyramid["readinessColors"][k] + n)), FEW, "no") for k, n in edges]
-# the parties the few run with: five, one with empty seats, one without a tank, one without a healer among them
-PARTIES = [PARTIES[i] for i in (0, 1, 2, 50, 51, 80, 90, 100, 110, 120, 123, 126)] + PARTIES
+# the parties the few run with: five, one with empty seats, one without a tank, one without a healer, three by their experience among them
+PARTIES = [PARTIES[i] for i in (0, 1, 2, 50, 51, 80, 90, 100, 110, 120, 123, 126, 132, 133, 134)] + PARTIES
 runs = [(p, y, len(PARTIES) if n != FEW else n, pace) for p, y, n, pace in runs]
 pages = page_says(runs)
 if pages:

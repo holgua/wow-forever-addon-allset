@@ -7,6 +7,10 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "385-alpha", {
+        { "A dungeon dims only when it is really too low for your party.", "Its tile on the Dungeons tab goes dim when nobody gets experience from at least half of the kills. That also counts the game's rule that one player more than 12 levels above an enemy stops its experience for the whole group. Until now a dungeon could go dim while most of its enemies still gave experience." },
+        { "Two dungeons have corrected levels.", "Alcaz Island Prison starts at 51 instead of 52, and the Scarlet Monastery (Library) goes up to 41 instead of 38." },
+    } },
     { "384-alpha", {
         { "New start levels for 20 dungeons.", "AllSet now works out every boss below level 50 from his health, his damage, who fights beside him and what his stuns and fears take from your party. 16 dungeons start at a higher level than before, such as Wailing Caverns at 19 (17 before), Razorfen Kraul at 30 (28) and City of Dalaran at 32 (28), 4 at a lower one, such as The Stockade at 25 (26). A healer's level and gear count more for a dungeon than before, a tank's still the most." },
         { "One level per boss.", "A boss needs the same level in the Dungeons tab's chart, in the order of the bosses and in his own window, and the hardest pull is now the boss who really is the hardest: Mr. Smite in The Deadmines, not Edwin VanCleef." },
