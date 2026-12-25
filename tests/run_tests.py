@@ -59,7 +59,7 @@ COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets
          "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5, "tome_book": 2.5, "tome_checks": 21.0}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
-              "security_janitor_tests", "drops_tests"]
+              "security_janitor_tests", "drops_tests", "tome_janitor_tests"]
 
 
 def files():
@@ -139,7 +139,7 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "client_check.py": "client_check_tests", "tests_changed.py": "tests_changed_tests",
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
                 "tests_zip.py": "tests_zip_tests", "zip_names.py": "tests_zip_tests", "site.py": "site_tests",
-                "security_janitor.py": "security_janitor_tests",
+                "security_janitor.py": "security_janitor_tests", "tome_janitor.py": "tome_janitor_tests",
                 "tome.py": ("power_pace", "rule_edges", "site_tests", "climb", "thunder_dome", "dungeon_data", "tome_book", "tome_checks",
                             "measured"),
                 "tome_draft.py": ("tome_checks", "power_pace", "tome_book", "measured"),

@@ -1,6 +1,6 @@
 ---
 name: skill-janitor
-description: The nightly skill janitor - unattended, one of AllSet's project skills (deploy, refine, design-review, code-janitor, security-janitor, tome) per night, de-anchors, de-biases, cleans up and shortens it, keeps an edit only when three gates prove it no worse (named files exist and fewer words, every rule kept by a blind judge, dry scenarios score no lower), then opens a pull request and merges it. Use when a scheduled task or Holger says to run the skill janitor.
+description: The nightly skill janitor - unattended, one of AllSet's project skills (deploy, refine, design-review, code-janitor, security-janitor, tome, tome-janitor) per night, de-anchors, de-biases, cleans up and shortens it, keeps an edit only when three gates prove it no worse (named files exist and fewer words, every rule kept by a blind judge, dry scenarios score no lower), then opens a pull request and merges it. Use when a scheduled task or Holger says to run the skill janitor.
 ---
 
 # The skill janitor
@@ -38,7 +38,7 @@ Skip the night, with no branch, pull request or log, and say why in the final me
 - any pull request is open and not a draft (this one's own included, the code janitor's too): `gh api 'repos/holgua/wow-forever-addon-allset/pulls?state=open&per_page=100' --jq '.[] | select(.draft|not) | .number'`;
 - seven-day use is over 75% (`CLAUDE.md`, "Working within budget", "Pace by the plan's limit": read it from the session's own `rate_limit_event`); when no reading is there yet, go on.
 
-Otherwise walk the rotation deploy, refine, design-review, code-janitor, security-janitor, tome, starting after the skill of the newest log in `docs/skill-janitor/` (the first night: deploy), and take the first skill that changed since its last visit:
+Otherwise walk the rotation deploy, refine, design-review, code-janitor, security-janitor, tome, tome-janitor, starting after the skill of the newest log in `docs/skill-janitor/` (the first night: deploy), and take the first skill that changed since its last visit:
 
 ```
 ls docs/skill-janitor/2*.md                                     # the newest log per skill: its "Skill:" line
@@ -64,7 +64,7 @@ Scenarios live in `.claude/skills/<skill>/evals/<case>/`, the `claude plugin eva
 
 Bring them in step with what the skill gained or lost since its last visit, so the janitor never tunes its own exam:
 
-- A skill with no scenarios yet (the security janitor's first visit) gets 5 to 8 first, from its `dated` and `never` entries, each passing on the old text; a scenario names no leak and no private word.
+- A skill with no scenarios yet (a new skill's first visit) gets 5 to 8 first, from its `dated` and `never` entries, each passing on the old text; a scenario names no leak and no private word.
 - A rule the skill gained gets a scenario when it is `dated` or `never` and none tests it yet. A rule the skill lost takes its scenarios with it (named in the log).
 - A scenario is never deleted or loosened without one that tests the same rule; the log names both, as `{"deleted or loosened case": "case that still tests it"}`.
 - Every `dated` and `never` entry of the ledger that a scenario tested keeps at least one.
