@@ -198,4 +198,4 @@ const a=z.int(8,52),kills=[0,1,2,3,4,5].slice(0,z.int(1,6)).map(k=>[a+k,z.int(1,
 const c=Q.countRuns(d,r,q,x);return[{killsPerRun:d.perRun,enemies:kills,startLevel:r[0],lastLevel:r[1],questExperience:q,otherDungeons:x},{fewestRuns:c.rested.runs,mostRuns:c.tired.runs}]},
 'start-level':z=>{const d=z.is(.5)?z.one(D):{fights:[{byHand:[[z.int(8,60),z.int(100,900)]]},{byHand:[[z.int(8,60),z.int(100,900)]]}],pull:0,boss:1},last=d.id?Q.lastLevel(d):z.int(20,60);return[{hardestPull:Q.pullOf(d),highestBoss:Q.bossOf(d),lastLevel:last},{start:Q.start(d,last)}]}};
 const cases=(c,n,seed=77)=>{const z=dice(seed);return[...Array(n)].map(()=>{const[i,o]=CASES[c](z);return{in:clone(i),out:clone(o)}})};
-return{N,T,Q,D,ask,player,measured,typical,results,laws,LAWS,cases,GIVEN,dice,at,COLORS,RARITY}};
+return{N,T,Q,D,ask,player,measured,typical,results,laws,LAWS,cases,GIVEN,dice,somebody,party,at,COLORS,RARITY}};

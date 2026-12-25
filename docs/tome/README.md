@@ -35,3 +35,5 @@ The skill `.claude/skills/tome/SKILL.md` has the steps, from an idea to an editi
 4. One pull request; after the merge the artifacts in the same thread, their checksums compared at once.
 
 A corrected fact about a dungeon that moves a result needs `python scripts/tome_draft.py keep "<why>"` in the same pull request: the edition stays.
+
+Every night the tome janitor (`.claude/skills/tome-janitor/SKILL.md`, `scripts/tome_janitor.py`) looks at one chapter that changed. What it makes simpler gives exactly the same results; a result only moves with Holger's yes.
