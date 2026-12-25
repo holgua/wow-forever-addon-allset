@@ -44,7 +44,7 @@ c2.g(CIRA).LOCKDOWN = False; c2.run(5)
 check(c2.look(LEAD, CIRA) == "installed", "raid: the F message queued in the party reaches the leader in the raid")
 check(all(ch == "RAID" for s_, m, ch in c2.sent if s_ == CIRA and m[0] == "F"), "raid: it went out on RAID")
 o = c2.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and "Druid" in o["sub1"], "raid: her panel opens: %r" % (o and o["sub1"]))
+check(o and o["name"] == CIRA and "Druid" in o["classLine"], "raid: her column opens: %r" % (o and o["classLine"]))
 c2.check(LEAD)
 check(looks(c2, LEAD) == {LEAD: "installed", BORIN: "installed", CIRA: "installed", "Fen Ashgrove": "installed"}
       and mismatches(c2, LEAD) == [], "raid: a check reaches every subgroup %r" % looks(c2, LEAD))
@@ -115,8 +115,8 @@ for n in c6.clients:
     c6.g(n).SECRET_UNITS = "names"
 c6.fire(LEAD, "GROUP_ROSTER_UPDATE"); c6.fire(CIRA, "GROUP_ROSTER_UPDATE"); c6.run(1)
 o = c6.open(LEAD, CIRA)
-check(o and o["name"] == CIRA and o["level"] == "19" and o["sub1"].startswith("|cff") and o["sub2"] == "Stormwind City",
-      "encounter: secret names, levels and maps leave the known ones %r" % ((o["level"], o["sub1"], o["sub2"]) if o else None,))
+check(o and o["name"] == CIRA and o["level"] == "19" and o["classLine"].startswith("Level 19 |cff") and o["zone"] == "Stormwind City",
+      "encounter: secret names, levels and maps leave the known ones %r" % ((o["level"], o["classLine"], o["zone"]) if o else None,))
 turn_on(c6, CIRA, "BugSack"); c6.run(5)
 check(c6.look(LEAD, CIRA) == "installed", "encounter: Cira's row is whispered to the leader's name from her cache")
 for n in c6.clients:

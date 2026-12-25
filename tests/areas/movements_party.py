@@ -53,6 +53,11 @@ moves("party: a level-up", lambda: member(w, 1, level=21))
 moves("party: a chest worn", lambda: worn(w, BORIN, 40))
 moves("party: a chest repaired", lambda: worn(w, BORIN, 100))
 
+def points():
+    w.g(BORIN).UNSPENT = 2
+    w.fire(BORIN, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
+moves("party: talent points to spend", points)
+
 def turn_in(id_=65):
     log = ((135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False), (214, 18, False))
     quests(w, CIRA, [q for q in log if q[0] != id_])

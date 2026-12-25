@@ -2,7 +2,7 @@
 until 12 Dec 2026): alone, four simulated players stand in for a party through AllSet's game seam, built by scripts/simulated_party.py.
 
 What it must prove: AllSet can't tell. The same party built in the harness as five real clients (world A) and replayed
-to you alone (world B) leaves the same cache and draws the same party panel and details panels. Then: the four answer
+to you alone (world B) leaves the same cache and draws the same party panel, every column the same. Then: the four answer
 queries, asks in parts and watch leases, say hello every 60 s, replay the recording as F messages and rows; the party
 is refused in a group, ends at once (nothing lost) when a real group forms, and leaves 10 s after the last AllSet
 window closed, never while a self test holds it. The saved party file is what the tests build now.
@@ -61,12 +61,13 @@ def fingerprint(w):
 
 
 def details_rows(w, guid):
+    """The player's column on the Details tab: its groups and rows in full words"""
     g = w.g(YOU)
     g.NOW = w.now
-    g.PR.ShowDetailsPanel(guid)
+    g.OPEN_COLUMN(guid)
     play(w, YOU, 3)
     d = w.details(YOU)
-    g.PR.HideDetailsPanel()
+    g.PR.HidePartyPanel()
     return d and (d["groups"], d["rows"])
 
 
@@ -156,7 +157,7 @@ cells = wb.clients[YOU].eval(CELLS)()
 mae, bra = cells[sp.GUIDS[sp.MAELWYN]], cells[sp.GUIDS[sp.BRAKKA]]
 check(mae.text == "2 new" and mae.full == "3, 2 new" and abs(mae.r - 0.353) < 0.01 and abs(mae.g - 0.333) < 0.01
       and abs(mae.wr - 0.66) < 0.01,
-      "party panel: spells with new ones say only the new, \"2 new\" on a grey bar, the hover the details panel's words: "
+      "party panel: spells with new ones say only the new, \"2 new\" on a grey bar, the hover the whole words: "
       "%r" % ((mae.text, mae.full, mae.r, mae.g),))
 check(bra.text == "1" and bra.full is None and abs(bra.r - 0.353) < 0.01 and abs(bra.wr - 0.66) < 0.01,
       "party panel: a spell to learn with no grade a grey bar, its words grey, not white: %r"
@@ -167,7 +168,7 @@ check(am and am.shown and am.text == "1200 left" and am.value == 1 and abs(am.g 
       % (am and (am.shown, am.text, am.value, am.r, am.g),))
 for name in sp.FOUR:
     ra, rb = details_rows(wa, sp.GUIDS[name]), details_rows(wb, sp.GUIDS[name])
-    check(ra == rb and ra is not None, "AllSet can't tell: %s's details panel is the same" % name,
+    check(ra == rb and ra is not None, "AllSet can't tell: %s's column says the same, in full words" % name,
           "%r" % ([k for k in (rb[1] if rb else {}) if ra and ra[1].get(k) != rb[1].get(k)][:6]))
 for name in sp.FOUR:
     check(ga.PR.State(sp.GUIDS[name]) == gb.PR.State(sp.GUIDS[name]),

@@ -6,7 +6,7 @@
 -- Since 12 Dec 2026 (Holger, refine/allset-tests-command) the run starts only with `/allset-tests screenshot`;
 -- `/allset-tests` alone shows the commands and what AllSet-Tests keeps, `purge` removes what it keeps, and every answer
 -- in chat has one shape (Tests.Reply): a title, then blocks of `key ... value` lines.
--- It opens your details panel, your bag window and your talent window and the changelog window for a moment, asks you
+-- It opens the AllSet window, your bag window and your talent window and the changelog window for a moment, asks you
 -- to open the character window (it never opens or closes the game's windows itself: that taints them), reads back where
 -- the game put each frame, and checks what the test client can't: the game's own frames (group frames, the character
 -- sheet, the minimap), its textures, its fonts, the 3D character, every hover and click of AllSet's (MouseSweep.lua),
@@ -445,14 +445,13 @@ local function GradeOf(f, spec)
     return "plain", ctx
 end
 -- A place's kind: its name without numbers or a player's name; a row's key and its bar are one kind (one tooltip);
--- every paper doll slot is one kind (a cell with its bar's track, TreePanel.lua)
-local function DollSlot(f) return f.track ~= nil and f.dark ~= nil and f.arrow ~= nil end
+-- every paper doll slot is one kind (a cell with its bar's track, PartyPanel.lua)
+local function DollSlot(f) return f.slot ~= nil and f.track ~= nil and f.arrow ~= nil end
 local function KindOf(f, spec)
     if DollSlot(f) then return "Equipment slot" end
-    if f.allsetPanel and f == f.allsetPanel.sub3Hover then return "Readiness" end      -- named by its phrase
     local ok, n = pcall(spec.name or function() return "" end, f)
     n = Plain(ok and n or "")
-    n = n:gsub("%d+", "#"):gsub(" bar$", ""):gsub("^.+'s side tab$", "Side tab")
+    n = n:gsub("%d+", "#"):gsub(" bar$", "")
     if f.who then n = n:gsub("^.-'s ", "", 1) end           -- the party panel: a kind of place, whoever's column
     return n
 end
@@ -477,12 +476,12 @@ end
 -- The windows a click may have opened, for the "after" screenshot's place
 local function OpenWindows()
     local out = {}
-    for _, f in ipairs({ Windows.detailsPanel, Windows.bagWindow, Windows.talentWindow }) do
+    for _, f in ipairs({ Windows.partyPanel, Windows.bagWindow, Windows.talentWindow }) do
         if Visible(f) then out[#out + 1] = f end
     end
     return out
 end
--- group: the screen list's name of the window ("Details panel"); roots: the frames to look under; frame: the screen's
+-- group: the screen list's name of the window ("Party panel"); roots: the frames to look under; frame: the screen's
 -- frame; owner: Tests.OWNER_STATES' key; opts.noClicks: hovers only
 local function MouseShots(group, roots, frame, owner, opts)
     opts = opts or {}
@@ -561,6 +560,52 @@ end
 local steps = {}
 local function Step(s) steps[#steps + 1] = s end
 
+-- Who is in the party as AllSet's roster has it (B5: a real party or the simulated one; the game itself sees no
+-- simulated player)
+local function Others()
+    local out = {}
+    for _, m in ipairs(Session.Roster()) do
+        if m.guid ~= Session.myGUID and Players.HasPlayer(m.guid) then out[#out + 1] = m.guid end
+    end
+    table.sort(out, function(a, b) return (Players.Get(a, "game.name") or a) < (Players.Get(b, "game.name") or b) end)
+    return out
+end
+local function WithAllSet(guid) return Checks.Look(guid) == "installed" end
+local function Columns(f)
+    local out = {}
+    for _, col in ipairs(f.columns) do if col.guid and col.geo then out[#out + 1] = col end end
+    return out
+end
+local function ColumnOf(guid)
+    for _, col in ipairs(Columns(Windows.partyPanel)) do if col.guid == guid then return col end end
+end
+local function NameOf(guid) return guid == Session.myGUID and "you" or Players.Get(guid, "game.name") or guid end
+local function Whose(guid) return guid == Session.myGUID and "your" or NameOf(guid) .. "'s" end
+
+-- A party panel column's quest lines, its sections one after the other (sections: these only)
+local QUEST_SECTIONS = { "turnedIn", "ready", "open", "noton" }
+local LOG_SECTIONS = { "ready", "open" }           -- the quests in that player's log
+local function QuestLines(col, sections)
+    local out = {}
+    if not col.guid then return out end
+    for _, sec in ipairs(sections or QUEST_SECTIONS) do
+        for _, q in ipairs(col.lines[sec]) do out[#out + 1] = q end
+    end
+    return out
+end
+
+-- A party panel step's prepare(): the party panel open
+local function PartyPanelAlone()
+    if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
+end
+-- A step on the party panel: opened by PartyPanelAlone unless the step says how, looked at once it shows, or once ready
+local function PartyStep(s)
+    s.prepare = s.prepare or PartyPanelAlone
+    s.ready = s.ready or function() return Visible(Windows.partyPanel) end
+    s.timeout = s.timeout or function() Report(false, s.name .. ": the party panel didn't open") end
+    Step(s)
+end
+
 Step({ name = "Badges", check = function()
     -- one on every group member's group frame, inside it, right below its role icon, taking no mouse input
     -- the game's own group frames: a real group only (the simulated party has none, Holger, 9 Dec 2026)
@@ -614,17 +659,16 @@ Step({ name = "Framerate and network", check = function()
         r.cap and (r.cap .. " fps") or "off", r.kept, sk.loading, sk.afk, sk.secret, sk.background))
 end })
 
--- Live values (Holger, 9 Dec 2026: Framerate and Network on his own open panel moved every 30 s): with your own details
--- panel open, AllSet works the two rows out every 2 s, not every 15 s
-Step({ name = "Framerate and network live",
-    prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
+-- Live values (Holger, 9 Dec 2026: Framerate and Network on his own open panel moved every 30 s): with your own column
+-- open, AllSet works the two values out every 2 s, not every 15 s
+PartyStep({ name = "Framerate and network live",
     check = function()
         local r = Performance.PerfReport and Performance.PerfReport()
         if not r then return Skip("Framerate and network live: not measured") end
-        Report(r.live == true and r.statsEvery == 2, ("Framerate and network live: own panel open, updated every %s s%s")
+        Report(r.live == true and r.statsEvery == 2, ("Framerate and network live: your column open, updated every %s s%s")
             :format(tostring(r.statsEvery), r.live and "" or " (not live)"))
     end,
-    after = function() Windows.HideDetailsPanel() end })
+    after = function() Windows.HidePartyPanel() end })
 
 Step({ name = "Minimap button", check = function()
     local b = Windows.MinimapButton and Windows.MinimapButton()
@@ -722,139 +766,83 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
         MouseShots("Character window", { tab, button }, CharacterFrame, "own")
     end })
 
--- The readiness phrase where it shows (Holger, 7 Dec 2026): the details panel's header for this player, the same words
--- in their badge's tooltip and, for yourself, the minimap button's ("You are ready to go")
-local function Phrases(guid, who)
-    local f = Windows.detailsPanel
-    local header = f and f.sub3 and f.sub3:IsShown() and Plain(f.sub3:GetText() or "") or ""
-    if header == "" then return end
-    local places, bad = { "the panel header" }, {}
-    local badge = Checks.BadgeTooltipLines and Checks.BadgeTooltipLines(guid)
-    badge = badge and badge[1] and Plain(badge[1][1] or "")
-    if badge then
-        places[#places + 1] = "the badge tooltip"
-        if badge ~= header then bad[#bad + 1] = ("the badge tooltip \"%s\""):format(badge) end
+Step({ name = "Weapon skills", check = function()
+    -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
+    -- spells AllSet reads (Classic's IDs, AllSet's weapon skills in GameData.lua)
+    local me = Session.myGUID
+    local row = me and Players.Row(me, "weaponSkills")
+    local have, total = Checks.WeaponSkillCounts(Players.Get(me, "game.classFile"), row)
+    if not (row and row.known) then
+        Report(false, "Weapon skills: the game didn't say which weapons you know")
+    elseif not have then
+        Skip("Weapon skills: AllSet has no weapon list for your class")
+    else
+        Report(have > 0, ("Weapon skills: the game says you know %d of your class's %d weapons"):format(have, total)
+            .. (have > 0 and "" or ", but every class starts with one"))
     end
-    Report(#bad == 0, #bad == 0 and ("Readiness phrase, %s: \"%s\" on %s"):format(who, header, table.concat(places, ", "))
-        or ("Readiness phrase, %s: \"%s\" on the panel header, %s"):format(who, header, table.concat(bad, ", ")))
-end
+end })
 
-Step({ name = "Details panel",
-    prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
-    ready = function() return Visible(Windows.detailsPanel) end,
-    timeout = function() Report(false, "Details panel: didn't open") end,
-    check = function()
-        local f = Windows.detailsPanel
-        CheckFrame("Details panel", f)
-        -- The header above the window's own art (the 251-alpha run, 9 Dec 2026: the template's border, portrait and title
-        -- bar sit 400 to 510 levels up and hid the name, the level on the portrait and the envelope), the name in the
-        -- title bar (Holger's pick A)
-        if f.titleLayer and f.head then
-            local under = {}
-            local parts = { f:GetChildren() }
-            for _, k in ipairs({ "PortraitContainer", "TitleContainer", "CloseButton" }) do parts[#parts + 1] = rawget(f, k) end
-            for _, part in ipairs(parts) do
-                if part ~= f.titleLayer and part:IsShown() and part:GetFrameLevel() >= f.titleLayer:GetFrameLevel() then
-                    under[#under + 1] = ("%s %d"):format(part.GetDebugName and part:GetDebugName() or "a frame",
-                        part:GetFrameLevel())
+-- What the party panel's steps look at is fetched while it is open, some of it only once a hover or a window asks: every
+-- player's food, bag and quest lists are asked for first and waited for, up to ON_HOVER_LIMIT seconds, so the steps meet
+-- the newest (223-alpha: a check ran with an hour-old bag list) and find quests to point at. Then they run with what came.
+local ON_HOVER, ON_HOVER_LIMIT = { "foodList", "bagList", "questList" }, 5
+local function ListsMissing()
+    local out = {}
+    for _, guid in ipairs(Others()) do
+        if WithAllSet(guid) then
+            for _, item in ipairs(ON_HOVER) do
+                if not Players.Row(guid, item) or Players.RowStatus(guid, item) == "pending" then
+                    out[#out + 1] = ("%s's %s"):format(NameOf(guid), item)
                 end
             end
-            Report(#under == 0, #under == 0
-                and ("Details panel header: above the window's art (level %d)"):format(f.titleLayer:GetFrameLevel())
-                or ("Details panel header: level %d, under %s"):format(f.titleLayer:GetFrameLevel(),
-                    table.concat(under, ", ")))
-            local name = Plain(f.title:GetText() or "")
-            Report(name ~= "" and f.head.titled == true or not f.window,
-                ("Details panel header: the name \"%s\" %s"):format(name, f.head.titled and "in the title bar"
-                    or "below the title bar"))
-            -- Header B (Holger, 9 Dec 2026): "Level 22 Paladin", the zone and the phrase centred under the name, and the
-            -- experience bar's lowest pixel where the bright ground ends and the dark inset begins
-            local s = f.GetEffectiveScale and f:GetEffectiveScale() or 1
-            local nr = f.head.titled and Rect(f.title)
-            for _, k in ipairs({ "class", "zone", "phrase" }) do
-                local fs = f.head[k]
-                local r = nr and fs:IsVisible() and Rect(fs)
-                local text = Plain(fs:GetText() or "")
-                -- "Level 22" and the class: one line of two texts, centred together
-                local lr = k == "class" and f.head.level:IsVisible() and Rect(f.head.level)
-                if lr and r then r = { lr[1], r[2], r[3], r[4] }; text = Plain(f.head.level:GetText() or "") .. " " .. text end
-                if r then
-                    local off = ((r[1] + r[3]) - (nr[1] + nr[3])) / 2 / s
-                    Report(math.abs(off) <= 1, ("Details panel header: \"%s\" %s under the name (%.1f off)")
-                        :format(text, math.abs(off) <= 1 and "centred" or "not centred", off))
-                end
-            end
-            local er = f.head.barEdge:IsVisible() and Rect(f.head.barEdge)
-            local ir = f.window and f.Inset and Rect(f.Inset)
-            if er and ir then
-                local off = (er[2] - ir[4]) / s
-                local slack = 1 + Pixel() / s              -- the 1 unit it is placed on, and the pixel it snaps to
-                Report(math.abs(off) <= slack, ("Details panel header: the experience bar's lowest pixel %s the inset's top"
-                    .. " (%.1f off)"):format(math.abs(off) <= slack and "on" or "not on", off))
-            end
         end
-        -- Each paper doll slot in the frame of the game's own character window (Holger, 3 Dec 2026: Forever's bronze ones
-        -- with gold studs): the grey retail frames only when the game has neither a slot button to read nor Forever's
-        -- slot atlas (0.75 to 0.90-alpha drew them on Forever, Holger's screenshot, 4 Dec 2026)
-        if Windows.DollFrameSource and Data.GAME_SLOT then
-            local atlas = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(Data.GEAR_SLOT_ATLAS) and true
-            local grey, n = {}, 0
-            for slot = 1, 19 do
-                local source = Windows.DollFrameSource(slot)
-                if source ~= "retail" then n = n + 1
-                elseif atlas or _G[Data.GAME_SLOT[slot]] then grey[#grey + 1] = Players.SlotName(slot) end
-            end
-            if #grey > 0 then
-                Report(false, ("Equipment slots: %d in the grey retail frame, not the character window's: %s")
-                    :format(#grey, table.concat(grey, ", ")))
-            elseif n > 0 then
-                Report(true, ("Equipment slots: %d in the character window's frame"):format(n))
-            else
-                Skip("Equipment slots: the game has no slot frames of its own")
-            end
-        end
-        -- Weapon skills: every class starts with a weapon, so knowing none means the game doesn't know the proficiency
-        -- spells AllSet reads (Classic's IDs, AllSet's weapon skills in GameData.lua)
-        local me = Session.myGUID
-        local row = me and Players.Row(me, "weaponSkills")
-        local have, total = Checks.WeaponSkillCounts(Players.Get(me, "game.classFile"), row)
-        if not (row and row.known) then
-            Report(false, "Weapon skills: the game didn't say which weapons you know")
-        elseif not have then
-            Skip("Weapon skills: AllSet has no weapon list for your class")
-        else
-            Report(have > 0, ("Weapon skills: the game says you know %d of your class's %d weapons"):format(have, total)
-                .. (have > 0 and "" or ", but every class starts with one"))
-        end
-        Screen("Details panel", f)
-        CheckMouse("Details panel", f)
-        Phrases(Session.myGUID, "you")
-        MouseShots("Details panel", { f }, f, "own")
-    end })
-
--- The 3D character: never hidden for a moment while the panel redraws (the game reloads it: a black frame). The panel
--- is redrawn 4 times, 0.3 s apart, and every OnHide of the model and its parents counted.
-local REDRAWS = 4
-local function Model(frame)
-    local found
-    Walk(frame, function(f) if not found and f.IsObjectType and f:IsObjectType("PlayerModel") then found = f end end,
-        function() end)
-    return found
+    end
+    return out
 end
-Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
+PartyStep({ name = "Party panel lists", limit = ON_HOVER_LIMIT,
     prepare = function()
-        local f = Windows.detailsPanel
-        run.model = Model(f)
-        if not run.model then return end
-        run.hides, run.redraws = 0, 0
-        local o = run.model
-        while o and o ~= f do
-            if not run.watched[o] and o.HookScript then
-                -- a hook stays for the session (the game has no way to take one off): it counts only during a run
-                o:HookScript("OnHide", function() if run and run.hides then run.hides = run.hides + 1 end end)
-                run.watched[o] = true
+        PartyPanelAlone()
+        for _, guid in ipairs(Others()) do
+            if WithAllSet(guid) then for _, item in ipairs(ON_HOVER) do Network.AskOnDemand(guid, item) end end
+        end
+    end,
+    ready = function() return Visible(Windows.partyPanel) and #ListsMissing() == 0 end,
+    timeout = function()
+        if not Visible(Windows.partyPanel) then return Report(false, "Party panel lists: the party panel didn't open") end
+        local text = ("Party panel lists: not here after %d s: %s"):format(ON_HOVER_LIMIT, List(ListsMissing()))
+        -- a real player's AllSet may be busy; the simulated party answers at once
+        if run.simulated then Report(false, text) else Skip(text) end
+    end,
+    check = function()
+        local n = 0
+        for _, guid in ipairs(Others()) do if WithAllSet(guid) then n = n + 1 end end
+        if n == 0 then return Skip("Party panel lists: no party member with AllSet") end
+        Report(true, ("Party panel lists: the food, bag and quest lists of %d %s here"):format(n, n == 1 and "player" or "players"))
+    end,
+    after = function() Windows.HidePartyPanel() end })
+
+-- The 3D figures in the columns: never hidden for a moment while the panel redraws (the game reloads them: a black
+-- frame). The panel is redrawn 4 times, 0.3 s apart, and every OnHide of the figures and their parents counted.
+local REDRAWS = 4
+PartyStep({ name = "3D character", limit = REDRAWS * 0.3 + 2,
+    prepare = function()
+        PartyPanelAlone()
+        local f = Windows.partyPanel
+        run.models, run.hides, run.redraws = {}, 0, 0
+        for _, col in ipairs(Columns(f)) do
+            local m = col.doll.figure
+            if Visible(m) then
+                run.models[#run.models + 1] = m
+                local o = m
+                while o and o ~= f do
+                    if not run.watched[o] and o.HookScript then
+                        -- a hook stays for the session (the game has no way to take one off): it counts only during a run
+                        o:HookScript("OnHide", function() if run and run.hides then run.hides = run.hides + 1 end end)
+                        run.watched[o] = true
+                    end
+                    o = o:GetParent()
+                end
             end
-            o = o:GetParent()
         end
         for i = 1, REDRAWS do
             C_Timer.After(0.3 * i, function()
@@ -862,33 +850,61 @@ Step({ name = "3D character", limit = REDRAWS * 0.3 + 2,
             end)
         end
     end,
-    ready = function() return not run.model or run.redraws >= REDRAWS end,
+    ready = function() return Visible(Windows.partyPanel) and (#run.models == 0 or run.redraws >= REDRAWS) end,
     check = function()
-        local m = run.model
-        if not m then return Skip("3D character: not shown for you (the class crest instead)") end
-        local ok = run.hides == 0 and Visible(m)
-        Report(ok, ok and ("3D character: on screen through %d redraws, never hidden"):format(run.redraws)
-            or ("3D character: hidden %d times in %d redraws (it flickers)"):format(run.hides, run.redraws))
+        local n, seen = #run.models, 0
+        if n == 0 then return Skip("3D character: no column shows a figure (the class crest instead)") end
+        for _, m in ipairs(run.models) do if Visible(m) then seen = seen + 1 end end
+        local ok = run.hides == 0 and seen == n
+        Report(ok, ok and ("3D character: %d in the columns, on screen through %d redraws, never hidden"):format(n, run.redraws)
+            or ("3D character: hidden %d times in %d redraws, %d of %d still shown (it flickers)"):format(run.hides,
+                run.redraws, seen, n))
+    end,
+    after = function()
         run.hides = nil
+        Windows.HidePartyPanel()
     end })
 
--- A window opened from a row of your details panel: checked, beside the panel, its screenshot, its hovers and clicks
+-- A window opened from your column of the party panel: checked, beside the panel (where neither side has room for it, a
+-- party of five on a narrow screen, over its edge but whole on the screen), its screenshot, its hovers and clicks
 local function CheckSideWindow(name, f)
     CheckFrame(name, f)
-    local rf, rp = Rect(f), Rect(Windows.detailsPanel)
-    local ok = rf and rp and not Overlap(rf, rp, 1)
-    Report(ok, name .. (ok and ": beside the details panel" or ": over the details panel"))
-    Screen(name, f)
+    local p = Windows.partyPanel
+    local rf, rp, rs = Rect(f), Rect(p), Rect(UIParent)
+    if not (rf and rp and rs) then
+        Report(false, name .. ": no place on screen")
+    else
+        local tabs, gap = (p.tabsW or 0) * p:GetEffectiveScale(), 4 * p:GetEffectiveScale()
+        local wide = rf[3] - rf[1] + gap
+        local room = rp[1] - rs[1] >= wide or rs[3] - rp[3] - tabs >= wide
+        local beside = not Overlap(rf, rp, 1)
+        Report(beside or not room, name .. (beside and ": beside the party panel"
+            or room and ": over the party panel, with room beside it"
+            or ": no room for it on either side of the party panel, over its edge"))
+    end
+    Screen(name, f, { p })
     CheckMouse(name, f)
     MouseShots(name, { f }, f, "own")
 end
+-- A click on a value of your column that opens a window (Bags, Unspent talent points), and what closes both again
+local function ClickOwn(cell)
+    PartyPanelAlone()
+    local col = ColumnOf(Session.myGUID)
+    local c = col and col[cell]
+    if c and c.click then c.click(col.guid) end
+end
+local function CloseSideWindow(f)
+    if Visible(f) then f:Hide() end
+    Windows.HidePartyPanel()
+end
 
--- The bag window, as a click on your Bags row opens it
+-- The bag window, as a click on your Bags opens it
 Step({ name = "Bag window",
-    prepare = function() if Windows.ToggleBagWindow and Windows.detailsPanel.guid then Windows.ToggleBagWindow("") end end,
+    prepare = function() ClickOwn("bags") end,
     ready = function() return Visible(Windows.bagWindow) end,
     timeout = function() Report(false, "Bag window: didn't open") end,
-    check = function() CheckSideWindow("Bag window", Windows.bagWindow) end })
+    check = function() CheckSideWindow("Bag window", Windows.bagWindow) end,
+    after = function() CloseSideWindow(Windows.bagWindow) end })
 
 -- Your talent trees as AllSet reads them from the game (the talents row): every tab with talents, no two talents in
 -- one place (the tier and column worked out from posX/posY)
@@ -914,10 +930,10 @@ Step({ name = "Talent trees", check = function()
         or ("Talent trees: %d tabs, %d talents read from the game"):format(#Players.Row(me, "talents").trees, n))
 end })
 
--- The talent window, as a click on your Unspent talent points row opens it; then, for each other class in the group
+-- The talent window, as a click on your Unspent talent points opens it; then, for each other class in the group
 -- whose trees are here, whether this client's game has their talents' icons
 Step({ name = "Talent window",
-    prepare = function() if Windows.ToggleTalentWindow and Windows.detailsPanel.guid then Windows.ToggleTalentWindow() end end,
+    prepare = function() ClickOwn("unspent") end,
     ready = function() return Visible(Windows.talentWindow) end,
     timeout = function() Report(false, "Talent window: didn't open") end,
     check = function()
@@ -963,258 +979,105 @@ Step({ name = "Talent window",
         end
         if not any then Skip("Talent icons of another class: no other class's trees here") end
     end,
-    after = function() Windows.HideDetailsPanel() end })
-
--- Every other player's details panel (Holger, 7 Dec 2026): its tooltips drawn right and saying what the panel shows
--- (TooltipChecks.lua), hovered only, and the readiness phrase where it shows. The lists a tooltip fetches on hover
--- (food, bags) are asked for first, up to ON_HOVER_LIMIT seconds, so the tooltips list them; then the check runs with
--- what came.
-local ON_HOVER, ON_HOVER_LIMIT = { "foodList", "bagList" }, 5
--- Who is in the party as AllSet's roster has it (B5: a real party or the simulated one; the game itself sees no
--- simulated player)
-local function Others()
-    local out = {}
-    for _, m in ipairs(Session.Roster()) do
-        if m.guid ~= Session.myGUID and Players.HasPlayer(m.guid) then out[#out + 1] = m.guid end
-    end
-    table.sort(out, function(a, b) return (Players.Get(a, "game.name") or a) < (Players.Get(b, "game.name") or b) end)
-    return out
-end
-local function WithAllSet(guid) return Checks.Look(guid) == "installed" end
--- Each player's panel a step of its own: checked, a screenshot for each owner state the run hadn't met (a second
--- player with AllSet adds none), then its hovers, one per new kind and state
-local function OthersCheck()
-    local others = Others()
-    if #others == 0 then return Skip("Other players' panels: not in a group") end
-    for _, guid in ipairs(others) do
-        local who = Players.Get(guid, "game.name") or guid
-        Queue({ name = "Other players' panels",
-            prepare = function() Windows.ShowDetailsPanel(guid); Windows.RefreshDetailsPanel() end,
-            ready = function() return Visible(Windows.detailsPanel) and Windows.detailsPanel.guid == guid end,
-            timeout = function() Report(false, ("%s's panel: didn't open"):format(who)) end,
-            check = function()
-                local f = Windows.detailsPanel
-                CheckMouse(who .. "'s panel", f, { noClicks = true })
-                Phrases(guid, who)
-                local owner = OwnerOf(guid)
-                if not run.pairs["panel|" .. owner] then
-                    run.pairs["panel|" .. owner] = true
-                    Screen("Other player's panel", f, nil, { group = "Other player's panel", state = Tests.OWNER_STATES[owner] })
-                end
-                MouseShots("Other player's panel", { f }, f, owner, { noClicks = true })
-            end })
-    end
-end
-Step({ name = "Other players' panels", limit = ON_HOVER_LIMIT,
-    prepare = function()
-        for _, guid in ipairs(Others()) do
-            if WithAllSet(guid) then for _, item in ipairs(ON_HOVER) do Network.AskOnDemand(guid, item) end end
-        end
-    end,
-    ready = function()
-        for _, guid in ipairs(Others()) do
-            if WithAllSet(guid) then
-                -- the newest list, not only the last one held (223-alpha: the check ran with an hour-old bag list)
-                for _, item in ipairs(ON_HOVER) do
-                    if not Players.Row(guid, item) or Players.RowStatus(guid, item) == "pending" then return false end
-                end
-            end
-        end
-        return true
-    end,
-    timeout = OthersCheck,
-    check = OthersCheck,
-    after = function() Windows.HideDetailsPanel() end })
+    after = function() CloseSideWindow(Windows.talentWindow) end })
 
 -- The repair hammer (Holger, 9 Dec 2026, refine/condition-and-fit): a worn item's hammer on the paper doll, yours or the
 -- first party member's with one (you first), orange below 50% durability, red below the leader's minimum; then that
--- player's readiness hover, which says Repair All Items. Nobody's gear below 50%: Skipped, the screens not taken.
-local function Hammers(f)
+-- column's header hover, which says Repair All Items. Nobody's gear below 50%: Skipped, the screens not taken.
+local function Hammers(col)
     local out = {}
-    Walk(f, function(c)
-        local h = DollSlot(c) and c.hammer
-        if h and Visible(c) and h:GetAlpha() > 0.5 then
+    for _, c in pairs(col.doll.slots) do
+        local h = c.hammer
+        if Visible(c) and h:GetAlpha() > 0.5 then
             local r, g, b = h.border:GetVertexColor()
             local grade
-            for name, col in pairs(Checks.GRADE_TEXT) do
-                if math.abs(col[1] - r) < 0.02 and math.abs(col[2] - g) < 0.02 and math.abs(col[3] - b) < 0.02 then grade = name end
+            for name, colour in pairs(Checks.GRADE_TEXT) do
+                if Near({ r, g, b }, colour) then grade = name end
             end
             out[#out + 1] = { slot = c, grade = grade }
         end
-    end, function() end)
+    end
     return out
 end
+-- wornGuid: whose paper doll has a hammer once the columns stand still, by their order, you first
 local function FindWorn()
     run.wornGuid, run.wornMet = nil, false
-    local who = { Session.myGUID }
-    for _, guid in ipairs(Others()) do if WithAllSet(guid) then who[#who + 1] = guid end end
-    for _, guid in ipairs(who) do
-        if guid == Session.myGUID then Windows.ShowOwnDetailsPanel() else Windows.ShowDetailsPanel(guid) end
-        Windows.RefreshDetailsPanel()
-        if Visible(Windows.detailsPanel) and #Hammers(Windows.detailsPanel) > 0 then
-            run.wornGuid, run.wornMet = guid, true
+    local cols = {}
+    for _, col in ipairs(Columns(Windows.partyPanel)) do
+        if col.content then table.insert(cols, col.guid == Session.myGUID and 1 or #cols + 1, col) end
+    end
+    for _, col in ipairs(cols) do
+        if #Hammers(col) > 0 then
+            run.wornGuid, run.wornMet = col.guid, true
             return
         end
     end
-    Windows.HideDetailsPanel()
 end
-local function WornName() return Players.Get(run.wornGuid, "game.name") or "you" end
--- A hover step's after(): what it pointed at left, the tooltips hidden, the details panel closed
+-- A hover step's after(): what it pointed at left, the tooltips hidden, the party panel closed
 local function LeaveHovered()
     local f = run.hovered
     run.hovered = nil
     local leave = f and f:GetScript("OnLeave")
     if leave then pcall(leave, f) end
     Places.HideTips()
-    Windows.HideDetailsPanel()
+    Windows.HidePartyPanel()
 end
-Step({ name = "Repair hammer",
-    prepare = FindWorn,
-    ready = function() return run.wornGuid == nil or Visible(Windows.detailsPanel) end,
+PartyStep({ name = "Repair hammer",
     check = function()
+        FindWorn()
         if not run.wornGuid then return Skip("Repair hammer: no item of yours or your party's below 50% durability") end
-        local f = Windows.detailsPanel
-        local hs, bad = Hammers(f), 0
+        local hs, bad = Hammers(ColumnOf(run.wornGuid)), 0
         for _, h in ipairs(hs) do if h.grade ~= "warn" and h.grade ~= "bad" then bad = bad + 1 end end
-        Screen("Repair hammer", f)
-        Report(bad == 0, bad == 0 and ("Repair hammer: %d on %s's paper doll, each orange or red"):format(#hs, WornName())
-               or ("Repair hammer: %d of %d on %s's paper doll neither orange nor red"):format(bad, #hs, WornName()))
+        Screen("Repair hammer", Windows.partyPanel)
+        Report(#hs > 0 and bad == 0, bad == 0 and ("Repair hammer: %d on %s paper doll, each orange or red"):format(#hs, Whose(run.wornGuid))
+               or ("Repair hammer: %d of %d on %s paper doll neither orange nor red"):format(bad, #hs, Whose(run.wornGuid)))
     end,
-    after = function() Windows.HideDetailsPanel() end })
-Step({ name = "Readiness repair line",
-    prepare = function()
-        if not run.wornGuid then return end
-        if run.wornGuid == Session.myGUID then Windows.ShowOwnDetailsPanel() else Windows.ShowDetailsPanel(run.wornGuid) end
-        Windows.RefreshDetailsPanel()
-    end,
-    ready = function() return run.wornGuid == nil or Visible(Windows.detailsPanel) end,
+    after = function() Windows.HidePartyPanel() end })
+-- Points at a column's header; its hover's lines, or nil without one
+local function HeaderLines(guid)
+    local col = guid and ColumnOf(guid)
+    local hov = col and Visible(col.hd.hover) and col.hd.hover
+    local enter = hov and hov:GetScript("OnEnter")
+    if not (enter and GameTooltip) then return nil end
+    Places.HideTips()
+    enter(hov)
+    run.hovered = hov
+    return Places.TipOwnedBy(hov) and Places.TooltipLines(Places.ShownTip()) or nil
+end
+PartyStep({ name = "Readiness repair line",
     check = function()
-        local p = Windows.detailsPanel
-        local hov = run.wornGuid and Visible(p.sub3Hover) and p.sub3Hover
-        local enter = hov and hov:GetScript("OnEnter")
-        if not (enter and GameTooltip) then return Skip("Readiness repair line: no worn item, or no readiness hover") end
-        Places.HideTips()
-        enter(hov)
-        run.hovered = hov
+        if not run.wornGuid then return Skip("Readiness repair line: no worn item") end
         local line
-        for _, ln in ipairs(Places.TooltipLines()) do
+        for _, ln in ipairs(HeaderLines(run.wornGuid) or {}) do
             local l = Text.PlainText(ln.left or ""):gsub("^%s+", "")
             if l:find("^Repair All Items") then line = l .. (ln.right and ("  " .. Text.PlainText(ln.right)) or "") end
         end
-        Screen("Readiness repair line", p, { Places.ShownTip() })
-        Report(line ~= nil, line and ("Readiness repair line: %s's readiness hover says \"%s\""):format(WornName(), line)
-               or ("Readiness repair line: a hammer on %s's paper doll, but no Repair All Items in the readiness hover")
-                   :format(WornName()))
+        Screen("Readiness repair line", Windows.partyPanel, { Places.ShownTip() })
+        Report(line ~= nil, line and ("Readiness repair line: %s header hover says \"%s\""):format(Whose(run.wornGuid), line)
+               or ("Readiness repair line: a hammer on %s paper doll, but no Repair All Items in the header hover")
+                   :format(Whose(run.wornGuid)))
     end,
     after = LeaveHovered })
 
--- The details panel moving (value change animations, 9 Dec 2026, PR 4 of 4): it draws what it already knows in place
--- when it opens and when a side tab shows another player (Holger: no animation on open or player switch), and closing it
--- lands whatever moved. What arrives while it is open moves; the self test can't make a real value change on your own
--- panel, so how that looks at a real framerate is on the "Not covered" list (docs/TESTING.md).
-Step({ name = "Details panel motion",
-    prepare = function()
-        Windows.HideDetailsPanel()
-        Windows.ShowOwnDetailsPanel()
-    end,
-    ready = function() return Visible(Windows.detailsPanel) end,
-    timeout = function() Report(false, "Details panel motion: the details panel didn't open") end,
+-- Your own column's header hover, in one screenshot with the panel (Holger, 8 Dec 2026: every card's screenshot comes
+-- from the self test): the score, then your Hearthstone, your experience and your mail
+PartyStep({ name = "Party panel header hover",
     check = function()
-        local f = Windows.detailsPanel
-        Report(Windows.MotionIdle(), Windows.MotionIdle() and "Details panel motion: opened in place, nothing moves"
-               or "Details panel motion: something moves as it opens")
-        local other
-        for _, b in ipairs(f.tabs or {}) do
-            if not other and b:IsShown() and b.guid and b.guid ~= f.guid then other = b end
+        local name = "Party panel, your header's hover"
+        local lines = HeaderLines(Session.myGUID)
+        if not lines then return Report(false, name .. ": no tooltip") end
+        local has, missing = {}, {}
+        for _, ln in ipairs(lines) do
+            has[(Text.PlainText(ln.left or ""):gsub("^%s+", ""))] = ln.right and Text.PlainText(ln.right) or true
         end
-        local click = other and other:GetScript("OnClick")
-        if click then
-            local me = f.guid
-            click(other, "LeftButton")
-            Report(Windows.MotionIdle() and f.guid == other.guid, Windows.MotionIdle()
-                   and ("Details panel motion: %s's panel drawn in place, nothing moves"):format(other.name or "a player")
-                   or "Details panel motion: something moves as a side tab shows another player")
-            for _, b in ipairs(f.tabs or {}) do
-                if b:IsShown() and b.guid == me and b:GetScript("OnClick") then Click(b) end
-            end
-        else
-            Skip("Details panel motion: alone, no side tab to show another player")
+        for _, h in ipairs({ "Hearthstone", "Experience", "Mail" }) do
+            if not has[h] then missing[#missing + 1] = "no " .. h end
         end
-        Windows.HideDetailsPanel()
-        Report(Windows.MotionIdle(), Windows.MotionIdle() and "Details panel motion: closed, nothing left moving"
-               or "Details panel motion: closed, but something still moves")
-    end })
-
--- The hovers the CurseForge gallery shows (Holger, 8 Dec 2026: every card's screenshot comes from the self test, and a
--- card that names a screen no step takes fails curseforge_tests): your details panel with one tooltip up, the screenshot
--- cut to the panel and the tooltip together. Nothing to point at on your panel (no quests): Skipped, no screenshot.
-local function ListedFrame(root, wanted)
-    local found
-    Walk(root, function(f)
-        local spec = not found and Places.mouseListed[f]
-        if spec and spec.name and Visible(f) then
-            local ok, n = pcall(spec.name, f)
-            if ok and n and Text.PlainText(n) == wanted then found = f end
-        end
-    end, function() end)
-    return found
-end
-local function HoverStep(name, find)
-    Step({ name = name,
-        prepare = function() Windows.ShowOwnDetailsPanel(); Windows.RefreshDetailsPanel() end,
-        ready = function() return Visible(Windows.detailsPanel) end,
-        timeout = function() Skip(("%s: your details panel didn't open"):format(name)) end,
-        check = function()
-            local f = find(Windows.detailsPanel)
-            local enter = f and f:GetScript("OnEnter")
-            if not (enter and GameTooltip) then return Skip(("%s: nothing to point at on your panel"):format(name)) end
-            Places.HideTips()
-            enter(f)
-            run.hovered = f
-            if not (Places.TipOwnedBy(f)) then
-                return Report(false, ("%s: no tooltip"):format(name))
-            end
-            Screen(name, Windows.detailsPanel, { Places.ShownTip() })
-            -- a line of its own (210-alpha self test, 8 Dec 2026: the step ran, took its screenshot and said nothing)
-            Report(true, ("%s: its tooltip shown, in one screenshot with your panel"):format(name))
-        end,
-        after = LeaveHovered })
-end
-HoverStep("Readiness hover", function(p) return Visible(p.sub3Hover) and p.sub3Hover end)
-HoverStep("Quest log hover", function(p) return ListedFrame(p, "Quest log bar") end)
--- Header A's overlays (9 Dec 2026): your experience bar, your zone (the Location, with the Hearthstone) and your envelope
--- (only while you have unread mail or a full inbox: else Skipped, nothing to point at)
-HoverStep("Experience hover", function(p) return Visible(p.head.xpHover) and p.head.xpHover end)
-HoverStep("Location hover", function(p) return Visible(p.head.zoneHover) and p.head.zoneHover end)
-HoverStep("Mail hover", function(p)
-    run.mailMet = Visible(p.head.mailHover) and true or false
-    return run.mailMet and p.head.mailHover
-end)
-
--- A party panel column's quest lines, its sections one after the other (sections: these only)
-local QUEST_SECTIONS = { "turnedIn", "ready", "open", "noton" }
-local LOG_SECTIONS = { "ready", "open" }           -- the quests in that player's log
-local function QuestLines(col, sections)
-    local out = {}
-    if not col.guid then return out end
-    for _, sec in ipairs(sections or QUEST_SECTIONS) do
-        for _, q in ipairs(col.lines[sec]) do out[#out + 1] = q end
-    end
-    return out
-end
-
--- A party panel step's prepare(): the party panel open, the details panel closed
-local function PartyPanelAlone()
-    Windows.HideDetailsPanel()
-    if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-end
--- A step on the party panel: opened by PartyPanelAlone unless the step says how, looked at once it shows, or once ready
-local function PartyStep(s)
-    s.prepare = s.prepare or PartyPanelAlone
-    s.ready = s.ready or function() return Visible(Windows.partyPanel) end
-    s.timeout = s.timeout or function() Report(false, s.name .. ": the party panel didn't open") end
-    Step(s)
-end
+        Report(#missing == 0, #missing == 0 and name .. ": its Hearthstone, Experience and Mail"
+               or ("%s: %s"):format(name, table.concat(missing, ", ")))
+        Screen(name, Windows.partyPanel, { Places.ShownTip() }, { tip = true, place = run.hovered })
+    end,
+    after = LeaveHovered })
 
 -- A party panel step that needs the party's quests drawn: the party panel open with the quest filters off, put back by
 -- QuestFiltersBack (Holger's run, 23 Dec 2026: at level 25 the grey filter hid all 39 quests of the simulated party, so
@@ -1235,7 +1098,20 @@ local function QuestFiltersBack()
     if run then run.filtersOff = nil end
 end
 
--- The party panel (right-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
+-- The readiness phrase where it shows (Holger, 7 Dec 2026): in the header of a player's column, the same words in their
+-- badge's tooltip ("You are ready to go")
+local function Phrase(col)
+    local header = col.hd.phrase:IsShown() and Plain(col.hd.phrase:GetText() or "") or ""
+    if header == "" then return end
+    local who = NameOf(col.guid)
+    local badge = Checks.BadgeTooltipLines and Checks.BadgeTooltipLines(col.guid)
+    badge = badge and badge[1] and Plain(badge[1][1] or "")
+    Report(badge == nil or badge == header, badge == nil and ("Readiness phrase, %s: \"%s\" on the column header"):format(who, header)
+        or badge == header and ("Readiness phrase, %s: \"%s\" on the column header, the badge tooltip"):format(who, header)
+        or ("Readiness phrase, %s: \"%s\" on the column header, the badge tooltip \"%s\""):format(who, header, badge))
+end
+
+-- The party panel (left-click on the minimap button, 9 Dec 2026): every player of the party side by side, alone your
 -- own column; its hovers and clicks, each place by whose column it is in; closed again once its screenshots are taken
 PartyStep({ name = "Party panel",
     timeout = function() Report(false, "Party panel: didn't open") end,
@@ -1439,6 +1315,10 @@ PartyStep({ name = "Party panel",
                or ("Party panel: %d narrow cells with words, each on one line"):format(cells))
         Screen("Party panel", f)
         CheckMouse("Party panel", f)
+        for _, col in ipairs(Columns(f)) do
+            run.met[OwnerOf(col.guid)] = true             -- whose column the screenshot shows
+            Phrase(col)
+        end
         MouseShots("Party panel", { f }, f, "party")      -- one shot per kind of place, whoever's column
         Queue({ name = "Party panel", check = function() Windows.HidePartyPanel() end })
     end })
@@ -1550,7 +1430,11 @@ PartyStep({ name = "Party panel quest pointed",
         local f = Windows.partyPanel
         local q = FirstQuestLine(f)
         run.partyQuestMet = run.partyQuestMet or q ~= nil
-        if not q then return Report(true, "Party panel quest pointed: no quest in the party, nothing to point at") end
+        if not q then
+            local text = "Party panel quest pointed: no quest in the party, nothing to point at"
+            if run.simulated then return Report(false, text) end         -- the simulated party always has some
+            return Skip(text)
+        end
         Places.HideTips()
         run.pointedWords = Tests.StageWords(f)
         q:GetScript("OnEnter")(q)
@@ -2095,11 +1979,6 @@ PartyStep({ name = "Party panel quest sections",
 -- wide for one to three players, 219 for four, 175 for five; alone with your portrait in the corner; a header takes no
 -- click. A player who is offline or has no AllSet: a column 115 wide with its grey dotted skeleton
 local PARTY_WIDTH, PARTY_SLOT = { 284, 284, 284, 219, 175 }, { 37, 37, 37, 28, 22 }
-local function Columns(f)
-    local out = {}
-    for _, col in ipairs(f.columns) do if col.guid and col.geo then out[#out + 1] = col end end
-    return out
-end
 PartyStep({ name = "Party panel widths",
     check = function()
         local f = Windows.partyPanel
@@ -2678,7 +2557,6 @@ end
 Step({ name = "Simulated party's quest", limit = 5,
     prepare = function()
         if not Tests.Simulating() then return end
-        Windows.HideDetailsPanel()
         run.filtersWere = {}
         local ids = { "d:deadmines" }              -- The Defias Brotherhood is a Deadmines quest
         for _, id in ipairs(Checks.QUEST_FILTERS) do ids[#ids + 1] = id end
@@ -2701,54 +2579,6 @@ Step({ name = "Simulated party's quest", limit = 5,
         Windows.HidePartyPanel()
     end })
 
--- Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the details
--- panel set over the party panel's left side for this step only (it opens where it was left again next time); every
--- frame of the panel in front on DIALOG, every frame of the one behind on HIGH, so no layer of one cuts through the
--- other; opening the party panel again brings it forward. An add-on can't press the mouse, so a press on the panel
--- behind is the tests' (party_panel.py) and the player's to see.
-local function Stacking(name, front, back)
-    local strata, wrong = { front = "DIALOG", back = "HIGH" }, {}
-    for side, panel in pairs({ front = front, back = back }) do
-        Walk(panel, function(f)
-            local s = f.GetFrameStrata and f:GetFrameStrata()
-            if s ~= strata[side] then wrong[#wrong + 1] = ("a frame of the panel %s on %s"):format(
-                side == "front" and "in front" or "behind", tostring(s)) end
-        end, function() end)
-    end
-    local a, b = Rect(front), Rect(back)
-    local over = a and b and Overlap(a, b, 20)
-    Report(#wrong == 0 and over, not over and (name .. ": the panels don't overlap")
-        or #wrong == 0 and (name .. ": every frame of the panel in front on DIALOG, every frame of the one behind on HIGH")
-        or (name .. ": " .. List(wrong)))
-end
-local function OverlapParty()
-    local d, p = Windows.detailsPanel, Windows.partyPanel
-    d:ClearAllPoints()
-    d:SetPoint("TOPLEFT", p, "TOPLEFT", 160, -60)       -- for this step only: the next opening puts it back
-end
-Step({ name = "Panels overlapping",
-    prepare = function()
-        if not Windows.partyPanel:IsShown() then Windows.ShowPartyPanel() end
-        Windows.ShowOwnDetailsPanel()
-        OverlapParty()
-    end,
-    ready = function() return Visible(Windows.partyPanel) and Visible(Windows.detailsPanel) end,
-    timeout = function() Report(false, "Panels overlapping: the two panels didn't open") end,
-    check = function()
-        Stacking("Panels overlapping, details panel in front", Windows.detailsPanel, Windows.partyPanel)
-        Screen("Panels overlapping", Windows.detailsPanel, { Windows.partyPanel })
-        Queue({ name = "Panels overlapping, party panel in front",
-            prepare = function() Windows.ShowPartyPanel(); OverlapParty() end,
-            check = function()
-                Stacking("Panels overlapping, party panel in front", Windows.partyPanel, Windows.detailsPanel)
-                Screen("Panels overlapping, party panel in front", Windows.partyPanel, { Windows.detailsPanel })
-            end })
-    end,
-    after = function()
-        Windows.HideDetailsPanel()
-        Windows.HidePartyPanel()
-    end })
-
 -- The changelog window (/allset changelog): opened for a moment, left as it was
 -- The AllSet window's Dungeons tab (/allset dungeons, 20 Dec 2026; one window with the Details tab, its side tabs): the
 -- header's count, the faction's dungeons in level bands, each with a readiness bar, the click that selects one, and the side
@@ -2757,7 +2587,6 @@ Step({ name = "Panels overlapping",
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
 Step({ name = "Dungeons tab",
     prepare = function()
-        Windows.HideDetailsPanel()
         Windows.HideWindow()
         Windows.ShowWindowTab("dungeons")
     end,
@@ -3597,7 +3426,7 @@ end
 
 -- The run's last lines (Holger, 8 Dec 2026): the screens on the list it took, each one it didn't and why (a screen it
 -- should have taken is a Fail), and the states on the list no screenshot met
-local MET_BY = { character = "characterOpen", mail = "mailMet", worn = "wornMet", quest = "questMet",
+local MET_BY = { character = "characterOpen", worn = "wornMet", quest = "questMet",
                  questOther = "questOtherMet", partyQuest = "partyQuestMet", offline = "offlineMet", missing = "missingMet",
                  specialBag = "specialMet" }     -- the run's flags
 local function NeedsMet(needs)

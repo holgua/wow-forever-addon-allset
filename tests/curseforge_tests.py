@@ -379,18 +379,18 @@ with tempfile.TemporaryDirectory() as _d:
 
     def _changed(since, until, shot):
         _asked.append((since, until, shot))
-        return {"Details panel": ["tests/visual/golden/party-details-own.png"], "Bag window": [],
+        return {"Party panel": ["tests/visual/golden/party-panel.png"], "Bag window": [],
                 "Talent window": None}[shot]
 
     _g = [{"file": "images/hero.png"},
-          {"file": "images/a.png", "madeFrom": "173-alpha", "card": {"shot": "Details panel"}},
+          {"file": "images/a.png", "madeFrom": "173-alpha", "card": {"shot": "Party panel"}},
           {"file": "images/b.png", "madeFrom": "173-alpha", "card": {"shot": "Bag window"}},
           {"file": "images/c.png", "madeFrom": "9999-alpha", "card": {"shot": "Talent window"}},
           {"file": "images/d.png", "card": {"shot": "Bag window"}},
           {"file": "images/e.png", "card": {"shot": "Talent window"}}]
     _s = dict(cp.stale_media(_g, "174-alpha", _changed, cf=_d))
     check(sorted(_s) == ["images/a.png", "images/c.png", "images/d.png", "images/e.png"]
-          and "its screen changed since (1 files, such as tests/visual/golden/party-details-own.png)" in _s["images/a.png"]
+          and "its screen changed since (1 files, such as tests/visual/golden/party-panel.png)" in _s["images/a.png"]
           and "can't tell" in _s["images/c.png"] and "an unknown version" in _s["images/d.png"]
           and _s["images/e.png"] == "not made yet"
           and ("173-alpha", "174-alpha", "Bag window") in _asked,
@@ -401,12 +401,12 @@ with tempfile.TemporaryDirectory() as _d:
           "curseforge: with no card out of date, ready says so: %s" % _n)
 _git = cp.git
 cp.git = lambda *a: "abc" if a[0] == "rev-parse" else (
-    "Media/badge.tga\ntests/visual/golden/party-details-own.png\ntests/visual/golden/party-group-frames.png\n")
-_dp, _bw, _gf, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Details panel", "Bag window", "Group frames", None))
+    "Media/badge.tga\ntests/visual/golden/party-panel.png\ntests/visual/golden/party-group-frames.png\n")
+_pp, _bw, _gf, _all = (cp.changed_ui("173-alpha", "174-alpha", s) for s in ("Party panel", "Bag window", "Group frames", None))
 cp.git = _git
-check(_dp == ["Media/badge.tga", "tests/visual/golden/party-details-own.png"] and _bw == ["Media/badge.tga"]
+check(_pp == ["Media/badge.tga", "tests/visual/golden/party-panel.png"] and _bw == ["Media/badge.tga"]
       and _gf == ["Media/badge.tga", "tests/visual/golden/party-group-frames.png"] and len(_all) == 3,
-      "curseforge: a screen's changes are only the files that draw it and Media: %s %s %s" % (_dp, _bw, _gf))
+      "curseforge: a screen's changes are only the files that draw it and Media: %s %s %s" % (_pp, _bw, _gf))
 _p = cp.problems(PAGE, [dict(g, madeFrom="yesterday") if g.get("card") else g for g in GALLERY], DESCRIPTION,
                  pkgmeta=PKGMETA)
 check(any("madeFrom must name the version" in p for p in _p) and any("'yesterday' is not a version" in p for p in _p),
@@ -439,7 +439,7 @@ check("Who &lt;isn&#x27;t&gt; ready?" in _h and "A &amp; B" in _h and 'src="/tmp
 with tempfile.TemporaryDirectory() as _d:
     _shot = os.path.join(_d, "s.png")
     open(_shot, "wb").close()
-    _todo, _missing = cc.plan(GALLERY, {"Details panel": _shot}, {})
+    _todo, _missing = cc.plan(GALLERY, {"Party panel hover": _shot}, {})
     check([g["file"] for g, _ in _todo] == ["images/03-why.png"]
           and [m[0] for m in _missing] == [g["file"] for g in GALLERY if g.get("card") and g["file"] != "images/03-why.png"]
           and "in a group" in _missing[0][1],

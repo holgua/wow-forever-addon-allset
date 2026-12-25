@@ -1146,3 +1146,339 @@ check(dbar.text.GetText(dbar.text) != dwas and DM.starts == starts_ and DP.Motio
       and abs(dbar.value - DM.Target(DF, dkey, "fill") * dtotal) < 1e-6,
       "details motion off: a change snaps, nothing starts (%d started)" % (DM.starts - starts_))
 DP.SetSetting("motion", True)
+
+
+# ---------------------------------------------------------------------------
+# The pointer's light on it (pointer_light.py)
+# ---------------------------------------------------------------------------
+p = party()
+p[0]["quests"] = [(135, 18, False), (153, 18, True)]
+p[1]["quests"] = [(135, 18, False)]
+p[2]["quests"] = [(153, 18, True), (135, 18, False)]
+w = World(p)
+for n_ in w.clients:
+    w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+w.check(LEAD)
+w.settle()
+w.run(70)
+lua = w.clients[LEAD]
+g = w.g(LEAD)
+P = g.PR
+
+# The rule, on every frame of a window that takes the mouse: entered, it lights exactly when its click gets AllSet's
+# light and does something now; left, it is dark again. Returns the faults, how many lit and how many stayed dark.
+SWEEP = lua.eval("""function(root)
+    local out, lit, dark = {}, 0, 0
+    local function Walk(o)
+        if not (o and o:IsVisible()) then return end
+        local spec = PR.mouseListed[o]
+        if spec and spec.enter and o:IsMouseEnabled() then
+            local want = PR.MouseLights(o) and not (spec.clickable and not spec.clickable(o))
+                         and not ((spec.does == "toggle" or spec.does == "select") and spec.state and spec.state(o))
+            o:GetScript("OnEnter")(o)
+            local got = PR.MouseLight(o) ~= nil
+            if got ~= (want and true or false) then
+                out[#out + 1] = ((spec.name and spec.name(o)) or "?") .. (want and ": dark" or ": lit")
+            end
+            if got then lit = lit + 1 else dark = dark + 1 end
+            local leave = o:GetScript("OnLeave")
+            if leave then leave(o) end
+            if PR.MouseLight(o) then out[#out + 1] = ((spec.name and spec.name(o)) or "?") .. ": lit after leaving" end
+            PR.HideTips()
+        end
+        for _, c in ipairs(o.frames or {}) do Walk(c) end
+    end
+    Walk(root)
+    return out, lit, dark
+end""")
+
+
+def off(o):
+    """A region's offset from its point, also when it was set as SetPoint(point, x, y)"""
+    if isinstance(o.rel, (int, float)):
+        return o.rel, o.relPoint
+    return o.x, o.y
+
+
+def sweep(root):
+    faults, lit, dark = SWEEP(root)
+    return list(faults.values()), lit, dark
+
+P.ShowDetailsPanel(w.guid(LEAD))
+w.run(2)
+DF = g.AllSetDetailsPanel
+faults, lit, dark = sweep(DF)
+check(not faults and lit > 0 and dark > 0,
+      "details: every clickable lights under the pointer, nothing else does (%d lit, %d dark): %r" % (lit, dark, faults))
+
+clickable_rows = lua.eval("""function()
+    local out = {}
+    for _, list in pairs(AllSetDetailsPanel.lineLists) do
+        for _, l in pairs(list.items) do
+            local h = l.keyHover
+            if h and h:IsVisible() and PR.mouseListed[h].clickable(h) then out[#out + 1] = l end
+        end
+    end
+    return out end""")
+rows = list(clickable_rows().values())
+check(len(rows) >= 2, "details: the Bags rows and Unspent talent points take a click: %d rows" % len(rows))
+bag_row = next((l for l in rows if l.bar is not None and l.bar.shown), None)
+check(bag_row is not None, "details: a Bags row with its bar")
+if bag_row is not None:
+    bar, kh = bag_row.bar, bag_row.keyHover
+    bar.sc.OnEnter(bar)
+    light = g.rawget(kh, "allsetLight")
+    check(P.MouseLight(bar) == "list" and light is not None and g.rawequal(light.parent, kh)
+          and light.left.blend == "ADD" and light.mid.blend == "ADD",
+          "details: the pointer on a Bags bar lights the whole row (its key, gap and bar), added on top")
+    check(light is not None and round(light.mid.va, 2) == 0.16 and light.left.gradient[1] == "HORIZONTAL"
+          and light.left.gradient[2].a == 0 and light.right.gradient[3].a == 0,
+          "details: the list light is a soft warm bar that fades at both ends")
+    check(light is not None and light.level > max(g.rawget(bar, "level") or 0, g.rawget(kh, "level") or 0),
+          "details: the light is drawn over the bar, so its colours stay true")
+    # the press: the key and the bar's number drop 1 px right and down, and come back
+    kx, ky = bag_row.key.x, bag_row.key.y
+    tx, ty = bar.text.x, bar.text.y
+    bar.sc.OnMouseDown(bar, "LeftButton")
+    check((bag_row.key.x, bag_row.key.y) == (kx + 1, ky - 1) and (bar.text.x, bar.text.y) == (tx + 1, ty - 1),
+          "details: held, the row's key and the bar's number drop 1 px right and down")
+    bar.sc.OnMouseUp(bar, "LeftButton")
+    w.run(1)
+    check((bag_row.key.x, bag_row.key.y) == (kx, ky) and (bar.text.x, bar.text.y) == (tx, ty),
+          "details: released, they are back in place")
+    check(P.MouseLight(bar) is None,
+          "details: the click opened the bag window: the row is selected, its light goes out")
+    bar.sc.OnLeave(bar)
+    bar.sc.OnEnter(bar)
+    check(P.MouseLight(bar) is None, "details: a row whose window is open doesn't light")
+    bar.sc.OnLeave(bar)
+    bar.sc.OnMouseUp(bar, "LeftButton")          # the click again closes the bag window
+    w.run(1)
+    bar.sc.OnEnter(bar)
+    check(P.MouseLight(bar) == "list", "details: its window closed, it lights again")
+    bar.sc.OnLeave(bar)
+    check(P.MouseLight(bar) is None, "details: dark again when the pointer leaves")
+
+dark_row = lua.eval("""function()
+    for _, list in pairs(AllSetDetailsPanel.lineLists) do
+        for _, l in pairs(list.items) do
+            local h = l.keyHover
+            if h and h:IsVisible() and not PR.mouseListed[h].clickable(h) and h.tip ~= nil then return h end
+        end
+    end end""")()
+check(dark_row is not None, "details: a row with only a tooltip")
+if dark_row is not None:
+    dark_row.sc.OnEnter(dark_row)
+    check(g.TIP_SHOWN() and P.MouseLight(dark_row) is None and g.rawget(dark_row, "allsetLight") is None,
+          "details: a row with only a tooltip shows it and stays dark")
+    dark_row.sc.OnMouseDown(dark_row, "LeftButton")
+    check(g.rawget(dark_row, "allsetPressed") is None, "details: and doesn't drop when pressed")
+    dark_row.sc.OnMouseUp(dark_row, "LeftButton")
+    dark_row.sc.OnLeave(dark_row)
+
+tabs = [t for t in DF.tabs.values() if t.shown]
+open_tab = next(t for t in tabs if t.guid == DF.guid)
+other = next(t for t in tabs if t.guid != DF.guid)
+open_tab.sc.OnEnter(open_tab)
+check(P.MouseLight(open_tab) is None, "details: the open player's side tab doesn't light")
+open_tab.sc.OnLeave(open_tab)
+other.sc.OnEnter(other)
+glow = g.rawget(other, "allsetLight")
+check(P.MouseLight(other) == "tab" and glow is not None,
+      "details: another player's side tab lights with the game's tab glow")
+cx, cy = off(other.crest)
+other.sc.OnMouseDown(other, "LeftButton")
+check(off(other.crest) == (cx + 1, cy - 1), "details: a held side tab's crest drops 1 px")
+other.sc.OnMouseUp(other, "LeftButton")
+other.sc.OnClick(other, "LeftButton")
+w.run(1)
+check(off(other.crest) == (cx, cy) and DF.guid == other.guid and P.MouseLight(other) is None,
+      "details: clicked, its player shows, the crest is back and the tab, open now, goes dark")
+other.sc.OnLeave(other)
+P.HideDetailsPanel()
+w.run(1)
+
+
+# ---------------------------------------------------------------------------
+# Open during a fight (combat_refresh.py): it stays, and shows what changed once the fight is over; an error in its look
+# doesn't stop the next one
+# ---------------------------------------------------------------------------
+for secret_ in (True, "names"):
+    wq = World(details_party())
+    for m_ in wq.members:
+        m_["no_fps"] = m_["no_net"] = True
+    wq.slash(LEAD, ""); wq.run(20)
+    gq = wq.g(LEAD)
+    open_panel(wq, LEAD, wq.guid(BORIN))
+    play(wq, LEAD, 2)
+    gq.COMBAT, gq.SECRET_UNITS = True, secret_
+    wq.fire(LEAD, "PLAYER_REGEN_DISABLED")
+    wq.members[1]["level"] = 21; wq.sync_roster(frames=False)
+    play(wq, LEAD, 120)
+    check(gq.AllSetDetailsPanel.shown, "details panel, %r hidden: still open in the fight" % (secret_,))
+    gq.COMBAT, gq.SECRET_UNITS = False, None
+    wq.fire(LEAD, "PLAYER_REGEN_ENABLED")
+    play(wq, LEAD, 3)
+    now21 = gq.AllSetDetailsPanel.head.level.text
+    wq.members[1]["level"] = 22; wq.sync_roster(frames=False)
+    play(wq, LEAD, 2)
+    check(gq.AllSetDetailsPanel.shown and now21.endswith("21") and gq.AllSetDetailsPanel.head.level.text.endswith("22"),
+          "details panel, %r hidden: after the fight it shows the new level and goes on refreshing: %r" % (secret_, now21))
+cl = wq.clients[LEAD]
+cl.execute("TICKED = 0; AllSetDetailsPanel.Tick = function() TICKED = TICKED + 1; error('tick failed') end")
+play(wq, LEAD, 3)
+check(cl.eval("TICKED") >= 4, "an error in the details panel's tick doesn't stop the next ones: %r" % cl.eval("TICKED"))
+
+# ---------------------------------------------------------------------------
+# The character sheet's button, off by default (buttons_tabs.py), and what no longer opens it
+# ---------------------------------------------------------------------------
+p37b = party()[:3]
+p37b[0]["character_button"] = True      # the character sheet button is off by default
+w37 = World(p37b)
+g37 = w37.g(LEAD)
+# 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
+# right); a click opens your own details panel next to the character window, and checks nothing
+wdf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20)])
+check(wdf.g(SOLO).PR.CharacterButton() is None and wdf.g(SOLO).AllSetCharacterButton is None
+      and True,
+      "character sheet: no AllSet button by default (the side tab opens the panel), no error")
+wdf.g(SOLO).PR.SetSetting("characterButton", True)
+wdf.g(SOLO).PR.UpdateCharacterButton()
+check(wdf.g(SOLO).PR.CharacterButton() is not None, "character sheet: the button is made when characterButton is saved as true")
+cb = g37.PR.CharacterButton()
+check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollItemsFrame"),
+      "character sheet: the button is on the frame of the item slots, above Forever's character model, after login")
+check(cb.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
+      and cb.relPoint == "BOTTOMLEFT" and cb.x == -6 and cb.y == -18 and cb.h == 24,
+      "character sheet: bottom left, below the left slot column, where Pawn's goes on the left, as tall as Pawn's")
+wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_items_frame=True)])
+check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
+      "character sheet: on the paper doll itself when the game has no frame for the item slots")
+check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
+      "character sheet: AllSet's icon and its name, wide enough for both")
+cb.sc.OnEnter(cb)
+check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet", " ", "Click  Your details panel"],
+      "character sheet: tooltip: %r" % list(g37.SHOWN_TIP().lines.values()))
+g37.PR.HideDetailsPanel()
+g37.PR.SetSetting("detailsPos", None)
+sent37 = len(w37.sent)
+g37.NOW = w37.now
+cb.sc.OnClick(cb, "LeftButton")
+w37.deliver(); w37.run(4)
+dp37 = g37.AllSetDetailsPanel
+check(shown_panel(w37, LEAD)["name"] == LEAD and len(w37.sent) == sent37,
+      "character sheet: a click opens your own details panel only and checks nothing")
+check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs")
+      and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens right of the character window's side tabs")
+w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
+w37.fire(LEAD, "PLAYER_LOGIN")
+check(w37.clients[LEAD].eval("PR.CharacterButton() == CB_BEFORE"), "character sheet: one button, not a new one per login")
+wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_character_sheet=True)])
+check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
+      "character sheet: a client without it gets no button and no error")
+wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, side_tabs=0)])
+bnt = wnt.g(SOLO).PR.CharacterButton()
+bnt.sc.OnClick(bnt, "LeftButton")
+check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
+      "character sheet: without side tabs, the details panel opens right of the character window")
+
+g37.PR.HideDetailsPanel()
+mb = g37.PR.MinimapButton()
+mb.sc.OnClick(mb, "LeftButton")
+w37.clients[LEAD].execute("CharacterFrame.sc.OnShow(CharacterFrame)")
+ct = g37.PR.CharacterTab()
+g37.PR.HidePartyPanel()
+ct.sc.OnClick(ct, "LeftButton")
+check(g37.AllSetPartyPanel.shown and not g37.AllSetDetailsPanel.shown,
+      "neither the minimap button nor the character window's tab opens it any more (Holger, 22 and 23 Dec 2026)")
+
+# ---------------------------------------------------------------------------
+# Beside the party panel (party_panel.py): one watch for both, whose bag window it is, which of the two is in front
+# ---------------------------------------------------------------------------
+def watches(w, start, sender=LEAD):
+    return [wire(m)[1] for s_, m, _ in w.sent[start:] if s_ == sender and m.startswith("W;")]
+
+
+def beside_the_party_panel(shown=True):
+    w = World([dict(m, quests=[(135, 18, False)]) for m in party()])
+    for n_ in w.clients:
+        w.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
+    play(w, LEAD, 70, step=1)
+    if shown:
+        w.g(LEAD).PR.ShowPartyPanel()
+        play(w, LEAD, 6)
+    return w
+
+
+w = beside_the_party_panel()
+g, B, C = w.g(LEAD), w.guid(BORIN), w.guid(CIRA)
+P, pf = g.PR, g.AllSetPartyPanel
+P.ShowDetailsPanel(B); play(w, LEAD, 2)
+start = len(w.sent)
+play(w, LEAD, 31, step=1)
+ws = watches(w, start)
+# 31 s can hold a renewal and the next (30 s apart): each is one W naming both panels' players, never one per panel
+check(1 <= len(ws) <= 2 and all(x["ids"] == B[-8:] + C[-8:] for x in ws), "watch: both panels open, one W for both: %r" % ws)
+P.HideDetailsPanel(); play(w, LEAD, 1)
+bags = pf.columns[2].bags
+bags.sc.OnMouseUp(bags, "LeftButton"); play(w, LEAD, 1)
+bw = P.bagWindow
+check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
+      "windows: the Bags bar of Borin's column opens his bag window, beside the party panel, every bag of his in it")
+P.ShowDetailsPanel(C); play(w, LEAD, 1)
+P.ToggleBagWindow("", P.detailsPanel); play(w, LEAD, 1)
+check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWindowShows("", P.detailsPanel) and not P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
+      "windows: the details panel's Bags row takes the bag window beside the details panel")
+P.HideDetailsPanel(); play(w, LEAD, 1)
+check(not bw.shown, "windows: closing the details panel closes its bag window")
+
+zw = beside_the_party_panel(shown=False)
+zg = zw.g(LEAD)
+ZP, ZD = zg.AllSetPartyPanel, zg.AllSetDetailsPanel
+
+
+def strata():
+    # each panel's own and its deepest layers' (the title layer, the party panel's cells), as the game takes them
+    return (ZD.GetFrameStrata(ZD), ZD.titleLayer.GetFrameStrata(ZD.titleLayer),
+            ZP.GetFrameStrata(ZP), ZP.cellLayer.GetFrameStrata(ZP.cellLayer))
+
+
+check(strata() == ("DIALOG",) * 4, "panels: a panel alone is on DIALOG, as before: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+zg.PR.ShowPartyPanel()
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: the party panel opened last is in front, every layer of it; the details panel behind: %r" % (strata(),))
+zg.PR.ShowOwnDetailsPanel()
+check(strata() == ("DIALOG", "DIALOG", "HIGH", "HIGH"),
+      "panels: the details panel opened again comes to the front: %r" % (strata(),))
+# a press on the party panel's close button (a child that takes the press itself) brings the party panel forward
+zg.MOUSE_OVER = ZP.close
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
+      "panels: a press anywhere on the panel behind brings it to the front: %r" % (strata(),))
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press on the panel in front changes nothing")
+zg.MOUSE_OVER = None
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press beside both changes nothing")
+# a hidden panel under the pointer doesn't come forward
+zg.PR.HideDetailsPanel()
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(ZP.GetFrameStrata(ZP) == "DIALOG", "panels: a closed panel under the pointer stays behind")
+# the bag window goes with the panel it was opened from
+zg.PR.ShowOwnDetailsPanel()
+BW = zg.AllSetBagWindow
+zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: opening the party panel's bag window brings the party panel and it to the front: %r"
+      % ((BW.GetFrameStrata(BW), ZP.GetFrameStrata(ZP), ZD.GetFrameStrata(ZD)),))
+zg.MOUSE_OVER = ZD.titleLayer
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "HIGH" and ZD.GetFrameStrata(ZD) == "DIALOG",
+      "panels: a press on the details panel sends the party panel's bag window behind with it")
+zg.MOUSE_OVER = BW
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
+      "panels: a press on the bag window brings it and the panel it was opened from to the front")
+zg.MOUSE_OVER = None

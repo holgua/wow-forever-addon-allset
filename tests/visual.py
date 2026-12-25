@@ -212,7 +212,42 @@ def run(ns):
     add("party-group-frames", "Group frames: a party of 5 after a check (green for the 3 with AllSet, one of them with red rows; grey for no AllSet and offline), "
         "each badge round, right below the role icon", unit_frames(w, LEAD))
 
-    def details(w, viewer, member, how="panel"):
+    def column(w, viewer, member):
+        """The AllSet window on Details (the party panel) with everything here and landed; w.hover, w.click and the mock's
+        DEBUG_HOVER and DEBUG_CLICK point at this member's column from now on"""
+        g = w.g(viewer)
+        g.NOW = w.now
+        g.OPEN_COLUMN(w.guid(member))
+        land(w, viewer)
+        w.run(3)                        # what the panel asks for arrives, and it redraws
+        g.NOW = w.now
+        land(w, viewer)
+        return g.DEBUG_COLUMN()
+
+    def value_tip(w, viewer, row, sid, title):
+        """The hover of a value of the column, once what it asks for is here"""
+        g = w.g(viewer)
+        if g.DEBUG_HOVER(row, 0, None, True) is None:
+            ok(False, "the column has a %s value with a tooltip" % row)
+        else:
+            w.run(2)
+            land(w, viewer)
+            add(sid, title, tooltip(w, viewer))
+        g.HIDE_TIPS()
+
+    def slots(w, viewer):
+        """The paper doll's slots in the column: (slot number, its widget, its tooltip's lines), the tooltip left open"""
+        g = w.g(viewer)
+        doll = next(c_ for c_ in g.AllSetPartyPanel.columns.values() if c_.guid == g.COLUMN).doll.slots
+        for slot in sorted(doll.keys()):
+            if doll[slot].shown:
+                t = g.DEBUG_HOVER("Equipment/", -slot, None, True)
+                yield slot, doll[slot], list(t.lines.values()) if t else []
+                g.HIDE_TIPS()
+
+    def old_panel(w, viewer, member, how="panel"):
+        """The old details panel's window, which no player can open any more (22 and 23 Dec 2026): every picture and check
+        that calls this goes with it"""
         g = w.g(viewer)
         g.NOW = w.now
         if how == "minimap":
@@ -225,45 +260,17 @@ def run(ns):
         g.PR.RefreshDetailsPanel()
         return dump(w, viewer, g.AllSetDetailsPanel)
 
-    add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
-        details(w, LEAD, LEAD, "minimap"))
-    add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
-        "at his level, 2 spells left)",
-        details(w, LEAD, "Borin Stonehand"))
-    add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
-        "after her last class trainer visit)",
-        details(w, LEAD, "Cira Moonwhisper"))
-    add("party-details-dax", "Details panel: Dax, who has no AllSet", details(w, LEAD, "Dax Ironfoot"))
-    add("party-details-eli", "Details panel: Eli, offline", details(w, LEAD, "Eli Dawnshade"))
-    # The Quest log bar's tooltip (Holger, 7 Dec 2026): Cira's list arrives on hover, the titles from the leader's game
-    details(w, LEAD, "Cira Moonwhisper")
-    if g.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True) is None:
-        ok(False, "the details panel has a Quests/Quest log row to hover")
-    else:
-        w.run(2)
-        w.details(LEAD)
-        add("tooltip-quest-log", "Tooltip: Cira's Quest log bar: recently turned in, ready to turn in, open",
-            tooltip(w, LEAD))
-    g.HIDE_TIPS()
-
-    # Tooltips: the bars of Borin's panel (their lists arrive on hover), the wear & tear row, slots of Cira's
-    details(w, LEAD, "Borin Stonehand")
-    rows = dict(g.DEBUG_PANEL("AllSetDetailsPanel").rows.items())
-    for row, sid in (("Bags/Bags", "bags"), ("Bags/Reagent Bag", "reagent-bag"), ("Consumables/Buff food", "buff-food"),
-                     ("Consumables/Healing potions", "health-potions")):
-        if row not in rows:
-            ok(False, "the details panel has a %s row to hover" % row)
-            continue
-        g.DEBUG_HOVER(row, "bar", "AllSetDetailsPanel", True)
-        w.run(2)
-        w.details(LEAD)
-        add("tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1], tooltip(w, LEAD))
-        g.HIDE_TIPS()
-    details(w, LEAD, "Borin Stonehand")
+    # Tooltips on the Details tab: the values of Borin's column (his lists arrive on the hover), Cira's bags
+    column(w, LEAD, "Borin Stonehand")
+    for row, sid in (("Consumables/Buff food", "buff-food"), ("Consumables/Healing potions", "health-potions")):
+        value_tip(w, LEAD, row, "tooltip-" + sid, "Tooltip: Borin's %s bar" % row.split("/")[1])
+    column(w, LEAD, "Cira Moonwhisper")
+    value_tip(w, LEAD, "Bags/Bags", "tooltip-bags", "Tooltip: Cira's Bags bar, her bags full")
     # While a newer bag list is on its way (8 Dec 2026): the list held, each bag's size instead of its free slots
+    column(w, LEAD, "Borin Stonehand")
     _borin, _heard = w.guid("Borin Stonehand"), g.PR.Peek(w.guid("Borin Stonehand"), "bagList").heard
     g.PR.SetHeard(_borin, "bagList", "newer-fp")
-    g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
+    g.DEBUG_HOVER("Bags/Bags", 0, None, True)
     w.details(LEAD)
     add("tooltip-bags-on-its-way", "Tooltip: Borin's Bags bar while his newer bag list is on its way (each bag's size)",
         tooltip(w, LEAD))
@@ -271,61 +278,20 @@ def run(ns):
     g.PR.SetHeard(_borin, "bagList", _heard)
     # System (Holger, 7 Dec 2026): the AddOns bar, its tooltip the required add-ons and every other one; Framerate and
     # Network, their tooltips Min, Avg and Max
-    for row, part, sid, what in (("System/AddOns", "bar", "addons", "AddOns bar, the required add-ons and the others"),
-                                 ("System/Framerate", 0, "framerate", "Framerate, Min, Avg and Max"),
-                                 ("System/Network", 0, "network", "Network, Min, Avg and Max")):
-        details(w, LEAD, "Borin Stonehand")
-        if g.DEBUG_HOVER(row, part, "AllSetDetailsPanel", True) is None:
-            ok(False, "the details panel's %s row has a tooltip" % row)
-        else:
-            add("tooltip-" + sid, "Tooltip: Borin's %s" % what, tooltip(w, LEAD))
-        g.HIDE_TIPS()
-    # The bag window (Holger, 4 Dec 2026): a click on Borin's Bags row, then on his Reagent Bag row
-    details(w, LEAD, "Borin Stonehand")
-    for row, sid, what in (("Bags/Bags", "bags", "Bags"), ("Bags/Reagent Bag", "reagent-bag", "Reagent Bag")):
-        ok(g.DEBUG_CLICK(row, "bar"), "the details panel's %s row takes a click" % row)
-        w.run(3)
-        g.NOW = w.now
-        g.PR.RefreshDetailsPanel()
-        bags = g.DEBUG_BAGS()
-        ok(bags.shown and bags.status is False, "the bag window shows Borin's %s once they are here" % what)
-        add("party-bag-window-" + sid, "Bag window: Borin's %s, opened by a click on its row" % what,
-            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
-        if sid != "bags":
-            continue
-        # A bag slot's tooltip stands left of it where it would not fit right of it (Holger's run on 265-alpha: the game
-        # pushed Bag slot 8's back over the slot at the screen's right)
-        tip = w.clients[LEAD].eval("""(function()
-            local s
-            for _, x in ipairs(AllSetBagWindow.slots) do if x.itemID and x:IsShown() then s = x; break end end
-            if not s then return "no slot" end
-            local out = {}
-            for _, where in ipairs({ 200, UIParent:GetWidth() - 40 }) do
-                s:ClearAllPoints(); s:SetPoint("TOPLEFT", UIParent, "TOPLEFT", where, -200)
-                s:GetScript("OnEnter")(s)
-                local t, o = AllSet.Places.ScreenRect(GameTooltip), AllSet.Places.ScreenRect(s)
-                out[#out + 1] = rawget(GameTooltip, "anchor") .. ((t and o and math.min(t[3], o[3]) - math.max(t[1], o[1]) > 2
-                    and math.min(t[4], o[4]) - math.max(t[2], o[2]) > 2) and " over it" or "")
-                GameTooltip:Hide()
-            end
-            return table.concat(out, ",")
-        end)()""")
-        ok(tip == "ANCHOR_RIGHT,ANCHOR_LEFT", "a bag slot's tooltip: right of it with room, left of it at the screen's edge, "
-           "never over it %r" % tip)
-    g.PR.bagWindow.Hide(g.PR.bagWindow)
-    # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Unspent talent points row
-    details(w, LEAD, "Borin Stonehand")
+    for row, sid, what in (("System/AddOns", "addons", "AddOns bar, the required add-ons and the others"),
+                           ("System/Framerate", "framerate", "Framerate, Min, Avg and Max"),
+                           ("System/Network", "network", "Network, Min, Avg and Max")):
+        value_tip(w, LEAD, row, "tooltip-" + sid, "Tooltip: Borin's %s" % what)
+    # The talent window (Holger's pick A, 4 Dec 2026): a click on Borin's Unspent talent points
+    column(w, LEAD, "Borin Stonehand")
+    ok(w.click(LEAD, "Talents/Unspent talent points"), "Borin's Unspent talent points take a click")
     w.run(3)
-    details(w, LEAD, "Borin Stonehand")
-    ok(g.DEBUG_CLICK("Talents/Unspent talent points", 0), "the details panel's Unspent talent points row takes a click")
-    w.run(3)
-    g.NOW = w.now
-    g.PR.RefreshDetailsPanel()
+    land(w, LEAD)
     tw = g.DEBUG_TALENTS()
     ok(tw.shown and tw.status is False and list(tw.trees.values()) == ["Arms 8", "Fury 3", "Protection 0"],
        "the talent window shows Borin's three trees %r" % list(tw.trees.values()))
-    add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on Unspent talent points",
-        dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+    add("party-talent-window", "Talent window: Borin's talent trees, opened by a click on his Unspent talent points",
+        dump(w, LEAD, g.AllSetPartyPanel) + dump(w, LEAD, g.AllSetTalentWindow))
     # A talent's tooltip stands left of it where it would not fit right of it (Holger's run, 7 Dec 2026: 6 px past the edge)
     tip = w.clients[LEAD].eval("""(function()
         local f = AllSetTalentWindow
@@ -382,151 +348,49 @@ def run(ns):
     # A player below the talent level (Holger, 6 Dec 2026): it said "Checking..." for ever, now it says why
     low = w.guid("Borin Stonehand")
     g.PR.talentWindow.Hide(g.PR.talentWindow)
-    g.DEBUG_CLICK("Talents/Unspent talent points", 0)
+    w.click(LEAD, "Talents/Unspent talent points")
     w.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.name == 'Borin Stonehand' then m.level = 7 end end")
-    g.PR.QueueRosterScan(); w.run(2); g.PR.RefreshDetailsPanel(); g.PR.RefreshTalentWindow()
+    g.PR.QueueRosterScan(); w.run(2); land(w, LEAD); g.PR.RefreshTalentWindow()
     tw = g.DEBUG_TALENTS()
     ok(tw.shown and tw.status == "No talents before level 10", "the talent window of a level 7 player says why: %r" % [tw.shown, tw.status])
     add("party-talent-window-low-level", "Talent window: a player below level 10, where it said Checking for ever",
-        dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetTalentWindow))
+        dump(w, LEAD, g.AllSetPartyPanel) + dump(w, LEAD, g.AllSetTalentWindow))
     w.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.name == 'Borin Stonehand' then m.level = nil end end")
     g.PR.QueueRosterScan(); w.run(2)
     g.PR.talentWindow.Hide(g.PR.talentWindow)
     # Weapon skills (Holger's pick B, 4 Dec 2026): Borin's missing weapons by weapon master, then the learned ones
-    details(w, LEAD, "Borin Stonehand")
-    if g.DEBUG_HOVER("Talents/Weapon skills", "bar", "AllSetDetailsPanel", True) is None:
-        ok(False, "the details panel's Weapon skills row has a tooltip")
-    else:
-        add("tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to learn the missing ones)", tooltip(w, LEAD))
-    g.HIDE_TIPS()
-    details(w, LEAD, "Cira Moonwhisper")
-    # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's, now Fit's, already was): from the key's left edge
-    # across the gap to the value's or bar's right edge, and as tall as the key and the value
-    hovers = json.loads(g.ENC(g.ROW_HOVERS("AllSetDetailsPanel")))
-    bad = []
-    for r in hovers:
-        h, parts = r.get("hover"), [x for x in (r.get("keyRect"), r.get("value"), r.get("bar")) if x]
-        if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
-            bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
-    paths = {r["path"] + "/" + r["key"] for r in hovers}
-    ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Durability", "Equipment/Fit"} <= paths,
-       "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
-    g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
-    w.run(2)
-    w.details(LEAD)
-    add("tooltip-spells-to-learn", "Tooltip: Cira's Spells to learn (new since her last class trainer visit, left at it)",
-        tooltip(w, LEAD))
-    g.HIDE_TIPS()
-    details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Equipment/Durability", 0, "AllSetDetailsPanel", True)
-    add("tooltip-durability", "Tooltip: Cira's Durability row (her items lowest first, the Repair, Worn, Fine scale)",
-        tooltip(w, LEAD))
-    g.HIDE_TIPS()
-    details(w, LEAD, "Cira Moonwhisper")
-    g.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True)
-    add("tooltip-fit", "Tooltip: Cira's Fit row (the slots to fill, replace and equip)", tooltip(w, LEAD))
-    g.HIDE_TIPS()
-    details(w, LEAD, "Cira Moonwhisper")
-    hov = g.AllSetDetailsPanel.sub3Hover
-    hov.sc.OnEnter(hov)
-    add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Fix these\" over the red "
-        "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
-    hov.sc.OnLeave(hov)
-    g.HIDE_TIPS()
-    # Header A's overlays (9 Dec 2026): experience, the Location (the zone, with the Hearthstone) and mail, each on the
-    # panel's header hover
-    def head_tip(sid, title, member, hover):
-        details(w, LEAD, member)
-        hv = g.AllSetDetailsPanel.head[hover]
-        ok(hv.shown, "the header's %s hover is there on %s's panel" % (hover, member))
-        hv.sc.OnEnter(hv)
-        add(sid, title, tooltip(w, LEAD))
-        hv.sc.OnLeave(hv)
-        g.HIDE_TIPS()
-    head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
-             "step)", LEAD, "xpHover")
-    head_tip("tooltip-location-ready", "Tooltip: your zone, with your Hearthstone, ready", LEAD, "zoneHover")
-    head_tip("tooltip-location-cooldown", "Tooltip: Borin's zone, with his Hearthstone on cooldown (the minutes left, "
-             "counting down)", "Borin Stonehand", "zoneHover")
-    head_tip("tooltip-mail-unread", "Tooltip: your envelope (unread mail, the count at the last mailbox visit)", LEAD,
-             "mailHover")
-    head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",
-             "mailHover")
-    # The whisper invite (Holger, 16 Dec 2026): "No AllSet" on the third line of Dax's header, its hover and light
-    head_tip("tooltip-details-no-allset", "Tooltip: No AllSet on the third line of Dax's details panel: his name, No "
-             "AllSet, and what a click does (your chat box opens with a whisper asking him to install AllSet)",
-             "Dax Ironfoot", "invite")
-    ga_ = w.g(LEAD)
-    old_xp = ga_.XP
-    ga_.XP = "max"
-    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
-    w.run(2)
-    head_tip("tooltip-experience-max", "Tooltip: the experience bar at the maximum level (full and golden)", LEAD,
-             "xpHover")
-    ga_.XP = old_xp
-    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
-    w.run(2)
-    # A side tab's hover (Holger's pick A, 8 Dec 2026): Borin's tab while Cira's panel is open, his name, then his
-    # readiness hover as his own phrase shows it
-    bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]
-    bt.sc.OnEnter(bt)
-    add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
-    # The pointer's light (Holger, 15 Dec 2026, refine/hover-light): what a click acts on lights under the pointer,
-    # the side tab with the game's tab glow, a Bags row whole from its bar, a soft bar fading at both ends
-    add("details-pointer-tab", "Details panel: the pointer on Borin's side tab, lit with the game's tab glow",
-        dump(w, LEAD, g.AllSetDetailsPanel))
-    bt.sc.OnLeave(bt)
-    g.HIDE_TIPS()
-    if g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True) is None:
-        ok(False, "the details panel's Bags row has a tooltip")
-    else:
-        ok(g.PR.MouseLight(g.AllSetDetailsPanel.lineLists["Bags"].Get(g.AllSetDetailsPanel.lineLists["Bags"], "Bags").bar)
-           == "list", "the pointer on Cira's Bags bar lights her Bags row")
-        add("details-pointer-row", "Details panel: the pointer on Cira's Bags bar, the whole row lit (a soft warm bar "
-            "fading at both ends)", dump(w, LEAD, g.AllSetDetailsPanel))
-    g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel")
-    g.HIDE_TIPS()
-    g.PR.RefreshDetailsPanel()
-    doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
-    cells = _cells(g)
-
-    def hover_cell(i):
-        t = g.DEBUG_HOVER(doll_row, -i, "AllSetDetailsPanel", True)
-        return list(t.lines.values()) if t else []
-
+    column(w, LEAD, "Borin Stonehand")
+    value_tip(w, LEAD, "Talents/Weapon skills", "tooltip-weapon-skills", "Tooltip: Borin's Weapon skills bar (where to "
+              "learn the missing ones)")
+    column(w, LEAD, "Cira Moonwhisper")
+    value_tip(w, LEAD, "Talents/Spells to learn", "tooltip-spells-to-learn", "Tooltip: Cira's Spells to learn (new since "
+              "her last class trainer visit, left at it)")
+    value_tip(w, LEAD, "Equipment/Durability", "tooltip-durability", "Tooltip: Cira's Durability (her items lowest first, "
+              "the Repair, Worn, Fine scale)")
+    value_tip(w, LEAD, "Equipment/Fit", "tooltip-fit", "Tooltip: Cira's Fit (the slots to fill, replace and equip)")
     # Each slot's bar is as full as the Fit its tooltip says: 100% new, 0% to be replaced
     bad, n_slots = [], 0
-    for i, cell in enumerate(cells, 1):
-        if not cell.shown:
-            continue
-        lines = hover_cell(i)
-        g.HIDE_TIPS()
+    drawn_ = w.details(LEAD)["doll"]                  # each slot's bar as drawn: how full, 0 to 1
+    for i, _, lines in slots(w, LEAD):
         n_slots += 1
         # another player's durability is a 5% step: "about 85%", "less than 5%" (1%), "more than 95%" (100%)
         edges = {"less than 5": 1, "more than 95": 100}
         wear = next((edges.get(m.group(1)) or int(m.group(1)) for l in lines
                      for m in [re.match(r"Fit  (?:about )?(\d+|less than 5|more than 95)%$", l)] if m), None)
-        track_w = (g.RAW(cell, "h") or 0) - 2           # the bar runs up the slot's side, as tall as the slot
-        fill = (g.RAW(cell.fill, "h") or 0) if cell.fill.shown else 0
+        fill = drawn_[i]["bar"] or 0
         slot = lines[0] if lines else "slot %d" % i
         if wear is None:
             if fill:
                 bad.append("%s: a bar, but no Fit in its tooltip" % slot)
-        elif abs(fill / track_w * 100 - wear) > 1.5:
-            bad.append("%s: bar %.0f%% full, tooltip says Fit %d%%" % (slot, fill / track_w * 100, wear))
+        elif abs(fill * 100 - wear) > 1.5:
+            bad.append("%s: bar %.0f%% full, tooltip says Fit %d%%" % (slot, fill * 100, wear))
     ok(n_slots == 19 and not bad, "each of the 19 paper doll slots' bars is as full as the Fit in its tooltip %s" % bad)
-    for i, cell in enumerate(cells, 1):
-        lines = hover_cell(i)
+    for _, _, lines in slots(w, LEAD):
         for name, sid, what in (("Chest", "chest", "worn chest"), ("Legs", "legs", "empty legs slot, counted as 0%")):
             if slot_title(lines) == name:
                 add("tooltip-slot-" + sid, "Tooltip: Cira's %s" % what, tooltip(w, LEAD))
-        g.HIDE_TIPS()
-
-    details(w, LEAD, LEAD, "minimap")
-    g.PR.RefreshDetailsPanel()
-    doll_row = next(k for k, v in g.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
-    for i, cell in enumerate(_cells(g), 1):
-        lines = hover_cell(i)
+    column(w, LEAD, LEAD)
+    for _, _, lines in slots(w, LEAD):
         if slot_title(lines) == "Head":
             add("tooltip-slot-head-new", "Tooltip: your head slot, a new item at full durability", tooltip(w, LEAD))
         if slot_title(lines) == "Ranged":
@@ -535,7 +399,132 @@ def run(ns):
         if slot_title(lines) == "Finger 1":
             add("tooltip-slot-finger-no-durability", "Tooltip: your Finger 1, a ring: no durability, so age only",
                 tooltip(w, LEAD))
+    # Your own column's header at the maximum level (the experience bar full and golden), with unread mail
+    old_xp, g.XP = g.XP, "max"
+    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+    w.run(2)
+    land(w, LEAD)
+    value_tip(w, LEAD, "Header", "tooltip-party-header-max", "Tooltip: your own column's header at the maximum level, "
+              "unread mail")
+    g.XP = old_xp
+    w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+    w.run(2)
+    g.PR.HidePartyPanel()
+
+    # The old details panel's own pictures: its window, side tabs, header hovers, rows' keys, one special bag alone
+    def old_panel_pictures():
+        add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
+            old_panel(w, LEAD, LEAD, "minimap"))
+        add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
+            "at his level, 2 spells left)",
+            old_panel(w, LEAD, "Borin Stonehand"))
+        add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
+            "after her last class trainer visit)",
+            old_panel(w, LEAD, "Cira Moonwhisper"))
+        add("party-details-dax", "Details panel: Dax, who has no AllSet", old_panel(w, LEAD, "Dax Ironfoot"))
+        add("party-details-eli", "Details panel: Eli, offline", old_panel(w, LEAD, "Eli Dawnshade"))
+        # The Quest log bar's tooltip (Holger, 7 Dec 2026): Cira's list arrives on hover, the titles from the leader's game
+        old_panel(w, LEAD, "Cira Moonwhisper")
+        if g.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True) is None:
+            ok(False, "the details panel has a Quests/Quest log row to hover")
+        else:
+            w.run(2)
+            w.details(LEAD)
+            add("tooltip-quest-log", "Tooltip: Cira's Quest log bar: recently turned in, ready to turn in, open",
+                tooltip(w, LEAD))
         g.HIDE_TIPS()
+
+        old_panel(w, LEAD, "Borin Stonehand")
+        g.DEBUG_HOVER("Bags/Reagent Bag", "bar", "AllSetDetailsPanel", True)
+        w.run(2)
+        g.PR.RefreshDetailsPanel()
+        add("tooltip-reagent-bag", "Tooltip: Borin's Reagent Bag bar", tooltip(w, LEAD))
+        g.HIDE_TIPS()
+        old_panel(w, LEAD, "Borin Stonehand")
+        ok(g.DEBUG_CLICK("Bags/Reagent Bag", "bar", "AllSetDetailsPanel"), "the details panel's Bags/Reagent Bag row takes a click")
+        w.run(3)
+        g.NOW = w.now
+        g.PR.RefreshDetailsPanel()
+        bags = g.DEBUG_BAGS()
+        ok(bags.shown and bags.status is False, "the bag window shows Borin's Reagent Bag once they are here")
+        add("party-bag-window-reagent-bag", "Bag window: Borin's Reagent Bag, opened by a click on its row",
+            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
+        g.PR.bagWindow.Hide(g.PR.bagWindow)
+        old_panel(w, LEAD, "Cira Moonwhisper")
+        # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's, now Fit's, already was): from the key's left edge
+        # across the gap to the value's or bar's right edge, and as tall as the key and the value
+        hovers = json.loads(g.ENC(g.ROW_HOVERS("AllSetDetailsPanel")))
+        bad = []
+        for r in hovers:
+            h, parts = r.get("hover"), [x for x in (r.get("keyRect"), r.get("value"), r.get("bar")) if x]
+            if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
+                bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
+        paths = {r["path"] + "/" + r["key"] for r in hovers}
+        ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Durability", "Equipment/Fit"} <= paths,
+           "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
+        old_panel(w, LEAD, "Cira Moonwhisper")
+        hov = g.AllSetDetailsPanel.sub3Hover
+        hov.sc.OnEnter(hov)
+        add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Fix these\" over the red "
+            "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
+        hov.sc.OnLeave(hov)
+        g.HIDE_TIPS()
+        # Header A's overlays (9 Dec 2026): experience, the Location (the zone, with the Hearthstone) and mail, each on the
+        # panel's header hover
+        def head_tip(sid, title, member, hover):
+            old_panel(w, LEAD, member)
+            hv = g.AllSetDetailsPanel.head[hover]
+            ok(hv.shown, "the header's %s hover is there on %s's panel" % (hover, member))
+            hv.sc.OnEnter(hv)
+            add(sid, title, tooltip(w, LEAD))
+            hv.sc.OnLeave(hv)
+            g.HIDE_TIPS()
+        head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
+                 "step)", LEAD, "xpHover")
+        head_tip("tooltip-location-ready", "Tooltip: your zone, with your Hearthstone, ready", LEAD, "zoneHover")
+        head_tip("tooltip-location-cooldown", "Tooltip: Borin's zone, with his Hearthstone on cooldown (the minutes left, "
+                 "counting down)", "Borin Stonehand", "zoneHover")
+        head_tip("tooltip-mail-unread", "Tooltip: your envelope (unread mail, the count at the last mailbox visit)", LEAD,
+                 "mailHover")
+        head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",
+                 "mailHover")
+        # The whisper invite (Holger, 16 Dec 2026): "No AllSet" on the third line of Dax's header, its hover and light
+        head_tip("tooltip-details-no-allset", "Tooltip: No AllSet on the third line of Dax's details panel: his name, No "
+                 "AllSet, and what a click does (your chat box opens with a whisper asking him to install AllSet)",
+                 "Dax Ironfoot", "invite")
+        ga_ = w.g(LEAD)
+        old_xp = ga_.XP
+        ga_.XP = "max"
+        w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+        w.run(2)
+        head_tip("tooltip-experience-max", "Tooltip: the experience bar at the maximum level (full and golden)", LEAD,
+                 "xpHover")
+        ga_.XP = old_xp
+        w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
+        w.run(2)
+        # A side tab's hover (Holger's pick A, 8 Dec 2026): Borin's tab while Cira's panel is open, his name, then his
+        # readiness hover as his own phrase shows it
+        bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]
+        bt.sc.OnEnter(bt)
+        add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
+        # The pointer's light (Holger, 15 Dec 2026, refine/hover-light): what a click acts on lights under the pointer,
+        # the side tab with the game's tab glow, a Bags row whole from its bar, a soft bar fading at both ends
+        add("details-pointer-tab", "Details panel: the pointer on Borin's side tab, lit with the game's tab glow",
+            dump(w, LEAD, g.AllSetDetailsPanel))
+        bt.sc.OnLeave(bt)
+        g.HIDE_TIPS()
+        if g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True) is None:
+            ok(False, "the details panel's Bags row has a tooltip")
+        else:
+            ok(g.PR.MouseLight(g.AllSetDetailsPanel.lineLists["Bags"].Get(g.AllSetDetailsPanel.lineLists["Bags"], "Bags").bar)
+               == "list", "the pointer on Cira's Bags bar lights her Bags row")
+            add("details-pointer-row", "Details panel: the pointer on Cira's Bags bar, the whole row lit (a soft warm bar "
+                "fading at both ends)", dump(w, LEAD, g.AllSetDetailsPanel))
+        g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel")
+        g.HIDE_TIPS()
+        g.PR.RefreshDetailsPanel()
+        g.PR.HideDetailsPanel()
+    old_panel_pictures()
 
     # The minimap button and the character window with AllSet's tab and button
     # The changelog window (/allset changelog; Holger, 6 Dec 2026: stages, only the newest open, the Statistics tab's
@@ -617,7 +606,6 @@ def run(ns):
 
     # The party panel (Holger, 9 Dec 2026, refine/group-panel): left-click on the minimap button (right-click until 22 Dec 2026); one column per player
     # in the order of the party frames, what's fine dimmed, the party's quests by level with the Not on list
-    g.PR.HideDetailsPanel()
     g.NOW = w.now
     mb.sc.OnClick(mb, "LeftButton")
     w.run(4)
@@ -700,7 +688,7 @@ def run(ns):
         "click does", tooltip(w, LEAD))
     dh.sc.OnLeave(dh)
     g.HIDE_TIPS()
-    # Both panels over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
+    # The old details panel over the party panel (goes with it; Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
     # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
     strata_order = {"HIGH": 1, "DIALOG": 2}
     dp = g.AllSetDetailsPanel
@@ -723,6 +711,8 @@ def run(ns):
     add("panels-overlap", "Both panels over each other: the details panel, opened last, whole in front of the party panel",
         overlap_panels())
     g.PR.ShowPartyPanel()
+    w.run(3)
+    land(w, LEAD)
     ok(dp.GetFrameStrata(dp) == "HIGH" and pp.GetFrameStrata(pp) == "DIALOG",
        "panels overlapping: the party panel opened again comes to the front")
     add("panels-overlap-party-front", "Both panels over each other: the party panel, opened again, whole in front of "
@@ -885,6 +875,7 @@ def run(ns):
     land(w, LEAD)
     sec_ = [s_.GetText(s_) for s_ in g.AllSetBagWindow.sections.values() if s_.IsShown(s_)]
     ok(sec_ == ["Reagent Bag"], "bag window from the party panel: the Reagent Bag in its own section (%r)" % (sec_,))
+    ok(g.DEBUG_BAGS().status is False, "the bag window shows Borin's bags once they are here")
     # right of the panel's side tabs, not over them (it covered both until 362-alpha)
     pl_, _, pw_, _ = pp.GetRect(pp)
     bl_ = g.AllSetBagWindow.GetRect(g.AllSetBagWindow)[0]
@@ -892,6 +883,25 @@ def run(ns):
        "bag window from the party panel: clear of the panel's side tabs (%r, %r)" % (bl_, pl_ + pw_))
     add("party-bag-window-special", "Bag window from Borin's party Bags bar: his bags, then the Reagent Bag in its own "
         "section under a gold heading", dump(w, LEAD, pp) + dump(w, LEAD, g.AllSetBagWindow))
+    # A bag slot's tooltip stands left of it where it would not fit right of it (Holger's run on 265-alpha: the game
+    # pushed Bag slot 8's back over the slot at the screen's right)
+    tip = w.clients[LEAD].eval("""(function()
+        local s
+        for _, x in ipairs(AllSetBagWindow.slots) do if x.itemID and x:IsShown() then s = x; break end end
+        if not s then return "no slot" end
+        local out = {}
+        for _, where in ipairs({ 200, UIParent:GetWidth() - 40 }) do
+            s:ClearAllPoints(); s:SetPoint("TOPLEFT", UIParent, "TOPLEFT", where, -200)
+            s:GetScript("OnEnter")(s)
+            local t, o = AllSet.Places.ScreenRect(GameTooltip), AllSet.Places.ScreenRect(s)
+            out[#out + 1] = rawget(GameTooltip, "anchor") .. ((t and o and math.min(t[3], o[3]) - math.max(t[1], o[1]) > 2
+                and math.min(t[4], o[4]) - math.max(t[2], o[2]) > 2) and " over it" or "")
+            GameTooltip:Hide()
+        end
+        return table.concat(out, ",")
+    end)()""")
+    ok(tip == "ANCHOR_RIGHT,ANCHOR_LEFT", "a bag slot's tooltip: right of it with room, left of it at the screen's edge, "
+       "never over it %r" % tip)
     bcol_.bags.sc.OnMouseUp(bcol_.bags, "LeftButton")
     land(w, LEAD)
     # Borin goes offline: his column narrow, its skeleton in grey dotted outlines (Holger, 20 Dec 2026)
@@ -970,15 +980,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wpw = World(pp)
     settle(wpw, [LEAD, pp[1]["name"]])
     gp = wpw.g(LEAD)
-    add("pawn-details-own", "Details panel: Pawn upgrades in your bags, a ring for Finger 1 and a one-handed weapon for "
-        "the empty Off Hand", details(wpw, LEAD, LEAD, "minimap"))
-    gp.PR.RefreshDetailsPanel()
-    pawn_doll = next(k for k, v in gp.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    column(wpw, LEAD, LEAD)
+    add("party-panel-pawn", "Party panel: Pawn upgrades in your bags, an arrow on Finger 1 and on the empty Off Hand",
+        dump(wpw, LEAD, gp.AllSetPartyPanel))
     arrows = []
-    for i, cell in enumerate(_cells(gp), 1):
-        t = gp.DEBUG_HOVER(pawn_doll, -i, "AllSetDetailsPanel", True)
-        lines = list(t.lines.values()) if t else []
-        if cell.shown and cell.arrow.shown and lines:
+    for _, cell, lines in slots(wpw, LEAD):
+        if cell.arrow.shown and lines:
             arrows.append(slot_title(lines))
         if slot_title(lines) == "Finger 1":
             # Fit follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
@@ -989,8 +996,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         if slot_title(lines) == "Off Hand":
             add("tooltip-slot-off-hand-upgrade", "Tooltip: your empty Off Hand slot, with a Pawn upgrade in the bags",
                 tooltip(wpw, LEAD))
-        gp.HIDE_TIPS()
+    gp.PR.HidePartyPanel()
     ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
+
+    old_panel(wpw, LEAD, LEAD, "minimap")
+    add("pawn-details-own", "Details panel: Pawn upgrades in your bags, a ring for Finger 1 and a one-handed weapon for "
+        "the empty Off Hand", dump(wpw, LEAD, gp.AllSetDetailsPanel))
+    gp.PR.HideDetailsPanel()
 
     # A relic (Holger, 8 Dec 2026): a level 40 Paladin's libram of item level 16 ages three times slower and, with no
     # better one in the bags, stops at Worn
@@ -1001,18 +1013,14 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wrl = World(pr)
     settle(wrl, [LEAD, pr[1]["name"]])
     gr = wrl.g(LEAD)
-    details(wrl, LEAD, LEAD, "minimap")
-    gr.PR.RefreshDetailsPanel()
-    relic_doll = next(k for k, v in gr.DEBUG_PANEL("AllSetDetailsPanel").rows.items() if v == "doll")
+    column(wrl, LEAD, LEAD)
     relic_lines = []
-    for i, cell in enumerate(_cells(gr), 1):
-        t = gr.DEBUG_HOVER(relic_doll, -i, "AllSetDetailsPanel", True)
-        lines = list(t.lines.values()) if t else []
+    for _, _, lines in slots(wrl, LEAD):
         if slot_title(lines) == "Ranged":
             relic_lines = lines
             add("tooltip-slot-ranged-relic", "Tooltip: your Ranged slot, a libram 24 levels behind: Worn, not red",
                 tooltip(wrl, LEAD))
-        gr.HIDE_TIPS()
+    gr.PR.HidePartyPanel()
     ok("    Age  Worn" in relic_lines and gr.PR.RELIC_TEXT in relic_lines,
        "a relic's tooltip says Age Worn and how a relic ages %s" % relic_lines)
 
@@ -1094,12 +1102,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     steps_shot = sorted({x.shot for x in screens_ if x.shot})
     # each screen's window open when the game took its picture (the mock's SHOTS name what was shown then): AllSet's
     # windows by name; the group frames, the minimap and the character window are the game's own
-    window_ = {"Details panel": "AllSetDetailsPanel", "Bag window": "AllSetBagWindow", "Talent window": "AllSetTalentWindow",
-               "Other player's panel": "AllSetDetailsPanel", "Readiness hover": "AllSetDetailsPanel",
-               "Quest log hover": "AllSetDetailsPanel", "Repair hammer": "AllSetDetailsPanel",
-               "Readiness repair line": "AllSetDetailsPanel", "Changelog window": "AllSetChangelog",
-               "Changelog window, scrolled": "AllSetChangelog", "Changelog window, summary": "AllSetChangelog",
-               "Changelog window, every change": "AllSetChangelog", "Party panel": "AllSetPartyPanel"}
+    window_ = {"Bag window": "AllSetBagWindow", "Talent window": "AllSetTalentWindow", "Repair hammer": "AllSetPartyPanel",
+               "Readiness repair line": "AllSetPartyPanel", "Party panel, your header's hover": "AllSetPartyPanel",
+               "Changelog window": "AllSetChangelog", "Changelog window, scrolled": "AllSetChangelog",
+               "Changelog window, summary": "AllSetChangelog", "Changelog window, every change": "AllSetChangelog",
+               "Party panel": "AllSetPartyPanel"}
     shut_ = [(x.name, shots[x.shot - 1]) for x in screens_ if x.shot and (x.group or x.name) in window_
              and window_[x.group or x.name] not in shots[x.shot - 1].split(",")]
     ok(len(shots) == len(steps_shot) == g.AllSetTests.shots and len(shots) >= 60 and not shut_
@@ -1148,7 +1155,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(len(keys_) == len(set(keys_)),
        "/allset-tests: one hover screenshot per kind of place and state %r"
        % sorted(k for k in set(keys_) if keys_.count(k) > 1))
-    slots_ = [x.state for x in hovers_ if x.kind == "Equipment slot" and x.group == "Details panel"]
+    slots_ = [x.state for x in hovers_ if x.kind == "Equipment slot" and x.group == "Party panel"]
     bagslots_ = [x for x in hovers_ if x.kind == "Bag slot #"]
     ok(1 <= len(slots_) < 19 and len(slots_) == len(set(slots_)) and len(bagslots_) == 1
        and any(x.kind == "Talent #" for x in hovers_),
@@ -1164,16 +1171,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and not any("AllSetBagWindow" in shots[x.shot - 1] for x in clicks_ if x.phase == "before"),
        "/allset-tests: each kind of click a screenshot before and one right after (a Bags row's opens the bag window), "
        "its place's box saved %r" % sorted(pairs_))
-    others_ = ["Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade"]
-    looks_ = [g.PR.Look(w.guid(n)) for n in others_]
-    panels_ = [x.state for x in screens_ if x.name == "Other player's panel"]
-    ok(len(panels_) == len(set(looks_)) < len(others_) and len(panels_) == len(set(panels_)),
-       "/allset-tests: another player's panel in a state already taken adds no screenshot, one in another state does "
-       "%r %r" % (looks_, panels_))
-    ok(any(l.startswith("Skipped States no screenshot met: whose panel, ") for l in lines)
-       and not any(w_ in l for l in lines if l.startswith("Skipped States") for w_ in ("no AllSet", "offline", "yours")),
-       "/allset-tests: its last lines name the states no screenshot met, not those met %r"
-       % [l for l in lines if "States" in l])
+    said_ = [l for l in lines if l.startswith("Skipped States no screenshot met: whose panel, ")]
+    ok(len(said_) == 1 and "not known yet" in said_[0]
+       and not any(w_ in said_[0] for w_ in ("no AllSet", "has AllSet", "offline", "yours")),
+       "/allset-tests: its last lines name the states no screenshot met, not those of the party panel's columns %r" % said_)
     # what it costs a tester (Holger, 8 Dec 2026: 2 to 3 min, about 1 MB saved); AllSet's own budgets don't move
     t_ = list(g.SHOT_TIMES.values())
     size_ = len(ns["saved_variables_text"]({"AllSetTests": ns["lua_plain"](g.AllSetTests, 12)}))
@@ -1221,19 +1222,18 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(t_[-1] - t_[0] < 270 and size_ < 4000000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
-    # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, your panel with the readiness
-    # and Quest log tooltips up, each cut to the window and its tooltip together
+    # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, the party panel with its header's
+    # and the folded Quests' tooltips up, each cut to the window and its tooltip together
     by_name = {x.name: x for x in screens_}
-    tips_ = [by_name.get(n) for n in ("Readiness hover", "Quest log hover")]
-    panel_ = by_name.get("Details panel")
+    HOVERS_ = ("Party panel, your header's hover", "Party panel, the folded Quests' hover")
+    tips_ = [by_name.get(n) for n in HOVERS_]
+    panel_ = by_name.get("Party panel")
     ok(by_name.get("Group frames") is not None and by_name["Group frames"].rect,
        "/allset-tests: a screenshot of the group frames with their badges, with its place %r" % list(by_name))
-    ok(panel_ is not None and all(t is not None and t.rect for t in tips_)
-       and all(t.rect[1] <= panel_.rect[1] and t.rect[2] <= panel_.rect[2] and t.rect[3] >= panel_.rect[3]
-               and t.rect[4] >= panel_.rect[4] for t in tips_)
-       and list(tips_[0].rect.values()) != list(panel_.rect.values()),
-       "/allset-tests: a screenshot of your panel with its readiness and its Quest log tooltip up, each cut to the "
-       "panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(("Readiness", "Quest log"), tips_)])
+    ok(panel_ is not None and all(t is not None and t.rect and t.place and inside_(t.place, t.rect)
+                                  and t.rect[1] <= panel_.rect[1] and t.rect[3] >= panel_.rect[3] for t in tips_),
+       "/allset-tests: a screenshot of the party panel with your header's and the folded Quests' tooltip up, each cut to "
+       "the panel and its tooltip %r" % [(n, t and t.rect and list(t.rect.values())) for n, t in zip(HOVERS_, tips_)])
     # Player names (Holger, 8 Dec 2026: no player name readable on a gallery card): each screen saves where every
     # member's name is drawn, and the game's names over players are off for the run and put back after
     roster_ = [m.name for m in g.ROSTER.values()]
@@ -1244,10 +1244,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(gf_ and sorted({next(r for r in roster_ if r.startswith(n.who)) for n in gf_names}) == sorted(roster_) and all(n.kind in ("whole", "short", "first") for n in gf_names),
        "/allset-tests: the Group frames screen saves the place of every member's name on every group frame %r"
        % [(n.who, n.kind) for n in gf_names])
-    det_names = names_of(by_name["Details panel"])
-    ok(det_names and all(n.who in roster_ for n in det_names),
-       "/allset-tests: the details panel's screen saves the names its header and side tabs draw %r"
-       % [n.who for n in det_names])
+    pp_names = names_of(by_name["Party panel"])
+    ok(sorted({n.who for n in pp_names}) == sorted(roster_),
+       "/allset-tests: the party panel's screen saves the place of every name its headers draw %r" % [n.who for n in pp_names])
     cv_ = dict(g.CVARS.items())
     ok(cv_["UnitNameFriendlyPlayerName"] == "1" and cv_["nameplateShowEnemies"] == "1" and cv_["UnitNamePlayerPVPTitle"] == "0"
        and g.AllSetTests.namesBefore is None
@@ -1297,7 +1296,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         end
         SPLIT_NAMES = { roster = {}, found = {}, unplaced = 0 }
         for _, p in ipairs(T.RosterNames()) do SPLIT_NAMES.roster[#SPLIT_NAMES.roster + 1] = p.name .. "|" .. table.concat(p.forms, "/") end
-        local found, unplaced = T.ScreenNames({ AllSetDetailsPanel }, Walk)
+        local found, unplaced = T.ScreenNames({ AllSetPartyPanel }, Walk)
         for _, n in ipairs(found) do SPLIT_NAMES.found[#SPLIT_NAMES.found + 1] = n.who .. "|" .. n.kind end
         SPLIT_NAMES.unplaced = #unplaced
     """)
@@ -1392,15 +1391,15 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
            and page.count("<h3>") == len(back["screens"]),
            "selftest_report.py: writes a report with the counts and each screen drawn")
         meas = open(os.path.join(tmp, "rep", "measurements.txt")).read() if rc == 0 else ""
-        ok("== Details panel\n" in meas and "left edges shared: " in meas and "rows at left " in meas
-           and "== Details panel hover Bags " in meas,
+        ok("== Party panel\n" in meas and "left edges shared: " in meas and "rows at left " in meas
+           and "== Party panel hover Bags " in meas,
            "selftest_report.py: measures each screen's grid and rhythm from the fake run's saved boxes %r" % meas[:300])
     st = g.AllSetTests
-    det = next((s for s in st.screens.values() if s.name == "Details panel"), None)
+    det = next((s for s in st.screens.values() if s.name == "Party panel"), None)
     ok(det is not None and det.rect is not None and len(list(det.pieces.values())) > 50
        and any(p.startswith("FontString|") for p in det.pieces.values()),
-       "/allset-tests: the saved run holds the details panel's place and every piece drawn on it")
-    ok(any(l.startswith("Times: ") and "Details panel" in l for l in lines), "/allset-tests: each step's time is in the text")
+       "/allset-tests: the saved run holds the party panel's place and every piece drawn on it")
+    ok(any(l.startswith("Times: ") and "Party panel" in l for l in lines), "/allset-tests: each step's time is in the text")
     ok(any(l.startswith("AllSet ") and "client" in l for l in lines[1:3]) and any("UI scale" in l for l in lines[1:3]),
        "/allset-tests: the text starts with what it ran on %r" % lines[1:3])
     win.Hide(win)
@@ -1422,27 +1421,26 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: reads your weapon skills %r" % [l for l in lines if "Weapon" in l])
     ok(any(l.startswith("Pass ") and "AllSet's side tab as big as the game's (55 x 55)" in l for l in lines),
        "/allset-tests: AllSet's side tab as big as Forever's %r" % [l for l in lines if "side tab" in l])
-    # every bar read: the AddOns Required "0/4", the Weapon skills "2/7" and the Others count were passed unread
-    # until 6 Dec 2026; the Quest log "0/35" since 7 Dec 2026; 11 since the Others row went (7 Dec 2026); 10 since
-    # Plain food went (7 Dec 2026); 11 since Condition split into Durability and Fit (9 Dec 2026); 15 since Framerate,
-    # Network, Unspent talent points and Spells to learn are bars (15 Dec 2026, calm-party-rows)
-    ok(any(l.startswith("Pass ") and "Details panel: 15 bars, each as full as its number says" in l for l in lines)
-       and any(l.startswith("Pass ") and "Details panel: every bar in its grade's colour" in l for l in lines),
-       "/allset-tests: every bar of the details panel read and in its colour %r" % [l for l in lines if "bar" in l])
-    ok(any(l.startswith("Pass ") and "3D character: on screen through 4 redraws, never hidden" in l for l in lines),
-       "/allset-tests: the 3D character watched through 4 redraws it makes itself %r" % [l for l in lines if "3D" in l])
-    ok(any(l.startswith("Pass ") and "Details panel: no text cut short" in l for l in lines),
+    # every bar read (the AddOns Required "0/4", the Weapon skills "2/7" and the Others count were passed unread until
+    # 6 Dec 2026), in every column
+    bars_ = [int(n) for l in lines for n in re.findall(r"^Pass Party panel: (\d+) bars, each as full as its number says", l)]
+    ok(bars_ and bars_[0] >= 30 and "Pass Party panel: every bar in its grade's colour" in lines,
+       "/allset-tests: every bar of the party panel read and in its colour %r" % [l for l in lines if "bar" in l])
+    figures_ = [l for l in lines if "3D character:" in l]
+    ok(figures_ == ["Pass 3D character: 3 in the columns, on screen through 4 redraws, never hidden"],
+       "/allset-tests: the 3D figures watched through 4 redraws it makes itself %r" % figures_)
+    ok(any(l.startswith("Pass ") and "Party panel: no text cut short" in l for l in lines),
        "/allset-tests: asks the game whether a text was cut short")
     mouse = [l for l in lines if re.search("takes? the mouse", l)]
-    ok(any(l.startswith("Pass Details panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) lit under the pointer, (\d+) clicks?", l)
+    ok(any(l.startswith("Pass Party panel:") and re.search(r"(\d+) places? that takes? the mouse, each reached; (\d+) tooltips?, (\d+) lit under the pointer, (\d+) clicks?", l)
            and int(re.search(r"(\d+) tooltips", l).group(1)) >= 20 and int(re.search(r"(\d+) clicks", l).group(1)) >= 4
            and int(re.search(r"(\d+) lit", l).group(1)) >= 2
            for l in mouse),
-       "/allset-tests: hovers every place of the details panel that takes the mouse, sees what a click acts on light up, "
+       "/allset-tests: hovers every place of the party panel that takes the mouse, sees what a click acts on light up, "
        "and runs its clicks %r" % mouse)
     ok(all(l.startswith("Pass ") for l in mouse) and len(mouse) >= 6,
-       "/allset-tests: every window's hovers and clicks pass (minimap button, side tab, details, bags, talents, "
-       "changelog) %r"
+       "/allset-tests: every window's hovers and clicks pass (minimap button, side tab, party panel, bags, "
+       "talents, changelog) %r"
        % mouse)
     ok(any(l.startswith("Pass Taint and blocked actions: none of AllSet's or AllSet-Tests' during the run") for l in lines),
        "/allset-tests: no blocked action during the run")
@@ -1452,7 +1450,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(any(re.match(r"Pass Framerate and network: last read \d+ fps and \d+ ms; background cap ", l) for l in lines),
        "/allset-tests: reads the framerate and network, each value on its own %r" % [l for l in lines if "Framerate" in l])
     # the gallery hovers say they ran (210-alpha self test, 8 Dec 2026: their steps took screenshots and said nothing)
-    ok(all(any(l.startswith("Pass %s: its tooltip shown" % n) for l in lines) for n in ("Readiness hover", "Quest log hover")),
+    ok("Pass Party panel, your header's hover: its Hearthstone, Experience and Mail" in lines
+       and any(l.startswith("Pass Party panel, the folded Quests' hover: ") for l in lines),
        "/allset-tests: a Pass line for each gallery hover %r" % [l for l in lines if "hover" in l])
     c.execute("SHOT_FAILS = 1")
     out = selftest()
@@ -1542,26 +1541,36 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        and "AllSet-Tests: self test done" in done_ and any(l.startswith("Pass ") and "AllSet's side tab" in l for l in out)
        and counts(out)[1] == 0 and len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset-tests: asks you to open the character window, waits, then checks it %r" % out[:1])
-    # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it opens and
-    # hovers his panel (223-alpha, Holger's self tests on 8 Dec 2026: it hovered with an hour-old list, "the bags add up
-    # to 23 / 42 free, the row says 7 / 42 free"), then his bags are put back
+    # Borin's bags change after a run fetched his bag list: the next run waits for the new list before it hovers his
+    # column (223-alpha, Holger's self tests on 8 Dec 2026: it hovered with an hour-old list, "the bags add up to 23 / 42
+    # free, the row says 7 / 42 free"), then his bags are put back
     gbo, borin = w.g("Borin Stonehand"), w.guid("Borin Stonehand")
     free0 = gbo.BAGS[0].free
     gbo.BAGS[0].free = free0 - 1; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(1)
     g.PR.SetHeard(borin, "bagList", gbo.PR.OwnRow("bagList").fp)        # his F message heard, the list not fetched
     was = g.PR.RowStatus(borin, "bagList")
     # his list takes 3 s to come (a busy group's message queue), longer than the run's gap between two screenshots
-    c.execute("BAGS_AT_OPEN = nil; PR._SDP = PR.ShowDetailsPanel; PR.ShowDetailsPanel = function(guid, ...) "
-              "if guid == '%s' then BAGS_AT_OPEN = PR.RowStatus(guid, 'bagList') end; return PR._SDP(guid, ...) end; "
+    c.execute("BAGS_AT_SWEEP = nil; local T = LOAD_TESTS(); T._MS = T.MouseSweep; T.MouseSweep = function(f, ...) "
+              "if f == AllSetPartyPanel and not BAGS_AT_SWEEP then BAGS_AT_SWEEP = PR.RowStatus('%s', 'bagList') end "
+              "return T._MS(f, ...) end; "
               "PR._OR = PR.OnRow; PR.OnRow = function(guid, item, ...) local a = { ... } "
               "if item == 'bagList' then C_Timer.After(3, function() PR._OR(guid, item, unpack(a)) end) "
               "else PR._OR(guid, item, ...) end end" % borin)
     out = selftest()
-    c.execute("PR.ShowDetailsPanel = PR._SDP; PR.OnRow = PR._OR")
-    at_open = g.BAGS_AT_OPEN
-    ok(was == "pending" and at_open == "here" and not fails(out),
-       "/allset-tests: a player's newer bag list announced, the run waits for it before it opens their panel %r"
-       % [was, at_open, fails(out)])
+    c.execute("LOAD_TESTS().MouseSweep = LOAD_TESTS()._MS; PR.OnRow = PR._OR")
+    ok(was == "pending" and g.BAGS_AT_SWEEP == "here" and not fails(out)
+       and any(l.startswith("Pass Party panel lists: the food, bag and quest lists of 2 players here") for l in out),
+       "/allset-tests: a player's newer bag list announced, the run waits for it before it hovers their column %r"
+       % [was, g.BAGS_AT_SWEEP, fails(out)])
+    # A list that never comes: a Skip that names it, not a Pass, and the run goes on
+    gbo.BAGS[0].free = free0 - 2; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(1)
+    g.PR.SetHeard(borin, "bagList", gbo.PR.OwnRow("bagList").fp)
+    c.execute("PR.OnRow = function(guid, item, ...) if item ~= 'bagList' then PR._OR(guid, item, ...) end end")
+    out = selftest()
+    c.execute("PR.OnRow = PR._OR")
+    ok("Skipped Party panel lists: not here after 5 s: Borin Stonehand's bagList" in out
+       and any(l.startswith("Pass Party panel:") for l in out),
+       "/allset-tests: a list that doesn't come is said, the run goes on %r" % [l for l in out if "lists" in l])
     gbo.BAGS[0].free = free0; w.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); w.run(3)
     # Saved settings (Holger's run of 376-alpha, 23 Dec 2026: the party panel's categories folded from an earlier
     # session, five steps failed): every setting that changes what a window shows set against the run, the run starts
@@ -1672,7 +1681,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
               "a:find('UI%-') then return {} end end }")
     out = selftest()
     c.execute("C_Texture = nil")
-    ok(any(l.startswith("Pass Details panel:") and "textures, the game knows each" in l for l in out)
+    ok(any(l.startswith("Pass Party panel:") and "textures, the game knows each" in l for l in out)
        or any(l.startswith("Fail ") and "textures the game doesn't know" in l for l in out),
        "/allset-tests: checks every texture against the game's atlases %r" % [l for l in out if "texture" in l])
     g.AllSetSelfTestWindow.Hide(g.AllSetSelfTestWindow)
@@ -2031,12 +2040,11 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
     # The 3D character: drawn once, never hidden for a moment while the panel redraws (the game reloads the model
     # each time it shows again: a black frame)
-    details(w, LEAD, LEAD, "minimap")
-    model = c.eval("(function() for _, row in ipairs(AllSetDetailsPanel.content.frames or {}) do "
-                   "for _, f in ipairs(row.frames or {}) do "      # the paper doll is in its row's frame (9 Dec 2026)
-                   "if rawget(f, \"character\") then return f.character end end end end)()")
+    column(w, LEAD, LEAD)
+    model = c.eval("(function() for _, col in ipairs(AllSetPartyPanel.columns) do "
+                   "if col.guid == UnitGUID('player') then return col.doll.figure end end end)()")
     if model is None:
-        ok(False, "the details panel shows your character in 3D")
+        ok(False, "your column shows your character in 3D")
     else:
         R = g.RAW
         chain = []
@@ -2056,9 +2064,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
     # ------------------------------------------------------------------------------------------------------------
     # Stale while revalidate (Holger, 4 Dec 2026): Borin announces new equipment, bags and food; until those rows are
-    # here, his panel looks exactly as it did, the rows held, never "Checking..."
-    g.PR.HideDetailsPanel()
-    before = details(w, LEAD, "Borin Stonehand")
+    # here, his column looks exactly as it did, the rows held, never "Checking..."
+    column(w, LEAD, "Borin Stonehand")
+    before = dump(w, LEAD, g.AllSetPartyPanel)
     B = w.guid("Borin Stonehand")
     # his fingerprints by item name, as OnFingerprints takes them (OwnFingerprints has the items' one-letter keys)
     names = {it.key: it.name for it in w.g("Borin Stonehand").PR.ITEMS.values()}
@@ -2068,13 +2076,13 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         fps[item] = "newer%d" % i
     g.PR.OnFingerprints(B, c.table_from(fps), True)
     g.NOW = w.now
-    g.PR.RefreshDetailsPanel()
-    pending = dump(w, LEAD, g.AllSetDetailsPanel)
+    g.PR.RefreshPartyPanel()
+    pending = dump(w, LEAD, g.AllSetPartyPanel)
     ok(g.PR.RowStatus(B, "equipment") == "pending" and pending == before
        and not any("Checking..." in (n.get("text") or "") for n in pending),
-       "a newer row on its way: the details panel shows the rows held, exactly as before")
-    # (no picture of its own: it is the same as party-details-borin, which the check above proves)
-    g.PR.HideDetailsPanel()
+       "a newer row on its way: the Details tab shows the rows held, exactly as before")
+    # (no picture of its own: it is the same as before, which the check above proves)
+    g.PR.HidePartyPanel()
 
     # ------------------------------------------------------------------------------------------------------------
     # The AllSet window's Dungeons tab (Holger, 20 Dec 2026, refine/dungeons-tab/brief.md): /allset dungeons; the header's
@@ -2169,7 +2177,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wr.g(lead_r).NOW = wr.now
     wr.g(lead_r).TICK()
     add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
-    add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", details(wr, lead_r, lead_r, "minimap"))
+    add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", old_panel(wr, lead_r, lead_r, "minimap"))
     gr = wr.g(lead_r)
     gr.PR.HideDetailsPanel()
 
@@ -2179,7 +2187,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ws = World(solo)
     settle(ws, [solo[0]["name"]])
     add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
-        details(ws, solo[0]["name"], solo[0]["name"], "minimap"))
+        old_panel(ws, solo[0]["name"], solo[0]["name"], "minimap"))
     gs_ = ws.g(solo[0]["name"])
     gs_.PR.HideDetailsPanel()
     gs_.PR.ShowPartyPanel()
@@ -2322,10 +2330,15 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     settle(wh, [worn[0]["name"]])
     gh = wh.g(worn[0]["name"])
     add("details-repair-hammers", "Details panel: a worn chest (40%, an orange repair hammer) and worn legs (20%, below "
-        "the minimum: a red one)", details(wh, worn[0]["name"], worn[0]["name"], "minimap"))
-    hammers = sorted(k for k, v in wh.details(worn[0]["name"])["doll"].items() if v.get("hammer"))
-    ok(hammers == [5, 7], "the hammer only on the chest and the legs %r" % hammers)
+        "the minimum: a red one)", old_panel(wh, worn[0]["name"], worn[0]["name"], "minimap"))
     gh.PR.HideDetailsPanel()
+    column(wh, worn[0]["name"], worn[0]["name"])
+    add("party-panel-repair-hammers", "Party panel: a worn chest (40%, an orange repair hammer) and worn legs (20%, below "
+        "the minimum: a red one)", dump(wh, worn[0]["name"], gh.AllSetPartyPanel))
+    hammers = {k: v["hammer"] for k, v in wh.details(worn[0]["name"])["doll"].items() if v.get("hammer")}
+    ok(sorted(hammers) == [5, 7] and hammers[5] != hammers[7], "the hammer only on the chest and the legs, each in its "
+       "colour %r" % hammers)
+    gh.PR.HidePartyPanel()
 
     # A Rogue's Weapon poison (Holger, 22 Dec 2026): on the main hand only, orange; its hover says each hand
     rogue = [dict(name="Nyra Quickstep", cls="ROGUE", addon=True, level=30, map="Westfall", record=True, poison=(True, False),
@@ -2334,7 +2347,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wv = World(rogue)
     settle(wv, [rogue[0]["name"]])
     add("details-weapon-poison", "Details panel: a level 30 Rogue with poison on the main hand only, Weapon poison under "
-        "her consumables", details(wv, rogue[0]["name"], rogue[0]["name"], "minimap"))
+        "her consumables", old_panel(wv, rogue[0]["name"], rogue[0]["name"], "minimap"))
     gv = wv.g(rogue[0]["name"])
     gv.PR.HideDetailsPanel()
     gv.PR.ShowPartyPanel()
@@ -2352,22 +2365,17 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         gv.HIDE_TIPS()
     gv.PR.HidePartyPanel()
 
-    # The slot buttons with no frame found behind them and no slot atlas (0.75 to 0.90-alpha on Forever: it looked only
-    # on the button and drew the grey retail frames, Holger's screenshot, 4 Dec 2026): the self-test says so
+    # The self test alone, in a client with little: plain slot buttons, no C_Texture
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
                  window=True, slot_frames="bare", lua="C_Texture = nil")]
     wb = World(bare)
     settle(wb, [bare[0]["name"]])
     gb = wb.g(bare[0]["name"])
     out = selftest(wb, bare[0]["name"])
-    ok(any(l.startswith("Fail ") and "Equipment slots: 19 in the grey retail frame, not the character window's: Head, Neck" in l
-           for l in out),
-       "/allset-tests: slots in the grey retail frame on a game with its own slot buttons are a failure %s"
-       % [l for l in out if "Equipment slots" in l])
     # alone, the simulated party stands in for one (refine/simulate-group): only the game's group frames need a real group
     ok("Skipped Screens not taken: Group frames, needs a real group; Character window hover, nothing on it with a "
        "tooltip this run; Character window click, nothing on it to click this run; Bag window hover, nothing on it with "
-       "a tooltip this run; Mail hover, needs unread mail or a full inbox; Party panel, an offline player, needs a party "
+       "a tooltip this run; Party panel, an offline player, needs a party "
        "member who is offline; Quest panel, your quest, needs a quest in your log; Quest panel click, nothing on it to click this run" in out
        and not any(l.startswith("Fail Screens") for l in out),
        "/allset-tests: alone, its last lines name each screen it didn't take and why %r" % [l for l in out if "Screens" in l])
@@ -2387,8 +2395,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                           "  takes ... 2 to 3 min, hands off", "  skipped ... 1 screen needs a group",
                           "  results ... a window opens at the end"],
        "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
-    ok(any(l.startswith("Pass ") and "Equipment slots: 19 in the character window's frame" in l for l in lines0),
-       "/allset-tests: Forever's slot frames read from the game pass %s" % [l for l in lines if "Equipment slots" in l])
 
     # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate` fills the
     # party with the four the tests build (scripts/simulated_party.py); the party panel and Maelwyn's panel as a tester
@@ -2428,8 +2434,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wst.run(1)
     lines_sim = selftest(wst, sp_.YOU)
     ok(counts(lines_sim) and counts(lines_sim)[0] > 150 and not fails(lines_sim)
-       and any(l.startswith("Pass Brakka-Ironhide's panel") for l in lines_sim),
-       "/allset-tests alone with the simulated party: every check passes, Brakka's panel among them %s"
+       and any(l.startswith("Pass Readiness phrase, Brakka-Ironhide:") for l in lines_sim),
+       "/allset-tests alone with the simulated party: every check passes, Brakka's column among them %s"
        % (fails(lines_sim) or lines_sim[:1]))
 
     # The screen list (AllSet-Tests/Screens.lua, Holger, 8 Dec 2026): every screen drawn here is on it, with the self
@@ -2510,16 +2516,6 @@ def _kit_layout(screens, ok):
     faults, n = kit_layout_faults(nodes, kit_layout_numbers())
     ok(not faults and n >= 15, "mock-up kit: WoW.LAYOUT (kit.js) places the details panel's %d plates, rows and stripes "
        "where the test client draws them, within 0.5 unit: %r" % (n, faults))
-
-
-def _cells(g):
-    """The paper doll's slots in the open details panel"""
-    f = g.AllSetDetailsPanel
-    for i in range(1, f.drawnCount + 1):
-        d = f.drawn[i]
-        if d.kind == "row" and g.RAW(d.obj, "doll") and d.obj.doll.shown:
-            return list(d.obj.dollCells.values())
-    return []
 
 
 # --------------------------------------------------------------------------------------------------------------------

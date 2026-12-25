@@ -12,49 +12,46 @@
     "skip": "the changelog window: for players who look for it, not a reason to install"
   },
   "character-window": {
-    "skip": "a way into the details panel, which the Why card shows"
+    "skip": "a way into the AllSet window, which the party's card shows"
   },
   "character-window-open": {
-    "skip": "a way into the details panel, which the Why card shows"
+    "skip": "a way into the AllSet window, which the party's card shows"
   },
   "details-pointer-row": {
-    "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
+    "skip": "the old details panel, which no player can open any more"
   },
   "details-pointer-tab": {
-    "skip": "the pointer's light on what a click opens, a state of the panel the cards show; a gallery card has no pointer"
+    "skip": "the old details panel, which no player can open any more"
   },
   "details-repair-hammers": {
-    "skip": "the repair hammer is on every details panel card that shows a worn item; this picture checks it alone"
+    "skip": "the old details panel, which no player can open any more"
   },
   "minimap-button": {
-    "skip": "a way into the details panel, which the Why card shows"
+    "skip": "a way into the AllSet window, which the party's card shows"
   },
   "panels-overlap": {
-    "skip": "both panels open over each other: a fix, not a reason to install"
+    "skip": "the old details panel, which no player can open any more"
   },
   "panels-overlap-party-front": {
-    "skip": "both panels open over each other: a fix, not a reason to install"
-  },
-  "party-bag-window-bags": {
-    "card": "images/05-bags.png"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-bag-window-reagent-bag": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-details-borin": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-details-cira": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-details-dax": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-details-eli": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-details-own": {
-    "card": "images/03-why.png"
+    "skip": "the old details panel, which no player can open any more"
   },
   "party-group-frames": {
     "card": "images/07-badges.png"
@@ -96,7 +93,7 @@
     "skip": "another state of a screen a card shows"
   },
   "pawn-details-own": {
-    "skip": "Pawn's arrows, inside the panel the Why card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "quest-panel-checking": {
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
@@ -108,7 +105,7 @@
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
   "raid-details-own": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "raid-group-frames": {
     "card": "images/07-badges.png"
@@ -117,13 +114,13 @@
     "skip": "AllSet-Tests' window: the self test's add-on, for testers, never on CurseForge"
   },
   "simulated-details-maelwyn": {
-    "skip": "the self test's simulated party (AllSet-Tests), made-up players for testing, not what a player sees in a group"
+    "skip": "the old details panel, which no player can open any more"
   },
   "simulated-party-panel": {
     "skip": "the self test's simulated party (AllSet-Tests), made-up players for testing, not what a player sees in a group"
   },
   "solo-details-plain": {
-    "skip": "another state of a screen a card shows"
+    "skip": "the old details panel, which no player can open any more"
   },
   "solo-party-panel": {
     "skip": "another state of a screen a card shows"
@@ -132,64 +129,64 @@
     "skip": "a small tooltip of the game's add-on menu; the gallery shows AllSet's own windows"
   },
   "tooltip-addons": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-bags": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-bags-on-its-way": {
     "skip": "a moment's state of the Bags tooltip while a newer list arrives; too small for a card of its own"
   },
   "tooltip-buff-food": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-details-no-allset": {
-    "skip": "a tooltip of the details panel's header, a click hint for the leader; too small for a card of its own"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-durability": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "card": "images/03-why.png"
   },
   "tooltip-experience": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-experience-max": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-fit": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-framerate": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-health-potions": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-location-cooldown": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-location-ready": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-mail-full": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-mail-unread": {
-    "skip": "a small tooltip of the panel's header; the panel's own cards show the header"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-minimap-button": {
     "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
   },
   "tooltip-network": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-party-header": {
-    "skip": "a tooltip inside the party panel; the Readiness card shows its Score and reasons"
+    "card": "images/06-readiness.png"
   },
   "tooltip-party-no-allset": {
     "skip": "a tooltip inside the party panel, a click hint for the leader"
   },
   "tooltip-party-lamp": {
-    "skip": "a tooltip inside the party panel, the details panel's AddOns hover"
+    "skip": "a tooltip inside the party panel, the AddOns hover"
   },
   "tooltip-party-section": {
     "skip": "a tooltip inside the party panel, the quests a folded section counts"
@@ -198,49 +195,49 @@
     "skip": "a tooltip inside the party panel"
   },
   "tooltip-party-quest-log": {
-    "skip": "a tooltip inside the party panel"
-  },
-  "tooltip-quest-log": {
     "card": "images/08-quests.png"
   },
+  "tooltip-quest-log": {
+    "skip": "the old details panel, which no player can open any more"
+  },
   "tooltip-readiness": {
-    "card": "images/06-readiness.png"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-reagent-bag": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-side-tab": {
-    "skip": "the readiness tooltip the Readiness card shows, under a player's name on a side tab"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-slot-chest": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-finger-no-durability": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-finger-pawn": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-head-new": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-legs": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-off-hand-upgrade": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-ranged-cant-use": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-slot-ranged-relic": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-spells-to-learn": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "tooltip-weapon-skills": {
-    "skip": "a tooltip of a row the Why card's panel shows; too small for a card of its own"
+    "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
   "party-panel-three": {
     "skip": "another state of a screen a card shows"
@@ -249,7 +246,7 @@
     "skip": "another state of a screen a card shows"
   },
   "party-bag-window-special": {
-    "skip": "another state of a screen a card shows"
+    "card": "images/05-bags.png"
   },
   "tooltip-party-bags-special": {
     "skip": "a tooltip inside the party panel"
@@ -279,9 +276,18 @@
     "skip": "another state of a screen a card shows"
   },
   "details-weapon-poison": {
-    "skip": "a Rogue's row in the panel the Why card shows; this picture checks it alone"
+    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-weapon-poison": {
     "skip": "a tooltip of a row only a Rogue has; too small for a card of its own"
+  },
+  "party-panel-pawn": {
+    "skip": "Pawn's arrows, inside the party panel other cards show"
+  },
+  "party-panel-repair-hammers": {
+    "skip": "the repair hammer is on every party panel card that shows a worn item; this picture checks it alone"
+  },
+  "tooltip-party-header-max": {
+    "skip": "another state of a screen a card shows"
   }
 }

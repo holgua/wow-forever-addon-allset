@@ -31,7 +31,7 @@
       "kicker": "Why: in one hover",
       "headline": "How ready, and why not",
       "lead": "Point at a player's readiness phrase: their score, and every row that keeps them from Ready.",
-      "shot": "Readiness hover"
+      "shot": "Party panel, your header's hover"
     }
   },
   {
@@ -99,7 +99,7 @@
       "kicker": "Why",
       "headline": "Why isn't someone ready?",
       "lead": "Open any player's panel for their gear, talents, add-ons, food and bags.",
-      "shot": "Details panel"
+      "shot": "Party panel hover"
     }
   },
   {
@@ -155,7 +155,7 @@
       "kicker": "Why: quests",
       "headline": "Every quest in their log",
       "lead": "Point at the Quest log bar: ready to turn in, still open and just turned in, each by level.",
-      "shot": "Quest log hover"
+      "shot": "Party panel, the folded Quests' hover"
     }
   }
 ]

@@ -325,7 +325,7 @@ end
 local events = CreateFrame("Frame")
 
 local function AnyWindow()
-    for _, name in ipairs({ "partyPanel", "detailsPanel", "bagWindow", "talentWindow" }) do
+    for _, name in ipairs({ "partyPanel", "bagWindow", "talentWindow" }) do
         local f = Windows[name]
         if f and f.IsShown and f:IsShown() then return true end
     end
