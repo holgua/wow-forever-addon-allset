@@ -459,7 +459,7 @@ function DUMP(root)
                 if fillDrawn then return end
                 fillDrawn = true
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
-                          color = Color(o), tex = rawget(o, "barTexture"), tail = rawget(o, "tailPart") })
+                          color = Color(o), tex = rawget(o, "barTexture") })
             end
             for _, rg in ipairs(RegionsDrawn(o, kids)) do
                 local c = rg.c

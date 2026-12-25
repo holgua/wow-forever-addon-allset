@@ -453,7 +453,7 @@ local function DrawnCell(c, whole)
     if not (c.key and (c:IsShown() or c.folded)) then return nil end
     local d = { key = c.key }
     if c.bar and c.bar:IsShown() then
-        d.text, d.tail = c.bar.text:GetText() or "", c.bar.tailPart
+        d.text = c.bar.text:GetText() or ""
         local r, g, b = c.bar:GetStatusBarColor()
         d.color = { r, g, b }
     else
@@ -1375,7 +1375,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
         if short then text, c.full = short, r.text end
         local color = r.part and r.color or PR.BAR_NEUTRAL
         local kind = PR.TextMotion(r.key)
-        PR.PaintBar(c.bar, text, r.part or 0, r.total or 1, color, r.tail, r.tailColor, f, k, kind)
+        PR.PaintBar(c.bar, text, r.part or 0, r.total or 1, color, f, k, kind)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
         c.tip, c.guid, c.key = r.tip, guid, r.key

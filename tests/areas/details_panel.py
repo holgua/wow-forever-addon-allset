@@ -89,8 +89,6 @@ check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} ==
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
       "the used ones too (23 Dec 2026: it said free under a bar of used); buff food by what is left up to 10, drinks up to 20, potions up to 5; Unspent talent points of the "
       "points the level gives; no trainer visit and Measuring... an empty grey bar: %r" % dp["bars"])
-# No bar of the Consumables has a striped tail (Plain food's, the buff food it counted, went with it on 7 Dec 2026)
-check(dp["tails"] == {}, "details: no Consumables bar has a striped tail: %r" % dp["tails"])
 # Every colour edge, from the pyramid (docs/readiness/pyramid.html): rule_edges.py
 # The bars of 15 Dec 2026 (calm-party-rows), unit by unit: where each is full (Framerate 60 fps, Network 600 ms, Spells
 # to learn and Buff food 10 left; drinks, pet food and potions as before), the points a level gives (level - 9, at least the unspent ones), how

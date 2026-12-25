@@ -1314,20 +1314,20 @@ check(MF.insetTop == 30 + max(heads_) and MF.insetTop < top0 and len(set(tops)) 
 # No line where a fill ends (Holger, 22 Dec 2026: the line sat a pixel short of the snapped fill, a bright sliver after
 # it): a short bar ("45 ms" of 600) and a long one draw no seam texture, only the fill's light
 sb_ = MP.NewBar(MF, 136)
-MP.PaintBar(sb_, "45 ms", 45, 600, MP.GRADE_BAR.good, None, None, MF, "test seam bar", "snap")
+MP.PaintBar(sb_, "45 ms", 45, 600, MP.GRADE_BAR.good, MF, "test seam bar", "snap")
 sb2_ = MP.NewBar(MF, 136)
-MP.PaintBar(sb2_, "81%", 81, 100, MP.GRADE_BAR.good, None, None, MF, "test seam bar 2", "snap")
+MP.PaintBar(sb2_, "81%", 81, 100, MP.GRADE_BAR.good, MF, "test seam bar 2", "snap")
 check(getattr(sb_, "seam", None) is None and getattr(sb2_, "seam", None) is None and sb_.fillLight is not None,
       "bars: no dark line where the fill ends, short or long (it left a bright sliver after it)")
 
 # Framerate and Network as bars (15 Dec 2026, calm-party-rows): their kind is still perf, so a bar of theirs moves at
 # most once every 2 s: 30 fps drawn, 45 comes and glides, 55 half a second later waits its turn, then glides and lands
 pb_ = MP.NewBar(MF, 50)
-MP.PaintBar(pb_, "30 fps", 30, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+MP.PaintBar(pb_, "30 fps", 30, 60, MP.GRADE_BAR.good, MF, "test perf bar", "perf")
 v0_ = pb_.value
-MP.PaintBar(pb_, "45 fps", 45, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+MP.PaintBar(pb_, "45 fps", 45, 60, MP.GRADE_BAR.good, MF, "test perf bar", "perf")
 early_ = frames(0.5, lambda: pb_.value)
-MP.PaintBar(pb_, "55 fps", 55, 60, MP.GRADE_BAR.good, None, None, MF, "test perf bar", "perf")
+MP.PaintBar(pb_, "55 fps", 55, 60, MP.GRADE_BAR.good, MF, "test perf bar", "perf")
 late_ = frames(4, lambda: pb_.value, lambda: M.Channel(MF, "test perf bar", "fill") is None and pb_.value == 55)
 first2_ = early_ + late_[:int(1.4 * 60)]
 check(v0_ == 30 and max(first2_) <= 45 + 1e-9 and abs(late_[-1] - 55) < 1e-6 and toward(early_ + late_, 55)

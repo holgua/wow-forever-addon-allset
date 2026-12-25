@@ -2149,7 +2149,6 @@ function DEBUG_COLUMN(guid)
         if bar and bar.shown then
             text = bar.text:GetText()
             out.bars[path] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
-                               tail = rawget(bar, "tailPart"),
                                empty = bar.track and bar.track.shown and (rawget(bar, "drawnFill") or 0) <= 0
                                    and Rgb(bar.track) or false,
                                track = bar.track and Rgb(bar.track) or false }

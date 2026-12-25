@@ -2470,7 +2470,7 @@ def _checks(screens, ok, TESTS, names=None):
                 continue
             n_bars += 1
             v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
-            fault = TESTS.BarFault(label["text"], lo, hi, v, n.get("tail"))
+            fault = TESTS.BarFault(label["text"], lo, hi, v)
             if fault:
                 bad.append("%s: %s" % (s["id"], fault))
     ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))

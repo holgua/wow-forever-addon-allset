@@ -234,19 +234,18 @@ local function CheckFrame(name, frame, report, tall)
         local lo, hi = b:GetMinMaxValues()
         local v = b:GetValue()
         if text and text ~= "" and not Secret(v) then
-            local fault = Tests.BarFault(text, lo, hi, v, b.tailPart)
+            local fault = Tests.BarFault(text, lo, hi, v)
             if fault then barFaults[#barFaults + 1] = fault end
         end
-        -- every bar the same shape, full, part, empty ("0 left", "Broken") or with a tail: its height AllSet's BAR_H,
-        -- the track over the whole bar, the fill and the tail its whole height (Tests.BarShapeFault)
+        -- every bar the same shape, full, part or empty ("0 left", "Broken"): its height AllSet's BAR_H, the track over the
+        -- whole bar, the fill its whole height (Tests.BarShapeFault)
         local br = Rect(b)
         if br then
             local s = b.GetEffectiveScale and b:GetEffectiveScale() or 1
             local fillTex = b.GetStatusBarTexture and b:GetStatusBarTexture()
             local shape = Tests.BarShapeFault(text, br, Windows.BAR_H and Windows.BAR_H * s, {
                 { name = "track", rect = Visible(b.track) and Rect(b.track) or nil, whole = true },
-                { name = "fill", rect = (v or 0) > (lo or 0) and Visible(fillTex) and Rect(fillTex) or nil },
-                { name = "tail", rect = Visible(b.tail) and Rect(b.tail) or nil } })
+                { name = "fill", rect = (v or 0) > (lo or 0) and Visible(fillTex) and Rect(fillTex) or nil } })
             if shape then shapeFaults[#shapeFaults + 1] = shape end
         end
         -- an empty supply bar's ("0 left") track stands out from the black behind it (Holger's screenshot, 9 Dec 2026: a rogue's "0 left"

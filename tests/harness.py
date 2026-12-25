@@ -665,7 +665,6 @@ class World:
             return None
         rgb = lambda c, n=None: tuple(x if n is None else round(x, n) for x in c.values()) if c else None
         bars = {k: (v.value, v.max, (v.r, v.g, v.b)) for k, v in d.bars.items()}
-        tails = {k: v.tail for k, v in d.bars.items() if v.tail is not None}     # p.Bar's striped tail
         # an empty bar's track (0 left), its colour; every bar's track (15 Dec 2026: the grade's colour dimmed or lit)
         empties = {k: rgb(v.empty) for k, v in d.bars.items() if v.empty}
         tracks = {k: rgb(v.track) for k, v in d.bars.items() if v.track}
@@ -676,7 +675,7 @@ class World:
         hd = next(c for c in g.AllSetPartyPanel.columns.values() if c.guid == d.guid).hd
         head = hd.Drawn()
         return {"guid": d.guid, "name": d.name, "content": d.content, "groups": list(d.groups.values()),
-                "rows": dict(d.rows.items()), "short": dict(d.short.items()), "bars": bars, "tails": tails,
+                "rows": dict(d.rows.items()), "short": dict(d.short.items()), "bars": bars,
                 "empties": empties, "tracks": tracks, "textColors": {k: rgb(v) for k, v in d.textColors.items()},
                 "doll": doll, "level": head.level, "classLine": "%s %s" % (hd.level.text, hd["class"].text),
                 "zone": head.zone or "", "phrase": hd.phrase.text if hd.phrase.shown else "", "state": head.state,
