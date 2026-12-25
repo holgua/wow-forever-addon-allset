@@ -21,7 +21,7 @@
 -- Display only: it reads frames and changes nothing but what it opens and closes again.
 local ADDON, ns = ...
 local Tests = ns.Tests
-local Checks, Data, Network, Performance = AllSet.Checks, AllSet.Data, AllSet.Network, AllSet.Performance
+local Checks, Network, Performance = AllSet.Checks, AllSet.Network, AllSet.Performance
 local Places, Players, Session, Text, Windows = AllSet.Places, AllSet.Players, AllSet.Session, AllSet.Text, AllSet.Windows
 local Game = AllSet.Game
 
@@ -1029,8 +1029,9 @@ PartyStep({ name = "Repair hammer",
         local hs, bad = Hammers(ColumnOf(run.wornGuid)), 0
         for _, h in ipairs(hs) do if h.grade ~= "warn" and h.grade ~= "bad" then bad = bad + 1 end end
         Screen("Repair hammer", Windows.partyPanel)
-        Report(#hs > 0 and bad == 0, bad == 0 and ("Repair hammer: %d on %s paper doll, each orange or red"):format(#hs, Whose(run.wornGuid))
-               or ("Repair hammer: %d of %d on %s paper doll neither orange nor red"):format(bad, #hs, Whose(run.wornGuid)))
+        local whose = Whose(run.wornGuid)
+        Report(#hs > 0 and bad == 0, bad == 0 and ("Repair hammer: %d on %s paper doll, each orange or red"):format(#hs, whose)
+               or ("Repair hammer: %d of %d on %s paper doll neither orange nor red"):format(bad, #hs, whose))
     end,
     after = function() Windows.HidePartyPanel() end })
 -- Points at a column's header; its hover's lines, or nil without one
