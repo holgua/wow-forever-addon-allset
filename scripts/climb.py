@@ -10,10 +10,10 @@ tests/areas/climb.py builds it and checks the words against the facts; the code 
 
   python scripts/climb.py            builds _climb/index.html
   python scripts/climb.py check      fails when a sentence, a name or a tooltip is missing, unused or doesn't fit
-  python scripts/climb.py runs       writes how many runs each dungeon takes into docs/dungeons/dungeons.json, from its levels
+  python scripts/climb.py runs       writes how many runs each dungeon takes into docs/dungeons/dungeons.json, as the Tome of Formulae has them
   python scripts/climb.py sha256     the checksum of the page these files give, to compare with the published one
 
-Needs lupa (pip install lupa), as the tests do.
+Needs lupa (pip install lupa), as the tests do; check and runs need node too.
 """
 import hashlib
 import json
@@ -22,7 +22,7 @@ import re
 import sys
 
 import dungeons
-import tome
+import tome_draft
 
 REPO = dungeons.REPO
 DIR = os.path.join(REPO, "docs", "climb")
@@ -30,21 +30,6 @@ OUT = os.path.join(REPO, "_climb", "index.html")
 LANGS = ("en", "de")
 SIDES = dungeons.SIDES
 TOP = 60                                        # the highest level: no experience any more
-# What each player of a full group gets of the experience an ordinary enemy would give one player alone (25 Dec 2026): an
-# elite's is double, five players share it with 1.4 on top (Classic's rules), and WoW Forever gives 60% of Classic's in a
-# dungeon (Blizzard, 10 Nov 2026: https://us.forums.blizzard.com/en/wow/t/2406555/254)
-SHARE = 2 * 1.4 / 5 * 0.6
-# Rested, a kill gives double while the rest lasts: two days off in an inn give 30% of a level (5% every 8 hours), and a
-# play day has 4 runs to use it up. An assumption, as nobody knows how a group plays
-RESTED, DAY = 0.3, 4
-# Classic's experience from each level to the next, 1 to 59
-LEVEL_UP = (400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 10100, 11400, 12900, 14400, 16000, 17700,
-            19400, 21300, 23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400, 50800, 54500,
-            58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700, 95800, 101000, 106300, 111800, 117500, 123200,
-            129100, 135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800)
-# From which level the experience for a lower enemy falls to nothing over so many levels
-FADE = ((7, 5), (9, 6), (11, 7), (15, 8), (19, 9), (29, 11), (39, 12), (44, 13), (49, 14), (54, 15), (59, 16))
-GRAY = tome.numbers()["party"]["gray"]
 PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
 SPLIT_AT = '"@CLIMB@"'
 BOSS_FIELDS = ("title", "pronoun") + dungeons.TEXT_FIELDS       # what the page takes of a boss's texts
@@ -98,52 +83,19 @@ def ratings(facts, names):
     return out, order, int(100 * pr.DUNGEON_MODEL.REF_RATIO.green + 0.5)
 
 
-def _gray(level):
-    """The highest level that is grey to a player: the gray rule's numbers in the Tome of Formulae"""
-    if level <= GRAY["none"]:
-        return 0
-    step = next(s for s in GRAY["steps"] if level <= s.get("to", level))
-    return level - step["below"] - (level // step["per"] if "per" in step else 0)
-
-
-def _kill(level, enemy):
-    """Classic's experience for one ordinary enemy: more for a higher one, less for a lower one, none for a grey one"""
-    if enemy <= _gray(level):
-        return 0
-    full = level * 5 + 45
-    if enemy >= level:
-        return full * (1 + 0.05 * min(enemy - level, 4))
-    return full * (1 - (level - enemy) / next(z for top, z in FADE if level <= top))
-
-
-def runs(facts, rating):
+def runs(facts, names):
     """How many runs take a group from each dungeon's start through its last level, [fewest, most] per dungeon id and
-    faction: the experience those levels need, shared evenly with every other dungeon that fits them, less what its quests
-    give, over the experience of its kills: the fewest with two days off before each play day, the most with no rest at all."""
-    out = {d["id"]: {} for d in facts["dungeons"]}
-    for side in SIDES:
-        here = [d for d in facts["dungeons"] if d["faction"] in ("both", side)]
-        levels = {d["id"]: range(rating[d["id"]]["start"], min(rating[d["id"]]["last"], TOP - 1) + 1) for d in here}
-        for d in here:
-            e = d["enemies"]
-            by = e.get("byLevel") or [[lv, 1] for lv in range(e["levels"][0], e["levels"][1] + 1)]
-            quests = sum(q["xp"] or 0 for q in dungeons.quests_of(d, side))
-            tired = [SHARE * e["kills"] * sum(n * _kill(lv, m) for m, n in by) / sum(n for _, n in by)
-                     for lv in levels[d["id"]]]
-            rested = [xp + min(xp, RESTED * LEVEL_UP[lv - 1] / DAY) for lv, xp in zip(levels[d["id"]], tired)]
-            row = []
-            for each in (rested, tired):
-                need = sum(LEVEL_UP[lv - 1] / sum(lv in o for o in levels.values()) / xp for lv, xp in zip(levels[d["id"]], each) if xp)
-                row.append(max(1, round(need - quests * len(each) / sum(each))))
-            out[d["id"]][side] = row
-    return out
+    faction, as the Tome of Formulae works them out (docs/tome/party.js, runsFor; the chapter How many runs)"""
+    return tome_draft.asked("""const A=askTome(N,PLAYER,PARTY,DUNGEONS),o=Object.fromEntries(DUNGEONS.map(d=>[d.id,{}]));
+for(const side of SIDES)for(const r of A.Q.runsFor(side))o[r.d.id][side]=[r.rested.runs,r.tired.runs];return o""",
+                            SIDES=SIDES, **tome_draft.book(None, facts, names))
 
 
 def write_runs():
     """The runs into the central file, only their own places in it; the names of the dungeons that changed"""
     path = os.path.join(REPO, dungeons.FACTS)
     text, (facts, names), changed = open(path, encoding="utf-8").read(), dungeons.load(), []
-    for i, row in runs(facts, ratings(facts, names)[0]).items():
+    for i, row in runs(facts, names).items():
         at = text.index('"runs": ', text.index('"id": "%s"' % i))
         old = text[at:text.index("}", at) + 1]
         new = '"runs": ' + json.dumps(row)
@@ -333,7 +285,7 @@ def faults(facts=None, names=None, own=None):
                 out.append("tooltips.%s: item %s has its drop chance typed" % (lang, i))
 
     # The runs follow from the levels: a start or a last level that moves takes them along
-    followed = runs(facts, ratings(facts, names)[0])
+    followed = runs(facts, names)
     out += ["%s: %s: runs %s, but its levels give %s (python scripts/climb.py runs)" % (dungeons.FACTS, d["id"], d["runs"], row)
             for d, row in ((d, followed[d["id"]]) for d in facts["dungeons"]) if d["runs"] != row]
 

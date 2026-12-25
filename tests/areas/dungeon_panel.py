@@ -971,19 +971,19 @@ check_eq((sg.PR.ForeverTabMetrics().gap, list(stabs.dungeons.GetPoint(stabs.dung
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],
          "dungeon data: no dungeon is an estimate any more, the five Horde-only ones researched too")
 brd = find(g, "Blackrock Depths (front)")
-check_eq(list(PR.DungeonFacts(brd, "Horde")), ["4-7", 12], "dungeon facts: the Horde's quests where only they differ")
+check_eq(list(PR.DungeonFacts(brd, "Horde")), ["5-7", 12], "dungeon facts: the Horde's quests where only they differ")
 bfd = find(g, "Blackfathom Deeps")
-check_eq([list(PR.DungeonFacts(bfd, side)) for side in ("Alliance", "Horde")], [["5-8", 7], ["9-13", 6]],
+check_eq([list(PR.DungeonFacts(bfd, side)) for side in ("Alliance", "Horde")], [["6-8", 7], ["10-13", 6]],
          "dungeon facts: the Horde's runs and quests where they differ")
-check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["4-7", 10], "dungeon facts: the Alliance's runs and quests")
+check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["5-7", 10], "dungeon facts: the Alliance's runs and quests")
 # Ruins of Lordaeron for both factions (Holger, 20 Dec 2026): in both grids, each faction's own runs and quests
 ruins = find(g, "Ruins of Lordaeron")
 check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values()]
       and "Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Horde").values()],
       "dungeon grid: Ruins of Lordaeron in the Alliance's grid and the Horde's")
-check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["5-7", 4], ["4-7", 6]],
+check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["6-7", 4], ["5-7", 6]],
          "dungeon facts: Ruins of Lordaeron's runs and quests for each faction")
-check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["13-17", 5],
+check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["14-17", 5],
          "dungeon facts: a Horde-only dungeon's own runs and quests")
 check_eq(list(PR.DungeonFacts(find(g, "Stratholme"), "Horde")), ["1", 8],
          "dungeon facts: a Horde quest count without Horde runs keeps the runs")

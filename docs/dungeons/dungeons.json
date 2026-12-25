@@ -33,7 +33,7 @@
  ],
 
  "dungeons": [
-  {"id": "thanes", "instance": "thanes", "faction": "Alliance", "zone": 1537, "minutes": 28, "minutesFrom": "recorded", "runs": {"Alliance": [12, 17]}, "new": true,
+  {"id": "thanes", "instance": "thanes", "faction": "Alliance", "zone": 1537, "minutes": 28, "minutesFrom": "recorded", "runs": {"Alliance": [14, 17]}, "new": true,
    "enemies": {"kinds": 12, "levels": [13, 16], "kills": 89, "killsRuns": 5, "byLevel": [[13, 1], [14, 5], [15, 3], [16, 3]]},
    "pull": {"npc": 261319},
    "bosses": [
@@ -50,7 +50,7 @@
     {"id": 98423, "level": 16, "from": 9, "giver": {"item": 281030}, "zone": 16919, "xp": 2550, "rewards": []}
    ]},
 
-  {"id": "ragefire", "instance": "ragefire", "faction": "Horde", "zone": 1637, "minutes": 28, "minutesFrom": "recorded", "runs": {"Horde": [13, 17]},
+  {"id": "ragefire", "instance": "ragefire", "faction": "Horde", "zone": 1637, "minutes": 28, "minutesFrom": "recorded", "runs": {"Horde": [14, 17]},
    "enemies": {"kinds": 11, "levels": [13, 16], "kills": 108, "killsRuns": 7, "byLevel": [[13, 44.2], [14, 44.2], [15, 38.7]]},
    "pull": {"npc": 11518},
    "bosses": [
@@ -67,7 +67,7 @@
     {"id": 5761, "level": 16, "from": 9, "giver": 3216, "zone": 1637, "at": [49.5, 50.6], "xp": 1150, "rewards": [], "target": {"npc": 11520, "level": 16, "of": 1}}
    ]},
 
-  {"id": "lordaeron", "instance": "lordaeron", "faction": "both", "zone": 85, "minutes": 35, "minutesFrom": "recorded", "runs": {"Alliance": [5, 7], "Horde": [4, 7]}, "new": true,
+  {"id": "lordaeron", "instance": "lordaeron", "faction": "both", "zone": 85, "minutes": 35, "minutesFrom": "recorded", "runs": {"Alliance": [6, 7], "Horde": [5, 7]}, "new": true,
    "enemies": {"kinds": 31, "levels": [14, 20], "kills": 82, "killsRuns": 10, "byLevel": [[14, 2.5], [15, 6.3], [16, 12.3], [17, 4.8], [18, 1], [19, 3], [20, 1]]},
    "pull": {"npc": 250627, "count": 4, "level": 16, "power": 100},
    "bosses": [
@@ -117,7 +117,7 @@
     {"id": 962, "faction": "Horde", "level": 18, "from": 14, "giver": 3419, "zone": 1638, "at": [22.8, 20.9], "xp": 1350, "rewards": [10919]}
    ]},
 
-  {"id": "shadowfang-front", "instance": "shadowfang", "faction": "both", "zone": 130, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [12, 24], "Horde": [13, 25]},
+  {"id": "shadowfang-front", "instance": "shadowfang", "faction": "both", "zone": 130, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [15, 24], "Horde": [16, 25]},
    "enemies": {"kinds": 20, "levels": [18, 24], "kills": 41, "killsRuns": 9, "byLevel": [[18, 11.5], [19, 20], [20, 26.5], [21, 25], [22, 7.5], [23, 8], [24, 7.5]]},
    "pull": {"npc": 3914},
    "bosses": [
@@ -153,7 +153,7 @@
     {"id": 373, "faction": "Alliance", "level": 22, "from": 16, "giver": {"item": 2874}, "zone": 1581, "xp": 875, "rewards": [2933], "filter": false}
    ]},
 
-  {"id": "shadowfang-back", "instance": "shadowfang", "faction": "both", "zone": 130, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [12, 25], "Horde": [15, 29]},
+  {"id": "shadowfang-back", "instance": "shadowfang", "faction": "both", "zone": 130, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [14, 25], "Horde": [16, 29]},
    "enemies": {"kinds": 20, "levels": [20, 26], "kills": 37, "killsRuns": 9, "byLevel": [[20, 18], [21, 25], [22, 7.5], [23, 8], [24, 15], [25, 10.5], [26, 1]]},
    "pull": {"npc": 4275},
    "bosses": [
@@ -170,7 +170,7 @@
     {"id": 1014, "faction": "Horde", "level": 27, "from": 18, "giver": 1938, "zone": 130, "at": [44.2, 39.8], "xp": 3300, "rewards": [6414], "target": {"npc": 10000, "level": 26, "of": 2}}
    ]},
 
-  {"id": "blackfathom", "instance": "blackfathom", "faction": "both", "zone": 331, "minutes": 51, "minutesFrom": "recorded", "runs": {"Alliance": [5, 8], "Horde": [9, 13]},
+  {"id": "blackfathom", "instance": "blackfathom", "faction": "both", "zone": 331, "minutes": 51, "minutesFrom": "recorded", "runs": {"Alliance": [6, 8], "Horde": [10, 13]},
    "enemies": {"kinds": 27, "levels": [22, 28], "kills": 152, "killsRuns": 8, "byLevel": [[22, 13.5], [23, 37.2], [24, 50.3], [25, 62.3], [26, 27.7], [27, 10]]},
    "pull": {"npc": 4829},
    "bosses": [
@@ -198,7 +198,7 @@
     {"id": 6921, "faction": "Horde", "level": 27, "from": 21, "giver": 12736, "zone": 331, "at": [11.6, 34.3], "xp": 2750, "rewards": []}
    ]},
 
-  {"id": "stockade", "instance": "stockade", "faction": "Alliance", "zone": 1519, "minutes": 23, "minutesFrom": "recorded", "runs": {"Alliance": [7, 13]},
+  {"id": "stockade", "instance": "stockade", "faction": "Alliance", "zone": 1519, "minutes": 23, "minutesFrom": "recorded", "runs": {"Alliance": [9, 13]},
    "enemies": {"kinds": 11, "levels": [23, 29], "kills": 94, "killsRuns": 8, "byLevel": [[23, 16.5], [24, 38.5], [25, 27], [26, 6]]},
    "pull": {"npc": 1716},
    "bosses": [
@@ -218,7 +218,7 @@
     {"id": 378, "level": 27, "from": 22, "giver": 1074, "zone": 11, "at": [49.6, 18.2], "xp": 2750, "rewards": [3562, 1264, 270036], "target": {"npc": 1666, "level": 27, "of": 1}}
    ]},
 
-  {"id": "excavation", "instance": "excavation", "faction": "both", "zone": 11, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [5, 11], "Horde": [9, 18]}, "new": true,
+  {"id": "excavation", "instance": "excavation", "faction": "both", "zone": 11, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [6, 11], "Horde": [11, 18]}, "new": true,
    "enemies": {"kinds": 17, "levels": [26, 31], "kills": 66, "killsRuns": 9, "byLevel": [[26, 6], [27, 8], [28, 6.5], [29, 1.5], [31, 1]]},
    "pull": {"npc": 260325},
    "bosses": [
@@ -235,7 +235,7 @@
     {"id": 95810, "faction": "Alliance", "level": 31, "from": 24, "giver": {"item": 270865}, "zone": 16732, "xp": 1250, "rewards": []}
    ]},
 
-  {"id": "gnomeregan-front", "instance": "gnomeregan", "faction": "both", "zone": 1, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [5, 8], "Horde": [9, 14]},
+  {"id": "gnomeregan-front", "instance": "gnomeregan", "faction": "both", "zone": 1, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [6, 8], "Horde": [11, 14]},
    "enemies": {"kinds": 22, "levels": [20, 32], "kills": 98, "killsRuns": 5, "byLevel": [[25, 24.7], [26, 24.7], [27, 1.7], [28, 63], [29, 97], [30, 34]]},
    "pull": {"npc": 6235},
    "bosses": [
@@ -278,7 +278,7 @@
     {"id": 96988, "faction": "Horde", "level": 33, "from": 24, "giver": 11044, "zone": 1497, "at": [46.6, 74.4], "xp": 9400, "rewards": [279847, 279848]}
    ]},
 
-  {"id": "gnomeregan-back", "instance": "gnomeregan", "faction": "both", "zone": 1, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [10, 19], "Horde": [11, 20]},
+  {"id": "gnomeregan-back", "instance": "gnomeregan", "faction": "both", "zone": 1, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [13, 19], "Horde": [13, 20]},
    "enemies": {"kinds": 19, "levels": [28, 34], "kills": 93, "killsRuns": 5, "byLevel": [[28, 63], [29, 97], [30, 36], [31, 2], [32, 17], [33, 18]]},
    "pull": {"npc": 7800},
    "bosses": [
@@ -293,7 +293,7 @@
     {"id": 2949, "faction": "Horde", "level": 34, "from": 28, "giver": {"object": 142487}, "zone": 721, "xp": 2700, "rewards": []}
    ]},
 
-  {"id": "scarlet-graveyard", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [27, 53], "Horde": [25, 51]},
+  {"id": "scarlet-graveyard", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [28, 53], "Horde": [27, 51]},
    "enemies": {"kinds": 14, "levels": [30, 34], "kills": 49, "killsRuns": 4, "byLevel": [[25, 5], [30, 12], [31, 37.8], [32, 28.8], [33, 7.3]]},
    "pull": {"npc": 4543},
    "bosses": [
@@ -330,7 +330,7 @@
     {"id": 1109, "faction": "Horde", "level": 33, "from": 30, "giver": 2055, "zone": 1497, "at": [48.8, 69.3], "xp": 3300, "rewards": [], "target": {"npc": 4539, "level": 32, "of": 2}}
    ]},
 
-  {"id": "scarlet-library", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [16, 32], "Horde": [17, 33]},
+  {"id": "scarlet-library", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [19, 32], "Horde": [20, 33]},
    "enemies": {"kinds": 24, "levels": [33, 37], "kills": 78, "killsRuns": 5, "byLevel": [[33, 16], [34, 30.3], [35, 27.3], [36, 17.3]]},
    "pull": {"npc": 6487},
    "bosses": [
@@ -345,7 +345,7 @@
     {"id": 1160, "faction": "Horde", "level": 36, "from": 25, "giver": 4488, "zone": 1497, "at": [57.8, 65.4], "xp": 2100, "rewards": []}
    ]},
 
-  {"id": "scarlet-armory", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [26, 52], "Horde": [26, 52]},
+  {"id": "scarlet-armory", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [27, 52], "Horde": [27, 52]},
    "enemies": {"kinds": 16, "levels": [35, 40], "kills": 61, "killsRuns": 5, "byLevel": [[35, 9], [36, 20], [37, 36], [38, 25]]},
    "pull": {"npc": 3975},
    "bosses": [
@@ -353,7 +353,7 @@
    ],
    "quests": []},
 
-  {"id": "uldaman-front", "instance": "uldaman", "faction": "both", "zone": 3, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [13, 25], "Horde": [14, 27]},
+  {"id": "uldaman-front", "instance": "uldaman", "faction": "both", "zone": 3, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [14, 25], "Horde": [15, 27]},
    "enemies": {"kinds": 12, "levels": [35, 42], "kills": 61, "killsRuns": 3, "byLevel": [[35, 23], [36, 24.5], [37, 21], [38, 22.5], [39, 17.5], [40, 8], [41, 1.5]]},
    "pull": {"npc": 7023},
    "bosses": [
@@ -373,7 +373,7 @@
     {"id": 2283, "faction": "Horde", "level": 41, "from": 37, "giver": 6986, "zone": 1637, "at": [59.5, 36.6], "xp": 2450, "rewards": [], "target": {"npc": 4852, "level": 38, "of": 6}}
    ]},
 
-  {"id": "downs", "instance": "downs", "faction": "both", "zone": 17, "minutes": 36, "minutesFrom": "recorded", "runs": {"Alliance": [7, 13], "Horde": [6, 12]},
+  {"id": "downs", "instance": "downs", "faction": "both", "zone": 17, "minutes": 36, "minutesFrom": "recorded", "runs": {"Alliance": [8, 13], "Horde": [7, 12]},
    "enemies": {"kinds": 24, "levels": [34, 41], "kills": 89, "killsRuns": 2, "byLevel": [[34, 13], [35, 24], [36, 22], [37, 29], [38, 46.5], [39, 31], [40, 7.5]]},
    "pull": {"npc": 7358},
    "bosses": [
@@ -393,7 +393,7 @@
     {"id": 6521, "faction": "Horde", "level": 36, "from": 28, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 4200, "rewards": [17039, 17042, 17043], "target": {"npc": 12865, "level": 36, "of": 1}}
    ]},
 
-  {"id": "drowned", "instance": "drowned", "faction": "both", "zone": 33, "minutes": 73, "minutesFrom": "recorded", "runs": {"Alliance": [7, 13], "Horde": [7, 13]}, "new": true,
+  {"id": "drowned", "instance": "drowned", "faction": "both", "zone": 33, "minutes": 73, "minutesFrom": "recorded", "runs": {"Alliance": [9, 13], "Horde": [9, 13]}, "new": true,
    "enemies": {"kinds": 19, "levels": [35, 40], "kills": 217, "killsRuns": 8, "byLevel": [[35, 1], [36, 2], [37, 10], [38, 10.5], [39, 4.5], [40, 1], [45, 1]]},
    "pull": {"npc": 260243},
    "bosses": [
@@ -418,7 +418,7 @@
     {"id": 95776, "faction": "Horde", "level": 38, "from": 30, "giver": 2464, "zone": 33, "at": [32.2, 28.8], "xp": 9500, "rewards": [279888, 279889]}
    ]},
 
-  {"id": "scarlet-cathedral", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [23, 45], "Horde": [22, 45]},
+  {"id": "scarlet-cathedral", "instance": "scarlet", "faction": "both", "zone": 85, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [23, 45], "Horde": [23, 45]},
    "enemies": {"kinds": 18, "levels": [35, 42], "kills": 64, "killsRuns": 3, "byLevel": [[37, 29], [38, 45.5], [39, 23.5], [40, 7]]},
    "pull": {"npc": 3976},
    "bosses": [
@@ -430,7 +430,7 @@
     {"id": 1048, "faction": "Horde", "level": 42, "from": 33, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 5150, "rewards": [6802, 6803, 10711], "target": {"npc": 3976, "level": 42, "of": 4}}
    ]},
 
-  {"id": "kroldok", "instance": "kroldok", "faction": "both", "zone": 16591, "minutes": 65, "minutesFrom": "recorded", "runs": {"Alliance": [14, 27], "Horde": [15, 28]}, "new": true,
+  {"id": "kroldok", "instance": "kroldok", "faction": "both", "zone": 16591, "minutes": 65, "minutesFrom": "recorded", "runs": {"Alliance": [18, 27], "Horde": [18, 28]}, "new": true,
    "enemies": {"kinds": 17, "levels": [38, 45], "kills": 163, "killsRuns": 4, "byLevel": [[38, 1], [39, 1], [40, 2.5], [41, 6.5], [42, 5], [43, 4], [44, 1], [45, 1]]},
    "pull": {"npc": 258968},
    "bosses": [
@@ -454,7 +454,7 @@
     {"id": 94973, "faction": "Horde", "level": 41, "from": 38, "giver": {"item": 267137}, "zone": 16842, "xp": 3300, "rewards": [267089]}
    ]},
 
-  {"id": "uldaman-back", "instance": "uldaman", "faction": "both", "zone": 3, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [20, 40], "Horde": [20, 40]},
+  {"id": "uldaman-back", "instance": "uldaman", "faction": "both", "zone": 3, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [23, 40], "Horde": [23, 40]},
    "enemies": {"kinds": 24, "levels": [40, 47], "kills": 108, "killsRuns": 3, "byLevel": [[40, 1.5], [41, 1.5], [42, 24], [43, 40], [44, 86], [45, 52], [46, 4]]},
    "pull": {"npc": 2748},
    "bosses": [
@@ -471,7 +471,7 @@
     {"id": 2342, "faction": "Horde", "level": 43, "from": 33, "giver": 5651, "zone": 1497, "at": [62.3, 48.6], "xp": 3600, "rewards": []}
    ]},
 
-  {"id": "zulfarrak", "instance": "zulfarrak", "faction": "both", "zone": 440, "minutes": 55, "minutesFrom": "recorded", "runs": {"Alliance": [11, 19], "Horde": [11, 19]},
+  {"id": "zulfarrak", "instance": "zulfarrak", "faction": "both", "zone": 440, "minutes": 55, "minutesFrom": "recorded", "runs": {"Alliance": [13, 19], "Horde": [13, 19]},
    "enemies": {"kinds": 18, "levels": [30, 48], "kills": 247, "killsRuns": 3, "byLevel": [[43, 12.5], [44, 87.7], [45, 106.5], [46, 57], [47, 9.3]]},
    "pull": {"npc": 7604},
    "bosses": [
@@ -499,7 +499,7 @@
     {"id": 2936, "faction": "Horde", "level": 45, "from": 40, "giver": 3188, "zone": 14, "at": [56.0, 74.7], "xp": 4850, "rewards": []}
    ]},
 
-  {"id": "maraudon", "instance": "maraudon", "faction": "both", "zone": 405, "minutes": 74, "minutesFrom": "recorded", "runs": {"Alliance": [8, 15], "Horde": [8, 15]},
+  {"id": "maraudon", "instance": "maraudon", "faction": "both", "zone": 405, "minutes": 74, "minutesFrom": "recorded", "runs": {"Alliance": [10, 15], "Horde": [10, 15]},
    "enemies": {"kinds": 31, "levels": [42, 51], "kills": 170, "killsRuns": 2, "byLevel": [[42, 31.8], [43, 45.8], [44, 40.8], [45, 90.7], [46, 173.7], [47, 106.2], [48, 56], [49, 8]]},
    "pull": {"npc": 12201},
    "bosses": [
@@ -527,7 +527,7 @@
     {"id": 7068, "faction": "Horde", "level": 42, "from": 38, "giver": 7311, "zone": 1637, "at": [39.2, 86.3], "xp": 3450, "rewards": [17773, 17772], "target": {"npc": 11778, "level": 42, "of": 2}}
    ]},
 
-  {"id": "alcaz", "instance": "alcaz", "faction": "both", "zone": 15, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [16, 33], "Horde": [17, 34]}, "new": true,
+  {"id": "alcaz", "instance": "alcaz", "faction": "both", "zone": 15, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [17, 33], "Horde": [17, 34]}, "new": true,
    "enemies": {"kinds": 14, "levels": [47, 53], "kills": 81, "killsRuns": 4, "byLevel": [[47, 4], [48, 4], [49, 4], [50, 2], [51, 1], [52, 1], [53, 1]]},
    "pull": {"npc": 255997},
    "bosses": [
@@ -547,7 +547,7 @@
     {"id": 95309, "faction": "Horde", "level": 53, "from": 48, "giver": 260383, "zone": 15, "at": [70.2, 19.0], "xp": 12100, "rewards": null}
    ]},
 
-  {"id": "sunken", "instance": "sunken", "faction": "both", "zone": 8, "minutes": 79, "minutesFrom": "recorded", "runs": {"Alliance": [4, 7], "Horde": [4, 7]},
+  {"id": "sunken", "instance": "sunken", "faction": "both", "zone": 8, "minutes": 79, "minutesFrom": "recorded", "runs": {"Alliance": [5, 7], "Horde": [5, 7]},
    "enemies": {"kinds": 29, "levels": [46, 55], "kills": 349, "killsRuns": 1, "byLevel": [[45, 27.5], [46, 50], [47, 38.2], [48, 24.7], [49, 64.7], [50, 72], [51, 25], [52, 3], [53, 1]]},
    "pull": {"npc": [5720, 5721]},
    "bosses": [
@@ -571,7 +571,7 @@
     {"id": 4146, "faction": "Horde", "level": 52, "from": 47, "giver": 8496, "zone": 17, "at": [62.5, 38.7], "xp": 5100, "rewards": [], "target": {"npc": 8384, "level": 49, "of": 3}}
    ]},
 
-  {"id": "depths-front", "instance": "depths", "faction": "both", "zone": 25, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [4, 7], "Horde": [4, 7]},
+  {"id": "depths-front", "instance": "depths", "faction": "both", "zone": 25, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [5, 7], "Horde": [5, 7]},
    "enemies": {"kinds": 30, "levels": [48, 56], "kills": 200, "byLevel": [[48, 2], [49, 68], [50, 112.2], [51, 73.2], [52, 110.5], [53, 99.3], [54, 126.2], [55, 95.8], [56, 49.8]]},
    "pull": {"npc": 9041},
    "bosses": [
@@ -612,7 +612,7 @@
     {"id": 4082, "faction": "Horde", "level": 54, "from": 50, "giver": {"object": 164868}, "zone": 3, "xp": 5450, "rewards": [], "target": {"npc": 8895, "level": 54, "of": 3}}
    ]},
 
-  {"id": "diremaul-east", "instance": "diremaul", "faction": "both", "zone": 357, "minutes": 31, "minutesFrom": "videos", "runs": {"Alliance": [4, 7], "Horde": [4, 7]},
+  {"id": "diremaul-east", "instance": "diremaul", "faction": "both", "zone": 357, "minutes": 31, "minutesFrom": "videos", "runs": {"Alliance": [5, 7], "Horde": [5, 7]},
    "enemies": {"kinds": 58, "levels": [54, 60], "kills": 221, "killsRuns": 2},
    "pull": {"npc": 14354},
    "bosses": [
@@ -631,7 +631,7 @@
     {"id": 7489, "faction": "Horde", "level": 57, "from": 54, "giver": 7776, "zone": 357, "at": [76.2, 43.8], "xp": 7550, "rewards": [18491], "target": {"npc": 14327, "level": 57, "of": 1}}
    ]},
 
-  {"id": "depths-back", "instance": "depths", "faction": "both", "zone": 25, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [4, 8], "Horde": [4, 7]},
+  {"id": "depths-back", "instance": "depths", "faction": "both", "zone": 25, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [5, 8], "Horde": [5, 7]},
    "enemies": {"kinds": 18, "levels": [52, 59], "kills": 150, "byLevel": [[52, 79.8], [53, 99.3], [54, 126.2], [55, 95.8], [56, 49.8], [57, 1]]},
    "pull": {"npc": 8983},
    "bosses": [
@@ -687,7 +687,7 @@
     {"id": 4982, "faction": "Horde", "level": 59, "from": 55, "giver": 10257, "zone": 1583, "xp": 6400, "rewards": []}
    ]},
 
-  {"id": "diremaul-west", "instance": "diremaul", "faction": "both", "zone": 357, "minutes": 47, "minutesFrom": "videos", "runs": {"Alliance": [2, 2], "Horde": [1, 2]},
+  {"id": "diremaul-west", "instance": "diremaul", "faction": "both", "zone": 357, "minutes": 47, "minutesFrom": "videos", "runs": {"Alliance": [2, 2], "Horde": [2, 2]},
    "enemies": {"kinds": 60, "levels": [54, 62], "kills": 250},
    "pull": {"npc": 11488},
    "bosses": [

@@ -30,7 +30,11 @@
  "last": {"name": "A dungeon’s last level", "range": "1 to 60, whole", "unit": "levels", "from": "experience", "is": "the highest one at which enough kills give experience"},
  "party-level": {"name": "The party’s level on the scale", "range": "1 or more", "unit": "levels", "from": "score", "is": "of the typical party that does as well"},
  "needs": {"name": "The level a fight needs", "range": "1 or more", "unit": "levels", "from": "start-level", "is": "for a typical party to be green"},
- "start": {"name": "A dungeon’s start level", "range": "1 or more, whole", "unit": "levels", "from": "start-level", "is": "the first one that is green"}
+ "start": {"name": "A dungeon’s start level", "range": "1 or more, whole", "unit": "levels", "from": "start-level", "is": "the first one that is green"},
+ "kill-xp": {"name": "What a kill gives", "range": "0 or more", "unit": "experience", "from": "runs", "is": "to each of five players of one level, for an elite enemy in a dungeon"},
+ "run-xp": {"name": "What a run gives", "range": "0 or more", "unit": "experience", "from": "runs", "is": "to each of five players, from its kills, without rest"},
+ "rest-xp": {"name": "What rest adds to a run", "range": "0 or more", "unit": "experience", "from": "runs", "is": "at most, never more than the kills give without it"},
+ "runs": {"name": "How many runs", "range": "1 or more, whole", "unit": "runs", "from": "runs", "is": "from the start through the last level, the fewest with rest and the most without"}
 },
 "chain": {
  "readiness": {"takes": ["power", "pace", "waits"]},
@@ -42,7 +46,8 @@
  "boss-power": {"takes": ["facts"], "shows": ["fight-impact", "needs"]},
  "score": {"takes": ["facts", "readings", "party-impact", "fight-impact", "phrase", "score-color", "pays"]},
  "start-level": {"takes": ["facts", "score", "fight-impact", "party-impact"], "shows": ["last"]},
- "experience": {"takes": ["facts", "readings"]}
+ "experience": {"takes": ["facts", "readings"]},
+ "runs": {"takes": ["facts", "gray", "last", "start"]}
 },
 "examples": [
  {"chapter": "readiness", "title": "Half the ammo, one required add-on missing", "in": {"kind": "Hunter", "v": {"Ammo": [400], "AddOns": [1]}}, "steps": ["Power: 100 − 60 × (1 − 400 ÷ 800) = 70", "Pace: 100 × 45 ÷ (45 + 2) = 95.745", "0.95745 ^ (40 ÷ 60) = 0.97143", "70 × 0.97143 = 68.00"], "out": {"power": 70, "pace": 95.745, "readiness": 68.0, "shown": 68, "phrase": "Ready enough, I suppose", "color": "orange"}},
@@ -89,7 +94,14 @@
  {"chapter": "experience", "title": "100 kills, 10 of them at level 18, 60 at 20, 30 at 22", "in": {"kills": [[18, 10], [20, 60], [22, 30]]}, "steps": ["At level 26 enemies up to 26 − 5 − 2 = 19 are gray: the 10 at level 18 give nothing", "(60 + 30) ÷ 100 = 0.9, just enough", "At level 27 enemies up to 27 − 5 − 2 = 20 are gray: 30 ÷ 100 = 0.3, too few"], "out": {"last": 26}},
  {"chapter": "experience", "title": "100 kills, 12 of them at level 36, 88 at 40", "in": {"kills": [[36, 12], [40, 88]]}, "steps": ["At level 45 enemies up to 45 − 1 − 9 = 35 are gray: every kill still gives experience", "At level 46 enemies up to 46 − 1 − 9 = 36 are gray: 88 ÷ 100 = 0.88, too few"], "out": {"last": 45}},
  {"chapter": "experience", "title": "Enemies that never turn gray: 10 kills at level 52, 10 at 56", "in": {"kills": [[52, 10], [56, 10]]}, "steps": ["At level 59 enemies up to 59 − 1 − 11 = 47 are gray, so every kill gives experience", "At level 60, the highest level, nobody gets any"], "out": {"last": 59}},
- {"chapter": "experience", "title": "One at level 30 with four at 21 and 22", "in": {"levels": [30, 22, 22, 21, 21], "kills": [[17, 20], [19, 50], [24, 30]]}, "steps": ["The highest player: 30 − 12 = 18, so enemies below level 18 give nobody anything", "The lowest player: 21 − 5 − 2 = 14, so nothing here is gray to them", "(50 + 30) ÷ 100 = 0.8"], "out": {"pays": 0.8}}
+ {"chapter": "experience", "title": "One at level 30 with four at 21 and 22", "in": {"levels": [30, 22, 22, 21, 21], "kills": [[17, 20], [19, 50], [24, 30]]}, "steps": ["The highest player: 30 − 12 = 18, so enemies below level 18 give nobody anything", "The lowest player: 21 − 5 − 2 = 14, so nothing here is gray to them", "(50 + 30) ÷ 100 = 0.8"], "out": {"pays": 0.8}},
+ {"chapter": "runs", "title": "A level 30 player and an enemy 3 levels above", "in": {"level": 30, "enemy": 33}, "steps": ["At their own level a kill gives 45 + 5 × 30 = 195", "3 levels above it is 5% more each: 195 × (1 + 3 × 0.05) = 224.25", "An elite gives double, five players share it with 1.4 on top, and a dungeon gives 60%: 2 × 1.4 ÷ 5 × 0.6 = 0.336", "224.25 × 0.336 = 75.348"], "out": {"each": 75.348}},
+ {"chapter": "runs", "title": "A level 30 player and an enemy 4 levels below", "in": {"level": 30, "enemy": 26}, "steps": ["Gray would be 30 − 5 − 3 = 22 and lower, so 26 still gives something", "From level 30 to 39 every level below takes a twelfth: 195 × (1 − 4 ÷ 12) = 130", "130 × 0.336 = 43.68"], "out": {"each": 43.68}},
+ {"chapter": "runs", "title": "A level 50 player and an enemy 8 levels above", "in": {"level": 50, "enemy": 58}, "steps": ["At their own level 45 + 5 × 50 = 295", "More than 4 levels above counts as 4: 295 × (1 + 4 × 0.05) = 354", "354 × 0.336 = 118.944"], "out": {"each": 118.944}},
+ {"chapter": "runs", "title": "100 kills at level 20, and one level to go", "in": {"perRun": 100, "kills": [[20, 3]], "levels": [20, 20]}, "steps": ["From level 20 to 21 it takes 23,200 experience", "A kill gives (45 + 5 × 20) × 0.336 = 48.72, a run 100 × 48.72 = 4,872", "Without rest: 23,200 ÷ 4,872 = 4.76, so 5 runs", "Two days in an inn give 2 × 15 = 30% of a level. Half of the rest used up is extra: 23,200 × 0.3 × 0.5 = 3,480", "Over 4 runs that is 3,480 ÷ 4 = 870 a run", "With rest: 23,200 ÷ (4,872 + 870) = 4.04, so 4 runs"], "out": {"fewest": 4, "most": 5}},
+ {"chapter": "runs", "title": "Only 10 kills: rest can do no more than double them", "in": {"perRun": 10, "kills": [[20, 3]], "levels": [20, 20]}, "steps": ["A run gives 10 × 48.72 = 487.2", "Rest would add 870, but a rested kill gives double at most: 2 × 487.2 = 974.4", "Without rest: 23,200 ÷ 487.2 = 47.62", "With rest: 23,200 ÷ 974.4 = 23.81"], "out": {"fewest": 24, "most": 48}},
+ {"chapter": "runs", "title": "Two levels, quests, and another dungeon from level 21 on", "in": {"perRun": 100, "kills": [[20, 1]], "levels": [20, 21], "quests": 5000, "others": [[21, 25]]}, "steps": ["Level 21 takes 25,200, and two dungeons share it: 25,200 ÷ 2 = 12,600", "There the enemies are 1 level below, an eleventh less: (45 + 5 × 21) × (1 − 1 ÷ 11) = 136.364, a run gives 100 × 136.364 × 0.336 = 4,581.8", "Without rest: 23,200 ÷ 4,872 + 12,600 ÷ 4,581.8 = 7.512 runs", "An average run gives (4,872 + 4,581.8) ÷ 2 = 4,726.9, so the quests save 5,000 ÷ 4,726.9 = 1.058", "7.512 − 1.058 = 6.454, so 6 runs", "With rest a run gives 4,872 + 870 = 5,742 and 4,581.8 + 25,200 × 0.15 ÷ 4 = 5,526.8", "23,200 ÷ 5,742 + 12,600 ÷ 5,526.8 = 6.32, and the quests save 5,000 ÷ ((5,742 + 5,526.8) ÷ 2) = 0.887", "6.32 − 0.887 = 5.433, so 5 runs"], "out": {"fewest": 5, "most": 6}},
+ {"chapter": "runs", "title": "Quests that give more than the level takes", "in": {"perRun": 100, "kills": [[20, 3]], "levels": [20, 20], "quests": 30000}, "steps": ["The quests save 30,000 ÷ 4,872 = 6.16 runs, more than the 4.76 it takes", "The quests are inside, so it is still one run"], "out": {"fewest": 1, "most": 1}}
 ],
 "laws": [
  {"id": "worse-value", "part": "player", "says": "When one value gets worse and everything else stays, Readiness never goes up.", "exceptions": [{"id": "slot-not-counting", "when": "an item is taken off a slot that doesn’t count at this level yet, such as a trinket at level 30", "why": "An empty slot costs nothing before items for it exist, but an old item in it does. In the cases tried it moved Readiness by a fraction of a point."}]},
@@ -122,6 +134,9 @@
  {"id": "gray", "part": "party", "says": "With a higher level never fewer enemies are gray to a player, and one of their own level never is. Up to level 5 none are."},
  {"id": "last-level", "part": "party", "says": "Up to its last level a dungeon gives five players of one level experience from enough of its kills, and from too few on every level after it. It is never greyed out for them before it ends."},
  {"id": "experience", "part": "party", "says": "One more level for anybody never raises the share of kills that give experience, and a dungeon is greyed out only when fewer than half of them give any."},
+ {"id": "kill", "part": "party", "says": "An enemy one level higher never gives less experience. A gray one gives nothing, and every other one gives something below the highest level."},
+ {"id": "fewer-runs", "part": "party", "says": "More kills in a run, more experience from quests or another dungeon at the same levels never make it more runs. With rest it is never more runs than without, and it is always at least one."},
+ {"id": "shared-once", "part": "party", "says": "The dungeons that fit a level share its experience between them, all of it and none of it twice. Rest never does more than double what a run gives."},
  {"id": "steps", "part": "party", "says": "The steps a boss is taken apart into add up to the Impact the math uses, however his fight is known."}
 ],
 "players": {

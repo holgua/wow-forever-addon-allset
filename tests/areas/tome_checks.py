@@ -98,12 +98,19 @@ check([m[0] for m in tome_draft.moves({"start": {"a": 18}, "score": {"b": 77}}, 
 
 # ------------------------------------------------------------------------------------------------------------------
 # 6. The chain
+def leaves(v, path=()):
+    if isinstance(v, (dict, list)):
+        return [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in leaves(c, path + (str(k),))]
+    return [(".".join(path), v)] if isinstance(v, (int, float)) else []
+
+
 GROUPS = tome_draft.asked(tome.source("sets.js") + """
 const g=[...PLAYER_SETS(N.player),...PARTY_SETS(N.party,{})].map(([id,,rows])=>[id,rows.map(r=>r[0])]);return Object.fromEntries(g)""", N=NUMBERS)
 # the numbers with no slider, by the group they belong to
 GROUPS["split"].append("player.split.pace")
 GROUPS["keeps"].append("party.seats")
 GROUPS["experience"] += ["party.experience.maxLevel", "party.gray.none"] + ["party.gray.steps.%d.%s" % (i, k) for i, s in enumerate(NUMBERS["party"]["gray"]["steps"]) for k in s]
+GROUPS["runs"] += [p for p, _ in leaves(NUMBERS["party"]["runs"], ("party", "runs")) if p not in GROUPS["runs"]]
 GROUPS["score"] += ["party.score.%d.1" % i for i in range(len(NUMBERS["party"]["score"]))]
 GROUP = {p: g for g, paths in GROUPS.items() for p in paths}
 USES = {c: re.findall(r"'(\w+)'", re.search(r"uses:\[(.*?)\]", tome.chapter(c)[2])[1]) for c in MATH}
@@ -153,7 +160,7 @@ check_eq([x["id"] for law in HAND["laws"] for x in law.get("exceptions", []) if 
 
 # ------------------------------------------------------------------------------------------------------------------
 # 8. Tests of the tests: a number or a formula broken on purpose, one at a time
-# A number: one step more. What moves is what the chain says: only values of a chapter that uses its group, or that rest on one
+# A number: one step more, a big one a hundredth. What moves is what the chain says: only values of a chapter that uses its group, or that rest on one
 NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same at level 40",
            "player.ankh.fromLevel": "said in a sentence: the game tells whether Reincarnation is learned",
            "player.rebirthSeeds.fromLevel": "said in a sentence: the game tells whether Rebirth is learned",
@@ -163,19 +170,13 @@ NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same a
            "player.scales.Bags.redBelow": "stands for no free slot at all, so anything below one slot is the same"}
 
 
-def leaves(v, path=()):
-    if isinstance(v, (dict, list)):
-        return [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in leaves(c, path + (str(k),))]
-    return [(".".join(path), v)] if isinstance(v, (int, float)) else []
-
-
 def moved_number(path, n):
     numbers = json.loads(json.dumps(NUMBERS))
     *way, last = path.split(".")
     at = numbers
     for k in way:
         at = at[int(k) if isinstance(at, list) else k]
-    at[int(last) if isinstance(at, list) else last] = n + (1 if isinstance(n, int) else round(n * .1, 4))
+    at[int(last) if isinstance(at, list) else last] = n + (max(1, n // 100) if isinstance(n, int) else round(n * .1, 4))
     return numbers
 
 
@@ -254,6 +255,8 @@ SAME = {
         ("while(l>[1&&paying", "every dungeon's last level is far above 1"), ("while(l[>1&&paying", "the same"),
         ("typical(l))[<M.experience.worth-1e-9", "a billionth, against rounding"), ("if(l[<=g.none", "at level 5 the next step gives 0 too"),
         ("put('boss',!h[&&f.adds?", "only picks a name"),
+        ("perLevel*l)*(n[<0?", "at the player's own level both rules give the same"), ("perLevel*l)*(n<[0?", "the same"),
+        ("[d.levels[0]+i,[1]", "every level as often as the others, once or twice"),
     ],
 }
 

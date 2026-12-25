@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "example", "runs", "measured", "certainty", "open-questions"]
+EMPTY = ["map", "example", "measured", "certainty", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -109,7 +109,8 @@ TYPED = {
     "The chance that it breaks in the run": "an expectation", "The length of the run Pace is worked out for": "measured, what the number was chosen from",
     "The middle of its two numbers": "a potion's own words", "An older AllSet that doesn\u2019t send it": "the score below its best",
     "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
-    "One player further above an enemy": "the date of the game's rule", "Age limit at level": "the names of two numbers",
+    "One player further above an enemy": "the date of the game's rule", "Blizzard gave the first in": "a date",
+    "Level by level, from the start level": "the least there is: one run", "Age limit at level": "the names of two numbers",
     "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
     "Explain what Min, Avg and Max mean": "what to write there",
     "Run time and Pace were a switch": "what the Thunder Dome had",
@@ -173,9 +174,10 @@ if BROWSER and not said["errors"]:
         lambda f, v, p: [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in f(f, c, p + (k,))]
         if isinstance(v, (dict, list)) else [p])]
     listed = said["numbers"]["rows"] + said["numbers"]["fixed"]
-    phrases = [n for n in numbers if n.startswith("player.phrases.")]
-    check_eq(sorted(set(numbers) - set(phrases) - set(listed)), [], "tome: every number of the math is on \u201cEvery number\u201d")
-    check_eq(sorted(n for n in set(listed) if listed.count(n) > 1 or n not in numbers and n != "player.phrases"), [],
+    lists = ("player.phrases", "party.runs.levelUp", "party.runs.kill.fade")         # each is one line there
+    inside = [n for n in numbers if n.startswith(tuple(x + "." for x in lists))]
+    check_eq(sorted(set(numbers) - set(inside) - set(listed)), [], "tome: every number of the math is on \u201cEvery number\u201d")
+    check_eq(sorted(n for n in set(listed) if listed.count(n) > 1 or n not in numbers and n not in lists), [],
              "tome: each once, and none that the math doesn't have")
     check_eq(said["numbers"]["out"], [], "tome: every number lies within its slider")
     check(said["moved"] >= len(said["numbers"]["rows"]) and said["back"] == 0 and said["again"] == first,

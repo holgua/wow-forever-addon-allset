@@ -4,7 +4,7 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 
 | File | What it holds |
 | --- | --- |
-| `numbers.json` | every number once: `player` (the readiness math) and `party` (a party against a dungeon). `python scripts/tome.py` writes `player` into `ReadinessSpec.lua`, `python scripts/dungeons.py` writes `party` into `DungeonData.lua` |
+| `numbers.json` | every number once: `player` (the readiness math) and `party` (a party against a dungeon). `python scripts/tome.py` writes `player` into `ReadinessSpec.lua`, `python scripts/dungeons.py` writes `party` into `DungeonData.lua`, all but `party.runs`: how many runs a dungeon takes is worked out before a release (`python scripts/climb.py runs`), and the game gets only the result |
 | `player.js`, `party.js` | the formulas, one per part of the math; they touch no page element, so the tests run the same text in node against the add-on's Lua |
 | `player-view.js`, `party-view.js` | what more than one chapter shows: the example player and party, a signal's box, the Impact bars, the explanations |
 | `sets.js` | for every number its name, its slider and its note: "Every number" and "The numbers behind it" read it; `FIXED` has the few without a slider |

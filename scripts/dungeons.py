@@ -127,8 +127,9 @@ def load_fights():
 
 
 def spec():
-    """The numbers of the math that grades a party against a dungeon"""
-    return tome.numbers()["party"]
+    """The numbers of the math that grades a party against a dungeon. Those of the run counts stay in the tome: the add-on
+    ships the counts and works none out"""
+    return {k: v for k, v in tome.numbers()["party"].items() if k != "runs"}
 
 
 def _list(v):
@@ -358,6 +359,9 @@ def page_facts(facts, names, numbers=None):
             entry["pack"] = {"n": pull["count"], "name": names["npc"][str(pull["npc"])], "level": pull["level"], "power": pull["power"]}
         if "byLevel" in d["enemies"]:
             entry["kills"] = d["enemies"]["byLevel"]
+        entry.update({"perRun": d["enemies"]["kills"], "levels": d["enemies"]["levels"],
+                      "questXp": {side: sum(q["xp"] or 0 for q in quests_of(d, side)) for side in SIDES}},
+                     **{"runsSeen": d["enemies"]["killsRuns"]} if "killsRuns" in d["enemies"] else {})
         out.append(dict(entry, fights=[_fight(names, b, texts, named, words) for b in d["bosses"]]))
     return out
 
