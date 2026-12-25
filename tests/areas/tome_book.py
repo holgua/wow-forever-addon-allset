@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "example", "certainty", "open-questions"]
+EMPTY = ["map", "example", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -29,6 +29,31 @@ check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfi
 check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\n};" in TESTER
       and not re.search(r"standIns|fightImpact|grayTo|json-editions|json-values", TESTER),
       "tome: the testers' page is public, so nothing about dungeons is in it, not even the names of their formulas")
+
+
+# ------------------------------------------------------------------------------------------------------------------
+# 1b. What each number rests on (origins.json): every number has one mark, and a change to either is noticed
+ORIGINS, NUMBERS = tome.origins(), tome.numbers()
+check_eq(tome.origin_faults(ORIGINS, NUMBERS), [], "tome: every number of the math has one mark with its reason, for the value it has")
+copy = lambda v: json.loads(json.dumps(v))  # noqa: E731
+
+
+def planted(change):
+    entries, given = copy(ORIGINS), copy(NUMBERS)
+    change(entries, given)
+    return tome.origin_faults(entries, given)
+
+
+potions = next(i for i, e in enumerate(ORIGINS) if e["name"] == "Healing potions")
+for what, change, says in (
+        ("a new number without a mark", lambda e, n: n["party"].update(luck=7), "party.luck has no mark"),
+        ("a number that lost its entry", lambda e, n: e.pop(potions), "player.healingPotions.worth has no mark"),
+        ("a number with two marks", lambda e, n: e[0]["numbers"].append("player.healingPotions.worth"), "has two marks"),
+        ("a wrong mark", lambda e, n: e[potions].update(mark="measured"), "a number or its mark changed"),
+        ("a mark nobody knows", lambda e, n: e[potions].update(mark="sure"), "needs one of the marks"),
+        ("a number that moved under its mark", lambda e, n: n["player"]["healingPotions"].update(worth=6), "a number or its mark changed"),
+        ("a number that is gone", lambda e, n: n["player"].pop("ammo"), "no number player.ammo.worth")):
+    check(any(says in x for x in planted(change)), "tome: planted in a copy and found: " + what, planted(change))
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -165,7 +190,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("words", "numbers", "editions")))] == [],
+                                   and (first[i]["sources"] or i in ("words", "numbers", "editions", "certainty")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -202,6 +227,29 @@ if BROWSER and not said["errors"]:
     check(said_["Level"][1].count("Range") == 2 and "Has none." in said_["Pace"][1], "tome: level has its range on both sides, and an enemy has no Pace")
     check_eq([w for w in ("Run", "Role", "Stand-in", "Typical party") if said_[w][1] == after["words"]["said"][w][1]], [],
              "tome: a word that says a number follows it")
+
+    # How sure each number is: every number of "Every number" counted once, the weakest first, and two of them by hand
+    sure = tome_draft.opened(PAGE, """location.hash='certainty';show();for(const b of document.querySelectorAll('[data-a]'))$('ls').querySelector(`[data-a="${b.dataset.a}"]`).click();
+const rows=s=>[...s.querySelectorAll('[data-o]')].map(b=>[b.querySelector('b').textContent,b.querySelector('.ch').textContent,parseFloat(b.querySelector('em')?.textContent??-1)]);
+const REPORT={counts:[...document.querySelectorAll('[data-m] b')].map(b=>+b.innerText),lists:[...document.querySelectorAll('#ls .g')].map(rows),dungeons:[...document.querySelectorAll('.dg:not(.hd)')].map(a=>[a.innerText,!!a.querySelector('.ch.c3:not(.no .ch)')])};
+[...document.querySelectorAll('[data-o]')].find(b=>b.innerText.includes('Healing potions')).click();REPORT.potions=document.querySelector('.y').innerText;
+const n=Object.keys(B.changed()).length;REPORT.kept=n;
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out);""")
+    check_eq(sum(sure["counts"]), len(listed), "tome: the chapter counts every number once")
+    marks = {e["name"]: e for e in ORIGINS}
+    shown = [r[0] for group in sure["lists"] for r in group]
+    check_eq(sorted(shown), sorted(marks), "tome: every entry stands in one list")
+    WORD = {"measured": "Measured", "worked": "Worked out", "estimate": "Estimate", "choice": "Our choice"}
+    check_eq([r[0] for group in sure["lists"] for r in group if r[1] != WORD[marks[r[0]]["mark"]]], [], "tome: each with its own mark")
+    ranked = sure["lists"][:3]
+    order = [[(r[1] == "Worked out", -r[2]) for r in group] for group in ranked]
+    check(all(o == sorted(o) and len(o) > 5 for o in order), "tome: estimates first, then what is worked out, each by what it moves", order)
+    check_eq([r[0] for group in ranked for r in group if r[2] <= 0], ["The most that talent points cost"], "tome: every ranked number moves something but the one no example reaches")
+    potion = NUMBERS["player"]["healingPotions"]["worth"]
+    check("from %d%% to %s%%" % (potion, potion * 1.25) in sure["potions"] and "from %d to %.1f" % (100 - potion, 100 - potion * 1.25 + 1e-9) in sure["potions"],
+          "tome: by hand, healing potions a quarter dearer take a quarter more", sure["potions"])
+    group5 = {r[0]: r[2] for r in ranked[2]}
+    check(group5["A group of five"] == group5["Elite enemies"] > group5["Rest"] and sure["kept"] == 0, "tome: by hand, two factors of one product move the same, and the test leaves no number moved")
 
     # Editions: every entry of results.json, newest first, as text and never as markup
     kept = tome.entries()

@@ -1,4 +1,96 @@
+<!-- Chapter: what each number of the math rests on (origins.json), what a wrong one would move, and what each dungeon rests on -->
+<style>
+:scope{--m1:light-dark(#1d6b5f,#7cc7b8);--m2:light-dark(#8fc4b9,#3c7d72);--m3:var(--warn);--m4:var(--plane)}
+.c1{background:var(--m1);color:var(--bg)}.c2{background:var(--m2)}.c3{background:var(--m3);color:#111}.c4{background:var(--m4)}
+.mb{display:flex;gap:4px;margin-bottom:26px}.mb button{border:0;text-align:left;padding:12px 14px 14px;display:block;align-self:stretch;flex:var(--n) 1 210px;outline-offset:2px}.mb button b{display:block;font-size:34px;font-weight:800;line-height:1}.mb button strong{display:block;font-size:17px;margin:2px 0 4px}.mb button span{font-size:14px;line-height:1.3;display:block}.mb [aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--ink)}.mb [aria-pressed=false]{opacity:.45}
+h2.t{font-size:26px;line-height:1.1;margin:34px 0 4px}h2.t+p{margin:0 0 12px;max-width:76ch}.g h3{font-size:20px;margin:20px 0 2px}.g details{margin-top:6px}.g>details>p,.g>p{margin:0 0 8px;font-size:14.5px;color:var(--mute);max-width:80ch}
+.o{border-top:1px solid var(--plane)}.o>button{display:grid;grid-template-columns:116px minmax(0,1.25fr) minmax(0,1fr) 150px;gap:4px 16px;align-items:center;width:100%;background:none;border:0;padding:7px 0;text-align:left;min-height:44px;line-height:1.25}.o.p>button{grid-template-columns:116px minmax(0,1.25fr) minmax(0,1fr)}.o>button:hover b,.o>button[aria-expanded=true] b{text-decoration:underline;text-underline-offset:3px}
+.ch{font-size:13px;font-weight:700;padding:2px 8px;justify-self:start;white-space:nowrap}.o small{display:block;font-size:13.5px;color:var(--mute)}.br{height:18px;background:color-mix(in srgb,var(--plane) 45%,transparent)}.br i{display:block;height:100%}.o em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+.y{padding:4px 0 18px 132px;max-width:94ch}.y p{margin:0 0 8px}.y a{overflow-wrap:anywhere}
+.dg{display:grid;grid-template-columns:minmax(0,1.2fr) 52px minmax(0,1.1fr) minmax(0,1.1fr) minmax(0,.8fr);gap:0 14px;align-items:center;border-top:1px solid var(--plane);padding:5px 0;min-height:40px;font-size:14.5px;line-height:1.25;text-decoration:none}.dg.hd{border:0;color:var(--mute);min-height:0}.dg>b{font-size:18px}a.dg:hover b{text-decoration:underline;text-underline-offset:3px}.dg .ch{display:inline-block;margin:0 0 1px;white-space:normal}.dg small{display:block;font-size:13px;color:var(--mute)}.dg .no{opacity:.6}
+@media(max-width:900px){.mb{flex-wrap:wrap}.mb button{flex:1 1 calc(50% - 4px)}}
+@media(max-width:759px){.o>button,.o.p>button{grid-template-columns:minmax(0,1fr) auto}.o>button>span:nth-child(2){grid-column:1/-1;grid-row:1}.o>button .ch,.o>button em{grid-row:2}.o>button .br{grid-column:1/-1;grid-row:3}.y{padding-left:0}.dg{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 14px;padding:10px 0}.dg.hd{display:none}.dg .nk{grid-column:1/-1}}
+summary{cursor:pointer;min-height:40px;padding-top:8px}
+</style>
+<div class="mb" id="mb"></div>
+<div id="ls"></div>
+<h2 class="t">How sure each dungeon is</h2><p id="dw"></p>
+<div class="row"><div class="seg" id="fa"></div></div>
+<div id="dl"></div>
 <script>
-chapter({title:'How sure each number is',
-todo:()=>{const n=k=>B.fights.filter(f=>f[k]).length;return`Mark every number as measured, worked out or decided by hand, and list the weakest first: they are the best to improve next. Today ${n('counted')} bosses are counted from health and damage, ${n('byHand')} are set by hand one by one, and above level ${B.known.recorded} no recorded fight shows a boss’s damage.`}})
+const ORIGINS=J('json-origins');
+// Every number once, a list on one line of "Every number" as one: its path, its name, how it is shown, its slider's ends, and
+// the entry of origins.json that covers it
+const originLines=()=>{const own=(e,p)=>e.numbers.some(n=>p==n||p.startsWith(n+'.'));
+return[...B.sets().flatMap(g=>g.rows.map((r,i)=>{
+// a curve's point goes by its other half
+const n=g.pair!=null&&i>=g.pair,at=n&&(i-g.pair)%2?0:1,o=g.rows[at?i+1:i-1];return{...r,g:g.id,name:n?`${g.title}, ${at?'the point that '+o.label:o.label.toLowerCase()} ${B.show(B.get(o.path),o.unit)}`:/^(slots|empty|network|gear|bags|drinks|soulShards|runs|scales|ammo)$/.test(g.id)?`${g.title}: ${r.label}`:r.label,say:v=>B.show(v,r.unit)}})),
+...FIXED(B.num).map(([path,name,v])=>({path,name,g:'fixed',said:v,say:v=>typeof v=='number'?String(Math.round(v*1000)/1000):String(v)}))].map(l=>({...l,e:ORIGINS.find(e=>own(e,l.path))}))};
+// The one test for every number: a quarter more and a quarter less, as far as its slider goes. A number that multiplies level by
+// level keeps its first whole: only what it adds is moved. to(value) is what one result becomes, by case; the most any case moves
+const QUARTER=[1.25,.75],LEVELWISE=['party.impact.perLevel','party.impact.cliff'];
+const tested=l=>{const v=B.get(l.path);if(typeof v!='number')return[];const one=LEVELWISE.includes(l.path)?1:0;return QUARTER.map(f=>Math.min(l.hi??Infinity,Math.max(l.lo??-Infinity,one+(v-one)*f))).filter(x=>x!=v)};
+const mostMoved=(l,before,after,more)=>{let best={by:0};for(const x of tested(l)){const now=after(l.path,x),n=more?.(l.path,x);before.forEach((c,i)=>{const by=Math.abs(now[i]-c.is);if(by>best.by+1e-9)best={by,text:c.text,from:c.is,to:now[i],x}});if(n)best.more=Math.max(best.more||0,n)}return best};
+// Part 1: one thing wrong at a time, from its best reading to the worst one the book gives a signal, everything else at its
+// best. A case: a signal and its readings, or a player's gear
+const signalCases=(p,i)=>{const q=p.S[i],R=q[5],worst=r=>r.best==r.worst?[r.min,r.max]:[Math.min(r.best,r.worst),Math.max(r.best,r.worst)];
+const grid=r=>{const[a,b]=worst(r),s=Math.max(1,(b-a)/40),o=[];for(let x=a;x<b;x+=s)o.push(Math.round(x));return[...o,b]};
+if(q[0]=='Network')return grid(R[1]).flatMap(x=>[R[0].best,R[0].worst].map(a=>[Math.min(a,x),x]));
+return grid(R[0]).flatMap(x=>R.slice(1).reduce((o,r)=>o.flatMap(v=>(r.best==r.worst&&q[0]=='Durability'?[0]:worst(r)).map(e=>[...v,e])),[[x]]))};
+const gearCases=p=>{const names=p.SL.map(s=>s[0]),o=[],TOP=NUM.party.experience.maxLevel,add=(role,text,w)=>o.push({role,text:`${p.ROLE[role]}${text}`,w}),age=(l,b,r,c)=>q=>q.itemWear({behind:b,rarity:r,relic:c,better:null},l);
+for(const l of[10,30,TOP]){for(const b of[1,2,3,4,5,6,7,8])for(const r of[0,1,2])add(r,`, level ${l}, all gear Uncommon and ${b} levels behind`,q=>names.map(()=>age(l,b,2)(q)))}
+['Poor','Common','Uncommon','Rare','Epic','Legendary'].forEach((t,r)=>{for(const b of[2,4,6,8])add(0,`, level ${TOP}, all gear ${t} and ${b} levels behind`,q=>names.map(()=>age(TOP,b,r)(q)))});
+for(const b of[4,8,12,20,30])add(2,`, level ${TOP}, a relic ${b} levels behind`,q=>names.map((n,i)=>i==16?age(TOP,b,2,1)(q):0));
+for(const b of[2,5,10,15,20])for(const r of[0,2])add(r,`, Pawn has something ${b}% better for every slot`,q=>names.map(()=>q.itemWear({behind:0,rarity:2,better:b,up:1},TOP)));
+for(const r of[0,1,2,3]){names.forEach((n,k)=>add(r,`, nothing in the slot ${n}`,q=>names.map((_,i)=>i==k?100:0)))}
+return o};
+const gearLeft=(p,c)=>100-p.gear(c.role)*(p.avg(c.role,c.w(p).map(x=>p.line(p.M.gear.itemCurve,x)))||0)/100;
+const playerEffects=lines=>{const fresh=M=>makePlayer(M),P0=fresh(NUM.player),at=(path,x)=>{const M=structuredClone({player:NUM.player}),k=path.split('.'),z=k.pop();leaf(M,k.join('.'))[z]=x;return fresh(M.player)};
+const G=gearCases(P0).map(c=>({...c,is:gearLeft(P0,c)})),CS=P0.S.map((q,i)=>signalCases(P0,i)),left=(p,i,v)=>{p.V[i]=v;return 100-p.all(i)};
+const SC=P0.S.map((q,i)=>i==P0.FI?[]:CS[i].map(v=>({i,v,is:left(P0,i,v),text:`${q[0]}: ${q[5].map((r,k)=>k&&v[k]==r.best?'':`${r.name.toLowerCase()} ${v[k].toLocaleString('en')}${r.unit}`).filter(Boolean).join(', ')}`})));
+return new Map(lines.map(l=>{const k=l.path.split('.')[1].toLowerCase();if(k=='gear'||k=='itemage')return[l,mostMoved(l,G,(path,x)=>{const p=at(path,x);return G.map(c=>gearLeft(p,c))})];
+const own=P0.S.map((q,i)=>i).filter(i=>i!=P0.FI&&(k=='runminutes'?P0.S[i][3]:P0.S[i][0].toLowerCase().replace(/ /g,'').endsWith(k))),cs=own.flatMap(i=>SC[i]);
+return[l,mostMoved(l,cs,(path,x)=>{const p=at(path,x);return cs.map(c=>left(p,c.i,c.v))})]}))};
+// Part 2: five parties at every dungeon's start level. A number is moved in place and put back
+const during=(path,x,f)=>{const v=B.get(path);put(path,x);const o=f();put(path,v);return o};
+const partyEffects=lines=>{const T=party,M=T.M,w=M.typical.power,D=T.D,last=D.map(T.lastLevel),s0=D.map((d,i)=>T.start(d,last[i])),five=(l,f)=>T.PAIR.map((role,i)=>f({role,level:l,power:w},i));
+const K=[['five typical players at its start level',l=>five(l,m=>m)],['the same without a healer',l=>five(l,m=>m.role=='Healer'?{...m,role:'Damage'}:m)],['five players two levels below its start level',l=>five(Math.max(1,l-2),m=>m)],['one of five players five levels below the others',l=>five(l,(m,i)=>i==4?{...m,level:Math.max(1,l-5)}:m)],['three players and two stand-ins',l=>five(l,m=>m).slice(0,3)]];
+const cs=D.flatMap((d,i)=>K.map(([t,f])=>({d,ms:f(s0[i]),text:`${d.name}, ${t}`}))),now=()=>cs.map(c=>T.rate(c.d,c.ms).fights);now().forEach((x,i)=>cs[i].is=x);
+return new Map(lines.map(l=>[l,mostMoved(l,cs,(p,x)=>during(p,x,now),(p,x)=>during(p,x,()=>D.filter((d,i)=>T.start(d,last[i])!=s0[i]).length))]))};
+// Part 3: how many runs every dungeon takes, with and without rest, not rounded
+const runEffects=lines=>{const F=['Alliance','Horde'],raw=k=>k.all-k.saved,ranges=F.map(f=>party.runsFor(f)),cs=ranges.flatMap((L,i)=>L.flatMap(x=>[['rested','with rest'],['tired','without rest']].map(([k,t])=>({id:x.d.id,i,k,is:raw(x[k]),text:`${x.d.name}, ${F[i]}, ${t}`}))));
+const quick=()=>ranges.flatMap((L,i)=>L.flatMap(x=>{const r=party.countRuns(x.d,x.range,x.d.questXp[F[i]],L.filter(o=>o!=x).map(o=>o.range));return[raw(r.rested),raw(r.tired)]}));
+return new Map(lines.map(l=>[l,mostMoved(l,cs,(p,x)=>during(p,x,()=>/^party\.gray/.test(p)?F.flatMap(f=>party.runsFor(f).flatMap(x=>[raw(x.rested),raw(x.tired)])):quick()),/^party\.gray/.test(l.path)?(p,x)=>during(p,x,()=>party.D.filter(d=>party.lastLevel(d)!=ranges.flat().find(r=>r.d==d).range[1]).length):null)]))};
+let EFFECTS=null;const effects=()=>{const key=JSON.stringify(B.changed());if(EFFECTS?.key!=key){const L=originLines().filter(l=>!l.e.when&&/estimate|worked/.test(l.e.mark)),is=r=>L.filter(l=>r.test(l.path)),three=/^party\.(gray|runs)/;
+EFFECTS={key,lists:[playerEffects(is(/^player/)),partyEffects(is(/^party\.(?!gray|runs)/)),runEffects(is(three))]}}return EFFECTS.lists};
+const MARKED={measured:['Measured','c1','The game, its files, Blizzard, or recorded runs and players of WoW Forever give it.'],worked:['Worked out','c2','Calculated from facts, or taken over from the original game. An assumption is in it.'],estimate:['Estimate','c3','Set by hand. A fact could replace it, but nobody has it.'],choice:['Our choice','c4','Set by hand: what AllSet wants to say, or a definition. There is nothing to measure.']};
+// what a fight's Power rests on, and how weak that is: the higher, the weaker
+const restsOn=(d,w)=>{const f=w=='pull'&&d.pack?null:d.fights[w=='pull'?d.pull:d.boss];if(!f)return['worked','Ordinary enemies',0,`${d.pack.n} ${d.pack.name}s`];return[...f.counted?f.counted.recorded?['measured','Counted, hits recorded',0]:['worked','Counted, hits worked out',1]:['estimate',f.byHand?'Set by hand':'The rule for uncounted bosses',f.byHand?2:3],f.name]};
+chapter({title:'How sure each number is',question:'Which numbers can we trust, and which are the best to improve next?',
+formula:()=>{const n=k=>originLines().filter(l=>l.e.mark==k).length;return`${n('measured')} measured, ${n('worked')} worked out, ${n('estimate')+n('choice')} decided by hand`},
+words:()=>'Every number has one mark, with the reason for it. Decided by hand is two things: an estimate waits for a fact, and our choice needs none. So the list starts with the estimates that move a result the most.',
+open(){let F=null;const all=new Set(),shut=new Set(),T=party,L=originLines(),lists=effects(),f1=T.f1,esc=x=>String(x).replace(/[&<>\x22]/g,c=>'&#'+c.charCodeAt(0)+';');
+const has=(e,l)=>l.e==e,value=l=>l.said??l.say(B.get(l.path)),chip=(k,t)=>`<span class="ch ${MARKED[k][1]}">${t||MARKED[k][0]}</span>`;
+// an entry counts with the one of its numbers that moves its result most
+const UNIT=[['points of Readiness',x=>f1(x)],['points of a dungeon’s score',x=>f1(x)],['runs',x=>f1(x)]];
+const ranked=lists.map(m=>ORIGINS.map(e=>[...m].filter(([l])=>has(e,l)).sort((a,b)=>b[1].by-a[1].by)[0]).filter(Boolean).sort(([a,x],[b,y])=>(a.e.mark=='worked')-(b.e.mark=='worked')||y.by-x.by));
+const about=(e,u,l,x)=>{const own=L.filter(l=>has(e,l)),g=own.find(l=>l.g!='fixed')||own[0];
+return`<div class="y"><p>${esc(e.why)}</p>${x?.by?`<p>The test: ${esc(l.name)} from ${l.say(B.get(l.path))} to ${l.say(x.x)}. ${esc(x.text)}: ${u==2?`${f1(x.from)} runs become ${f1(x.to)}`:`${u?'the score':'Readiness'} goes from ${f1(x.from)} to ${f1(x.to)}`}.${x.more?` ${u==2?'The last level':'The start level'} of ${x.more} ${x.more==1?'dungeon moves':'dungeons moves'} with it.`:''}</p>`:x?'<p>The test: nothing moves. None of this book’s examples gets that far.</p>':''}<p>${[e.decided&&`You decided it on ${esc(e.decided)}.`,(e.links||[]).map(([t,h])=>`<a href="${esc(h)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(', '),`<a href="#numbers" data-g="${g.g}">${own.length==1?'The number':`Its ${own.length} numbers`} on “Every number”</a>`].filter(Boolean).join(' ')}</p></div>`};
+const row=(e,u,l,x,top)=>{const id=ORIGINS.indexOf(e),own=L.filter(l=>has(e,l)),v=l||own[0];return`<div class="o${x?'':' p'}"><button data-o="${id}" aria-expanded="${shut.has(id)}">${chip(e.mark)}<span><b>${esc(e.name)}</b>${x||own.length==1?`<small>${v.name==e.name?'':T.cap(esc(v.name.replace(e.name+', ','')))+': '}${value(v)}</small>`:`<small>${own.length} numbers</small>`}</span>${x?`<span class="br"><i class="${MARKED[e.mark][1]}" style="width:${100*x.by/top}%"></i></span><em>${UNIT[u][1](x.by)} ${u==2?'runs':'points'}</em>`:`<span><small>${e.when?'Decides from when something counts':''}</small></span>`}</button>${shut.has(id)?about(e,u,l,x):''}</div>`};
+const HEAD=[['Readiness','How many points a player’s Readiness moves at most. One thing is wrong at a time, as badly as in this book’s examples.'],['A dungeon’s score','How many points the score moves at most, for five kinds of parties at each dungeon’s start level.'],['Runs','How many more or fewer runs a dungeon takes at most.']];
+const draw=()=>{$('mb').innerHTML=Object.entries(MARKED).map(([k,[t,c,s]])=>{const n=L.filter(l=>l.e.mark==k).length;return`<button class="${c}" style="--n:${n}" data-m="${k}"${F?` aria-pressed="${F==k}"`:''}><b>${n}</b><strong>${t}</strong><span>${s}</span></button>`}).join('');
+const weak=!F||/estimate|worked/.test(F),rest=ORIGINS.filter(e=>(F?e.mark==F:1)&&(e.when||/measured|choice/.test(e.mark)));
+$('ls').innerHTML=(weak?`<h2 class="t">The best to improve next</h2><p>The same test for every number: a quarter more and a quarter less. It says how much a number matters, not how wrong it is. Estimates come first, then what is worked out, each by what they move.</p>${ranked.map((R,u)=>{const r=R.filter(([l])=>!F||l.e.mark==F),top=Math.max(...R.map(q=>q[1].by)),most=all.has(u)?r.length:6;return r.length?`<section class="g"><h3>${HEAD[u][0]}</h3><p>${HEAD[u][1]}</p>${r.slice(0,most).map(([l,x])=>row(l.e,u,l,x,top)).join('')}${r.length>6?`<div class="row" style="margin-top:10px"><button class="btn" data-a="${u}">${all.has(u)?'Show fewer':`Show all ${r.length}`}</button></div>`:''}</section>`:''}).join('')}`:'')
++[['Nothing to rank','A little more or less changes for whom something counts, not how much it costs.',rest.filter(e=>/estimate|worked/.test(e.mark))],['Measured','',rest.filter(e=>e.mark=='measured')],['Our choice','',rest.filter(e=>e.mark=='choice')]].map(([t,s,r],i)=>r.length?`<section class="g"><details data-d="${i}"${F?' open':''}><summary><h3 style="display:inline">${t}: ${r.length}</h3></summary>${s?`<p>${s}</p>`:''}${r.map(e=>row(e)).join('')}</details></section>`:'').join('')};
+const dungeons=()=>{const rows=T.listed().map(d=>{const s=T.start(d),ms=T.typical(s),p=T.ratio(T.pullOf(d),ms),b=T.ratio(T.bossOf(d),ms),k=p>=b?'pull':'boss',r={pull:restsOn(d,'pull'),boss:restsOn(d,'boss')};return{d,s,k,r}}).sort((a,b)=>b.r[b.k][2]-a.r[a.k][2]||a.s-b.s||(a.d.name<b.d.name?-1:1)),n=rows.filter(x=>x.r[x.k][0]=='estimate').length,g=rows.filter(x=>!x.d.runsSeen).length;
+$('fa').innerHTML=T.factions();$('dw').textContent=`One of two fights decides a dungeon’s start level. For ${n} of ${rows.length} dungeons that boss was never counted: they stand first. For ${g} nobody has recorded a run, so their kills are a guess.`;
+const cell=(x,w)=>{const[k,t,,name]=x.r[w];return`<span class="${x.k==w?'':'no'}">${chip(k,t)}<small>${T.cap(name)}${x.k==w&&!T.isOne(x.d)?', decides the start':''}</small></span>`};
+$('dl').innerHTML=`<div class="dg hd"><span>Dungeon</span><span>Start</span><span>Hardest pull</span><span>Highest boss</span><span>Kills in a run</span></div>`+rows.map(x=>`<a class="dg" href="#boss-power" data-to="${x.d.id}" data-w="${x.k}"><span>${x.d.name}</span><b>${x.s}</b>${T.isOne(x.d)?cell(x,'pull')+'<span class="nk"><small>The same boss</small></span>':cell(x,'pull')+cell(x,'boss')}<span>${x.d.runsSeen?chip('measured','Recorded')+`<small>${x.d.runsSeen} ${x.d.runsSeen==1?'run':'runs'}</small>`:chip('estimate','A guess')}</span></a>`).join('')};
+$('mb').onclick=e=>{const b=e.target.closest('button');if(!b)return;F=F==b.dataset.m?null:b.dataset.m;draw();$('mb').querySelector(`[data-m="${b.dataset.m}"]`).focus({preventScroll:true})};
+$('ls').onclick=e=>{const a=e.target.closest('[data-a]'),o=e.target.closest('[data-o]'),open=[...$('ls').querySelectorAll('details')].map(d=>[d.dataset.d,d.open]);if(!a&&!o)return;
+if(a){const u=+a.dataset.a;all.has(u)?all.delete(u):all.add(u)}else{const i=+o.dataset.o;shut.has(i)?shut.delete(i):shut.add(i)}draw();for(const[i,was]of open){const d=$('ls').querySelector(`details[data-d="${i}"]`);if(d)d.open=was}
+$('ls').querySelector(a?`[data-a="${a.dataset.a}"]`:`[data-o="${o.dataset.o}"]`)?.focus({preventScroll:true})};
+$('fa').onclick=e=>{const b=e.target.closest('button');if(b){T.S.f=b.dataset.f;dungeons()}};
+$('dl').onclick=e=>{const a=e.target.closest('[data-to]');if(a){T.sendTo(a.dataset.to);T.S.w=a.dataset.w}};
+draw();dungeons();return{}}});
 </script>

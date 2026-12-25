@@ -8,6 +8,7 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 | `player.js`, `party.js` | the formulas, one per part of the math; they touch no page element, so the tests run the same text in node against the add-on's Lua |
 | `player-view.js`, `party-view.js` | what more than one chapter shows: the example player and party, a signal's box, the Impact bars, the explanations |
 | `sets.js` | for every number its name, its slider and its note: "Every number" and "The numbers behind it" read it; `FIXED` has the few without a slider |
+| `origins.json` | what each number rests on, for the chapter "How sure each number is": entries of numbers that came about together, each with one mark (`measured`; `worked` out, an assumption is in it; `estimate`, a fact could replace it; `choice`, there is nothing to measure), the reason, its sources, the day of Holger's decision, `when` (it decides from when something counts, not how much) and `is`, a short print of the mark and the values. The reasons give the evidence, not the number |
 | `contents.json` | the parts and the order of the chapters |
 | `chapters/<name>.html` | one chapter: its style, its markup, its script |
 | `book.html`, `book.css`, `book.js`, `open.js`, `tips.js` | the shell: the bar, the contents, which chapter is open, what is kept between visits, the one tooltip |
@@ -29,7 +30,7 @@ A chapter not written yet is `chapter({title, todo, need})`: what it is to show,
 
 The skill `.claude/skills/tome/SKILL.md` has the steps, from an idea to an edition. In short:
 
-1. The number in `numbers.json`, or the formula in `player.js` or `party.js`, the sentence that says it, and its examples and laws in `checks.json`. A number of the math is never typed into a sentence (`tests/areas/tome_book.py` has the list of the others with their reasons).
+1. The number in `numbers.json`, or the formula in `player.js` or `party.js`, the sentence that says it, and its examples and laws in `checks.json`. A new number needs its mark in `origins.json`, a changed one a second look at mark and reason: `tests/areas/tome_book.py` fails until both are done and names the new print. A number of the math is never typed into a sentence (`tests/areas/tome_book.py` has the list of the others with their reasons).
 2. `python tests/run_tests.py tome_checks tome_book`, the blind rebuild of a new or changed chapter, then the draft (`python scripts/tome_draft.py page "<name>"`), private, and Holger's OK.
 3. `python scripts/tome.py` and `python scripts/dungeons.py`, the add-on's code, `python scripts/tome_draft.py keep --edition "<why>" "<his yes, in his words>"`; `python tests/run_tests.py power_pace thunder_dome measured climb` compares the add-on and the public pages with the book.
 4. One pull request; after the merge the artifacts in the same thread, their checksums compared at once.

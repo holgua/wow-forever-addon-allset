@@ -133,6 +133,51 @@ def values():
     return json.loads(source("checks.json"))["values"]
 
 
+# ----- Where each number comes from (docs/tome/origins.json; the chapter "How sure each number is") -----
+
+MARKS = ("measured", "worked", "estimate", "choice")
+
+
+def origins():
+    """What each number rests on: entries of name, numbers (each a path, with all below it), mark, why, and links, decided
+    (the day of Holger's decision), when (it decides from when something counts, not how much), is (origin_print)"""
+    return json.loads(source("origins.json") or "[]")        # an edition before 26 Dec 2026 has none (tome_draft.edition_at)
+
+
+def leaves(v, path=()):
+    """Every number by its path"""
+    if isinstance(v, (dict, list)):
+        return {p: x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for p, x in leaves(c, path + (str(k),)).items()}
+    return {".".join(path): v}
+
+
+def _under(entry, path):
+    return any(path == n or path.startswith(n + ".") for n in entry["numbers"])
+
+
+def origin_print(entry, given):
+    """A short print of an entry's mark and values: when one of them changes, it no longer fits"""
+    return sha256(json.dumps([entry["mark"]] + [[p, v] for p, v in leaves(given).items() if _under(entry, p)]))[:6]
+
+
+def origin_faults(entries, given):
+    """What is wrong with the marks: a number with none or two, a path that is no number, a mark nobody knows, a mark that was
+    given to another value, or changed without its print"""
+    have, out = leaves(given), []
+    for p in have:
+        by = [e["name"] for e in entries if _under(e, p)]
+        if len(by) != 1:
+            out.append("%s has %s" % (p, "two marks: " + ", ".join(by) if by else "no mark"))
+    for e in entries:
+        out += ["%s: no number %s" % (e["name"], n) for n in e["numbers"] if not any(_under({"numbers": [n]}, p) for p in have)]
+        if e["mark"] not in MARKS or not e["why"] or [x["name"] for x in entries].count(e["name"]) != 1:
+            out.append("%s: needs one of the marks %s, a reason and a name of its own" % (e["name"], ", ".join(MARKS)))
+        if e["is"] != origin_print(e, given):
+            out.append("%s: a number or its mark changed. Read whether mark and reason hold, then write \"is\": \"%s\""
+                       % (e["name"], origin_print(e, given)))
+    return out
+
+
 def page_html(facts=None, names=None, draft=None, editions=None):
     """The book: every chapter with the formulas, the numbers and the dungeons in it. draft: the page of a draft, put first
     (scripts/tome_draft.py); editions: the entries, with the draft's own"""
@@ -148,7 +193,8 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         style, markup, _ = read(c)
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
-    for name, given in (("editions", entries() if editions is None else editions), ("values", values())):
+    for name, given in (("editions", entries() if editions is None else editions), ("values", values()),
+                        ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])):
         pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {
         "CSS": source("book.css"), "CONTENTS": _json(contents),
