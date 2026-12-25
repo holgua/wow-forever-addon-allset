@@ -5,7 +5,7 @@ description: The nightly privacy and security janitor - unattended, reads every 
 
 # The security janitor
 
-Unattended, one run a night on Opus (Holger, 23 Dec 2026: "scan anything that goes online (repository, website, addon code) for leaks of personal or security-related information, privacy issues, security issues"; built as planned: https://claude.ai/artifact/9bx2BdSyqasZm88bTpfXRL). A script reads and compares, you judge only what is new, and Holger hears of it only when something needs him or was fixed.
+Unattended (Holger, 23 Dec 2026: "scan anything that goes online (repository, website, addon code) for leaks of personal or security-related information, privacy issues, security issues"; built as planned: https://claude.ai/artifact/9bx2BdSyqasZm88bTpfXRL). A script reads and compares, you judge only what is new, and Holger hears of it only when something needs him or was fixed.
 
 Its private folder is `/mnt/project-files/security-janitor/` (`$S` below): `private-words.txt`, `accepted.json`, `state.json` and `log.md`.
 
@@ -22,7 +22,7 @@ Its private folder is `/mnt/project-files/security-janitor/` (`$S` below): `priv
 
 ## 1. The eyes
 
-On a branch from `origin/main` (the one your session names, or `claude/janitor-<date>-checks`), with a new empty folder for the night:
+On a branch from `origin/main` (the one your session names, or `claude/janitor-<date>-checks`):
 
 ```
 S=/mnt/project-files/security-janitor; N=$(mktemp -d); export PATH=$PATH:~/go/bin
@@ -33,7 +33,7 @@ python scripts/security_janitor.py collect $S $N
 python scripts/security_janitor.py scan $S $N
 ```
 
-- `selftest` plants a fake of each kind in a scratch copy; each must be found and none printed. Anything else: the night has failed. Still run the rest, and say in the final message what was missed.
+- `selftest` plants a fake of each kind in a scratch copy; each must be found and none printed. Anything else: the night has failed; still run the rest.
 - `collect` names each place it couldn't read (it reads that place again the next night). Try once more into a new folder when a place failed on the network; a place that fails two nights in a row goes to Holger.
 - `scan` prints an ID, area, kind and place for each finding: **New**, **Still open**, **Gone or accepted**, and tonight's subject.
 
@@ -51,7 +51,7 @@ What **Still open** lists waits on Holger or on a merge: check it is on his list
 
 ## 3. Tonight's subject
 
-One subject a night in turn, only when something in it changed; `scan` names it. Read what changed since its last look (its first look: all of it). Leave it out when seven-day use is over 75% (`CLAUDE.md`, "Working within budget"), and don't mark it.
+One subject a night in turn, only when something in it changed; `scan` names it. Read what changed since its last look (its first look: all of it). Leave it out when seven-day use is over 75% (`CLAUDE.md`, "Working within budget").
 
 - **messages from other players**: follow every value from `Comm.lua` through the decoders to the screen as if a changed AllSet had sent it. Text only as plain words (`PR.SafeText`), numbers and lengths that stay sane, no received text as code, in a link, a chat line or a saved setting, no way to make others send without end.
 - **workflows and downloads**: what an outsider's pull request, issue or tag can reach, permissions, pins, secrets in a step that runs strangers' code, what the zips and install scripts hold and fetch.
@@ -63,7 +63,7 @@ One subject a night in turn, only when something in it changed; `scan` names it.
 
 **Fix it yourself** when it is small, clearly right and can be undone: a private name in a file or in one of this project's own pull request texts, a missing text filter, a public text that no longer says what AllSet shares. A pull request text keeps its edit history, so tell Holger that the old version can be deleted there by hand. A change to code comes with a test that fails without it.
 
-One pull request, by the repository's rules (`CLAUDE.md`; label `janitor`; a fragment only for something players notice, in neutral words). CI and the merge as the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`), with one difference: it doesn't wait for other pull requests to be gone, only for the merge queue. Not merged within 60 minutes: leave it open and say so.
+The pull request follows the repository's rules (`CLAUDE.md`; label `janitor`; a fragment only for something players notice, in neutral words). CI and the merge as the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`), with one difference: it doesn't wait for other pull requests to be gone, only for the merge queue. Not merged within 60 minutes: leave it open and say so.
 
 **Ask** for everything else: an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with kind and place but never the match, and what you recommend. A hole that could hurt players before they update is asked about before any public change. Clear your entry once it is answered or gone.
 
