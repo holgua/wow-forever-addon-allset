@@ -1,0 +1,37 @@
+<!-- The first page of a draft (python scripts/tome_draft.py page): what changes, what moves, what is to approve. The book
+     after it is the draft's -->
+<style>
+section{margin:0 0 40px}h2{font-size:26px;line-height:1.15;margin:0 0 4px}h2+p{margin:0 0 14px;max-width:70ch}h3{font-size:18px;margin:22px 0 6px}
+.nt h3{margin:0 0 4px;break-after:avoid}.nt{background:var(--plane);padding:18px 22px;columns:2 400px;column-gap:44px}.nt p{margin:0 0 10px;break-inside:avoid}.nt p+h3{margin-top:18px}.nt p:last-child{margin:0}
+.sd{display:grid;grid-template-columns:1fr 1fr;gap:4px}.sd>div{padding:12px 16px;background:var(--plane);overflow-wrap:anywhere}.sd>div:nth-child(even){background:var(--pow)}.sd>b{padding:6px 16px 0}.sd b{display:block}.sd h3{grid-column:1/-1;margin:14px 0 0}
+pre{font:13px/1.45 ui-monospace,monospace;white-space:pre-wrap;margin:0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 14px 7px 0;border-top:1px solid var(--plane);vertical-align:top}thead th{border:0;font-size:14px;color:var(--mute);font-weight:400}td.mv{font-weight:700}.same{opacity:.55}.wide{overflow-x:auto}
+.cp{display:inline-block;min-width:38px;text-align:center;padding:1px 6px;font-weight:700}
+.ex{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:4px}.ex article{background:var(--plane);padding:14px 18px 16px}.ex h4{margin:0 0 6px;font-size:16px;line-height:1.25}.ex ol{margin:0;padding-left:20px;font-size:15px}.ex p{margin:8px 0 0;font-weight:700}
+.lw{list-style:none;margin:0;padding:0;display:grid;gap:4px;counter-reset:l}.lw li{background:var(--plane);padding:12px 18px;display:grid;grid-template-columns:30px 1fr;counter-increment:l}.lw li::before{content:counter(l);font-weight:800}.lw li>*{grid-column:2}.lw div{border-left:4px solid var(--warn);padding-left:12px;margin-top:8px;font-size:15px}.no{color:var(--bad);font-weight:700}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}summary::before{content:'+';width:22px;font-size:22px}details[open]>summary::before{content:'−'}
+@media(max-width:700px){.sd{grid-template-columns:1fr}.ex{grid-template-columns:1fr}}
+</style>
+<div id="dr"></div>
+<script>
+const DR=@DRAFT@;
+chapter({title:DR.name,question:DR.lead,formula:()=>DR.sum[0],words:()=>DR.sum[1],
+open(){const esc=x=>String(x).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),SET=Object.fromEntries(B.sets().flatMap(g=>g.rows.map(r=>[r.path,[g.title,r]]))),num=(p,v)=>v==null?'none':typeof v=='number'&&SET[p]?B.show(v,SET[p][1].unit):esc(JSON.stringify(v));
+const two=(a,b,f=esc)=>a===b?f(a):`${f(a)} → <b>${f(b)}</b>`,chip=s=>`<span class="cp ${party.grade(s)}">${s}</span>`,T=x=>LIST.find(y=>y.id==x)?.title||x;
+const N=DR.numbers.length?`<h3>Numbers</h3><table><thead><tr><th>Number</th><th>Now</th><th>Draft</th></tr></thead>${DR.numbers.map(([p,a,b])=>`<tr><td>${SET[p]?`${SET[p][0]}: ${SET[p][1].label}`:esc(p)}</td><td>${num(p,a)}</td><td class="mv">${num(p,b)}</td></tr>`).join('')}</table>`:'';
+const W=DR.texts.length?`<div class="sd"><b>Now</b><b>Draft</b>${DR.texts.map(t=>`<h3>${esc(t.title)}</h3>${[t.old,t.new].map(x=>`<div>${x?`<b>${x.formula}</b>${x.words}`:'Not in the book yet'}</div>`).join('')}`).join('')}</div>`:'';
+const C=DR.code.length?`<details><summary>The formulas as they are written</summary><div class="sd"><b>Now</b><b>Draft</b>${DR.code.map(([p,a,b])=>`<div><pre>${esc(a)||'(nothing)'}</pre></div><div><pre>${esc(b)||'(taken out)'}</pre></div>`).join('')}</div></details>`:'';
+const F=DR.facts.length?`<h3>Facts about dungeons</h3><ul>${DR.facts.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+const n=DR.dungeons.filter(d=>d.start[0]!=d.start[1]).length;
+const moved=()=>{const k=$('py')?.value??0,l=DR.dungeons.map(d=>({...d,s:d.scores[k]}));$('mv').innerHTML=l.map(d=>{const a=d.start[0]!=d.start[1],b=d.s[0]!=d.s[1];return`<tr class="${a||b?'':'same'}"><td>${esc(d.name)}</td><td class="${a?'mv':''}">${two(...d.start)}</td><td>${d.s[0]==d.s[1]?chip(d.s[0]):`${chip(d.s[0])} → ${chip(d.s[1])}`}</td></tr>`}).join('')};
+const table=`<div class="row"><label for="py">Score for</label><select id="py">${DR.parties.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('')}</select></div><div class="wide"><table><thead><tr><th>Dungeon</th><th>Starts at level</th><th>Score</th></tr></thead><tbody id="mv"></tbody></table></div>
+<h3>The players of the fixed set</h3><div class="wide"><table><thead><tr><th>Player</th><th>Readiness</th><th>Power</th><th>Pace</th><th>Phrase</th></tr></thead>${DR.players.map(p=>`<tr class="${p.moved?'':'same'}"><td>${esc(p.name)}</td><td>${p.shown[0]==p.shown[1]?chip(p.shown[0]):`${chip(p.shown[0])} → ${chip(p.shown[1])}`}</td><td>${two(...p.power)}</td><td>${two(...p.pace)}</td><td>${two(...p.phrase)}</td></tr>`).join('')}</table></div>`;
+const by=Object.groupBy?.(DR.examples,e=>e.chapter)||DR.examples.reduce((o,e)=>((o[e.chapter]=o[e.chapter]||[]).push(e),o),{});
+$('dr').innerHTML=(DR.notes.length?`<section class="nt">${DR.notes.map(([t,x])=>`${t?`<h3>${esc(t)}</h3>`:''}<p>${esc(x)}</p>`).join('')}</section>`:'')
++(N||W||C||F?`<section><h2>What changes</h2>${N}${F}${W}${C}</section>`:'')
++`<section><h2>What moves</h2>${DR.moves.length?`<p>${n?`${n} of ${DR.dungeons.length} dungeons start at another level.`:'No dungeon starts at another level.'}</p>${table}<details><summary>Everything that moves, value by value</summary><ul>${DR.moves.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></details>`:`<p>Nothing. The ${DR.players.length} players, ${DR.parties.length} parties and ${DR.dungeons.length} dungeons of the fixed set give exactly what they give now.</p><details><summary>What they give</summary>${table}</details>`}</section>`
++(DR.examples.length?`<section><h2>Worked out by hand</h2><p>${DR.examples.length} examples, calculated from the words of each chapter and compared with what the formula gives. From your yes on, a change to the math that gives one of them another result fails.</p>${Object.entries(by).map(([c,l])=>`<h3>${esc(T(c))}</h3><div class="ex">${l.map(e=>`<article><h4>${esc(e.title)}</h4><ol>${e.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol><p>${esc(e.says)}</p>${e.gives?`<p class="no">The draft gives ${esc(e.gives)}</p>`:''}</article>`).join('')}</div>`).join('')}</section>`:'')
++(DR.laws.length?`<section><h2>Laws</h2><p>What must hold for every player, party and dungeon, tried with ${DR.cases} random cases each. An orange line is an exception: today’s math breaks the law there, on purpose or not.</p><ol class="lw">${DR.laws.map(l=>`<li><b>${esc(l.says)}</b>${l.exceptions.map(e=>`<div>Except when ${esc(e.when)}. ${esc(e.why)}</div>`).join('')}${l.broken?`<div class="no">The draft breaks it: ${esc(l.broken)}</div>`:''}</li>`).join('')}</ol></section>`:'');
+moved();$('py').onchange=moved;return{}}});
+if(!location.hash)location.hash='draft';
+</script>

@@ -7,17 +7,14 @@ about dungeons in it. That the formulas are the add-on's: power_pace.py and thun
 Run alone: python tests/run_tests.py tome_book   (the harness: tests/harness.py; needs Chrome or Chromium)
 """
 import json
-import shutil
-import subprocess
-import tempfile
 
 from harness import *  # noqa: F401,F403
 
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 import tome  # noqa: E402
+import tome_draft  # noqa: E402
 
-BROWSER = next((b for b in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
-                            "/opt/pw-browsers/chromium") if shutil.which(b)), None)
+BROWSER = tome_draft.BROWSER
 check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chrome or Chromium)")
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -143,23 +140,8 @@ const out=document.createElement('script');out.type='application/json';out.id='r
 """
 
 
-def look(page, script):
-    """The page in a browser with a script at the end of its own: what the script reports"""
-    page = re.sub(r'<link rel="stylesheet"[^>]*>', "", page)               # no font from the network
-    head, tail = page.rsplit("}</script></body>", 1)
-    with tempfile.TemporaryDirectory() as folder:
-        path = os.path.join(folder, "page.html")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(head + script + "}</script></body>" + tail)
-        ran = subprocess.run([BROWSER, "--headless", "--no-sandbox", "--disable-gpu", "--window-size=1280,900",
-                              "--user-data-dir=" + os.path.join(folder, "profile"), "--dump-dom", "file://" + path],
-                             capture_output=True, text=True, encoding="utf-8", timeout=120)
-    found = re.search(r'id="report">(.*?)</script>', ran.stdout, re.S)
-    return json.loads(found[1]) if found else {"errors": ["no report: " + ran.stderr[-300:]]}
-
-
 if BROWSER:
-    said = look(PAGE, LOOK)
+    said = tome_draft.opened(PAGE, LOOK)
     check(said["errors"] == [], "tome: every chapter opens with no error, before and after every number is moved", said["errors"][:4])
 if BROWSER and not said["errors"]:
     first, after = said["chapters"], said["after"]
@@ -189,7 +171,7 @@ if BROWSER and not said["errors"]:
     WORDS = ("readiness", "pace", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
 
-    tester = look(TESTER, """
+    tester = tome_draft.opened(TESTER, """
 const REPORT={errors:[],text:document.body.innerText};try{REPORT.score=B.player.mix().shown;REPORT.signals=document.querySelectorAll('#s button').length;for(const e of document.querySelectorAll('[data-t]')){const[t,a]=e.dataset.t.split(':');if(!view.tip(t,a,e,40))REPORT.errors.push(e.dataset.t)}}catch(e){REPORT.errors.push(e.message)}
 const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\\\u003c');document.body.append(out);""")
     check(tester["errors"] == [], "tome: the testers' page opens with every tooltip", tester["errors"][:4])

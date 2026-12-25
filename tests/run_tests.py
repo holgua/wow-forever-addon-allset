@@ -38,8 +38,11 @@ SLOW = ["budgets_check", "budgets_reload", "budgets_events", "memory", "heartbea
 MOVEMENTS = ["movements_party", "movements_windows"]
 MOVEMENT_TRIGGERS = ["AllSet.toc", "tests/frames.py", "tests/visual.py", "tests/visual.lua", "tests/text_measure.lua",
                      "tests/mock.lua", "tests/harness.py", "tests/run_tests.py"] + ["tests/areas/%s.py" % n for n in MOVEMENTS]
+# The tome's own checks (25 Dec 2026): 20 s, most of it every formula broken on purpose. They read nothing of the
+# add-on, so a run with no file names on your machine skips them unless the change touches the tome or the dungeons
+TOME_CHECKS = ["tome_checks"]
 # Started first, the longest files first, so no long file starts last and holds up the run (results still print in ORDER)
-FIRST = ["screens"] + MOVEMENTS + SLOW + ["badges", "addons", "group_check", "details_panel"]
+FIRST = ["screens"] + MOVEMENTS + SLOW + TOME_CHECKS + ["badges", "addons", "group_check", "details_panel"]
 # A change to one of these files (against main, or not committed yet) makes a run with no file names run SLOW too
 SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lua", "Core.lua", "Messages.lua",
                  "Items.lua", "Util.lua", "Settings.lua", "AllSet.toc", "tests/harness.py", "tests/mock.lua",
@@ -53,7 +56,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
-         "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5, "tome_book": 2.5}
+         "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5, "tome_book": 2.5, "tome_checks": 21.0}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
               "security_janitor_tests", "drops_tests"]
@@ -137,8 +140,10 @@ SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "versio
                 "selftest_report.py": "selftest_report_tests", "janitor.py": "janitor_tests",
                 "tests_zip.py": "tests_zip_tests", "zip_names.py": "tests_zip_tests", "site.py": "site_tests",
                 "security_janitor.py": "security_janitor_tests",
-                "tome.py": ("power_pace", "rule_edges", "site_tests", "climb", "thunder_dome", "dungeon_data", "tome_book"),
-                "dungeons.py": ("dungeon_data", "dungeon_panel", "climb", "thunder_dome", "tome_book"), "climb.py": "climb",
+                "tome.py": ("power_pace", "rule_edges", "site_tests", "climb", "thunder_dome", "dungeon_data", "tome_book", "tome_checks"),
+                "tome_draft.py": ("tome_checks", "power_pace", "tome_book"),
+                "dungeons.py": ("dungeon_data", "dungeon_panel", "climb", "thunder_dome", "tome_book",
+                                "tome_checks"), "climb.py": "climb",
                 "drops.py": "drops_tests", "true_pictures.py": "true_widths",
                 "game_facts.py": "game_facts",
                 "simulated_party.py": ("simulated_party_tests", "simulate_group", "screens")}
@@ -434,6 +439,8 @@ def main():
         changed = changed_files()
         slow, why = run_slow(all_flag, coverage, bool(os.environ.get("CI")), changed)
         quick = ([] if slow else SLOW) + ([] if run_movements(why, changed) else MOVEMENTS)
+        if not (why in ("--all", "--coverage", "CI") or changed is None or any(f.startswith((SPEC, DUNGEONS)) for f in changed)):
+            quick += TOME_CHECKS
         chosen = [(n, p) for n, p in chosen if n not in quick]
     if parts:
         chosen = shard(chosen, part, parts)
