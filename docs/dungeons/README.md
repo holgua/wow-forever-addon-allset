@@ -5,11 +5,10 @@ Every fact about a dungeon is here once (Holger, 23 Dec 2026). The add-on's list
 - **`dungeons.json`**: IDs and numbers only. No names, no sentences, no translations.
 - **`names.json`**: one English name per ID. In the game, quest and item names come from the game itself.
 - **`bosses.json`**: what the boss window tells of a boss, in English sentences of our own.
-- **`spells.json`**: what the bosses' spells do, in the game's own words. Only the Thunder Dome shows it; the add-on doesn't get it.
-- **`fights.json`**: the words behind the numbers a boss's Power is counted from, by boss (25 Dec 2026). Only the Thunder Dome shows them.
-- **`thunder-dome.html`**: the Thunder Dome, the spec of the math that grades a party against a dungeon (Holger, 24 Dec 2026), below.
+- **`spells.json`**: what the bosses' spells do, in the game's own words. Only the Tome of Formulae (`docs/tome/`) shows it; the add-on doesn't get it.
+- **`fights.json`**: the words behind the numbers a boss's Power is counted from, by boss (25 Dec 2026). Only the Tome of Formulae shows them.
 
-After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` and `AllSet_Bosses/BossTexts.lua`, then `python scripts/climb.py check` (a new ID may need a sentence on the climb page; a boss's text needs its German one in `docs/climb/bosses.de.json`), and put what `python scripts/dungeons.py changes` prints into the pull request: it tells the change by name. `python scripts/dungeons.py show deadmines` prints a dungeon with its names. The tests (`tests/areas/dungeon_data.py`) fail on a text in `dungeons.json`, an ID without a name, a name nothing uses, and a `DungeonData.lua` that isn't what the two files give.
+After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` and `AllSet_Bosses/BossTexts.lua`, then `python scripts/climb.py check` (a new ID may need a sentence on the climb page; a boss's text needs its German one in `docs/climb/bosses.de.json`), and put what `python scripts/dungeons.py changes` prints into the pull request: it tells the change by name. `python scripts/dungeons.py show deadmines` prints a dungeon with its names. The numbers of the math that grades a party against a dungeon are the Tome of Formulae's (`docs/tome/numbers.json`, `party`), written into `DungeonData.lua` by the same command; a new fact about a dungeon changes the tome's checksum too (`python scripts/tome.py sha256`), and the merge updates its artifact. The tests (`tests/areas/dungeon_data.py`) fail on a text in `dungeons.json`, an ID without a name, a name nothing uses, and a `DungeonData.lua` that isn't what the two files give.
 
 ## dungeons.json
 
@@ -31,7 +30,7 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` 
 | `faction` | `Alliance`, `Horde` or `both` |
 | `zone` | the zone its entrance is in, a zone ID |
 | `lastLevel` | the last level of its range: about 9 of 10 kills still give experience there |
-| `minutes`, `minutesFrom` | how long a run usually takes, and where that comes from: `recorded` (the median of recorded Forever runs, MetaBot), `videos` (the median of recorded videos), `half` (a split dungeon: half of the whole one's time, a guess); 22 Dec 2026. The Thunder Dome shows them, the add-on doesn't |
+| `minutes`, `minutesFrom` | how long a run usually takes, and where that comes from: `recorded` (the median of recorded Forever runs, MetaBot), `videos` (the median of recorded videos), `half` (a split dungeon: half of the whole one's time, a guess); 22 Dec 2026. No page shows them since 25 Dec 2026, the add-on neither; the run time in dungeons is an open question of the Tome of Formulae |
 | `runs` | per faction, how many runs take a group from its start through its last level, `[fewest, most]`, a guess. Never typed: `python scripts/climb.py runs` works them out from the levels, the enemies and the quests, and `python scripts/climb.py check` fails while they don't follow |
 | `new` | new in WoW Forever |
 | `enemies` | what a run kills: `levels` `[lowest, highest]`, how many `kinds`, about how many `kills` a run (a guess from the kinds), and `xpShare`, the percent of the kills that give experience at `lastLevel` and one level above (`null` not known; left out at 60), each kind of enemy counted once; and `byLevel`, how the kills spread over the enemies' levels, `[level, how many]`, counted from where each enemy stands (25 Dec 2026; by kinds for the Hall of Thanes, the Ruins of Lordaeron, the Excavation Site, the City of Dalaran, the Drowned City, Krol'Dok Stronghold and Alcaz, whose enemies nobody has counted; a split dungeon's split by level, not by place). The add-on dims a tile by it. Left out at 60, where every kill gives experience until the highest level |
@@ -41,7 +40,7 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` 
 
 A boss: `npc` (a list for a pair or a group, the first one the boss window's model; `group` when the group has a name of its own), `level` (`[lowest, highest]` for a group, `null` not known), `adds` (`null` not known; `more`: at least that many), `later` (how many more join during the fight, left out for none), `kind` (`rare` or `optional`: doesn't count for the levels), `drops` each `[item ID, chance in percent]` (`null` not known): every blue or better weapon and armor piece he drops (Holger, 23 Dec 2026), purple before blue, then by chance, not known last; no recipes, reagents or quest items.
 
-How hard a boss is to kill is his **Impact**, the unit players have too: Power x what his level is worth (Holger, 25 Dec 2026). An ordinary elite has Power 100. One of two fields gives a boss his Power; without either, the Thunder Dome's rule for bosses nobody has counted holds (`byHand` in its `spec`: 187.5 for him, 50 for each of his adds):
+How hard a boss is to kill is his **Impact**, the unit players have too: Power x what his level is worth (Holger, 25 Dec 2026). An ordinary elite has Power 100. One of two fields gives a boss his Power; without either, the rule for bosses nobody has counted holds (`party.byHand` in `docs/tome/numbers.json`: 187.5 for him, 50 for each of his adds):
 
 | Field | What it is |
 | --- | --- |
@@ -50,7 +49,7 @@ How hard a boss is to kill is his **Impact**, the unit players have too: Power x
 
 A boss's `adds` are what the player sees listed; `helpers` are the ones he can't be fought without. Where they differ, `fights.json` says why (`kept`). Known and left as they are: War Master Voone is 59 (Wowhead's Forever page and the recorded runs; only his Classic health row says 58).
 
-Four more fields of a boss are for the Thunder Dome's pyramid alone (24 Dec 2026). The math doesn't read them, and they go neither into the add-on nor onto the climb page (`FIGHT_FACTS` in `scripts/dungeons.py`):
+Four more fields of a boss are for the Tome of Formulae alone (chapter 7, the pyramid of a fight; 24 Dec 2026). The math doesn't read them, and they go neither into the add-on nor onto the climb page (`FIGHT_FACTS` in `scripts/dungeons.py`):
 
 | Field | What it is |
 | --- | --- |
@@ -61,20 +60,6 @@ Four more fields of a boss are for the Thunder Dome's pyramid alone (24 Dec 2026
 A quest: `id`, `faction` (left out when everyone who can enter can do it), `level`, `from` (the level it can be taken at), `giver` (an NPC ID, or `{"item": ID}` or `{"object": ID}`), `zone` and `at` (where the giver is: zone ID, map coordinates), `xp`, `rewards` (item IDs; `[]` none, `null` not known), `target` (what it sends you to kill: `npc`, its `level`, the highest `of` so many; the one inside this dungeon), `filter: false` when the quest filter doesn't count it as this dungeon's.
 
 Never typed, because it follows: the order in the dungeon's side panel (the hardest to kill first), a boss's Power, the highest boss (the highest level, then the most Impact, then the later one), how many quests, the quest filter's list (`scripts/dungeons.py`), the start levels and percentages (`DungeonRating.lua`).
-
-## thunder-dome.html
-
-The page a party and a dungeon go into and one number comes out of; its copy to look at: https://claude.ai/artifact/6ZLKPc5LnyqDqpZPTGpSs4. Its numbers stand in JSON blocks:
-
-| Block | What it is |
-| --- | --- |
-| `spec` | every number the add-on uses, its only home: what each role counts (`roles`), a party's `seats`, what is left without a tank or a healer (`missing`), the `typical` player's Power, Impact (`impact`: `unit` for a damage player with Power 100 at `unitLevel`, `perLevel` more with each level, the same for players and enemies; from more than `cliffAt` levels above a player on, their Impact against that enemy is divided by `cliff` for each further level), the score's corners (`score`), when a dungeon is greyed out (`experience`: under which `share` of the kills that give somebody experience; the levels a player may be `above` an enemy before its experience stops for the whole group, the game's own rule since 14 Nov 2026; the `maxLevel`, where nobody gets any), the Power of a boss nobody has counted and of each of his adds (`byHand`). `python scripts/dungeons.py` writes it into `DungeonData.lua` as `PR.DUNGEON_SPEC` |
-| `ready` | what the page can switch on and the add-on doesn't use: Pace |
-| `pyramid`, `facts`, `spells` | filled in when the page is built: the double pyramid's shares, colors and phrases, the dungeons above with everything known about each boss and the words of `fights.json`, and the bosses' spells |
-
-`python scripts/dungeons.py page` builds it into `_thunder-dome/` (open that in a browser, not the source), `python scripts/dungeons.py sha256` prints its checksum. A change to the math starts on this page (`CLAUDE.md`, "The Thunder Dome is the spec of the dungeon math"); a merge that changes the checksum, a new fact about a dungeon too, updates the copy in the same thread, and the code janitor compares the two every night. `tests/areas/thunder_dome.py` runs the page's math against the add-on's.
-
-Its section "From what we know to a fight's Impact" is a pyramid (Holger, 24 Dec 2026: "We always boil down complexity to a single number 1+ steps"): at the base everything known about a fight and whether it counts, then the boss, his helpers and his control, then the fight's Impact, and at the top what that means for a party of each level. The part of its script between `// STEPS:` and `// END STEPS` takes an Impact apart; the test checks that the steps add up to the Impact the math uses. A fact that starts to count gets its step there.
 
 ## bosses.json
 
@@ -110,7 +95,7 @@ By the boss, as in `bosses.json`; one entry for every `counted` boss, and `pytho
 
 | Field | What it is |
 | --- | --- |
-| `does` | what it does to the party or for the enemy, words from the list `DOES` in `scripts/dungeons.py`; the pyramid groups the spells by them |
+| `does` | what it does to the party or for the enemy, words from the list `DOES` in `scripts/dungeons.py`; the pyramid of a fight groups the spells by them |
 | `text` | the game's own description in WoW Forever; left out when it has none |
 | `cast` | seconds, or `channeled`; left out for an instant one |
 | `again` | its cooldown in seconds |
@@ -133,4 +118,4 @@ The Dungeon Climb's research (project files, `dungeon-quest-filter/ladder/`), it
 
 The numbers in `counted` and the words in `fights.json` are the research of 25 Dec 2026 (project files, `refine/boss-sizes/all-dungeons/`): recorded groups on wowcensus.io, the bosses' spells, and guides for who fights beside whom. No recorded fight above level 34 shows a boss's damage; from there on it is estimated.
 
-What the pyramid shows beyond that was gathered on 24 Dec 2026: Wowhead's levels from its Forever tooltips, health from Questie's WoW Forever data, the bosses' spells from the Warcraft Wiki's ability lists, kept only where Wowhead's Forever pages still have the spell, with its text there. A boss's average hit and armor in Forever are on wowcensus.io (https://wowcensus.io/forever/npc/), measured from players' combat logs, up to about level 29 on 24 Dec 2026. No source gives his attack speed (76 dungeon guides searched). Blizzard raised enemy damage in dungeons from level 50 by 10% on 1 Dec 2026, so Classic's numbers would be wrong. The scripts that gathered it are in the project files, `refine/thunder-dome-fights/draft/sources/`.
+What the pyramid of a fight shows beyond that was gathered on 24 Dec 2026: Wowhead's levels from its Forever tooltips, health from Questie's WoW Forever data, the bosses' spells from the Warcraft Wiki's ability lists, kept only where Wowhead's Forever pages still have the spell, with its text there. A boss's average hit and armor in Forever are on wowcensus.io (https://wowcensus.io/forever/npc/), measured from players' combat logs, up to about level 29 on 24 Dec 2026. No source gives his attack speed (76 dungeon guides searched). Blizzard raised enemy damage in dungeons from level 50 by 10% on 1 Dec 2026, so Classic's numbers would be wrong. The scripts that gathered it are in the project files, `refine/thunder-dome-fights/draft/sources/`.

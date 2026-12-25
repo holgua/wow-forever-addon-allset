@@ -1,0 +1,97 @@
+<!-- Chapter: the whole double pyramid, from the signals to the phrase (Holger, 21 to 23 Dec 2026). scripts/tome.py builds the
+     testers' public page from this chapter alone; what stands in <span class="book"> is left out there -->
+<style>
+.how{margin:0 0 14px;color:var(--mute);max-width:100ch}
+.ph{display:grid;grid-template-columns:repeat(11,1fr);gap:3px}.ph div{padding:8px 4px;min-height:108px;text-align:center;font-size:14px;line-height:1.2;border:4px solid transparent}.ph b{display:block;font-size:17px;margin-bottom:5px;white-space:nowrap}
+.ph .on{border-color:var(--hi);box-shadow:0 0 0 2px var(--ink)}
+.f{height:64px;display:grid;place-items:center;text-align:center;font-size:14px;color:var(--mute);background:var(--plane)}
+.f1{clip-path:polygon(0 0,100% 0,63% 100%,37% 100%)}.f2{clip-path:polygon(37% 0,63% 0,80% 100%,20% 100%)}
+.r{width:26%;margin:auto;padding:10px;text-align:center;font-size:18px}.r b{display:block;font-size:60px;line-height:1}
+.m{width:60%;margin:auto;display:grid;grid-template-columns:calc(var(--k)*1% - 7px) 14px 1fr;touch-action:pan-y}.m .h{cursor:ew-resize;padding:0;background:var(--ink);position:relative;touch-action:none}.m .h::after{content:'';position:absolute;inset:50% 4px auto;height:28px;margin-top:-14px;border:solid var(--bg);border-width:0 2px}.m .p,.m .z{padding:10px;text-align:center}.m b{font-size:36px;line-height:1;display:block}.m small,.s small{font-size:13px;color:var(--mute);display:block}.m .p,.s .p{background:var(--pow)}.m .z,.s .z{background:var(--pac)}
+.f3{height:56px;position:relative}.f3 i{position:absolute;inset:0}.f3 .p{background:var(--pow);clip-path:polygon(20% 0,calc(20% + var(--k)*.6%) 0,78.3% 100%,0 100%)}.f3 .z{background:var(--pac);clip-path:polygon(calc(20% + var(--k)*.6%) 0,80% 0,100% 100%,59.8% 100%);opacity:.6}
+.s{display:grid;grid-template-columns:repeat(11,1fr) 1.7fr 1.7fr repeat(4,1fr);gap:0 3px}.s .both{background:linear-gradient(90deg,var(--pow) 50%,var(--pac) 50%)}.s .two{display:grid;grid-template-columns:1fr 1fr;width:100%;gap:0 4px;justify-items:center}.two span{padding:0 3px}.s .db{height:calc(var(--c2)*100%)}
+.s button{border:0;padding:8px 1px 10px;text-align:center;font-size:12.5px;line-height:1.2;display:flex;flex-direction:column;align-items:center}
+.s .n{min-height:48px}.s b{font-size:18px}.s small{min-height:50px;font-size:12px;line-height:1.2}.s i{display:block;width:62%;background:var(--bar);height:calc(var(--w)*1.1px);position:relative}.s i u{position:absolute;inset:0 0 auto 0;height:calc(var(--c)*100%);background:var(--red)}.s em{font-style:normal;font-size:12px;border:1px solid currentColor;padding:0 5px;margin-bottom:6px}.s .curve em{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media(max-width:759px){.ph{grid-template-columns:1fr}.ph div{min-height:0;display:grid;grid-template-columns:70px 1fr;text-align:left;padding:4px 10px;align-items:center}.ph b{margin:0}.r{width:60%}.m{width:100%}.f{height:46px}.f1{clip-path:polygon(0 0,100% 0,80% 100%,20% 100%)}.f2{clip-path:polygon(20% 0,80% 0,100% 100%,0 100%)}.f3{display:none}
+.s{display:block;margin-top:4px}.s button{display:grid;grid-template-columns:1fr 56px 34%;gap:0 8px;width:100%;padding:8px 10px;margin-bottom:2px;text-align:left;align-items:center;justify-items:start;font-size:15px}.s .n{min-height:0;grid-column:1;grid-row:1}.s small{min-height:0;grid-column:1;grid-row:2;font-size:13px}.s small:empty{display:none}.s b{grid-column:2;grid-row:1}.s i{height:12px;width:calc(var(--w)*1%);grid-column:3;grid-row:1}.s em{display:none}.s i u{height:auto;inset:0 auto 0 0;width:calc(var(--c)*100%)}.s .db{height:auto;width:calc(var(--c2)*100%)}.s .both{grid-template-columns:1fr 34%}.s .both .n{grid-column:1}.s b.two{grid-column:1/-1;grid-row:2;justify-items:start}.s small.two{grid-column:1/-1;grid-row:3;justify-items:start}.s .bars{grid-column:1/-1;grid-row:4;justify-items:start}.s .bars i{grid-row:1;grid-column:auto}.two span{padding:0}}
+.cl{display:grid;grid-template-columns:repeat(11,1fr) 1.7fr 1.7fr repeat(4,1fr);gap:0 3px}.cl>div{display:grid;grid-template-rows:22px repeat(3,58px);gap:0 2px;background:linear-gradient(var(--now),var(--now)) 50% 0/4px 22px no-repeat}
+.cl .nm{font-size:0}.cl button{border:0;padding:4px 3px;font-size:12.5px;line-height:1.2;text-align:center;border-top:2px solid var(--bg)}.cl .no{display:grid;place-items:center;font-size:12px;color:var(--mute);background:var(--plane);border-top:2px solid var(--bg);text-align:center}
+.cl [aria-pressed=true]{outline:3px solid var(--hi);outline-offset:-3px;box-shadow:0 0 0 1px var(--ink);z-index:1}
+@media(max-width:759px){.cl{display:block;margin-top:4px}.cl>div{grid-template:auto auto/1fr 1fr 1fr;background:none;margin-bottom:10px}.cl .nm{grid-column:1/-1;font-size:15px;padding:2px 0}.cl button,.cl .no{min-height:44px;font-size:14px}}
+/* the selected signal: one ink frame runs around its column and opens into the box that explains it */
+.sc{position:relative}.sf{position:absolute;top:-3px;bottom:0;border:solid var(--ink);border-width:3px 3px 0;pointer-events:none;z-index:2}.fu{display:block;width:calc(100% + 6px);margin:0 -3px;height:40px;overflow:visible;fill:var(--plane)}.fu path+path{fill:none;stroke:var(--ink);stroke-width:3px;vector-effect:non-scaling-stroke}.bx{border:solid var(--ink);border-width:0 3px 3px;margin:0 -3px}
+@media(max-width:759px){.sf,.fu{display:none}.bx{border-top-width:3px;margin:10px 0 0}.s [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}}
+.sp{width:60%;margin:auto;position:relative;height:40px}.sp button{position:absolute;transform:translateX(-50%);top:0;border:0;background:none;padding:10px 3px 4px;font-size:13px;white-space:nowrap;color:var(--mute)}.sp button::before{content:'';position:absolute;left:50%;top:0;height:9px;border-left:2px solid var(--mute)}.sp [aria-pressed=true]{color:var(--ink);font-weight:700}.sp [aria-pressed=true]::before{border-color:var(--ink);border-width:4px;margin-left:-2px}@media(max-width:759px){.sp{width:100%}.sp button span{display:none}}
+/* clickable or draggable: the same ink frame and darker face everywhere, pressed in while the button is down */
+@media(hover:hover){button:hover,.m .h:hover,input[type=range]:hover{outline:3px solid var(--ink)!important;outline-offset:0!important;z-index:3}button:hover{filter:brightness(.9)}.s button:hover,.cl button:hover,.gh button:hover{position:relative}.sp button:hover{color:var(--ink);background:var(--plane)}.s button:hover .n,.gh button:hover{text-decoration:underline;text-underline-offset:3px}}
+button:active{filter:brightness(.8);scale:.97}
+.tr{background:var(--plane);padding:0 18px 16px}.tr:empty{display:none}.tr>div{background:var(--bg);padding:10px 16px 12px;display:grid;grid-template-columns:1fr 1fr;gap:4px 36px;align-items:start}.tr h3{font-size:16px;margin:0 0 4px}.tr label{display:block;font-size:14px}.tr output{float:right;font-weight:700}.tr input{width:100%;height:28px;margin:0;accent-color:var(--ink)}
+.tr .l{display:grid;grid-template-columns:112px 1fr 88px;gap:10px;align-items:center;font-size:14px;min-height:26px}.tr .l i{display:block;height:14px;background:var(--plane);position:relative}.tr .l u{position:absolute;inset:0 auto 0 var(--a,0%);width:var(--w);background:var(--c)}.tr .l s{position:absolute;top:-4px;bottom:-4px;left:var(--a);width:3px;margin-left:-1px;background:var(--ink)}.tr .l em{position:absolute;top:1px;left:var(--a);width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--ink);background:var(--bg)}.tr .l .on{background:var(--ink)}.tr p{margin:4px 0 0;color:var(--ink);font-size:15px;font-weight:700}
+@media(max-width:759px){.tr{padding:0 10px 14px}.tr>div{grid-template-columns:1fr;padding:10px 12px}.tr .l{grid-template-columns:96px 1fr 76px;gap:8px}}
+</style>
+<p class="how">Point at any number, bar or chart to see what it means. Click a signal to see in the framed box how it is worked out, or a color to set the signal to it.<span class="book"> What a player’s Power does in a dungeon, their <a href="#impact">Impact</a>, has its own chapter.</span></p>
+<div id="pyr">
+<div class="ph" id="ph"></div>
+<div class="f f1" data-t="f1">Readiness picks<br>the phrase</div>
+<div class="r" id="r" data-t="r"></div>
+<div class="f f2" data-t="f2"><span>Power × Pace<br><span id="kx"></span></span></div>
+<div class="m"><div class="p" data-t="P"><span data-t="pw">Power</span><b id="P" data-t="P"></b><small id="Pf"></small></div><div class="h" id="h" role="slider" tabindex="0" aria-label="Weight of Power against Pace" aria-valuemin="40" aria-valuemax="75" data-t="hd"></div><div class="z" data-t="Z"><span data-t="zw">Pace</span><b id="Z" data-t="Z"></b><small id="Zf"></small></div></div>
+<div class="sp" id="sp"></div><div class="f3"><i class="p"></i><i class="z"></i></div>
+<div class="sc" id="sc"><div class="s quiet spoken" id="s"></div>
+<div class="cl" id="cl"></div><div class="sf" id="sf"></div></div>
+<svg class="fu" id="fu" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+<div class="bx"><div class="sg" id="d"></div>
+<div class="tr" id="tr"></div>
+<div id="fs"><div class="gh"><span>Fit by slot, for a</span><div id="ro"></div></div>
+<div class="gs" id="gs"></div></div></div>
+</div>
+<script>
+chapter({title:'Readiness and its phrase',question:'How ready is this player, in one phrase?',
+formula:()=>`Readiness = Power × Pace<sup>${B.get('player.split.pace')} ÷ ${B.get('player.split.power')}</sup>`,
+words:()=>`Strength counts ${B.get('player.split.power')}, not stopping the group counts ${B.get('player.split.pace')}. The score picks one of eleven phrases.`,
+uses:['split','run','readinessColors'],
+open(){const T=B.player,{V,WAITS,S,M,PH,FI,BA,TWO,RUN,TIP,f1,n0,gr,itemWear,share100,foodCounts,potionCounts,slotFrom,slotCounts,gear,kk,wt,cost,both,part,mix,band,colorOf,signalBox,fillBox,boxInput,plotAt,pick,text,slotGroups}=T;
+$('ph').innerHTML=PH.map(([a,t])=>`<div class="${gr(a)}" data-t="ph:${a}"><b>${a==100?'100':a+'-'+(a+9)}</b>${t}</div>`).join('');
+const main=$('pyr');
+const build=()=>{$('s').innerHTML=S.map((q,i)=>`<button class="${TWO[i]?'both':q[3]?'z':'p'} ${q[4]=='curve'?'curve':''}" data-i="${i}" style="--w:${wt(i)}"><span class="n" data-t="n:${i}">${q[0]}</span>${TWO[i]?`<b class="two"><span data-t="wp:${i}">${TWO[i].max}%</span><span data-t="w:${i}">${Math.round(wt(i))}%</span></b><small class="two"><span data-t="wp:${i}">${TWO[i].n}</span><span data-t="w:${i}">${TWO[i].m}</span></small><em data-t="k:${i}">${q[4]}</em><div class="two bars"><i data-t="bp:${i}" style="--w:${TWO[i].max}"><u class="db"></u></i><i data-t="b:${i}"><u></u></i></div>`:`<b data-t="w:${i}">${Math.round(wt(i))}%</b><small data-t="w:${i}">${q[2]}</small><em data-t="k:${i}">${q[4]}</em><i data-t="b:${i}"><u></u></i>`}</button>`).join('');$('kx').textContent=T.K==50?'':`Pace counts ${Math.round(100*kk())}%`;main.style.setProperty('--k',100-T.K);$('h').setAttribute('aria-valuenow',100-T.K);$('h').setAttribute('aria-valuetext',`Power ${100-T.K}, Pace ${T.K}`);[...$('sp').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.k==T.K))};
+// the split: drag the edge between the two boxes, it snaps to these shares of Power
+const SNAP=[40,50,60,67,75],setK=p=>{if(100-p!=T.K){B.set('player.split.power',p);build();fill();draw();head()}},near=x=>SNAP.reduce((a,b)=>Math.abs(b-x)<Math.abs(a-x)?b:a),MB=document.querySelector('.m');
+$('sp').innerHTML=SNAP.map(k=>`<button data-k="${100-k}" data-t="pw" style="left:${k}%">${k}<span>:${100-k}</span></button>`).join('');build();
+$('sp').onclick=e=>{const b=e.target.closest('button');if(b)setK(100-b.dataset.k)};
+$('h').onpointerdown=e=>{e.preventDefault();$('h').focus({preventScroll:true});$('h').setPointerCapture(e.pointerId);$('h').onpointermove=m=>{const b=MB.getBoundingClientRect(),x=Math.max(40,Math.min(75,(m.clientX-b.left)/b.width*100)),n=near(x);setK(n);main.style.setProperty('--k',Math.abs(n-x)<2?n:x)}};
+$('h').onpointerup=$('h').onpointercancel=()=>{$('h').onpointermove=null;main.style.setProperty('--k',100-T.K)};
+$('h').onkeydown=e=>{const d={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key];if(d){e.preventDefault();setK(SNAP[Math.max(0,Math.min(4,SNAP.indexOf(100-T.K)+d))])}};
+// the try-out: which potion, drink or pet food counts, and what one item's Fit is, by the same math. It changes no reading but the level
+const TR={restores:160,full:944,pet:30,behind:4,better:0},CO=['var(--good)','var(--warn)','var(--red)'],GN=CO[0],at=l=>(100*(l-1)/59).toFixed(1)+'%';
+const sl=(k,n,a,b,u,s)=>{return`<label for="t-${k}" data-t="tl:${k}">${n} <output data-u="${u||''}"></output><input type="range" id="t-${k}" data-k="${k}" min="${a}" max="${b}" step="${s||1}"></label>`};
+const row=(n,t,bar,o)=>`<div class="l" data-t="tr:${t}"><span>${n}</span><i>${bar}</i><b>${o}</b></div>`,span=(a,b,c)=>`<u style="--a:${at(a)};--w:calc(${at(b)} - ${at(a)});--c:${c}"></u>`,mark=l=>`<s style="--a:${at(l)}"></s>`;
+const potion=w=>()=>{const s=share100(TR.restores,TR.full),k=potionCounts(1,60,TR.restores,TR.full);return[[sl('restores','Potion restores',20,1500,'',10)+sl('full',`Full ${w}`,100,5000,'',4),''],['',row('It restores','share',`<u style="--w:${Math.min(100,s)}%;--c:${k?GN:CO[2]}"></u><s style="--a:${M.potions.leastPercent}%"></s>`,s+'%')+`<p>${k?'Counts':'Doesn’t count'}: ${s}% of full ${w}, it takes ${M.potions.leastPercent}%.</p>`]]};
+const TRY={'Healing potions':potion('health'),'Mana potions':potion('mana'),
+Drinks:()=>{const l=V[FI][0],D=[5,15,25,35,45],y=D.filter(d=>foodCounts(d,l)),a=Math.max(1,l-M.food.levelsBelow);return[[sl('level','Player level',10,60),''],['',row('Drink’s level','drink',span(a,l,GN)+D.map(d=>`<em class="${foodCounts(d,l)?'on':''}" style="--a:${at(d)}"></em>`).join('')+mark(l),`${a} to ${l}`)+`<p>Of what vendors sell, level ${y.join(' and ')} ${y.length>1?'count':'counts'}.</p>`]]},
+'Pet food':()=>{const l=TR.pet,a=Math.max(1,l-M.petFood.levelsBelow);return[[sl('pet','Pet level',10,60),''],['',row('Item level','pet',span(a,60,GN)+mark(l),`from ${a}`)+`<p>A level ${l} pet eats food from item level ${a}.</p>`]]},
+Fit:()=>{const l=V[FI][0],b=TR.better||null,one=(n,x,t)=>{const f=100-itemWear({behind:Math.min(TR.behind,l),better:b,up:b!=null,...x},l);return row(n,t,`<u style="--w:${f}%;--c:${CO[band('Fit',f)]}"></u>`,`Fit ${Math.round(f)}%`)};
+return[[sl('behind','Levels behind',0,40)+sl('better','Pawn’s item in the bags is better by',0,30,'%'),`<h3>One item at level ${l}</h3>`+Object.keys(M.itemAge.rarityLife).map((n,i)=>one(n[0].toUpperCase()+n.slice(1),{rarity:i},'rar')).join('')+one('Relic',{rarity:2,relic:1},'relic')],
+['',`<h3>Empty slots at level ${l}</h3>`+[['Trinkets','trinket'],['Head, neck','head'],['Shoulders, rings','shoulders'],['The others','chest']].map(([n,s])=>{const a=slotFrom(s),y=slotCounts(s,l);return row(n,'slot.'+s,span(a,60,y?GN:'var(--bar)')+mark(l),y?'counts':`from ${a}`)}).join('')]]}};
+let tried=-1;const tryOut=()=>{const f=TRY[S[T.sel][0]],h=f?f():[];if(tried!=T.sel){tried=T.sel;$('tr').innerHTML=f?`<div>${h.map(([s])=>`<div>${s}<div class="o"></div></div>`).join('')}</div>`:''}
+$('tr').querySelectorAll('.o').forEach((e,k)=>e.innerHTML=h[k][1]);$('tr').querySelectorAll('input').forEach(e=>{const k=e.dataset.k,v=k=='level'?V[FI][0]:TR[k],o=e.previousElementSibling;e.value=v;o.textContent=k=='better'&&!v?'none':n0(v)+o.dataset.u})};
+$('tr').oninput=e=>{const k=e.target.dataset.k,v=+e.target.value;if(k=='level'){V[FI][0]=V[BA][1]=v;fill();draw()}else{TR[k]=v;tryOut()}};
+const panel=()=>{$('d').innerHTML=signalBox(T.sel);fill()},fill=()=>{fillBox($,T.sel);tryOut()};
+const link=()=>{const w=$('sc').getBoundingClientRect(),b=$('s').children[T.sel].getBoundingClientRect(),W=w.width+6,l=100*(b.left-w.left)/W,x=100*(b.right-w.left+6)/W;$('sf').style.left=`calc(${100*(b.left-w.left)/w.width}% - 3px)`;$('sf').style.width=`calc(${100*b.width/w.width}% + 6px)`;$('fu').innerHTML=`<path d="M${l} 0H${x}L100 100H0Z"/><path d="M${l} 0L0 100M${x} 0L100 100"/>`;$('fs').hidden=T.sel!=FI};
+const draw=()=>{link();const a=mix(),P=a.power/100,Z=a.pace/100,m=a.minutes,n=a.shown;
+$('P').textContent=Math.round(100*P);$('Z').textContent=Math.round(100*Z);const pf=S.map((q,i)=>[TWO[i]?both(i):q[3]?0:cost(i),i]).filter(c=>c[0]>.05);
+$('Pf').innerHTML=pf.length?'100 × '+pf.map(([c,i])=>`<span data-t="pf:${i}">${(1-c/100).toFixed(2)}</span>`).join(' × '):'100 × what each signal leaves';$('Zf').innerHTML=m>.05?`<span data-t="run">${RUN}</span> ÷ (<span data-t="run">${RUN}</span> + <span data-t="stop">${f1(m)} min stopped</span>)`:`${RUN} ÷ (${RUN} + minutes stopped)`;
+$('r').className='r '+gr(n);$('r').innerHTML='Readiness<b>'+n+'</b>';[...$('ph').children].forEach((e,k)=>e.classList.toggle('on',k==Math.floor(n/10)));
+colors();slots();B.save();document.querySelectorAll('#s button').forEach((b,i)=>{b.setAttribute('aria-pressed',i==T.sel);b.style.setProperty('--c',part(i)*(i==FI?gear(V[FI][1])/M.gear.weaponUser:1))});for(const i in TWO)document.querySelector(`[data-i="${i}"]`).style.setProperty('--c2',Math.min(1,both(i)/TWO[i].max))};
+$('s').onclick=e=>{const b=e.target.closest('button');if(!b)return;T.sel=+b.dataset.i;panel();draw();if(innerWidth<760)$('d').scrollIntoView({block:'center'})};
+$('d').oninput=e=>{if(boxInput(e,T.sel,$)){fill();draw()}};
+
+const slots=slotGroups($,()=>{T.sel=FI;panel();draw()});
+const colors=()=>{const C=['good','warn','bad'],H=['var(--good)','var(--warn)','var(--red)'];$('cl').innerHTML=S.map((q,i)=>{const t=text(i),g=colorOf(i);return`<div style="--now:${H[g]||'var(--bar)'}"><span class="nm">${q[0]}</span>${t.map((x,k)=>x?`<button class="${C[k]}" aria-pressed="${g==k}" data-c="${i}.${k}" data-t="cl:${i}.${k}">${x}</button>`:`<span class="no" data-t="no:${i}.${k}">never</span>`).join('')}</div>`}).join('');
+};
+$('cl').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const[i,k]=b.dataset.c.split('.').map(Number),v=pick(i,k);if(v)V[i]=v;WAITS.delete(i);T.sel=i;panel();draw();document.querySelector(`[data-c="${i}.${k}"]`).focus({preventScroll:true})};
+// between a phone and a full window the whole pyramid shrinks to fit instead of falling apart into a list
+const fit=()=>{const w=document.documentElement.clientWidth;main.style.zoom=w>=760&&w<1180?w/1180:'';link()};
+panel();fit();draw();
+return{tip:(t,a,el,x)=>t=='plot'?plotAt(+a,x,el.getBoundingClientRect()):TIP[t](a),resize:fit}
+}})
+</script>

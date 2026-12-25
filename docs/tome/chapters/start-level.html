@@ -1,0 +1,29 @@
+<!-- Chapter: the start level, all dungeons on one scale of levels -->
+<style>
+:scope{--c:minmax(150px,250px) 64px 1fr}
+.pk{display:grid;grid-template-columns:260px 1fr;gap:8px 34px;background:var(--dun);padding:16px 20px;margin-bottom:20px;align-items:center}.pk h2{margin:0;font-size:22px;line-height:1.15}.pk p{margin:4px 0 0;font-size:15px}.pk .big{font-size:54px;font-weight:800;line-height:1.05;display:block}.pk svg{width:100%;height:auto;overflow:visible}.pk text{font-size:11px;fill:var(--ink)}
+.dr{display:grid;grid-template-columns:var(--c);gap:0 14px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--plane);padding:4px 6px;text-align:left;min-height:36px;line-height:1.2}button.dr:hover,.dr[aria-pressed=true]{background:var(--dun)}.dr b{font-size:19px;font-variant-numeric:tabular-nums;text-align:right}.lm{position:relative;height:20px;font-size:13px;color:var(--mute)}.lm span{position:absolute;transform:translateX(-50%)}.hd{border:0;min-height:0}
+.ct{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin-bottom:8px}.ct label{flex:1 1 300px;max-width:420px}.ct output{float:right;font-weight:700}
+@media(max-width:600px){:scope{--c:130px 34px 1fr}.pk{grid-template-columns:1fr}.dr{font-size:14.5px}.dr{gap:0 8px}}
+</style>
+<div class="pk" id="pk"></div>
+<div class="ct"><div class="seg" id="fa"></div><label for="tp" data-t="tp">Power of a typical player <output id="to"></output><input type="range" id="tp" min="50" max="100"></label></div>
+<div class="dr hd"><span></span><b style="font-size:14px">Start</b><span class="lm" id="ax"></span></div>
+<div id="al" class="quiet"></div>
+<script>
+chapter({title:'The start level',question:'From which level on can a normal group go?',
+formula:()=>`The lowest level at which five typical players score ${B.get('player.readinessColors.green')}`,
+words:()=>`Typical means Power ${B.get('party.typical.power')}, with a tank and a healer. Nobody types a start level, it always follows from the chapters before.`,
+uses:['keeps','score','readinessColors'],
+open(){const {S,M,D,G,start,score,ratio,typical,pullOf,bossOf,needs,cur,two,isOne,sendTo,levelBar,levelMarks,listed,factions,grade,cap,f1}=party;
+const worst=(d,l)=>Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l)))),COL={good:'var(--good)',warn:'var(--warn)',bad:'var(--bad)'};
+const draw=()=>{const d=cur(),s=start(d),T=two(d),need=T.map(t=>needs(t[3],G.green)),most=need[1]>need[0]?1:0,W=innerWidth<760?360:640,H=190,lo=Math.max(1,s-9),hi=Math.min(63,Math.max(d.last,s)+3),x=l=>34+(l-lo)/(hi-lo)*(W-50),y=v=>12+(100-v)/100*(H-42);
+let p='';for(let l=lo;l<=hi+.01;l+=.25)p+=(p?'L':'M')+x(l).toFixed(1)+' '+y(worst(d,l)).toFixed(1);const every=hi-lo>24?4:hi-lo>12?2:1;
+$('pk').innerHTML=`<div><h2>${d.name}</h2><span class="big">${s}</span><p>${isOne(d)?`${cap(T[0][2].name)} is its hardest pull and its highest boss.`:`${cap(T[most][2].name)}, the ${T[most][1].toLowerCase()}, decides it.`} At level ${s} five typical players score ${Math.floor(worst(d,s)+.5)}${s>1&&s<d.last?`, at ${s-1} they score ${Math.floor(worst(d,s-1)+.5)}`:''}.</p></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score of five typical players by their level"><rect x="34" y="${y(100)}" width="${W-50}" height="${y(G.green)-y(100)}" fill="var(--good)" opacity=".22"/><rect x="34" y="${y(G.green)}" width="${W-50}" height="${y(G.orange)-y(G.green)}" fill="var(--warn)" opacity=".28"/><rect x="34" y="${y(G.orange)}" width="${W-50}" height="${y(0)-y(G.orange)}" fill="var(--bad)" opacity=".16"/>${[0,G.orange,G.green,100].map(v=>`<text x="28" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}${Array.from({length:Math.floor((hi-lo)/every)+1},(_,i)=>lo+i*every).map(l=>`<text x="${x(l)}" y="${H-12}" text-anchor="middle">${l}</text>`).join('')}<path d="${p}" fill="none" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${x(s)}" cy="${y(worst(d,s))}" r="7" fill="${COL[grade(Math.floor(worst(d,s)+.5))]}" stroke="var(--ink)" stroke-width="2"/></svg>`;
+$('fa').innerHTML=factions();$('tp').value=M.typical.power;$('to').textContent=M.typical.power;$('ax').innerHTML=levelMarks();
+$('al').innerHTML=listed().map(q=>({q,...levelBar(q)})).sort((a,b)=>a.s-b.s||a.q.last-b.q.last||(a.q.name<b.q.name?-1:1)).map(({q,s,html})=>`<button class="dr" data-d="${q.id}" data-t="d" aria-pressed="${q==d}"><span>${q.name}</span><b>${s}</b><span class="tk">${html}</span></button>`).join('');B.save()};
+$('fa').onclick=e=>{const b=e.target.closest('button');if(b){S.f=b.dataset.f;draw()}};$('tp').oninput=e=>{B.set('party.typical.power',+e.target.value);head();draw()};
+$('al').onclick=e=>{const b=e.target.closest('[data-d]');if(b){sendTo(b.dataset.d);draw();$('al').querySelector(`[data-d="${S.d}"]`).focus({preventScroll:true})}};
+draw();
+return{tip:(t,a,el)=>{if(t=='tp')return['A typical player','Fills an empty seat and sets the level each dungeon needs. Move it and every start level is worked out again.'];const q=D.find(x=>x.id==el.dataset.d),b=levelBar(q);return[`${q.name}: levels ${b.s} to ${q.last}`,`Five typical players are orange from level ${f1(b.a)} and green from ${f1(b.b)}. Up to level ${q.last} about 9 of 10 kills still give experience.`]},resize:draw}}})
+</script>

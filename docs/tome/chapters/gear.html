@@ -1,0 +1,43 @@
+<!-- Chapter: Fit and Durability, one model of the gear -->
+<style>
+.pn{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.pn>div{background:var(--pow);padding:12px 18px;font-size:15px}.pn>.z{background:var(--pac)}.pn b{display:block;font-size:34px;line-height:1.1}
+.ct{display:grid;grid-template-columns:200px 1fr;gap:10px 24px;margin:18px 0 3px;align-items:center}.ct label output{float:right;font-weight:700}h2{font-size:20px;margin:26px 0 6px}.bl{margin:0 0 10px;color:var(--mute);max-width:80ch}
+.sl{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 40px}.sl>div{display:grid;grid-template-columns:110px 1fr 110px;gap:12px;align-items:center;font-size:15px;min-height:30px}.sl i{display:block;height:14px;background:var(--bar);width:calc(var(--w)*1%)}.sl u{display:block;height:100%;background:var(--red);width:calc(var(--c)*100%)}.sl span:last-child{text-align:right;font-variant-numeric:tabular-nums}.sl .no{color:var(--mute)}
+.gr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 34px}.gr svg{width:100%;height:auto;overflow:visible}.gr h3{font-size:16px;margin:0}.gr p{margin:0 0 8px;font-size:14px;color:var(--mute);min-height:40px}.gr text{font-size:11px;fill:var(--mute)}.gr .ln{fill:none;stroke:var(--ink);stroke-width:2}.gr .nm{fill:var(--ink);font-weight:700}
+#d{margin-top:26px}
+@media(max-width:900px){.gr{grid-template-columns:1fr;max-width:460px}.gr p{min-height:0}.sl{grid-template-columns:1fr}}@media(max-width:600px){.pn,.ct{grid-template-columns:1fr}}
+</style>
+<div class="pn" id="pn"></div>
+<div class="ct"><label for="gl" data-t="gl2">Player level <output id="gn"></output></label><input type="range" id="gl" min="10" max="60"></div>
+<div class="gh"><span>Fit by slot, for a</span><div id="ro"></div></div>
+<div class="gs" id="gs"></div>
+<h2>What each slot counts</h2><p class="bl" id="sp"></p><div class="sl" id="sl"></div>
+<h2>From an item’s age to what it loses</h2>
+<div class="gr"><div><h3>1. An item ages</h3><p id="c1p"></p><div id="c1"></div></div><div><h3>2. Worn items lose worth</h3><p>What an item lacks to Fit 100%, and what it loses of its worth. A little age hurts little.</p><div id="c2"></div></div><div><h3>3. Worn out items break</h3><p id="c3p"></p><div id="c3"></div></div></div>
+<div class="sg" id="d"></div>
+<script>
+chapter({title:'Fit and Durability',question:'How much does old, broken or missing gear cost?',
+formula:()=>'Fit = 100 − the higher of age and Pawn’s upgrade, weighed by slot',
+words:()=>'An item ages with the player’s level, slower when it is rarer. An empty or broken slot gives nothing.',
+uses:['gear','slots','empty','itemAge','wear','pawn','itemCurve','durability'],
+open(){const T=B.player,{V,S,M,FI,DU,SL,ROLE,f1,line,limit,itemWear,slotWear,slotFrom,broken,brk,cost,gear,avg,signalBox,fillBox,boxInput,plotAt,slotGroups,TIP}=T;
+T.sel=DU;const fill=slotGroups($,()=>draw());
+const W=300,H=170,L=34,x=(v,a,b)=>L+(v-a)/(b-a)*(W-L-8),y=v=>12+(100-v)/100*(H-40),axes=(a,b,ux,yl)=>`<path d="M${L} 12V${H-28}H${W-8}" fill="none" stroke="var(--mute)"/>${[0,50,100].map(v=>`<text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`).join('')}<text x="${L}" y="${H-12}">${a}</text><text x="${W-8}" y="${H-12}" text-anchor="end">${b}${ux}</text><text x="${(W+L)/2}" y="${H-12}" text-anchor="middle">${yl}</text>`;
+const path=(f,a,b)=>{let d='';for(let k=0;k<=80;k++){const v=a+(b-a)*k/80;d+=(k?'L':'M')+x(v,a,b).toFixed(1)+' '+y(f(v)).toFixed(1)}return`<path class="ln" d="${d}"/>`},svg=(s,t)=>`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${t}">${s}</svg>`;
+const names=Object.keys(M.itemAge.rarityLife).map(n=>n[0].toUpperCase()+n.slice(1));
+const draw=()=>{const v=V[FI],l=v[0],r=v[1],w=slotWear(v),b=broken(V[DU]),fit=T.READ.Fit(v),g=gear(r);fill();$('gl').value=l;$('gn').textContent=l;
+$('pn').innerHTML=`<div>Fit over all slots<b>${Math.round(fit)}%</b>costs ${f1(cost(FI))}% of Power</div><div>Broken items<b>${b.filter((q,i)=>q&&w[i]!=null).length}</b>cost ${f1(brk())}% of Power more</div><div class="z">Most worn item<b>${V[DU].slice(1).some(q=>q)?0:V[DU][0]}%</b>stops the party ${f1(cost(DU))} min</div>`;
+$('sp').textContent=`All gear together is ${g}% of a ${ROLE[r].toLowerCase()}’s Power. Gray: a slot’s part of it. Red: what it has lost, to age, or all of it when it is broken or empty.`;
+// a slot's part: the whole character's loss with only this slot lost
+$('sl').innerHTML=SL.map((s,i)=>{const one=w.map((q,j)=>q==null?null:+(j==i)),p=w[i]==null?0:g*(avg(r,one)||0),c=w[i]==null?0:b[i]?1:line(M.gear.itemCurve,w[i])/100;return`<div${w[i]==null?' class="no"':''}><span>${s[0][0].toUpperCase()+s[0].slice(1)}</span><i style="--w:${100*p/(g/2)};--c:${c}"><u></u></i><span>${w[i]==null?`from level ${slotFrom(s[2])}`:`${f1(p)}%${c?`, lost ${f1(p*c)}%`:''}`}</span></div>`}).join('');
+const most=Math.ceil(limit(l)*Math.max(...Object.values(M.itemAge.rarityLife))),RL=Object.values(M.itemAge.rarityLife);
+$('c1p').textContent=`At level ${l} the age limit is ${f1(limit(l))} levels for an Uncommon item. Rarer items last longer.`;
+$('c1').innerHTML=svg(axes(0,most,'','Levels behind')+RL.map((q,k)=>path(a=>100-itemWear({behind:a,rarity:k},l),0,most)).join('')+[0,RL.length-1].map(k=>{const a=most*(k?.62:.3),f=100-itemWear({behind:a,rarity:k},l);return`<text class="nm" x="${x(a,0,most)+(k?6:-6)}" y="${y(f)+(k?-6:14)}"${k?'':' text-anchor="end"'}>${names[k]}</text>`}).join(''),'Fit against levels behind, a line per rarity');
+$('c2').innerHTML=svg(axes(0,100,'%','Worn')+path(a=>line(M.gear.itemCurve,a),0,100)+w.map((q,i)=>q==null?'':`<circle cx="${x(q,0,100)}" cy="${y(line(M.gear.itemCurve,q))}" r="5" fill="var(--red)"/>`).join(''),'Lost worth against worn');
+$('c3p').textContent=`The chance that the most worn item breaks during the run. A trip to repair takes ${M.durability.tripMinutes} minutes.`;
+$('c3').innerHTML=svg(axes(0,100,'%','Durability')+path(a=>line(M.durability.breaks,a),0,100)+(q=>`<circle cx="${x(q,0,100)}" cy="${y(line(M.durability.breaks,q))}" r="6" fill="var(--red)"/>`)(V[DU].slice(1).some(q=>q)?0:V[DU][0]),'Chance of breaking against durability');B.save()};
+$('d').innerHTML=signalBox(DU);const box=()=>fillBox($,DU);
+$('gl').oninput=e=>{T.setReading(FI,0,+e.target.value);draw();box()};
+$('d').oninput=e=>{if(boxInput(e,DU,$)){box();draw()}};draw();box();
+return{tip:(t,a,el,X)=>t=='plot'?plotAt(+a,X,el.getBoundingClientRect()):t=='gl2'?TIP.tl('level'):TIP[t](a)}}})
+</script>

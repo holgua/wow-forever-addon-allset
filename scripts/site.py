@@ -5,8 +5,8 @@ The old address, holgua.github.io/wow-forever-addon-allset/, only forwards here 
 The page is hand-written in docs/site/ (index.html, site.css, site.js, fonts/). This script builds it into _site/:
 - the screenshots, cut out of the CurseForge gallery cards (curseforge/images/*.png) inside each card's gold frame,
   so no picture is kept twice; the readiness section uses only the hover's part of 06-readiness;
-- the eleven readiness phrases, their scores and colours, read from the double pyramid, the spec of the
-  readiness math (docs/readiness/pyramid.html, scripts/readiness_spec.py), as the add-on's own are, so the page can't
+- the eleven readiness phrases, their scores and colours, read from the Tome of Formulae, the spec of the
+  readiness math (docs/tome/numbers.json, scripts/tome.py), as the add-on's own are, so the page can't
   drift from the game;
 - each picture's width and height, so the page doesn't jump while they load.
 It fails when a gallery card made again since the hero's hover areas or the readiness hover's cut were measured on it
@@ -98,7 +98,7 @@ LOGO = os.path.join(REPO, "curseforge", "logo.png")
 LOGO_SIZE = 76                      # shown at 38 px, sharp on a double-density screen
 
 GRADE_CLASS = {"good": "g1", "warn": "g2", "bad": "g3"}
-SCALE_MARK = "<!-- build: readiness phrases from docs/readiness/pyramid.html -->"
+SCALE_MARK = "<!-- build: readiness phrases from docs/tome/numbers.json -->"
 
 
 def _cp():
@@ -173,12 +173,13 @@ def unshown(gallery=GALLERY, shown=None, left_out=None):
 
 
 # --- The readiness phrases ----------------------------------------------------------------------------------------
-def readiness(page=None):
-    """The phrases best first, [(min, text, grade)], from the spec block of docs/readiness/pyramid.html (or page)"""
-    spec = importlib.util.spec_from_file_location("readiness_spec", os.path.join(REPO, "scripts", "readiness_spec.py"))
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    s = m.load(page)
+def readiness(s=None):
+    """The phrases best first, [(min, text, grade)], from the player's numbers of docs/tome/numbers.json (or s)"""
+    if s is None:
+        spec = importlib.util.spec_from_file_location("tome", os.path.join(REPO, "scripts", "tome.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        s = m.numbers()["player"]
     edges = s["readinessColors"]
     return [(n, t, "good" if n >= edges["green"] else "warn" if n >= edges["orange"] else "bad")
             for n, t in sorted(s["phrases"], reverse=True)]

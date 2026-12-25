@@ -1,0 +1,36 @@
+<!-- Chapter: Impact, one unit for a player and a boss -->
+<style>
+.eq{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1.1fr;gap:3px 12px;align-items:stretch;margin:0 0 6px}.eq>div{background:var(--pow);padding:12px 16px}.eq>span{align-self:center;font-size:26px;font-weight:700}.eq b{display:block;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums}.eq .to{background:var(--ink);color:var(--bg)}.eq input{margin-top:6px}.eq .seg{margin-top:8px}.eq .seg button{padding:3px 9px;min-height:40px;font-size:15px}.eq .to p{margin:4px 0 0;font-size:14px}
+.tw{display:grid;grid-template-columns:1fr 1fr;gap:10px 44px;margin:22px 0}.tw svg{width:100%;height:auto;overflow:visible}.tw h3{font-size:17px;margin:0 0 4px}.tw p{margin:4px 0 0;font-size:14.5px;color:var(--mute)}.tw text{font-size:11px;fill:var(--mute)}.tw .nm{fill:var(--ink);font-weight:700;font-size:12px}
+.ky{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:14px}.ky i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;border:1px solid var(--ink);vertical-align:-1px}.im small{color:var(--mute)}
+@media(max-width:900px){.eq{grid-template-columns:1fr;gap:3px}.eq>span{display:none}.tw{grid-template-columns:1fr}}
+</style>
+<div class="row"><div class="seg" id="who"></div></div>
+<div class="eq"><div><span id="rl">Role</span><b id="rv"></b><div class="seg" id="ro"></div></div><span>×</span><div><label for="pw">Power <span id="pn"></span></label><b id="pv"></b><input type="range" id="pw" min="0" max="100"></div><span>×</span><div><label for="lv">Level <span id="lvn"></span></label><b id="lvv"></b><input type="range" id="lv" min="1" max="60"></div><span>=</span><div class="to">Impact<b id="iv"></b><p id="is"></p></div></div>
+<div class="tw"><div id="c1"></div><div id="c2"></div></div>
+<div class="row"><select id="dg" aria-label="Dungeon"></select></div>
+<div class="im" id="im"></div>
+<script>
+chapter({title:'Impact',question:'How do we compare a player with a boss?',
+formula:()=>'Impact = role × Power × level',
+words:()=>`Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Against enemies more than ${B.get('party.impact.cliffAt')} levels above, a player counts less with every level.`,
+uses:['roles','level','keeps'],
+open(){const {S,M,NM,value,impact,impactIn,cur,sendTo,drawImpact,dungeonOptions,shownFight,rated,isOne,chart,levelNote,lv,nf,ni,cap,f1,against,perLevel}=party;
+let k=/^p\d$/.test(S.sel)&&S.ms[S.sel[1]].st!='empty'?+S.sel[1]:Math.max(0,S.ms.findIndex(m=>m.st!='empty'));
+const draw=()=>{const m=S.ms[k],l=m.level,[,,f,q]=shownFight(),top=q[0][0];
+$('who').innerHTML=S.ms.map((x,i)=>`<button data-k="${i}" aria-pressed="${i==k}"${x.st=='empty'?' disabled':''}>${NM[i]}</button>`).join('');
+$('ro').innerHTML=Object.keys(M.roles).map(r=>`<button data-r="${r}" aria-pressed="${r==m.role}">${r}</button>`).join('');$('rv').textContent='× '+M.roles[m.role];
+$('pw').value=m.power;$('pv').textContent='× '+(m.power/100).toFixed(2);$('pn').textContent=m.power;$('lv').value=l;$('lvn').textContent=l;$('lvv').textContent='× '+ni(value(l));$('iv').textContent=ni(impact(m));
+$('is').textContent=`Counts in full up to ${M.impact.cliffAt} levels below an enemy`;
+// what a level is worth, for both sides
+const W=420,H=190,x=v=>40+(v-1)/62*(W-56),y=v=>H-24-v/value(63)*(H-44);let d='';for(let v=1;v<=63;v++)d+=(d?'L':'M')+x(v).toFixed(1)+' '+y(value(v)).toFixed(1);
+const dot=(v,c)=>`<circle cx="${x(v)}" cy="${y(value(v))}" r="6" fill="${c}" stroke="var(--ink)"/>`,key=(n,v,c)=>`<span><i style="background:${c}"></i>${n}, level ${v}</span>`;
+$('c1').innerHTML=`<h3>What a level is worth</h3><div class="ky">${key(NM[k],l,'var(--pb)')}${key(cap(f.name),top,'var(--db)')}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Impact of Power 100 by level"><path d="M40 10V${H-24}H${W-10}" fill="none" stroke="var(--mute)"/>${[0,.5,1].map(t=>`<text x="34" y="${y(value(63)*t)+4}" text-anchor="end">${ni(value(63)*t)}</text>`).join('')}${[1,10,20,30,40,50,60].map(v=>`<text x="${x(v)}" y="${H-8}" text-anchor="middle">${v}</text>`).join('')}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>${dot(top,'var(--db)')}${dot(l,'var(--pb)')}</svg><p>A damage player with Power 100, or an ordinary elite enemy. Each level is ${perLevel()} more.</p>`;
+$('c2').innerHTML=chart(q.map(p=>p[0]-l),`${cap(f.name)} against ${NM[k]}. ${levelNote(q,l)}`);
+drawImpact($('im'));B.save()};
+const own=()=>{if(S.ms[k].st=='no')S.ms[k].st='yes'};
+$('who').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;S.sel='p'+k;draw()}};$('ro').onclick=e=>{const b=e.target.closest('button');if(b){S.ms[k].role=b.dataset.r;own();draw()}};
+$('pw').oninput=e=>{S.ms[k].power=+e.target.value;own();draw()};$('lv').oninput=e=>{S.ms[k].level=+e.target.value;own();draw()};
+$('dg').innerHTML=dungeonOptions();$('dg').onchange=e=>{sendTo(e.target.value);draw()};$('im').onclick=e=>{const b=e.target.closest('[data-s]');if(b){S.sel=b.dataset.s;draw()}};
+draw();return{tip:(t,a,el)=>t=='seg'?el.dataset.x:null,resize:draw}}})
+</script>

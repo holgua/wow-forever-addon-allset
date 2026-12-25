@@ -1,6 +1,6 @@
 -- Layer: shared
 -- AllSet: the dungeons, for the dungeon panel and the quest filter. Written by scripts/dungeons.py from
--- docs/dungeons/dungeons.json (IDs and numbers), docs/dungeons/names.json and docs/dungeons/thunder-dome.html (the math's
+-- docs/dungeons/dungeons.json (IDs and numbers), docs/dungeons/names.json and docs/tome/numbers.json (the math's
 -- numbers). Never edit by hand: change those, then run the script.
 -- PR.DUNGEON_BANDS: the dungeon panel's level columns.
 -- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
@@ -12,8 +12,8 @@
 -- the hardest pull (pull, its name, and pullParts) and the highest boss (boss, bossLevel and bossParts), often one and the
 -- same. A fight's parts are its enemies by level, each { level, Power }: a boss's Power and his helpers', more by what his
 -- control takes from the party. Rares and optional bosses don't count.
--- PR.DUNGEON_SPEC: the numbers of the math that grades a party against a dungeon (DungeonRating.lua), as the Thunder Dome,
--- its spec, has them; byHand, the Power of a boss nobody has counted and of each of his adds, is in the parts already.
+-- PR.DUNGEON_SPEC: the numbers of the math that grades a party against a dungeon (DungeonRating.lua), as the Tome of
+-- Formulae, its spec, has them; byHand, the Power of a boss nobody has counted and of each of his adds, is in the parts already.
 -- PR.DUNGEONS: the quest filter's dungeons in level order (GameData.lua builds its lookups from it). Each: key, the
 -- filter's saved name ("d:deadmines"); name, in English, for a client whose map names don't know it; map, the game's map ID,
 -- whose name this client gives in its own language (none where Forever's own map isn't known yet); quests, the quest IDs.

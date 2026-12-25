@@ -82,13 +82,12 @@ else:
     _ph = site.readiness()
     check([n for n, _, _ in _ph] == [100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 0] and _ph[0][1] == "Born ready"
           and _ph[-1][1] == "Technically present",
-          "site: the eleven phrases and their lowest scores are read from the double pyramid (docs/readiness/pyramid.html)", _ph)
+          "site: the eleven phrases and their lowest scores are read from the Tome of Formulae (docs/tome/numbers.json)", _ph)
     check([g for _, _, g in _ph] == ["good"] * 3 + ["warn"] * 3 + ["bad"] * 5,
           "site: each phrase's colour is its grade by the spec's edges (green from 80, orange from 50, red below)")
-    _spec_page = ('<script type="application/json" id="spec">{"readinessColors": {"green": 50, "orange": 20}, '
-                  '"phrases": [[0, "Not there"], [100, "All there"]]}</script>')
-    check(site.readiness(_spec_page) == [(100, "All there", "good"), (0, "Not there", "bad")],
-          "site: a changed phrase in the pyramid changes the page's phrase: it is read, not copied")
+    _spec = {"readinessColors": {"green": 50, "orange": 20}, "phrases": [[0, "Not there"], [100, "All there"]]}
+    check(site.readiness(_spec) == [(100, "All there", "good"), (0, "Not there", "bad")],
+          "site: a changed phrase in the tome changes the page's phrase: it is read, not copied")
 
     # --- The build ----------------------------------------------------------------------------------------------------
     _found = site.build(OUT)
@@ -170,9 +169,9 @@ else:
           "site: the Website workflow builds, checks and looks at the page, publishes it to Cloudflare, checks the live "
           "site, and only then turns the old address into the forwarder; it publishes only from main")
     _paths = [set(re.findall(r'- "([^"]+)"', b)) for b in re.findall(r"    paths:\n((?:      - .*\n)+)", _wf)]
-    check(len(_paths) == 2 and all({"docs/site/**", "docs/readiness/pyramid.html", "Core.lua", "scripts/site.py"} <= p
+    check(len(_paths) == 2 and all({"docs/site/**", "docs/tome/numbers.json", "Core.lua", "scripts/site.py"} <= p
                                    for p in _paths),
-          "site: a change to the pyramid page alone, where the phrases come from, builds the site on a pull request and "
+          "site: a change to the tome's numbers alone, where the phrases come from, builds the site on a pull request and "
           "publishes it on main (Holger, 22 Dec 2026)", _paths)
     _steps = "\n".join(l.split("#")[0] for l in _wf.splitlines())     # what runs, without the comments
     check(not re.search(r"github\.io|repository:|git push|contents: write", _steps)

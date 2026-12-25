@@ -1,10 +1,10 @@
 -- Layer: rules
--- AllSet: what each value costs a run (Holger, 21 and 22 Dec 2026; the double pyramid, docs/readiness/pyramid.html, is the
+-- AllSet: what each value costs a run (Holger, 21 and 22 Dec 2026; the Tome of Formulae, docs/tome/player.js, is the
 -- spec: its math and these functions are compared on every test run, tests/areas/power_pace.py). Every value costs a
 -- share of a player's Power, their strength in a fight, or minutes of the group's time (Pace), or both; Readiness.lua
 -- puts them together. Neither is shown in the game: Readiness and its phrase are.
 -- Pure functions of the values handed in: no cache, no game API, no colour. Every number is PR.SPEC's (ReadinessSpec.lua,
--- written from the page). Each returns the percent of Power lost and the minutes stopped; Checks.lua hands them on.
+-- written from the tome). Each returns the percent of Power lost and the minutes stopped; Checks.lua hands them on.
 local _, ns = ...
 local PR = ns.PR
 local S = PR.SPEC

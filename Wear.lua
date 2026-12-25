@@ -15,7 +15,7 @@ local PR = ns.PR
 -- house; trinkets only from rare drops before level 50; Rough Bronze Shoulders at 17); Rings 15 and Cloaks 3, the
 -- lowest level any item for them requires on WoW Forever (wowforever.wiki.fextralife.com, 3 Dec 2026). An empty slot
 -- below that level says when it can first be filled. The other slots have items from level 1.
--- The levels are the double pyramid's (ReadinessSpec.lua; Holger, 23 Dec 2026).
+-- The levels are the Tome of Formulae's (ReadinessSpec.lua; Holger, 23 Dec 2026).
 local SPEC = PR.SPEC
 local FROM = SPEC.gear.slotFromLevel
 PR.SLOT_FIRST_LEVEL = { [1] = FROM.head, [2] = FROM.neck, [3] = FROM.shoulders, [11] = FROM.ring, [12] = FROM.ring,

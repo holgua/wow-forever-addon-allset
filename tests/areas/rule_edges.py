@@ -7,9 +7,9 @@ Run alone: python tests/run_tests.py rule_edges   (the harness: tests/harness.py
 from harness import *  # noqa: F401,F403
 
 sys.path.insert(0, os.path.join(REPO, "scripts"))
-import readiness_spec  # noqa: E402
+import tome  # noqa: E402
 
-SPEC = readiness_spec.load()            # the pyramid's numbers (docs/readiness/pyramid.html): no edge is typed here
+SPEC = tome.numbers()["player"]         # the tome's numbers (docs/tome/numbers.json): no edge is typed here
 
 B = "Borin Stonehand"
 
@@ -72,7 +72,7 @@ g.PR.SetDurabilityMin(30)
 check(list(g.PR.GradeScale("durability").at.values()) == [0, 30, 50, 100],
       "durability minimum back at 30%: the scale follows")
 
-# 3. Every colour edge of the pyramid, the value at it and the one next to it on the side that is better: each scale's
+# 3. Every colour edge of the tome, the value at it and the one next to it on the side that is better: each scale's
 # orangeBelow and redBelow (less is worse), orangeFrom and redFrom (more is worse). What the cache holds to reach a value,
 # by scale; each through the check, so the value takes the way it takes in the game
 c_ = w.clients[LEAD]
@@ -120,7 +120,7 @@ for name, (cls, level, row, lua, check_id) in REACH.items():
         got = g.EDGE(cls, level, row, c_.eval(lua % v), check_id)
         if got != want:
             wrong[name, v] = (got, want)
-check(not wrong and len(REACH) == 12, "colour edges: each value at its edge and next to it, as the pyramid says: %r" % wrong)
+check(not wrong and len(REACH) == 12, "colour edges: each value at its edge and next to it, as the tome says: %r" % wrong)
 bags_ = {}
 for level in (10, 20, 45, 60):
     enough = SPEC["bags"]["enough"] + SPEC["bags"]["percentOfLevel"] / 100 * level
@@ -181,7 +181,7 @@ spikes = SPEC["network"]["spikes"]
 check(vn_ is not None and abs(vn_.value - (80 + spikes * 500) / (1 + spikes)) < 1e-9,
       "network rule: 80 ms with spikes of 500 breaks it: %r" % (vn_ and vn_.value))
 
-# 4. Level gates on both sides: talents, buff food and potions count from the pyramid's levels (each value's cost there:
+# 4. Level gates on both sides: talents, buff food and potions count from the tome's levels (each value's cost there:
 # power_pace.py), Soul Shards and weapon poison from theirs
 GATED = {"talents": "talentPoints", "buffFood": "buffFood", "healthPotions": "healingPotions"}
 
@@ -204,7 +204,7 @@ for cls, key in (("WARLOCK", "soulShards"), ("ROGUE", "weaponPoison")):
           "level gates: a %s's row counts from level %d, not at %d" % (cls, from_, from_ - 1))
 
 # 5. Consumables: a potion's share rounds to the nearest percent (9.5% counts as 10%, 9.4% doesn't); pet food counts
-# down to exactly as many levels below the pet as the pyramid says
+# down to exactly as many levels below the pet as the tome says
 fit = w.clients[LEAD].eval("""function(amount)
     local why, share = PR.FoodFit({ potion = true, health = true, amount = amount, level = 1 }, 22, 1000, nil)
     return (why or "counts") .. " " .. tostring(share) end""")

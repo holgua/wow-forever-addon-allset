@@ -8,7 +8,7 @@
 local _, ns = ...
 local PR = ns.PR
 
--- The colour edges are the double pyramid's (Holger, 22 Dec 2026: docs/readiness/pyramid.html is the spec), one scale per
+-- The colour edges are the Tome of Formulae's (Holger, 25 Dec 2026: docs/tome/ is the spec), one scale per
 -- value, PR.SPEC.scales in ReadinessSpec.lua: orangeBelow and redBelow where less is worse, orangeFrom and redFrom
 -- where more is. What a value costs a run is Costs.lua's; a colour only says whether it wants fixing.
 local SCALES = PR.SPEC.scales

@@ -1,7 +1,7 @@
 -- Layer: shared
 -- AllSet: the numbers of the readiness math (PR.SPEC): every weight, curve, limit, color edge and phrase. Written by
--- scripts/readiness_spec.py from docs/readiness/pyramid.html, the double pyramid, which is the spec. Never edit by hand:
--- change the page, then run the script.
+-- scripts/tome.py from docs/tome/numbers.json, the Tome of Formulae's, which is the spec. Never edit by hand: change that
+-- file, then run the script.
 local _, ns = ...
 ns.PR.SPEC = {
     split = { power = 60, pace = 40 },
