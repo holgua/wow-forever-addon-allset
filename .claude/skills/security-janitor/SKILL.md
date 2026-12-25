@@ -77,7 +77,7 @@ Only after step 4. `--fixed` is for what is gone from where it was, merged or ed
 
 ## The final message
 
-A quiet night (every fake found, every place read, nothing new that is real, nothing fixed) ends without a message to Holger: only the log's entry and "Quiet." as the run's last words. Any other night starts with "Needs you: <what>" or "Needs you: nothing", at most 80 words: what was found by kind and place, what was fixed with the pull request's link, what waits on him, what wasn't read. A leaked secret comes first, with where to revoke it.
+A quiet night (every fake found, every place read, nothing new that is real, nothing fixed) ends without a message to Holger: only the log's entry and "Quiet." as the run's last words. Any other night ends with a message of at most 80 words: what was found by kind and place, what was fixed with the pull request's link, what waits on him, what wasn't read. A leaked secret comes first, with where to revoke it.
 
 ## Scheduling
 

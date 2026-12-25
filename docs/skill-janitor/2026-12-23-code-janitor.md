@@ -48,7 +48,7 @@ Both texts ran tonight (new model). The new text's first `fragment-numbers` run 
 - Nothing.
 
 ## Asked Holger
-- Old: "The summary for Holger, every night, skipped nights included, under 80 words: the area". New: "It starts with "Needs you: <what>" (a pull request left open, a page's copy that differs, a skip that waits on Holger) or "Needs you: nothing". The summary for Holger, every night, skipped nights included, under 80 words: the area". Contradicts: the project instructions, "What needs me": every thread's final message starts with "Needs you", and a janitor skip caused by a blocker is a "needs you".
+- Nothing.
 
 ## Proposed for CLAUDE.md
 - Nothing.
