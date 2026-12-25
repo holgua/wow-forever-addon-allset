@@ -1160,6 +1160,7 @@ end
 -- footer ("Reagent for Reincarnation", the spell in this client's language, game.spellNames; none for Ammo); pet food
 -- the same without the spell. key: the row's key, text and color: its value as the Details tab shows it.
 function PR.OthersTooltip(guid, key, text, color, T)
+    PR.RefreshSpellNames(guid)               -- the spell's name for the footer, on the first hover too
     local d = PR.HoverNew(key)
     local def = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
     local spell = def and def.label == key and def.counts and def.counts[1].spells[1]
@@ -1241,6 +1242,13 @@ function PR.DetailsTipStamp(tip, guid)
                (PR.UpdatedAt(guid, "game.questTitles") or 0) * 100000 + math.floor(PR.QuestServerTime() / 60)
     end
     return PR.RowFp(guid, tip.item) or PR.RowStatus(guid, tip.item), PR.UpdatedAt(guid, "game.items")
+end
+
+-- What an Others bar's hover shows changes when the spell the class reagent is for gets its name (the party panel's
+-- CheckTip fills it again then)
+function PR.OthersTipStamp(guid)
+    PR.RefreshSpellNames(guid)
+    return PR.UpdatedAt(guid, "game.spellNames") or 0
 end
 
 -- What the header's hover shows changes with this (PR.HeaderTipStamp): the player's cache, the settings, the required

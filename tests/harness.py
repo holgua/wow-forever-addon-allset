@@ -1145,10 +1145,9 @@ def details_party():
 
 
 def tip_now(w, viewer):
-    """The hover as it is now, after the Details tab's next looks (twice a second in the game): one fills it with what
-    came, the next with the names that first look asked the game for"""
-    for _ in range(3):
-        w.details(viewer)
+    """The hover as it is now, after the Details tab's next look (twice a second in the game): it fills it again with
+    what came since the hover opened"""
+    w.details(viewer)
     return list(w.g(viewer).SHOWN_TIP().lines.values())
 
 
