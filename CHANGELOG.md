@@ -1,5 +1,9 @@
 # AllSet
 
+## 382-alpha
+
+- The old details panel, which showed one player at a time and could no longer be opened, is gone. What it showed is on the Details tab, for the whole party side by side.
+
 ## 381-alpha
 
 - **Code janitor: tests B.** No change for players. Tests 27,836 to 27,801 lines of code (-35), tests' Lua work 13,692.5 to 13,692.4 million instructions, 4,281 checks; one helper per file for the setups its checks repeated: `at_trainer` (trainer_weapons.py), `cira_log`, `logged_in` and `tip` (quests.py), `panel_open` and `phrase_hover` (readiness.py), `set_page` and `pages_named` (quest_panel.py), `_commit` (version_tests.py), `_refused` (curseforge_tests.py).
