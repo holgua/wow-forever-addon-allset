@@ -246,7 +246,9 @@ def _range(names, d, numbers):
     out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
            "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"]]
     if "byLevel" in d["enemies"]:
-        out.append("kills = { %s }" % ", ".join("{ %d, %s }" % (lv, n) for lv, n in d["enemies"]["byLevel"]))
+        levels = ["{ %d, %s }" % (lv, n) for lv, n in d["enemies"]["byLevel"]]
+        levels[0], levels[-1] = "kills = { " + levels[0], levels[-1] + " }"
+        out += levels
     out += ["runs = " + _q(_runs(d["runs"][home])), "quests = %d" % len(quests_of(d, home))]
     if d["faction"] == "both":
         if d["runs"]["Horde"] != d["runs"]["Alliance"]:

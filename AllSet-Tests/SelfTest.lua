@@ -2622,7 +2622,7 @@ Step({ name = "Dungeons tab",
                 end
             end
         end
-        Report(#off == 0, ("Dungeons tab: only the dungeons with too little experience dimmed, %d red ones lit with a whole bar"):format(red)
+        Report(#off == 0, ("Dungeons tab: only the dungeons with too little experience dimmed, %d red ones lit, whole bar"):format(red)
                .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
         Report(#bare == 0 and lifted > 0, ("Dungeons tab: every tile has its painting, %d dark ones lifted"):format(lifted)
                .. (bare[1] and (", none on " .. table.concat(bare, ", ")) or ""))
