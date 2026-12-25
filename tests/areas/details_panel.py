@@ -527,6 +527,9 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14
     if not (got == dashed and all(dl[s]["border"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
             and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain)):
         _not_yet[lvl] = got
+    if lvl == 25:       # the level a slot opens at: no longer "Available from", the slot can be filled (mutation check)
+        tip25 = wl.hover(SOLO, "Equipment/", -1)[0]
+        check(tip25 == ["Head", " ", "Not equipped"], "details: an empty head slot at level 25, the level it opens at: %r" % (tip25,))
     if lvl == 10:
         check(wl.hover(SOLO, "Equipment/", -11)[0] == ["Finger 1", " ", "Available from level 15"],
               "details: a slot not usable yet says from which level in its tooltip")
@@ -1557,6 +1560,86 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
+# 47h. What the bag window draws, found by breaking its code on purpose (25 Dec 2026: the tests of the old details panel
+# went and the checks above look at the model's text, not at what is drawn): the heading of each special bag type once,
+# the backpack's icon, "free" counted per bag, the quality frame of every item but the grey ones, the slots in their
+# columns, the window as high as its last row, what a row that isn't whole says, your own bags at once, and a redraw when
+# an item's name or icon arrives
+BAGS47H = [dict(name=LEAD, cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall",
+                bags={0: dict(total=16, free=2), 1: dict(total=20, free=10)}, contents={0: {1: [3220, 1]}}),
+           dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall",
+                bags={0: dict(total=16, free=2), 1: dict(total=20, free=10),
+                      2: dict(total=24, free=4, family=4, **{"class": 1, "sub": 1}),
+                      3: dict(total=18, free=18, family=1, **{"class": 11, "sub": 2}),
+                      4: dict(total=12, free=6, family=4, **{"class": 1, "sub": 1}),
+                      5: dict(total=30, free=29, **{"class": 1, "sub": 11})},
+                contents={0: {i + 1: [iid, 1] for i, iid in enumerate([3220, 4542, 1205, 4540, 118, 1251, 929, 5512, 1710, 858, 769, 765])},
+                          1: {i + 1: [4542, 2] for i in range(20)}, 2: {1: [5512, 1]}, 3: {1: [2589, 20]}, 4: {2: [769, 1]},
+                          5: {1: [765, 4]}}),
+           dict(name="Cira Moonwhisper", cls="DRUID", addon=True, role="HEALER", level=19, map="Westfall", no_bags=True)]
+w47h = World(BAGS47H)
+for who47h in (LEAD,):
+    w47h.clients[who47h].execute("NAMED_ITEMS[3220] = { 'White', 1, '', 0, 0, 'Misc' }; NAMED_ITEMS[4542] = { 'Grey', 0, '', 0, 0, 'Misc' }; "
+                                 "NAMED_ITEMS[1205] = { 'Green', 2, '', 0, 0, 'Misc' }")
+w47h.check(LEAD); w47h.run(30)
+g47h, c47h = w47h.g(LEAD), w47h.clients[LEAD]
+B47H, C47H = w47h.guid("Borin Stonehand"), w47h.guid("Cira Moonwhisper")
+g47h.TICK()
+g47h.PR.ShowPartyPanel()
+play(w47h, LEAD, 2)
+g47h.PR.ToggleBagWindow(g47h.AllSetPartyPanel, B47H)
+play(w47h, LEAD, 3)
+sect = c47h.eval("(function() local t = {} for _, s in ipairs(AllSetBagWindow.sections) do if s.shown then t[#t + 1] = s.text end end "
+                 "return table.concat(t, '|') end)()")
+check(sect == "Soul Bag|Quiver|Reagent Bag",
+      "bag window: each special bag type has its heading once, over its first bag (two Soul Bags, one heading): %r" % sect)
+heads = c47h.eval("(function() local t = {} for _, h in ipairs(AllSetBagWindow.heads) do if h.name.shown then "
+                  "t[#t + 1] = h.name.text .. '  ' .. h.free.text .. '  ' .. tostring(h.icon.tex) end end return table.concat(t, '|') end)()").split("|")
+check(heads[0] == "Backpack  4/16 free  Interface\\Buttons\\Button-Backpack-Up"
+      and heads[1] == "Bag 1  0/20 free  Interface\\Icons\\INV_Misc_Bag_08",
+      "bag window: the backpack has its own icon, the free slots are counted per bag (4/16 and 0/20 are two numbers, not one "
+      "sum): %r" % heads[:2])
+cells47h = c47h.eval("(function() local t = {} for i, s in ipairs(AllSetBagWindow.slots) do if s.shown then "
+                     "t[#t + 1] = { id = rawget(s, 'itemID'), q = rawget(s.quality, 'shown') and true or false, x = s.x, y = s.y } end end return t end)()")
+cells47h = [dict(c) for c in cells47h.values()]
+frames47h = {c["id"]: c["q"] for c in cells47h if c["id"]}
+check(frames47h.get(3220) is True and frames47h.get(1205) is True and frames47h.get(4542) is False,
+      "bag window: a white and a green item have the quality frame, a grey one has none: %r" % {k: frames47h.get(k) for k in (3220, 1205, 4542)})
+cols47h = [c["x"] for c in cells47h[:9]]
+check(cols47h == [14, 54, 94, 134, 174, 214, 254, 294, 14] and cells47h[8]["y"] == cells47h[0]["y"] - 40,
+      "bag window: eight slots to a line, 40 apart, the ninth under the first: %r" % cols47h)
+lowest = min(c["y"] for c in cells47h)
+check(c47h.eval("AllSetBagWindow:GetHeight()") == -lowest + 37 + 14 + 2,
+      "bag window: as high as its last line of slots plus the padding: %r against %r" % (c47h.eval("AllSetBagWindow:GetHeight()"), -lowest + 53))
+# A row that isn't whole and a player with no bags
+g47h.PR.ToggleBagWindow(g47h.AllSetPartyPanel, C47H)
+play(w47h, LEAD, 3)
+c47h.execute("PR.PutRow('%s', 'bagContents', 'empty-fp', PR.ITEM_BY_NAME.bagContents.decode(''), false, 'network')" % C47H)
+play(w47h, LEAD, 1)
+d = g47h.DEBUG_BAGS()
+check(d.shown and d.status == "None", "bag window: a player with no bags: None, not an empty window: %r" % (d.shown and d.status))
+c47h.execute("PR.PutRow('%s', 'bagContents', 'garbage-fp', PR.ITEM_BY_NAME.bagContents.decode('unknown-api'), false, 'network')" % C47H)
+play(w47h, LEAD, 2)
+d = g47h.DEBUG_BAGS()
+check(d.status == g47h.PR.NOT_GIVEN, "bag window: a row the player's AllSet gave no bags in says so (%r): %r" % (g47h.PR.NOT_GIVEN, d.status))
+# Your own bags are read at once when the window refreshes, with nothing waited for
+g47h.PR.ToggleBagWindow(g47h.AllSetPartyPanel, w47h.guid(LEAD))
+play(w47h, LEAD, 3)
+own = list(g47h.DEBUG_BAGS().slots.values())
+g47h.CONTENTS[0][1] = None
+g47h.CONTENTS[0][2] = c47h.table_from([5512, 1])
+g47h.PR.RefreshBagWindow()
+own2 = list(g47h.DEBUG_BAGS().slots.values())
+check(own[:2] == ["3220", ""] and own2[:2] == ["", "5512"],
+      "bag window: your own bags are read again the moment the window refreshes: %r then %r" % (own[:2], own2[:2]))
+# An item's name and icon arriving redraws it: its quality frame follows
+g47h.PR.ToggleBagWindow(g47h.AllSetPartyPanel, B47H)
+play(w47h, LEAD, 3)
+c47h.execute("PR.Put('%s', 'game.items', { [3220] = { name = 'Late', quality = 4, icon = 'Interface\\\\Icons\\\\Late' } }, 'game')" % B47H)
+play(w47h, LEAD, 2)
+first47h = c47h.eval("(function() for _, s in ipairs(AllSetBagWindow.slots) do if s.shown and rawget(s, 'itemID') == 3220 then return s.icon.tex end end end)()")
+check(first47h == "Interface\\Icons\\Late", "bag window: an item's icon arriving redraws the slot: %r" % first47h)
+
 # 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row (not the class trainer's row, 6 Dec 2026) in the Talents group
 # opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
 # trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the Details tab shows
@@ -1984,3 +2067,188 @@ t = g_bare.DEBUG_HOVER("Equipment/", -9, True)
 check(t is not None and list(t.lines.values()) == ["Wrist", " ", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
 g_bare.HIDE_TIPS()
+
+# 47i. What the talent window draws, found by breaking its code on purpose (25 Dec 2026): a tree is at least four
+# columns wide and as wide as its last column, the rank text of two talents whose ranks and maxima add up the same, a
+# tab's name arriving, a row with no trees, and where the window stands and how big its talents are when the screen has
+# little room (the panel's rect is the fake client's: UIParent is 1600 wide)
+NARROW47I = [(1, 0, 0, 5, 3, 12282), (1, 0, 1, 4, 4, 16462), (2, 0, 0, 3, 1, 12321), (2, 0, 1, 2, 0, 12323)]
+WIDE47I = [(1, 0, 0, 5, 3, 12282), (1, 0, 1, 4, 4, 16462), (1, 1, 2, 2, 0, 12285), (1, 1, 3, 2, 0, 12292),
+           (1, 1, 4, 2, 0, 12700), (2, 0, 0, 3, 1, 12321)]
+
+
+def talent47i(nodes):
+    p = tips_party()
+    p[1]["talent_tabs"], p[1]["talent_nodes"], p[1]["talent_tree"] = WARRIOR_TABS, nodes, 791
+    w = logged_in(World(p), LEAD, "Borin Stonehand")
+    g = w.g(LEAD)
+    g.TICK()
+    g.PR.ShowPartyPanel()
+    play(w, LEAD, 2)
+    g.PR.ToggleTalentWindow(g.AllSetPartyPanel, w.guid("Borin Stonehand"))
+    play(w, LEAD, 3)
+    return w, g
+
+
+w47i, g47i = talent47i(NARROW47I)
+t47i = list(g47i.DEBUG_TALENTS().talents.values())
+# four columns of 37 px 12 apart is a tree 204 wide: the second tree's first talent at 14 + 204 + 8 + 10
+check(t47i[2].startswith("236,-74 "), "talent window: a tree with talents in two columns is still four columns wide: %r" % t47i)
+cells47i = list(g47i.DEBUG_TALENTS().cells.values())
+cells47i[0].sc.OnEnter(cells47i[0])
+rank_a = list(g47i.SHOWN_TIP().lines.values())[-1]
+g47i.HIDE_TIPS()
+cells47i[1].sc.OnEnter(cells47i[1])
+rank_b = list(g47i.SHOWN_TIP().lines.values())[-1]
+g47i.HIDE_TIPS()
+check((rank_a, rank_b) == ("Rank 3/5", "Rank 4/4"),
+      "talent window: two talents whose ranks and maxima add up the same read their own rank: %r" % ((rank_a, rank_b),))
+c47i = w47i.clients[LEAD]
+# a tab's name arriving redraws the tree's label
+c47i.execute("PR.Put('%s', 'game.talentNames', { [11750] = 'Waffen' }, 'game')" % w47i.guid("Borin Stonehand"))
+play(w47i, LEAD, 2)
+check(list(g47i.DEBUG_TALENTS().trees.values())[0].startswith("Waffen "),
+      "talent window: a tab's name arriving in this client's language is drawn: %r" % list(g47i.DEBUG_TALENTS().trees.values()))
+# a row with no trees at all is "not given", not an empty window
+c47i.execute("PR.PutRow('%s', 'talents', 'none-fp', PR.ITEM_BY_NAME.talents.decode(''), false, 'network')" % w47i.guid("Borin Stonehand"))
+play(w47i, LEAD, 2)
+d47i = g47i.DEBUG_TALENTS()
+check(d47i.status == g47i.PR.NOT_GIVEN and not list(d47i.trees.values()),
+      "talent window: a talents row with no trees says %r: %r" % (g47i.PR.NOT_GIVEN, d47i.status))
+w47i2, g47i2 = talent47i(WIDE47I)
+t47i2 = list(g47i2.DEBUG_TALENTS().talents.values())
+# a fifth column makes the tree 253 wide
+check(t47i2[5].startswith("285,-74 "), "talent window: a tree with a fifth column is five columns wide: %r" % t47i2)
+# the room beside the AllSet window: more on the left than the right, neither enough: left, its talents as big as fit
+c47i2 = w47i2.clients[LEAD]
+c47i2.execute("AllSetPartyPanel.GetRect = function() return 600, 100, 400, 500 end; AllSetPartyPanel.tabsW = 40")
+g47i2.PR.RefreshTalentWindow()
+check(c47i2.eval("AllSetTalentWindow.point == 'TOPRIGHT' and AllSetTalentWindow.relPoint == 'TOPLEFT'"),
+      "talent window: neither side has room for it, the left has more: it opens left of the AllSet window")
+# the window shrinks its talents to the side with more room, which then holds it: the left (581 against 571), or the right
+c47i2.execute("AllSetPartyPanel.GetRect = function() return 585, 100, 400, 500 end")
+g47i2.PR.RefreshTalentWindow()
+check(c47i2.eval("AllSetTalentWindow.point == 'TOPRIGHT'"),
+      "talent window: the left has a little more room (581 against 571): shrunk to fit there, it opens on the left")
+c47i2.execute("AllSetPartyPanel.GetRect = function() return 570, 100, 400, 500 end")
+g47i2.PR.RefreshTalentWindow()
+check(c47i2.eval("AllSetTalentWindow.point == 'TOPLEFT'"),
+      "talent window: the right has a little more room (586 against 566): shrunk to fit there, it opens on the right")
+c47i2.execute("AllSetPartyPanel.GetRect = function() return 60, 100, 1480, 500 end")
+g47i2.PR.RefreshTalentWindow()
+check(c47i2.eval("AllSetTalentWindow.talents[1]:GetWidth()") == 24,
+      "talent window: no room at all: its talents shrink to the smallest, 24 wide: %r" % c47i2.eval("AllSetTalentWindow.talents[1]:GetWidth()"))
+check(c47i2.eval("AllSetTalentWindow.point == 'TOPRIGHT'"),
+      "talent window: no room at all, the left (56) has more than the right (16): it opens on the left, shrunk")
+c47i2.execute("AllSetPartyPanel.GetRect = nil; AllSetPartyPanel.tabsW = 0")
+
+
+# ---------------------------------------------------------------------------
+# 47j. The header's experience bar and its hover, for what the bar shows (mutation check, 25 Dec 2026: nothing looked
+# at the bar's share, its rested stretch or its colour in a column of the Details tab, only that it moves)
+# ---------------------------------------------------------------------------
+p47j = details_party()
+p47j[0]["xp"] = (18000, 25000, 2000)                # 72 %, rested to 80 %: blue
+p47j[1]["xp"] = (5000, 24000, 22000)                # 21 %, rest enough to run past the level's end
+p47j[1]["inbox"] = (1, 1)                           # one mail at the last visit
+w47j = logged_in(World(p47j), LEAD, "Borin Stonehand")
+w47j.check(LEAD)
+click_minimap(w47j, LEAD)
+h47a = w47j.details(LEAD)["head"]
+check(h47a["xp"] == 0.72 and h47a["stretch"] == 0.8 and h47a["xpColor"] == (0.0, 0.39, 0.88),
+      "details header: the bar is at 72 %%, rested to 80 %%, blue: %r" % h47a)
+w47j.open(LEAD, "Borin Stonehand")
+h47b = w47j.details(LEAD)["head"]
+check(h47b["xp"] == 0.208 and h47b["stretch"] == 1 and h47b["xpColor"] == (0.0, 0.39, 0.88),
+      "details header: rest beyond the level's end stops at the bar's end, never past it: %r" % h47b)
+# no rest: the bar is purple and has no stretch at all
+w47j.g("Borin Stonehand").XP = w47j.clients["Borin Stonehand"].table_from([6000, 24000, 0])
+w47j.fire("Borin Stonehand", "PLAYER_XP_UPDATE", "player")
+w47j.run(40)
+h47c = w47j.details(LEAD)["head"]
+check(h47c["stretch"] == 0 and h47c["xpColor"] == (0.58, 0.0, 0.55) and abs(h47c["xp"] - 0.25) < 0.01,
+      "details header: no rest, no stretch and the normal purple: %r" % h47c)
+# the maximum level: a full bar in gold, nothing rested
+w47j.g("Borin Stonehand").XP = "max"
+w47j.fire("Borin Stonehand", "PLAYER_XP_UPDATE", "player")
+w47j.run(40)
+h47d = w47j.details(LEAD)["head"]
+check(h47d["xp"] == 1 and h47d["stretch"] == 0 and h47d["xpColor"] == (0.9, 0.7, 0.15),
+      "details header: the maximum level fills the bar, gold, with no rested stretch: %r" % h47d)
+# the hover: one mail (singular), and the experience at the whole XP
+w47j.g("Borin Stonehand").XP = w47j.clients["Borin Stonehand"].table_from([5000, 24000, 18000])
+w47j.fire("Borin Stonehand", "PLAYER_XP_UPDATE", "player")
+w47j.fire("Borin Stonehand", "MAIL_INBOX_UPDATE")
+w47j.run(40)
+hov = [str(x) for x in w47j.g(LEAD).DEBUG_HOVER("Header", 0, True).lines.values()]
+check("At the last mailbox visit  1 mail" in hov,
+      "details header hover: one mail is '1 mail', not '1 mails': %r" % hov)
+check(any("To level 21" in x and "19,000 XP" in x for x in hov) and any("Rested" in x and "18,000 XP" in x for x in hov),
+      "details header hover: the XP to go and the rested XP with their thousands separator: %r" % hov)
+
+
+# The weapon skills' hover is drawn again when the row changes or the player levels up (what it lists depends on the level)
+w47k = logged_in(World(details_party()), LEAD, "Borin Stonehand")
+w47k.check(LEAD)
+click_minimap(w47k, LEAD)
+gk = w47k.g(LEAD)
+bk = w47k.guid("Borin Stonehand")
+st1 = tuple(gk.PR.DetailsTipStamp("weaponSkills", bk))
+w47k.members[1]["level"] = 24
+roster_update(w47k)
+w47k.run(4)
+st2 = tuple(gk.PR.DetailsTipStamp("weaponSkills", bk))
+check(len(st1) == 2 and st1[1] == 20 and st2[1] == 24 and st1[0] == st2[0],
+      "details: the weapon skills' hover is stamped with the player's level, so a level-up draws it again: %r %r"
+      % (st1, st2))
+
+
+# A model's pool hands its rows out again each rebuild: a row that had a tail (the Quest log's second part), a tooltip or a
+# colour comes back clean (mutation check, 25 Dec 2026)
+check(w47.clients[LEAD].eval("""(function()
+    local pool = PR.ModelPool()
+    local rows = pool.L()
+    local first = pool.Bar(rows, "A", "text", 3, 10, { 1, 0, 0 }, 2, { 0, 1, 0 })
+    pool.Look(first, { 1, 1, 1 })
+    first[12] = "tip"
+    pool.Reuse()
+    local again = pool.Add(pool.L(), "B", "plain")
+    return again == first and again[1] == "B" and again[2] == "plain" and again[3] == nil and again[4] == nil
+        and again[5] == nil and again[7] == nil and again[12] == nil and again[16] == nil and again[17] == nil
+        and again[18] == nil
+end)()"""), "details: a row a model pool gives out again is clean: no bar, colour, hover or tail left over")
+
+
+# The talent hover stands right of the talent, left of it when its width would not fit the screen there (mutation check,
+# 25 Dec 2026: the side was never looked at)
+cell47 = cells47i[0]
+c47i.execute("""
+    ANCHORS = {}
+    local set = GameTooltip.SetOwner
+    GameTooltip.SetOwner = function(self, o, anchor) ANCHORS[#ANCHORS + 1] = anchor; return set(self, o, anchor) end
+""")
+for left, want in ((100, "ANCHOR_RIGHT"), (1590, "ANCHOR_LEFT")):
+    cell47.GetRect = c47i.eval("function() return %d, 100, 37, 37 end" % left)
+    c47i.execute("ANCHORS = {}")
+    cell47.sc.OnEnter(cell47)
+    got = c47i.eval("ANCHORS[#ANCHORS]")
+    g47i.HIDE_TIPS()
+    check(got == want, "talent window: a talent at x %d has its hover on %s, not %s" % (left, want, got))
+# your own name keeps room for your gold pip on both sides, so it stays centred; another's name has the whole column
+widths47 = w47j.clients[LEAD].eval("""(function()
+    local r = {}
+    for _, col in ipairs(AllSetPartyPanel.columns) do r[col.guid] = col.hd.name:GetWidth() end
+    return r
+end)()""")
+check(widths47[w47j.guid(LEAD)] == 140 and widths47[w47j.guid("Borin Stonehand")] == 160,
+      "details header: your name is 20 narrower than the column (a pip's room each side), another's the whole 160: %r"
+      % ({k: v for k, v in widths47.items()},))
+
+# An empty slot below the level that counts empty slots, at the level it opens at: "Not equipped, counts from level 10",
+# not "Available from"
+wlow = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=3, map="Elwynn Forest",
+                   equipped={5: 27, 16: 30}, durability={5: [90, 100], 16: [80, 105]}, spells=[5009])])
+click_minimap(wlow, SOLO)
+tip3 = wlow.hover(SOLO, "Equipment/", -15)[0]
+check(tip3[0] == "Back" and tip3[-1] == "Not equipped, counts from level 10",
+      "details: an empty back slot at level 3, the level it opens at, below the level empty slots count from: %r" % (tip3,))

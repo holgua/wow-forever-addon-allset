@@ -96,7 +96,7 @@ local GREY = { 0.78, 0.78, 0.78 }
 local f = CreateFrame("Frame", "AllSetChangelog", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 PR.changelogWindow = f
 f:SetSize(WIDTH, 600)
-f:SetFrameStrata("DIALOG")
+PR.Stacked(f)          -- DIALOG; in the order of AllSet's windows (Mouse.lua, Holger, 25 Dec 2026: it lay through the AllSet window)
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -325,6 +325,7 @@ function PR.ShowChangelog()
     local pos = PR.Setting("changelogPos")
     if pos then f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y) else f:SetPoint("CENTER") end
     f:Show()
+    PR.ToFront(f)
     PR.RefreshChangelog()
 end
 function PR.HideChangelog() f:Hide() end

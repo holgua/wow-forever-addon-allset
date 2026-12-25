@@ -3020,6 +3020,27 @@ Step({ name = "Changelog window",
         CheckMouse("Changelog window", Windows.changelogWindow)
     end })
 
+-- In the order of AllSet's windows (25 Dec 2026): opened while the AllSet window shows, the changelog is in front of it
+-- on DIALOG and the AllSet window behind it on HIGH (the game's own frame order is the game's: only the strata is read).
+-- Both are left as they were.
+Step({ name = "Changelog window order",
+    prepare = function()
+        local f, p = Windows.changelogWindow, Windows.partyPanel
+        run.orderWas = { f:IsShown(), p:IsShown() }
+        if f:IsShown() then Windows.HideChangelog() end
+        if not p:IsShown() then Windows.ShowPartyPanel() end
+        Windows.ShowChangelog()
+    end,
+    ready = function() return Visible(Windows.changelogWindow) and Visible(Windows.partyPanel) end,
+    timeout = function() Report(false, "Changelog window order: the two windows didn't open") end,
+    check = function()
+        local f, p = Windows.changelogWindow, Windows.partyPanel
+        Report(f:GetFrameStrata() == "DIALOG" and p:GetFrameStrata() == "HIGH",
+               ("Changelog window order: in front of the AllSet window, on %s over %s"):format(f:GetFrameStrata(), p:GetFrameStrata()))
+        if not run.orderWas[1] then Windows.HideChangelog() end
+        if not run.orderWas[2] then Windows.HidePartyPanel() end
+    end })
+
 -- Its stages (6 Dec 2026): the game's header, only the newest open, a click on its header closes and opens it again,
 -- and with every stage open the list scrolls to the last change. Each waits for the list, which the game lays out
 -- again on its next frame. The window is left as it was: the stages as on opening, closed if it was closed.
