@@ -439,7 +439,6 @@ class World:
         g.STATISTICS_TEMPLATE = not self.members[idx].get("no_statistics_template", False)  # StatisticsHeaderTemplate
         g.CHARACTER_SHEET = not self.members[idx].get("no_character_sheet", False)    # the game has PaperDollFrame
         g.SIDE_TABS = self.members[idx].get("side_tabs", 6)     # the character window's side tabs, as Forever's: how many
-        g.PAPERDOLL_ITEMS_FRAME = not self.members[idx].get("no_items_frame", False)
         g.GAME_SLOT_FRAMES = self.members[idx].get("slot_frames", False)    # the character window's slot frames
         if self.members[idx].get("pet"):
             g.PET = lua.table_from({"level": self.members[idx]["pet"][0],
@@ -530,11 +529,7 @@ class World:
         # names nothing; the value keeps its colour and its cost
         if not m.get("new_rules", m.get("record", False)):
             settings["rulesOff"] = lua.table_from({n: True for n in NEW_RULES})
-        if m.get("character_button"):       # the character sheet button is off by default
-            settings["characterButton"] = True
         db = {"format": 1, "settings": lua.table_from(settings)}
-        if m.get("saved_window"):           # the window state an earlier session left (a reload): detailsPos
-            db["window"] = lua.table_from(m["saved_window"])
         g.AllSetDB = lua.table_from(db)
         lua.execute(GAME_SIZES)
         # how many screen pixels a unit is (1.862 on Holger's screen, 1.406 on a 1080p one at UI scale 1): the game
@@ -923,7 +918,7 @@ class World:
 
 def routine(m):
     """The heartbeat (a hello every 60 s), a query asked again of players whose answer didn't arrive, and a watch (W:
-    an open details panel says whom it shows, every 30 s)"""
+    an open Details tab says whom it shows, every 30 s)"""
     return is_hello(m) or is_query(m, everyone=False) or m.startswith("W;")
 
 
@@ -1195,13 +1190,13 @@ def open_turned_in(w, name=None):
 
 
 def play(w, viewer, seconds, step=0.25):
-    """Time passes as in the game: timers, messages, the open details, party and dungeon panels' OnUpdate and the motion
+    """Time passes as in the game: timers, messages, the open party and dungeon panels' OnUpdate and the motion
     driver's (Motion.lua, while something moves) every frame (step s)"""
     g, t = w.g(viewer), 0.0
     while t < seconds - 1e-9:
         w.run(step)
         t += step
-        for f in (g.AllSetDetailsPanel, g.AllSetPartyPanel, g.AllSetDungeonPanel):
+        for f in (g.AllSetPartyPanel, g.AllSetDungeonPanel):
             if f.shown and f.sc.OnUpdate:
                 f.sc.OnUpdate(f, step)
         d = g.PR.Motion.driver

@@ -5,7 +5,7 @@
 --
 -- Drawn (every tooltip): its texts and drawings inside the screen, no line cut short, a line's two halves apart, no text over another text,
 -- AllSet's drawings in it (the scales AllSet draws) inside it and over no text, and clear of what it describes.
--- Agrees (the details panel's rows): the tooltip against what the panel draws, the row hovered and the other rows, and
+-- Agrees (every value of the windows): the tooltip against what the window draws, the value hovered and the others, and
 -- its own sums; never against the code that builds it. Reads what is drawn only: no cache, no rules.
 local _, ns = ...
 local Tests = ns.Tests
@@ -223,34 +223,10 @@ local function SameValue(key, value, text)
 end
 function agree.readiness(ctx, Fault)
     local lines = ctx.lines
-    -- the score: on the title's badge (the one hover, 13 Dec 2026), or a Score line (a party column's header overlay)
-    local at, s = Find(lines, "Score")
-    local phraseAt
-    if not s and lines[1] and lines[1].right and Num(lines[1].right) then
-        at, s = 1, lines[1]
-        -- a side tab: the name is the title, the phrase the header's line under it (no gap between them)
-        local under = lines[2] and lines[2].left:find("%S") and not lines[2].right
-        phraseAt = under and 2 or 1
-        if under then at, ctx.named = 2, true end
-    end
-    if not (s and s.right and Num(s.right)) then return Fault("no score") end
-    if ctx.row and not ctx.named and lines[1] and lines[1].left ~= ctx.row.text then
-        Fault(("its title is \"%s\", the phrase \"%s\""):format(lines[1].left, ctx.row.text))
-    end
-    if ctx.row and GradeOf(s.rc) ~= GradeOf(ctx.row.color) then
-        Fault(("the score is %s, the phrase \"%s\" %s"):format(Word(GradeOf(s.rc)), ctx.row.text, Word(GradeOf(ctx.row.color))))
-    end
-    -- the phrase's colour is its score's (Holger's pick C, 11 Dec 2026: green from 80, orange from 50, red below), on
-    -- the title and the Score alike, whatever the checks under it say
+    local s = lines[1]
+    -- the badge's colour is its score's (Holger's pick C, 11 Dec 2026: green from 80, orange from 50, red below),
+    -- whatever the checks under it say
     local want = Checks.ReadinessGradeFor and Checks.ReadinessGradeFor(Num(s.right))
-    -- the line above the Score (under the player's name on a side tab's hover); none in a party column's header
-    -- overlay, whose title is the name (the header draws the phrase)
-    local title = not ctx.head and (phraseAt and lines[phraseAt] or lines[at - 1])
-    if want and title and GradeOf(title.lc) ~= want then
-        Fault(("the phrase \"%s\" is %s at %s, its score's colour is %s"):format(title.left, Word(GradeOf(title.lc)),
-            s.right, Word(want)))
-    end
-    -- the badge carries the score's colour (Hover.lua draws it in the right half's colour)
     if want and GradeOf(s.rc) ~= want then
         Fault(("the score %s is %s, its colour is %s"):format(s.right, Word(GradeOf(s.rc)), Word(want)))
     end
@@ -264,13 +240,13 @@ function agree.readiness(ctx, Fault)
     end
     for _, cat in pairs(tip.cats or {}) do cats[cat] = true end
     local listed = {}
-    local from = at + 1
+    local from = 2
     -- the blocks after the score: an empty line, a heading, the rows (Holger's pick B, 7 Dec 2026: the reasons, red,
     -- under tip.reasons, then the orange rows under tip.heading)
     while lines[from] and not lines[from].left:find("%S") and lines[from + 1] do
         local head = lines[from + 1].left
         -- the header's one overlay goes on with the Hearthstone after a gap: no failing rows there
-        if lines[from + 1].right and not ctx.named then Fault("the failing rows have no heading"); break end
+        if lines[from + 1].right then Fault("the failing rows have no heading"); break end
         if head ~= tip.reasons and head ~= tip.heading then break end
         local block, last = Block(lines, from + 1), nil
         for _, ln in ipairs(block) do
@@ -460,71 +436,13 @@ function agree.fit(ctx, Fault)
     end
 end
 
--- Header A's overlays (Holger, 9 Dec 2026, refine/more-player-state) against the header as drawn (ctx.head: the
--- envelope, the experience bar's fill, rested stretch and colour, the zone, the level in "Level 22 Paladin")
 local function Plain0(s) return (s or ""):gsub(",", "") end
--- Experience: "Maximum level" exactly when the bar is full and golden; else To level N one more than the header's
--- level, its XP and the bar's fill agreeing within the rounding step; Rested "None" exactly when there is no stretch
-function agree.experience(ctx, Fault)
-    local h = ctx.head
-    if not (h and h.xp) then Fault("the overlay shows with no experience bar drawn"); return end
-    -- "Level  Maximum level" (the one hover, 13 Dec 2026: the words are the value, right of their key)
-    local _, ex = Find(ctx.lines, "Level")
-    local maxLine = ex and ex.right == "Maximum level" or nil
-    local golden = h.xpColor and h.xpColor[1] > 0.8 and h.xpColor[2] > 0.6
-    if (maxLine ~= nil) ~= (golden and h.xp >= 0.999 or false) then
-        Fault(maxLine and "says Maximum level, the bar isn't full and golden" or "the bar is full and golden, no Maximum level")
-    end
-    if maxLine then return end
-    for _, ln in ipairs(ctx.lines) do
-        local n = ln.left:match("^To level (%d+)$")
-        if n and tonumber(n) ~= (tonumber(h.level) or -1) + 1 then
-            Fault(("says %s, the header's level %s"):format(ln.left, tostring(h.level)))
-        end
-    end
-    local _, rested = Find(ctx.lines, "Rested")
-    if not rested then Fault("no Rested line"); return end
-    local none = rested.right == "None"
-    local stretch = (h.stretch or 0) > (h.xp or 0) + 1e-6
-    if none == stretch then
-        Fault(none and "Rested None, the bar draws a rested stretch" or "a rested amount, the bar draws no stretch")
-    end
-end
--- The Location: its Zone the zone the header draws; the Hearthstone (only from the player's own AllSet) with both its
--- lines, Set to and Cooldown, the cooldown orange while it isn't ready
-function agree.location(ctx, Fault)
-    local h = ctx.head
-    if not (h and h.zone) then Fault("the overlay shows with no zone drawn"); return end
-    local _, zone = Find(ctx.lines, "Zone")
-    if not zone then Fault("no Zone line"); return end
-    if zone.right ~= h.zone then Fault(("Zone %s, the header says %s"):format(zone.right, h.zone)) end
-    local _, set = Find(ctx.lines, "Set to")
-    local _, cd = Find(ctx.lines, "Cooldown")
-    if not (set or cd) then return end
-    if not (set and cd) then Fault(set and "no Cooldown line" or "no Set to line"); return end
-    if cd.right ~= "Ready" and cd.right ~= "Unknown" and Tests.GradeOfColor(cd.rc) ~= "warn" then
-        Fault(("Cooldown %s isn't orange"):format(cd.right))
-    end
-end
--- Mail: only while the envelope is drawn, and with a reason for it (unread mail, or a full inbox)
-function agree.mail(ctx, Fault)
-    local h = ctx.head
-    if not (h and h.mail) then Fault("the overlay shows with no envelope drawn"); return end
-    local _, u = Find(ctx.lines, "Unread mail")
-    local unread = u ~= nil and u.right == "Yes"
-    local full = Find(ctx.lines, "Waiting") ~= nil
-    if not (unread or full) then Fault("an envelope, the overlay says neither unread mail nor a full inbox") end
-    local _, at = Find(ctx.lines, "At the last mailbox visit")
-    if not at then Fault("no line for the last mailbox visit") end
-    if at and full and not Num(Plain0(at.right)) then Fault("a full inbox, no count at the last visit") end
-end
-
 -- A party column's header, its one overlay (Holger's pick C, 11 Dec 2026; in sections, 13 Dec 2026) against the header
 -- as drawn: its title the name the header draws; without AllSet, offline or not known yet only the state the header
--- says under it. Else the score on the title's badge and its reasons as the readiness hover (agree.readiness, the
--- phrase the header draws), the Hearthstone's Set to and Cooldown (orange while it isn't ready), "Level  Maximum
--- level" exactly when the bar is full and golden, else To level N one more than the header's level and Rested "None"
--- exactly when the bar draws no rested stretch; Unread mail and the last mailbox visit always listed, no envelope
+-- says under it. Else the score on the title's badge and its reasons (agree.readiness), the Hearthstone's Set to and
+-- Cooldown (orange while it isn't ready), "Level  Maximum level" exactly when the bar is full and golden, else To level
+-- N one more than the header's level and Rested "None" exactly when the bar draws no rested stretch; Unread mail and
+-- the last mailbox visit always listed, no envelope
 local function Squash(s) return ((s or ""):gsub("%s", "")) end
 function agree.header(ctx, Fault)
     local h, lines = ctx.head, ctx.lines

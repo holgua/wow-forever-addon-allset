@@ -1,4 +1,4 @@
-"""The details panel: header, paper doll, wear & tear, bars' tooltips, bag and talent windows, redraws
+"""The Details tab: header, paper doll, wear & tear, bars' tooltips, bag and talent windows, redraws
 
 Run alone: python tests/run_tests.py details_panel   (the harness: tests/harness.py)
 """
@@ -132,14 +132,14 @@ check(_nobars and all(c == NEUTRAL for c in _nobars.values())
       and {k: v for k, v in _dn["textColors"].items() if not k.startswith("Quests/")} == {"Consumables/Others": (0.66, 0.66, 0.66)},
       "grades: without Grades.lua the panel still draws, every graded bar the grey of no grade, no text coloured: %r %r"
       % (_nobars, _dn["textColors"]))
-_tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", nil, true)')
+_tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", true)')
 check(_tn is not None and tip_scale(g47) is None,
       "grades: without Grades.lua a bar's tooltip has no colour scale")
 _c47.execute("HIDE_TIPS()")
-_c47.eval('DEBUG_HOVER("Equipment/", -5, nil, true)')
+_c47.eval('DEBUG_HOVER("Equipment/", -5, true)')
 check(tip_scale(g47) is None, "grades: without Grades.lua an item's hover has no scale either (one scale, from the grades)")
 _c47.execute("HIDE_TIPS(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; AllSetPartyPanel.Refresh()")
-_tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", nil, true)')
+_tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", true)')
 check(_tg is not None and tip_scale(g47) is not None and tip_scale(g47)[0] == "drinks",
       "grades: with Grades.lua the same tooltip has its colour scale")
 _c47.execute("HIDE_TIPS()")
@@ -304,7 +304,7 @@ check(gl("{ itemID = 6473, enchant = 15, suffix = -1203 }") == "item:6473:15:0:0
 def stay(path, idx):
     """Hover a row and leave the mouse there: the tooltip and its overlay stay up"""
     g47.HIDE_TIPS()
-    return g47.DEBUG_HOVER(path, idx, None, True)
+    return g47.DEBUG_HOVER(path, idx, True)
 
 
 def scale_parts():
@@ -1114,8 +1114,8 @@ def tips_party():
 
 
 def tip_lines(w, viewer, row):
-    """The tooltip of a bar in the open details panel, with the mouse staying on it"""
-    t = w.g(viewer).DEBUG_HOVER(row, "bar", None, True)
+    """The tooltip of a bar in the open Details tab, with the mouse staying on it"""
+    t = w.g(viewer).DEBUG_HOVER(row, "bar", True)
     return None if t is None else list(t.lines.values())
 
 
@@ -1407,7 +1407,7 @@ check(not g47d.DEBUG_BAGS().shown, "bag window: closed until a row is clicked")
 t = tip_lines(w47d, LEAD, "Bags/Bags")
 check(t[-1] == "Click: what is in them.", "bag window: the Bags bar's tooltip says a click shows what is in them, in the "
       "footer: %r" % t)
-t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", None, True)
+t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", True)
 cols_ = [tuple(round(x, 2) for x in c.values()) for c in t_.colors.values()]
 check(list(t_.lines.values())[-1] == "Click: what is in them." and cols_[-1] == (0.66, 0.66, 0.66),
       "bag window: the click hint is the footer's grey, not the green that means good: %r" % (cols_,))
@@ -1561,7 +1561,7 @@ check(not dec("unknown-api").known and not dec(None).known and len(list(dec("gar
 
 # 47g. The talent window (Holger, 4 Dec 2026, his pick A): a click on the Unspent talent points row (not the class trainer's row, 6 Dec 2026) in the Talents group
 # opens the player's three trees as the game's talent window draws them. Each player's AllSet reads its own
-# trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the details panel shows
+# trees (layout, ranks, spells, arrows) and shares them as the talents row, fetched only while the Details tab shows
 # that player
 WARRIOR_TABS = [(11750, "Arms", 132355), (11757, "Fury", 132347), (11770, "Protection", 134952)]
 WARRIOR_NODES = [(1, 0, 0, 5, 5, 12282), (1, 0, 1, 5, 0, 16462, [4]), (1, 1, 0, 2, 0, 12285),
@@ -1595,8 +1595,8 @@ d = w47g.details(LEAD)
 check("Talents/Talent trees" not in d["rows"] and list(d["groups"])[1].startswith(
       "Talents: Unspent talent points = None; Spells to learn = "),
       "talent window: no Talent trees row: %r" % d["groups"][1])
-check(not kinds_sent(w47g, start, "talents"), "talent window: showing the details panel asks for nothing")
-t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, None, True)
+check(not kinds_sent(w47g, start, "talents"), "talent window: showing the Details tab asks for nothing")
+t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, True)
 check(t is not None and list(t.lines.values()) == ["Unspent talent points  None", " ", "Click: show the talent trees."],
       "talent window: the Unspent talent points row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
 g47g.HIDE_TIPS()
@@ -1613,7 +1613,7 @@ g47g.DEBUG_CLICK("Talents/Spells to learn", 0)
 w47g.details(LEAD)
 check(g47g.DEBUG_TALENTS().shown, "talent window: a click on the Spells to learn row does nothing (Holger, 6 Dec 2026): it stays open")
 check(not g47g.DEBUG_ROW_SELECTED("Talents/Spells to learn"), "talent window: the Spells to learn row has no gold outline")
-t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, True)
 check(t is None or "Click: close the talent trees" not in list(t.lines.values()),
       "talent window: the Spells to learn row has no click tooltip: %r" % (t and list(t.lines.values())))
 g47g.HIDE_TIPS()
@@ -1624,7 +1624,7 @@ check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
 check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
-g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, None, True)
+g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, True)
 check(list(g47g.SHOWN_TIP().lines.values())[-1] == "Click: close the talent trees.",
       "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.SHOWN_TIP().lines.values()))
 g47g.HIDE_TIPS()
@@ -1980,9 +1980,9 @@ w_bare = World(p_bare); w_bare.check(LEAD)
 g_bare = w_bare.g(LEAD)
 o = w_bare.open(LEAD, BORIN)
 check(V(o, "Equipment/Fit") == "Unknown" and V(o, "Equipment/Durability") == "None"
-      and g_bare.DEBUG_HOVER("Equipment/Fit", 0, None, True) is None,
+      and g_bare.DEBUG_HOVER("Equipment/Fit", 0, True) is None,
       "details: nothing equipped at level 5: Fit Unknown, no tooltip, Durability None: %r" % G(o, "Equipment"))
-t = g_bare.DEBUG_HOVER("Equipment/", -9, None, True)
+t = g_bare.DEBUG_HOVER("Equipment/", -9, True)
 check(t is not None and list(t.lines.values()) == ["Wrist", " ", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
 g_bare.HIDE_TIPS()

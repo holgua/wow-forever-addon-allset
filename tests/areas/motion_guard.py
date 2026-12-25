@@ -3,17 +3,15 @@ about animation/motion"): a panel that moves draws every value through Motion.lu
 
 Run alone: python tests/run_tests.py motion_guard   (the harness: tests/harness.py)
 
-1. No direct sets (static, it reads the files): in a panel that moves (MOVING: the party panel, and since PR 4 the
-   details panel, TreePanel.lua and DetailsPanel.lua), a widget's text, colour, place, size, alpha or bar value is set
+1. No direct sets (static, it reads the files): in a panel that moves (MOVING), a widget's text, colour, place, size, alpha or bar value is set
    only where it is made (its builders, the file's own lines outside a function, a window maker's own lines), in an
    Apply function (what Motion hands back, drawn), on a line that says why it snaps ("-- snap: <why>"), or in an
    exempt function with its reason. Anything else would jump while the rest moves. A bar is painted with its owner and key (PR.PaintBar(...,
    f, key)), so it glides.
-2. A kind for every row (PR.ROW_MOTION, DetailsPanel.lua): every row key the details panel's model draws, in every
+2. A kind for every row (PR.ROW_MOTION, DetailsPanel.lua): every row key a player's model holds, in every
    party these worlds make (each class with a reagent, a pet, special bags), has a kind of motion, and every kind is
    one Motion knows; no entry is left that no model draws.
-3. Motion on equals motion off: party_panel.py and details_window.py run one session twice and compare the panel
-   widget by widget.
+3. Motion on equals motion off: party_panel.py runs one session twice and compares the panel widget by widget.
 4. Every window that moves is looked at frame by frame: movements_party.py and movements_windows.py cover its file.
 """
 import os
@@ -23,8 +21,7 @@ from harness import *  # noqa: F401,F403
 
 ROOT = ADDON_DIR                # the add-on as it ships (the packaged folder on a pull request)
 
-# The panels that move (PR 3 of 4: the party panel; PR 4: the details panel, drawn by TreePanel.lua from the model
-# DetailsPanel.lua builds), each with what draws without Motion: a widget being made, once (BUILDERS), and the sets that
+# The panels that move, each with what draws without Motion: a widget being made, once (BUILDERS), and the sets that
 # aren't a value changing, each with why (EXEMPT). A function inside a builder or an exempt one is judged as it is; a
 # function inside a factory (FACTORIES: the window's own maker, which makes the window and holds the window's functions)
 # is judged by its own name, and the factory's own lines are a builder's.
@@ -40,26 +37,14 @@ PARTY = {
     },
     "factories": set(),
 }
-TREE = {
-    "builders": {"PR.NewBar", "Line", "Text", "NewPlate", "NewLine", "Bar", "KeyHover", "Round", "Cell", "Doll", "DressFrame",
-                 "NewTab", "NewNotice", "do"},
-    "exempt": {
-        "PlaceAbove": "the game's tooltip, placed above the window or beside it (the header's hovers)",
-        "TabEnter": "the game's tooltip's lines",
-        "f.ShowFor": "where the window opens",
-    },
-    "factories": {"PR.NewTreePanel"},
-}
-DETAILS = {
-    "builders": set(),
-    "exempt": {
-        "PR.ShowDetailsPanel": "where the window opens",
-    },
+BARS = {                       # the bars every window draws (TreePanel.lua)
+    "builders": {"PR.NewBar", "Line"},
+    "exempt": {},
     "factories": set(),
 }
-HEADER = {                     # header A (9 Dec 2026): the details panel's and every party column's
+HEADER = {                     # header A (9 Dec 2026): every party column's
     "builders": {"PR.NewHeader"},
-    "exempt": {"PR.HeaderTooltip": "the game's tooltip's lines", "WholeHeader": "the game's tooltip's lines"},
+    "exempt": {},
     "factories": set(),
 }
 QUEST = {                      # the quest panel (11 Dec 2026), beside the party panel
@@ -86,7 +71,7 @@ BOSS = {                       # the boss window (23 Dec 2026), beside the Dunge
     "factories": set(),
 }
 MOVING = {"BossPanel.lua": BOSS, "PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "DungeonDetails.lua": DUNGEON_SIDE,
-          "TreePanel.lua": TREE, "DetailsPanel.lua": DETAILS, "Header.lua": HEADER,
+          "TreePanel.lua": BARS, "Header.lua": HEADER,
           "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
@@ -133,7 +118,7 @@ def offences(lines, rules=None):
 
 
 # 4. every window that moves has its movements looked at frame by frame (movements_party.py, movements_windows.py: COVERS;
-#    their last check fails when nothing of a file they cover moved). DetailsPanel.lua only builds the model TreePanel.lua draws
+#    their last check fails when nothing of a file they cover moved)
 looked_at = set()
 for name in ("movements_party.py", "movements_windows.py"):
     with open(os.path.join(REPO, "tests", "areas", name), encoding="utf-8") as fh:
@@ -173,7 +158,7 @@ check([n for n, _, _ in bites] == [2, 3, 11],
       "are caught; an Apply function and a snap that says why are not: %r" % bites)
 
 # ---------------------------------------------------------------------------------------------------------------------
-# 2. A kind for every row the details panel's model draws (PR.ROW_MOTION, PR.RowMotion)
+# 2. A kind for every row a player's model holds (PR.ROW_MOTION)
 # ---------------------------------------------------------------------------------------------------------------------
 ROWS = """function()
     local out = {}
@@ -182,19 +167,19 @@ ROWS = """function()
         for _, g in ipairs(m and m.groups or {}) do
             for _, e in ipairs(g.rows) do
                 if e[1] ~= "" then
-                    out[#out + 1] = { key = e[1], kind = PR.RowMotion(e[1], e[9]) or false,
-                                      text = PR.TextMotion(e[1], e[9]) }
+                    out[#out + 1] = { key = e[1], kind = PR.ROW_MOTION[e[1]] or false,
+                                      text = PR.TextMotion(e[1]) }
                 end
             end
         end
     end
     -- the quest panel's (QuestPanel.lua): the kinds its lines move by
     for _, key in ipairs(PR.QUEST_PANEL_ROWS) do
-        out[#out + 1] = { key = key, kind = PR.RowMotion(key) or false, text = PR.TextMotion(key) }
+        out[#out + 1] = { key = key, kind = PR.ROW_MOTION[key] or false, text = PR.TextMotion(key) }
     end
     -- the party panel's folded rows (PartyPanel.lua): a lamp, a quest number
     for _, key in ipairs(PR.PARTY_FOLD_ROWS) do
-        out[#out + 1] = { key = key, kind = PR.RowMotion(key) or false, text = PR.TextMotion(key) }
+        out[#out + 1] = { key = key, kind = PR.ROW_MOTION[key] or false, text = PR.TextMotion(key) }
     end
     return out
 end"""
@@ -222,7 +207,7 @@ for make in (details_party, bag_party, pet_party, reagent_party):
 known = set(w.g(LEAD).PR.Motion.KINDS.keys())
 missing = sorted(k for k, v in drawn.items() if not v)
 check(len(drawn) >= 15 and not missing,
-      "motion kinds: every row the details panel's model draws has a kind of motion (%d rows)" % len(drawn), missing)
+      "motion kinds: every row a player's model holds has a kind of motion (%d rows)" % len(drawn), missing)
 check(all(k in ("bar", "text", "perf", "snap") for k in kinds if k) and all(t in known for t in kinds.values()),
       "motion kinds: each is bar, text, perf or snap, and each text moves by a kind Motion knows: %r" % kinds)
 table = dict(w.g(LEAD).PR.ROW_MOTION.items())

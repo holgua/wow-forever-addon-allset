@@ -1,5 +1,5 @@
 """Framerate and network: each player's AllSet samples its own framerate and world latency, Min, Avg and Max over the
-last 15 minutes travel inline with the hellos (and within 2 s while watched), and the details panel's System category
+last 15 minutes travel inline with the hellos (and within 2 s while watched), and the Details tab's System category
 shows them (Holger, 7 Dec 2026)
 
 Run alone: python tests/run_tests.py performance   (the harness: tests/harness.py)
@@ -183,7 +183,7 @@ check(d["rows"]["System/Framerate"] == "%d fps" % gl.PR.Row(bo, "framerate").avg
       and gl.PR.Row(bo, "framerate").max == 70, "perf: the panel shows it within 17 s: %r" % d["rows"]["System/Framerate"])
 
 # ---------------------------------------------------------------------------
-# The details panel: the rows, their colours and tooltips
+# The Details tab: the rows, their colours and tooltips
 # ---------------------------------------------------------------------------
 p = party()
 p[1]["fps"] = [60, 58, 61, 57, 41, 12, 9, 22, 48, 60, 59, 44]

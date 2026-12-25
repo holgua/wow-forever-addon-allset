@@ -32,7 +32,7 @@ PR.WEAPON_SKILLS = {
 PR.WEAPON_SKILL_BY_CODE = {}
 for _, w in ipairs(PR.WEAPON_SKILLS) do PR.WEAPON_SKILL_BY_CODE[w.code] = w end
 -- The weapons each class can use, the ones it starts with too (Wowhead's and LFCarry's WoW Forever weapon master
--- guides, 4 Dec 2026; Druid Polearms left out: the guides disagree). The details panel's bar counts these.
+-- guides, 4 Dec 2026; Druid Polearms left out: the guides disagree). The Details tab's bar counts these.
 PR.WEAPON_CLASSES = {
     WARRIOR = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol", "sta", "dag", "fis", "bow", "cbw", "gun", "thr" },
     PALADIN = { "1ha", "2ha", "1hm", "2hm", "1hs", "2hs", "pol" },

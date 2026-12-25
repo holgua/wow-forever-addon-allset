@@ -58,7 +58,7 @@ function PR.RefreshGameRows(guid, unit)
     if not unit then
         -- The game hides some members' GUIDs in a fight (an encounter): this one can't be found, which isn't gone. A
         -- player the cache holds stays, as the roster scan keeps them (Core.lua); the panels showing them stay open
-        -- and go on when the GUIDs are readable again (10 Dec 2026: an open details panel closed itself in a fight).
+        -- and go on when the GUIDs are readable again (10 Dec 2026: the open details panel closed itself in a fight).
         if PR.HasPlayer(guid) then
             local _, complete = PR.Roster()
             if not complete then return true end
@@ -71,7 +71,7 @@ function PR.RefreshGameRows(guid, unit)
     local class, classFile = PR.GameAPI.UnitClass(unit)
     Put(guid, "game.class", Known(class))
     Put(guid, "game.classFile", Known(classFile))
-    -- "Alliance" or "Horde", for the weapon masters in the details panel's Weapon skills tooltip; nil otherwise
+    -- "Alliance" or "Horde", for the weapon masters in the Details tab's Weapon skills tooltip; nil otherwise
     local faction = PR.GameAPI.UnitFactionGroup and Known(PR.GameAPI.UnitFactionGroup(unit))
     Put(guid, "game.faction", (faction == "Alliance" or faction == "Horde") and faction or (faction == KEEP and KEEP or nil))
     local level = Known(PR.GameAPI.UnitLevel(unit))
@@ -83,9 +83,9 @@ function PR.RefreshGameRows(guid, unit)
     Put(guid, "game.zone", zone)
     Put(guid, "game.status", status)
     -- whether this client's game draws the member's character now (near enough, in the same zone): the 3D model in
-    -- the details panel, else the class crest
+    -- the Details tab, else the class crest
     Put(guid, "game.visible", status ~= "offline" and Flag(PR.GameAPI.UnitIsVisible, unit))
-    -- the most health and mana the member has, for the details panel's potion tooltips ("Each heals at least 10% of
+    -- the most health and mana the member has, for the Details tab's potion tooltips ("Each heals at least 10% of
     -- full health (94)"); no mana is nil
     local health = PR.GameAPI.UnitHealthMax and Known(PR.GameAPI.UnitHealthMax(unit))
     Put(guid, "game.healthMax", health == KEEP and KEEP or (type(health) == "number" and health > 0 and health or nil))
@@ -137,14 +137,14 @@ function PR.MapPlace(mapID)
 end
 
 -- Where the game's party frames put every member (PR.FrameOrder, Roster.lua): 1 first. Read at a roster scan, which
--- also follows a role change and a change of the frames' Sort By setting; the details panel's side tabs sort by it.
+-- also follows a role change and a change of the frames' Sort By setting; the Details tab's columns sort by it.
 function PR.RefreshFrameOrder()
     local order = PR.FrameOrder()
     for i = 1, #order do Put(order[i], "game.frameOrder", i) end
 end
 
 -- The items in a member's equipment row, and the bags, food, drinks and potions in their bagList and foodList rows and
--- everything in their bagContents row once fetched (the details panel's tooltips, the bag window), as this client's
+-- everything in their bagContents row once fetched (the Details tab's tooltips, the bag window), as this client's
 -- game knows them: game.items = { [item ID] = { name, quality, requiredLevel, icon, equipLoc } }, for those items now.
 -- name, quality (0 Poor to 7 Heirloom, for the colour of the name), requiredLevel (0 for none) and icon (a file ID)
 -- from C_Item.GetItemInfo; equipLoc where it is worn ("INVTYPE_2HWEAPON", from C_Item.GetItemInfoInstant: an empty
@@ -499,7 +499,7 @@ function PR.RefreshGameStatus(unit)
 end
 
 -- What a panel shows about a member, read from the game into the cache right before it looks (review PR 5, 5 Dec
--- 2026: called by the details panel's update, no longer by TreePanel.lua itself). false: not in the group.
+-- 2026: called by the window's update). false: not in the group.
 function PR.RefreshMember(guid)
     if not PR.RefreshGameRows(guid) then return false end
     PR.RefreshItemNames(guid)

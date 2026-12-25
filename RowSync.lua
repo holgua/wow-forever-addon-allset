@@ -203,7 +203,7 @@ function PR.AskMissing(guid)
     end
 end
 
--- An onDemand row (Items.lua) is asked for only here: while the mouse is on a bar that shows it (the details panel's
+-- An onDemand row (Items.lua) is asked for only here: while the mouse is on a bar that shows it (the Details tab's
 -- tooltips, Holger, 3 Dec 2026), once per fingerprint, asked again like any row if it doesn't come
 function PR.AskOnDemand(guid, item)
     if not (PR.HasPlayer(guid) and PR.hasChecked) or guid == PR.myGUID then return end

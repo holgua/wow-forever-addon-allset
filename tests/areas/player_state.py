@@ -1,4 +1,4 @@
-"""Experience, the Hearthstone and mail: each player's AllSet shares them (rows E, H and M), the details panel's and the
+"""Experience, the Hearthstone and mail: each player's AllSet shares them (rows E, H and M), the Details tab's and the
 party panel's headers show them, information only (Holger, 9 Dec 2026, refine/more-player-state/task.md)
 
 Run alone: python tests/run_tests.py player_state   (the harness: tests/harness.py)

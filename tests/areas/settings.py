@@ -35,24 +35,24 @@ check(P51.SetSetting("durabilityMin", 50) and setting51("durabilityMin") == 50
 check(P51.SetSetting("minimapAngle", 90.5) and setting51("minimapAngle") == 90.5
       and not P51.SetSetting("minimapAngle", 361) and not P51.SetSetting("minimapAngle", c51.eval("0/0"))
       and not P51.SetSetting("minimapAngle", c51.eval("math.huge")), "settings: an angle 0 to 360, no NaN or infinity")
-check(P51.SetSetting("characterButton", True) and setting51("characterButton") is True
-      and not P51.SetSetting("characterButton", 1) and not P51.SetSetting("characterButton", "yes")
-      and P51.SetSetting("characterButton", None) and setting51("characterButton") is None, "settings: a switch is true or nothing")
+check(P51.SetSetting("minimapHidden", True) and setting51("minimapHidden") is True
+      and not P51.SetSetting("minimapHidden", 1) and not P51.SetSetting("minimapHidden", "yes")
+      and P51.SetSetting("minimapHidden", None) and setting51("minimapHidden") is None, "settings: a switch is true or nothing")
 check(P51.SetSetting("rulesOff", c51.eval('{ durability = true, ["no-such-rule"] = true, ["has-allset"] = true }'))
       and dict(setting51("rulesOff").items()) == {"durability": True},
       "settings: only rules that can be switched off are kept")
 check(not P51.SetSetting("rulesOff", c51.eval('{ ["no-such-rule"] = true }')) and dict(setting51("rulesOff").items()) == {"durability": True}
       and P51.SetSetting("rulesOff", c51.eval("{}")) and setting51("rulesOff") is None,
       "settings: a set of unknown names changes nothing; an empty one removes it")
-check(P51.SetSetting("detailsPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
-      and sorted(dict(setting51("detailsPos").items()).items()) == [("x", 10), ("y", 20)]
-      and not P51.SetSetting("detailsPos", c51.eval("{ x = 'a', y = 1 }")) and not P51.SetSetting("detailsPos", c51.eval("{ x = 1e9, y = 1 }")),
+check(P51.SetSetting("partyPanelPos", c51.eval("{ x = 10, y = 20, z = 'extra' }"))
+      and sorted(dict(setting51("partyPanelPos").items()).items()) == [("x", 10), ("y", 20)]
+      and not P51.SetSetting("partyPanelPos", c51.eval("{ x = 'a', y = 1 }")) and not P51.SetSetting("partyPanelPos", c51.eval("{ x = 1e9, y = 1 }")),
       "settings: a window place is x and y on the screen, nothing more")
 check(P51.SetSetting("requiredAdded", c51.eval('{ "BugSack", "BugSack", 5, "", "Details" }'))
       and lua_list(setting51("requiredAdded")) == ["BugSack", "Details"], "settings: a list of folder names, no repeats")
 check(P51.SetSetting("durabilityMin", 30) and saved(g51, "durabilityMin") is None and setting51("durabilityMin") == 30,
       "settings: the default value is never saved")
-for k, v in [("detailsPos", "x" * 101), ("trainer", "x")]:
+for k, v in [("partyPanelPos", "x" * 101), ("trainer", "x")]:
     check(not P51.SetSetting(k, v), "settings: %s refuses %r" % (k, v if len(str(v)) < 20 else str(v)[:20]))
 err = c51.eval('select(2, pcall(PR.Setting, "noSuchKey"))')
 check("no setting noSuchKey" in str(err), "settings: an undefined key is a mistake in AllSet's code, caught by the tests")
@@ -85,12 +85,13 @@ for raw, how in [("nil", "started empty"), ('"x"', "not a table, started empty")
     check(P51.settingsMode == "normal" and P51.settingsLoad == how and setting51("durabilityMin") == 30
           and lua_list(P51.Required()) == ["Pawn", "Questie"] and g51.AllSetDB.format == 1,
           "settings: %s: %s, the defaults, written as format 1 (%s)" % (raw, how, P51.settingsLoad))
-load51('{ format = 1, settings = { durabilityMin = 50 }, window = { detailsPos = { x = 5, y = 6 }, debugTab = "Network", partyFocus = "Player-1-0A2B3C4D", detailsCollapsed = { Bags = true } } }')
-check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("detailsPos").x == 5
+load51('{ format = 1, settings = { durabilityMin = 50, characterButton = true }, window = { partyPanelPos = { x = 5, y = 6 }, detailsPos = { x = 7, y = 8 }, debugTab = "Network", partyFocus = "Player-1-0A2B3C4D", detailsCollapsed = { Bags = true } } }')
+check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 50 and setting51("partyPanelPos").x == 5
+      and "characterButton" not in dict(g51.AllSetDB.settings.items()) and "detailsPos" not in dict(g51.AllSetDB.window.items())
       and "partyFocus" not in dict(g51.AllSetDB.window.items())
       and "debugTab" not in dict(g51.AllSetDB.window.items()) and "detailsCollapsed" not in dict(g51.AllSetDB.window.items())
       and dict(P51.settingsDropped.items()) == {},
-      "settings: the current format loads as saved; keys AllSet no longer has (the debug panel's, the closed categories, the party panel's focus) are left out quietly")
+      "settings: the current format loads as saved; keys AllSet no longer has (the debug panel's, the old details panel's place and button, the closed categories, the party panel's focus) are left out quietly")
 
 # unit: a file from a newer AllSet is read, never written
 c51.execute('NEWER51 = { format = 99, settings = { durabilityMin = 50, futureKey = { 1, 2 } }, future = true }')
@@ -181,10 +182,10 @@ check(P51.settingsDropped["questFilters"] and P51.QuestFilterOn("red"), "setting
 load51("nil")
 P51.SetDurabilityMin(15)
 P51.SetRuleEnabled("reagents", False)
-P51.SetSetting("detailsPos", c51.eval("{ x = 300, y = 701 }"))
+P51.SetSetting("partyPanelPos", c51.eval("{ x = 300, y = 701 }"))
 c51.execute("PR.LoadSettings()")
 check(P51.settingsLoad == "as saved" and setting51("durabilityMin") == 15 and not P51.RuleEnabled("reagents")
-      and setting51("detailsPos").x == 300, "settings: what was saved comes back after a reload")
+      and setting51("partyPanelPos").x == 300, "settings: what was saved comes back after a reload")
 
 # code check: every key the code names is defined (only Settings.lua names AllSetDB: tests/areas/layers.py)
 for name in sorted(os.listdir(ADDON_DIR)):

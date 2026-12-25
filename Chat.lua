@@ -1,5 +1,5 @@
 -- Layer: presentation
--- AllSet: the chat's words: how long a player has been offline (the badge tooltip, the details panel), the commands'
+-- AllSet: the chat's words: how long a player has been offline (the badge tooltip, the Details tab), the commands'
 -- help and the whisper invite. AllSet writes no other chat line (Holger, 9 Dec 2026: no result line, no player lines,
 -- no [Post to group]); the commands' own answers are in Core.lua. The whisper invite (Holger, 16 Dec 2026, project
 -- files whisper-invite/decision.md) only fills your own chat box on a click: you press Enter or Escape, AllSet never
@@ -7,7 +7,7 @@
 local _, ns = ...
 local PR = ns.PR
 
--- How long an offline player has been offline, in words (the badge tooltip, the details panel): "Offline for 28 min",
+-- How long an offline player has been offline, in words (the badge tooltip, the Details tab): "Offline for 28 min",
 -- "Offline for 1 h 5 min", "Offline for less than 1 min"; just "Offline" when this client didn't see them go offline
 -- (offline since before it joined or loaded), so how long is unknown. Also the whole minutes, for a window's stamp
 -- (false without them). nil for a player who isn't offline.
@@ -21,7 +21,7 @@ function PR.OfflineText(guid)
     return ("Offline for %d h %d min"):format(math.floor(m / 60), m % 60), m
 end
 
--- The whisper invite: a click on "No AllSet" (a party column's header, the details panel's third line) opens your chat
+-- The whisper invite: a click on "No AllSet" (a column's header on the Details tab) opens your chat
 -- box with a whisper to that player (game.name, "Thorlas-Verringtan": the name whispers reach, PR.FullName) asking them
 -- to install AllSet. Holger's text, 16 Dec 2026; this is its one place.
 PR.WHISPER_INVITE = "Please install AllSet from CurseForge so I can check if we're ready. Thanks!"
@@ -48,7 +48,7 @@ end
 
 -- No settings here (Holger, 4 Dec 2026): they come back in a config UI. Every player uses the defaults until then.
 local HELP = {
-    { "/allset", "check the group now: the badges and details panels show the result" },
+    { "/allset", "check the group now: the badges and the Details tab show the result" },
     { "/allset dungeons", "the dungeons for your party's levels and how ready it is for each" },
     { "/allset changelog", "what changed for players in each version" },
     { "/allset errors", "the errors AllSet caught while it ran by itself (for a bug report)" },

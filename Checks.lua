@@ -1,9 +1,9 @@
 -- Layer: rules
 -- AllSet: the checks, the one place that judges a player (Holger's architecture decision, 7 Dec 2026: "only one single
 -- source of truth on how we rate and grade and check, because we can't show different results in different areas of
--- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the details
--- panel, in the panel's order. Everything that says how good something is reads these and judges nothing itself: the
--- details panel's colours, the readiness score and its tooltip (Readiness.lua), the dungeons (DungeonRating.lua) and the
+-- the UI"; diagram: /mnt/project-files/readiness-hover-review/architecture.png). One entry per graded row of the Details
+-- tab, in the panel's order. Everything that says how good something is reads these and judges nothing itself: the
+-- Details tab's colours, the readiness score and its tooltip (Readiness.lua), the dungeons (DungeonRating.lua) and the
 -- rules' violations (Rules.lua).
 --
 -- Each check: id; key, the panel row's key (the class reagent's is its name, Ammo, Soul Shard ...); judge(guid), which
@@ -34,7 +34,7 @@ function PR.BelowTalentLevel(guid)
 end
 
 -- Whether this player is below the level their class reagent counts from (PR.REAGENTS' from: Soul Shards, weapon
--- poison): readiness and the details panel's row leave it out until then. False with the level unknown. def: the
+-- poison): readiness and the Details tab's row leave it out until then. False with the level unknown. def: the
 -- class's entry in PR.REAGENTS (the caller has it; the level is read only for a reagent with a from).
 function PR.ReagentBelowLevel(guid, def)
     if not (def and def.from) then return false end

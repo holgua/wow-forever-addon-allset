@@ -66,7 +66,7 @@ end
 -- Every installed add-on (but AllSet_Bosses) as "folder:letter", in the game's order: "BugSack:L,Details:O,Questie:V".
 -- Letters as PR.ADDON_STATES (L loaded, O disabled, V out of date, D/B dependency missing/disabled,
 -- E can't load). Folder names with "," ":" or ";" are left out: they can't be told apart on the wire.
--- After the letter, how the add-on is grouped (Holger, 4 Dec 2026: the details panel lists each add-on once, Questie,
+-- After the letter, how the add-on is grouped (Holger, 4 Dec 2026: the Details tab lists each add-on once, Questie,
 -- not its libraries and modules), worked out here because only this client can read its add-ons' TOC files:
 --   ">3"     a module: part of the 3rd add-on in the row (its group's main add-on)
 --   "!"      a library: never listed
@@ -107,7 +107,7 @@ function PR.SplitTitleVersion(title)
     return head, v
 end
 
--- The name the details panel lists an add-on by (Holger's pick C, 4 Dec 2026: short names; the tooltip has the full
+-- The name the Details tab lists an add-on by (Holger's pick C, 4 Dec 2026: short names; the tooltip has the full
 -- title): the tag a title starts with ("<DBM> Deadly Boss Mods": DBM), the part before a colon ("PRR: Professions
 -- Recipes Reagents": PRR), the folder name when the title only adds words to it ("Details! Damage Meter", folder
 -- Details: Details, spelled as in the title), otherwise the title

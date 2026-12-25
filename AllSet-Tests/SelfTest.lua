@@ -753,14 +753,6 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
                 or "Character window: AllSet's side tab lit covers its icon")
             CheckMouse("Character window, AllSet's side tab", tab)
         end
-        local button = _G.AllSetCharacterButton
-        if button then
-            local rb = Rect(button)
-            local ok = Visible(button) and rb and rw and Inside(rb, rw, 1)
-            Report(ok, ok and "Character window: AllSet's button on the character sheet"
-                or "Character window: AllSet's button not shown inside the window")
-            if ok then CheckMouse("Character window, AllSet's button", button) end
-        end
         Screen("Character window", CharacterFrame)
         run.characterOpen = true
         MouseShots("Character window", { tab, button }, CharacterFrame, "own")
@@ -3469,7 +3461,7 @@ end
 -- state and puts it back when it ends, is stopped, or after a /reload in the middle (the values are saved first, in
 -- AllSetTests, as the names over players are). Window positions aren't here: a window takes its place when it opens.
 Tests.RUN_SETTINGS = { "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "rulesOff",
-                       "durabilityMin", "requiredAdded", "requiredRemoved", "characterButton", "minimapHidden" }
+                       "durabilityMin", "requiredAdded", "requiredRemoved", "minimapHidden" }
 local function CopyOf(v)
     if type(v) ~= "table" then return v end
     local out = {}

@@ -54,7 +54,6 @@ Wear.lua
 Chat.lua
 Badges.lua
 Minimap.lua
-CharacterButton.lua
 CharacterTab.lua
 TreePanel.lua
 Header.lua

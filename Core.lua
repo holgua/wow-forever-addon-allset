@@ -1,7 +1,7 @@
 -- Layer: wiring
 -- AllSet: the wiring: the check (manual and automatic), the heartbeat, the events, the slash commands; what follows
 -- from what a lower layer says (PR.Handle, at the end). The roster is Roster.lua, the commands' help Chat.lua. A
--- check writes nothing to chat (Holger, 9 Dec 2026): the badges and the details panels show its result.
+-- check writes nothing to chat (Holger, 9 Dec 2026): the badges and the Details tab show its result.
 local ADDON, ns = ...
 local PR = ns.PR
 
@@ -23,8 +23,8 @@ local early = {}            -- [checkId] = { [guid] = true }: answers heard befo
 
 local Leader = PR.IsLeader
 
--- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own details panel, bag
--- window and details panel show is never older than the moment they draw. nil when the game doesn't know you yet.
+-- Your own rows read fresh and stored, the game's view of you read, nothing sent: what your own bag window
+-- shows is never older than the moment it draws. nil when the game doesn't know you yet.
 function PR.RefreshSelf()
     local me = PR.GameAPI.UnitGUID("player")
     if not me then return nil end
@@ -44,10 +44,15 @@ PR.phase = nil
 function PR.Reached(phase) return (PHASES[PR.phase] or 0) >= PHASES[phase] end
 local function Enter(phase) if not PR.Reached(phase) then PR.phase = phase end end
 
--- Badges and the panels are redrawn at most once a frame, however many answers or events arrive in it
+-- Badges, the bag window and the talent window are redrawn at most once a frame, however many answers or events arrive
+-- in it; the AllSet window looks twice a second by itself
+local function RefreshWindows()
+    PR.RefreshBagWindow()
+    PR.RefreshTalentWindow()
+end
 local function Changed()
     PR.QueueBadgeUpdate()
-    PR.Later("redraw", 0, PR.RefreshDetailsPanel)
+    PR.Later("redraw", 0, RefreshWindows)
 end
 PR.Changed = Changed
 
@@ -457,9 +462,9 @@ local function RefreshTalents()
 end
 
 -- Bags and food change with every loot, equipment with every gear change: read the frequent rows again 1 s after a
--- change, so that this player's own panel and figure show it at once, and send an F message at most every 30 s (a check
+-- change, so that this player's own column and figure show it at once, and send an F message at most every 30 s (a check
 -- reads them fresh anyway): a change within 30 s of the last F message goes out when the 30 s are over, with the rows as
--- they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own panel, because
+-- they are then (Holger, 4 Dec 2026: a gear swap right after a loot took up to 30 s to show in your own column, because
 -- the read waited for the send). A quick item's change (durability in 5% steps, a spell learned, a weapon skill:
 -- Items.lua) goes out at most 2 s after the last F message, and so does every change while a group member's details
 -- panel shows this player (the watch, Watch.lua; Holger, 6 Dec 2026: "they want to see changes instantly"). Nothing is
@@ -653,7 +658,7 @@ function PR.GameEvent(event, ...) OnEvent(f, event, ...) end
 ---------------------------------------------------------------------------
 -- What follows from what a lower layer says (PR.Call, Util.lua; layers review F2): an answer, a query or a message
 -- heard (Comm.lua), a row announced or arrived (RowSync.lua), a watch begun (Watch.lua), a rule changed (Rules.lua),
--- a window about to draw your own details (BagWindow.lua, DetailsPanel.lua)
+-- a window about to draw your own bags (BagWindow.lua)
 ---------------------------------------------------------------------------
 PR.Handle("OnSeen", PR.OnSeen)
 PR.Handle("OnQueryHeard", PR.OnQueryHeard)

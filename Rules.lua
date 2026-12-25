@@ -57,7 +57,7 @@ PR.DEFAULT_RULES = {
       end },
     { name = "required-addons", grade = "required", uses = "addons",
       -- Pawn and Questie until a leader changes the list (Holger's pick C, 4 Dec 2026: the add-ons a new or returning
-      -- player needs most; they fill the Required bar in the details panel's AddOns group)
+      -- player needs most; they fill the Required bar in the Details tab's AddOns group)
       settings = { required = { "Pawn", "Questie" } },
       check = function(guid, settings)
           if PR.CheckGrade(guid, "required") ~= "warn" then return nil end
@@ -103,7 +103,7 @@ PR.DEFAULT_RULES = {
         if def.poison then return { rule = "weapon-poison", label = def.label } end
     end),
     -- Durability (Holger, 9 Dec 2026: Condition split into Durability and Fit): the most worn item's durability is below
-    -- min (30% unless the leader set another), the Durability the details panel shows (PR.WearTotals, Wear.lua).
+    -- min (30% unless the leader set another), the Durability the Details tab shows (PR.WearTotals, Wear.lua).
     -- durability: the percent left, whole, rounded down
     OnRed("durability", "durability", "equipment", function(guid, settings)
         local t = PR.WearTotals(guid)
@@ -212,7 +212,7 @@ function PR.SaveRequired(names)
 end
 
 -- The list changed: the rule judges the rows this client already holds again; nothing is sent
-PR.requiredStamp = 0       -- counts changes to the list, so the details panel's AddOns rows know to count again
+PR.requiredStamp = 0       -- counts changes to the list, so the Details tab's AddOns rows know to count again
 
 -- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
 -- follows from a changed rule is Core.lua's (PR.RulesChanged). Moved here from AddOns.lua (7 Dec 2026, layers review
@@ -246,7 +246,7 @@ function PR.Required() return PR.RuleSettings("required-addons").required end
 ---------------------------------------------------------------------------
 -- Required add-ons: which add-ons fail for one player
 ---------------------------------------------------------------------------
--- The one required add-ons check, for the rule and the details panel (they each wrote it before).
+-- The one required add-ons check, for the rule and the Details tab (they each wrote it before).
 -- PR.RequiredStatus(guid, out) fills `out` (a new table without one; pass the same one again to make no garbage) from
 -- the player's `addons` row: out[1..n] = { name, letter }, AllSet first (out[1].allset), then the leader's list in its
 -- order without repeats; out.n = how many; out.have = how many are loaded (letter "L"); out.row = the row (nil while

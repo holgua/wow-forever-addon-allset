@@ -410,7 +410,7 @@ check(g.AllSetPartyPanel.viewMenu.dim is None, "no dimming: no Highlight problem
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Empty cells (Holger's pick A, 9 Dec 2026, bug: a character with no quests showed the three quest keys with nothing
-# beside them): "None" in grey under a quest section with no quest, the details panel's words under Others for a player
+# beside them): "None" in grey under a quest section with no quest, the Details tab's words under Others for a player
 # with neither a class reagent nor pet food ("No class reagent" since 15 Dec 2026, "None needed" before); dimmed as fine; nothing for a player whose state the header says
 # ---------------------------------------------------------------------------------------------------------------------
 s = snap(w, LEAD)
@@ -648,7 +648,7 @@ pf = g.AllSetPartyPanel
 bags = pf.columns[2].bags
 bags.sc.OnMouseUp(bags, "LeftButton"); play(w, LEAD, 1)
 bw = P.bagWindow
-check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
+check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows(pf, B),
       "windows: the Bags bar of Borin's column opens his bag window, beside the party panel, every bag of his in it")
 unspent = pf.columns[3].unspent
 unspent.sc.OnMouseUp(unspent, "LeftButton"); play(w, LEAD, 1)
@@ -706,7 +706,7 @@ check(lines[-1].startswith("Right-click") and "Dungeons" in lines[-1],
 # ---------------------------------------------------------------------------------------------------------------------
 # Its tooltips say what its columns show (test coverage audit, 9 Dec 2026: the party panel's hovers were swept for how
 # they are drawn, never compared with the cells): the hover sweep of the self test and the visual tests
-# (Tests.MouseSweep, TooltipChecks.lua) compares each cell's tooltip with the cell and its column, as the details panel's
+# (Tests.MouseSweep, TooltipChecks.lua) compares each cell's tooltip with the cell and its column, as the Details tab's
 # ---------------------------------------------------------------------------------------------------------------------
 pw_ = quest_world()
 pw_[0].update(record=True, window=True)     # frames placed on screen, as the visual tests do
@@ -720,7 +720,7 @@ check(sw.agreed >= 15 and len(list(sw.agreeFaults.values())) == 0,
       "party panel tooltips: each player's readiness, AddOns, Framerate, Network, Bags, food, potions and slot tooltips "
       "compared with the column they are in, all agree (%d compared) %r" % (sw.agreed, list(sw.agreeFaults.values())[:3]))
 # "0 left" with no grade (Holger, 9 Dec 2026, his screenshot: a low level rogue's bars read as missing): below level
-# 10 an empty food or potion cell keeps "0 left" on a track in grey, the same bar as the details panel's: since 15 Dec
+# 10 an empty food or potion cell keeps "0 left" on a track in grey, the same bar as the Details tab's: since 15 Dec
 # 2026 (calm-party-rows round 13) every bar with no grade is one grey bar, its track the no-grade lamp's dark grey
 # (0.25, 0.24, 0.22), its words grey
 w.members[1]["level"] = 8; w.sync_roster(frames=False); play(w, LEAD, 3)
@@ -773,8 +773,7 @@ check(any("header tooltip: the score" in t and "its colour is" in t for t in fau
 pp_ = g.AllSetPartyPanel
 cols_ = {c.guid: c for c in pp_.columns.values() if c.guid}
 heads_ = [len(list(c.head.values())) for c in cols_.values()]
-check(all(n == 2 for n in heads_) and all(c.hd.phraseHover is None and c.hd.mailHover is None and c.hd.xpHover is None
-                                          and c.hd.zoneHover is None for c in cols_.values()),
+check(all(n == 2 for n in heads_),
       "header hover: one hover per column (and the whisper invite's click), none over the phrase, the zone, the envelope "
       "or the bar %r" % heads_)
 check(all(c.hd.invite.IsShown(c.hd.invite) == (P.State(gd) == "missing") for gd, c in cols_.items()),
@@ -811,7 +810,7 @@ check(abs(c1_[1] - cc_.r) < 0.01 and abs(c1_[2] - cc_.g) < 0.01 and abs(c1_[3] -
       "header overlay: the name in its class colour %r" % list(c1_.values()))
 at_ = {k: i for i, k in enumerate(keys_)}
 # in sections (the one hover, step 2): Hearthstone, Experience and Mail, each a gold heading after a gap, with the keys
-# of the details panel's Location, Experience and Mail hovers
+# of the Details tab's Location, Experience and Mail hovers
 need_ = ["Hearthstone", "Set to", "Cooldown", "Experience", "Rested", "Mail", "Unread mail", "At the last mailbox visit"]
 check(all(k in at_ for k in need_)
       and at_["Hearthstone"] < at_["Set to"] < at_["Cooldown"] < at_["Experience"] < at_["Rested"] < at_["Mail"]
@@ -1544,7 +1543,7 @@ MP.SetSetting("motion", True)
 # ---------------------------------------------------------------------------------------------------------------------
 NAME_DRAW = w.clients[LEAD].eval("""function(name)
     local fr = CreateFrame("Frame")
-    local h = PR.NewHeader(fr, "small", function() return CreateFrame("Frame") end)
+    local h = PR.NewHeader(fr, function() return CreateFrame("Frame") end)
     -- with mail: the name keeps the envelope's room on both sides, 133 of the 160 (20 Dec 2026: only while it shows)
     local height = h.Draw({ name = name, level = 19, classText = "Druid", mail = true }, nil, "n", 175)
     local lines, widest = 0, 0
@@ -1564,7 +1563,7 @@ for name_, text_, lines_, inside_ in (
           "long name: %r drawn %r in %s lines, widest %s of 133, may break inside a word %s" % (name_, t_, n_, widest_, nsw_))
 
 # Short words (Holger's pick A, 9 Dec 2026): the narrow cells (System, Talents, the consumable and equipment bars) show
-# the details panel's long corner-case words short and grey, on one line; the hover says the key and the full words
+# the Details tab's long corner-case words short and grey, on one line; the hover says the key and the full words
 # ---------------------------------------------------------------------------------------------------------------------
 S_ = P.ShortText
 check((S_("None before level 10"), S_("No trainer visit seen"), S_("Measuring..."), S_("Unknown, older AllSet"),
@@ -1614,20 +1613,20 @@ check(cells_ and all(c["h"] <= 12 for c in cells_),
       "short words: every System and Talents cell on one line: %r" % [(c["text"], c["h"]) for c in cells_ if c["h"] > 12])
 check(all(c["full"] is None for c in cells_ if c["text"] not in ("Not yet", "No visit", "Unknown")),
       "short words: a cell with its own words keeps no full words: %r" % [c for c in cells_ if c["full"]])
-# its hover: the details panel's (Holger, 13 Dec 2026: "always the bigger hovers"), the talent window's click hint
-# with it; Spells to learn with no trainer visit has none, as in the details panel
+# its hover: the Details tab's (Holger, 13 Dec 2026: "always the bigger hovers"), the talent window's click hint
+# with it; Spells to learn with no trainer visit has none, as in the Details tab
 bcol_ = next(col for col in sg.AllSetPartyPanel.columns.values() if col.guid == bguid)
 un_ = bcol_.unspent
 un_.sc.OnEnter(un_)
 t_ = tip(sw, LEAD)
 check(sg.TIP_SHOWN() and t_[0].startswith("Unspent talent points") and t_[-1].rstrip(".") == sg.PR.TALENTS_CLICK_TEXT.rstrip("."),
-      "short words: the hover is the details panel's, its click hint last: %r" % t_)
+      "short words: the hover is the Details tab's, its click hint last: %r" % t_)
 un_.sc.OnLeave(un_)
 sg.HIDE_TIPS()
 sp_ = bcol_.spells
 sp_.sc.OnEnter(sp_)
 check(not sg.TIP_SHOWN(), "short words: Spells to learn with no trainer visit: no hover, "
-      "as in the details panel: %r" % tip(sw, LEAD))
+      "as in the Details tab: %r" % tip(sw, LEAD))
 sp_.sc.OnLeave(sp_)
 # the full words are the model's
 d_ = model_rows(sw, bguid)
@@ -1642,7 +1641,7 @@ zw = settled_party(World(quest_world()), wait=10)
 zg = zw.g(LEAD)
 ZP = zg.AllSetPartyPanel
 zg.PR.ShowPartyPanel()
-zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
+zg.PR.ToggleBagWindow(ZP, zw.guid(LEAD))
 BW = zg.AllSetBagWindow
 
 

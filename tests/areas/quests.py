@@ -112,7 +112,7 @@ check(lamp.ready.shown and lamp.open.shown and lamp.ready.g > lamp.ready.r and l
 def hover(world):
     """The lines of the Quest log hover in the column on the leader's Details tab, without the party's part (what the
     quest filter leaves out and who else is on the quests: party_panel.py)"""
-    t = world.g(LEAD).DEBUG_HOVER("Quests/Quest log", 0, None, True)
+    t = world.g(LEAD).DEBUG_HOVER("Quests/Quest log", 0, True)
     lines_ = list(t.lines.values())
     for i, l in enumerate(lines_):
         if l == "With the party" or l.startswith("Not counted"):

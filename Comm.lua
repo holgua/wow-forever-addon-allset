@@ -131,7 +131,7 @@ local function NameOfKey(key) local item = key and PR.ITEM_BY_KEY[key]; return i
 -- sent; what doesn't fit in one message follows in F messages, so no message is over 255 bytes.
 local announced = {}       -- [item name] = the fingerprint or inline value last sent in a Q, H or F message
 -- changedOnly (an F message): the items whose fingerprint changed since they were last sent; a heartbeat item's
--- (framerate, network) only while a group member's details panel shows this player, else it waits for the next hello
+-- (framerate, network) only while a group member's Details tab shows this player, else it waits for the next hello
 local function OwnList(changedOnly)
     local list = {}
     local watched
@@ -380,7 +380,7 @@ function PR.SendFingerprints() Announce("F") end
 -- Whether a row changed since its fingerprint was last sent (an F message would carry something)
 function PR.ChangedSinceAnnounced() return #OwnList(true) > 0 end
 
--- A W message (Watch.lua): ids the player this client's details panel shows, or ""; keys its windows' onDemand rows.
+-- A W message (Watch.lua): ids the player this client's Details tab shows, or ""; keys its windows' onDemand rows.
 -- One still waiting in the queue (messages blocked, or the allowance spent) is replaced: only the newest says anything.
 function PR.SendWatch(ids, keys, page)
     for i = #queue, 1, -1 do

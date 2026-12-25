@@ -27,7 +27,7 @@ SLACK = 4               # where a piece is adds up four values at most, each rou
 CHANGEOVER = 0.9        # a text and its glyphs, as one takes over from the other: one screen pixel (0.85), what rounding the
                         # glyphs' places moves its edges
 SIDES = ("left edge", "lower edge", "right edge", "upper edge")
-ROOTS = ("AllSetDetailsPanel", "AllSetPartyPanel", "AllSetDungeonPanel", "AllSetQuestPanel", "AllSetBossPanel")
+ROOTS = ("AllSetPartyPanel", "AllSetDungeonPanel", "AllSetQuestPanel", "AllSetBossPanel")
 
 
 class Piece:

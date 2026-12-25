@@ -12,8 +12,7 @@
 --            a row's parts indented and small (part = true: Age and Pawn under Fit, Buff food under Consumables);
 --            small grey details after a name (detail: Rank 3); empty sections go; a scale is the content's last item
 --            (d:Scale, one shape for all: the text box's width, a 6 bar, its words 2 below, 22 in all).
---   Footer   optional, last, after a gap of 8: help text, rules and click hints, one grey (.66), small (d:Foot). An
---            offline player's starts "Offline for 28 min: the last values AllSet heard." (d.offline).
+--   Footer   optional, last, after a gap of 8: help text, rules and click hints, one grey (.66), small (d:Foot).
 --
 -- Waiting (Holger, 13 Dec 2026): a value on its way reads like "Checking...", muted grey, in the value's place, its
 -- three dots lighting up one after another while the hover shows (one timer, only while a waiting word shows, gated by
@@ -46,7 +45,6 @@ H.MUTED, H.SECONDARY = { 0.5, 0.5, 0.5 }, { 0.66, 0.66, 0.66 }
 H.CLICK = { 0.25, 0.75, 0.94 }
 H.BADGE_TEXT = { 0.05, 0.04, 0.06 }
 H.DOTS_ALPHA = 0.22
-H.OFFLINE = "%s: the last values AllSet heard."
 H.UNKNOWN_IN_COMBAT = "Unknown in combat"
 
 ---------------------------------------------------------------------------
@@ -103,8 +101,6 @@ end
 -- A side tab's name alone, as the game's own side tab hovers draw it (Holger, 22 Dec 2026): the box only as wide as the
 -- word, the title in gold (H.GOLD, the caller's colour)
 function Desc:Tab() self.tab = true; self.color = self.color or H.GOLD; return self end
--- The player is offline: the footer starts with it ("Offline for 28 min: the last values AllSet heard.")
-function Desc:Offline(text) self.offline = text; return self end
 
 ---------------------------------------------------------------------------
 -- The frame and the fonts
@@ -387,16 +383,14 @@ function PR.Hover(T, d)
         st.scaleLine = T:NumLines()
         SetFont(T, st, st.scaleLine, F.scale)
     end
-    if d.offline or d.foot then
+    if d.foot then
         Gap(T, st, T:NumLines() > 0 and H.GAP_FOOT or H.GAP_HEAD)
-        local text = d.offline and H.OFFLINE:format(d.offline) or nil
-        if d.foot then text = (text and (text .. " ") or "") .. table.concat(d.foot, " ") end
         local c = H.SECONDARY
-        T:AddLine(text, c[1], c[2], c[3], true)
+        T:AddLine(table.concat(d.foot, " "), c[1], c[2], c[3], true)
         SetFont(T, st, T:NumLines(), F.small)
     end
     if T.SetMinimumWidth then
-        T:SetMinimumWidth(d.tab and 0 or (d.offline or d.foot) and H.FOOT_W or H.MIN_W)
+        T:SetMinimumWidth(d.tab and 0 or d.foot and H.FOOT_W or H.MIN_W)
         st.widened = true
     end
 end

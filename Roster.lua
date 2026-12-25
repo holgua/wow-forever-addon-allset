@@ -74,7 +74,7 @@ end
 
 -- The party in the order the game's raid-style party frames show it: a list of GUIDs. Sort By Role: tanks, healers,
 -- then damage (no role last), ties in the game's order; Sort By Group, or a setting this client doesn't say: the
--- game's party order, you first. A raid keeps the game's order. The details panel's side tabs follow it.
+-- game's party order, you first. A raid keeps the game's order. The Details tab's columns follow it.
 local function Known(v) if Secret(v) then return "NONE" end return v end
 local RANK = { TANK = 1, HEALER = 2, DAMAGER = 3 }
 function PR.FrameOrder()

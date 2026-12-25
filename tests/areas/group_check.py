@@ -309,7 +309,7 @@ check(w17.prints("Solo Person")[-1].endswith("You're not in a group. To see your
 n19 = len(w.prints(LEAD))
 w.slash(LEAD, "help")
 check(w.prints(LEAD)[n19:] == ["|cffffcc00AllSet|r: commands",
-                               "/allset  |cffc8c8c8check the group now: the badges and details panels show the result|r",
+                               "/allset  |cffc8c8c8check the group now: the badges and the Details tab show the result|r",
                                "/allset dungeons  |cffc8c8c8the dungeons for your party's levels and how ready it is for each|r",
                                "/allset changelog  |cffc8c8c8what changed for players in each version|r",
                                "/allset errors  |cffc8c8c8the errors AllSet caught while it ran by itself (for a bug report)|r"],

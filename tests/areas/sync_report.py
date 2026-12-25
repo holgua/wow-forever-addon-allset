@@ -15,7 +15,7 @@ w31.slash(SOLO, "debug")      # an unknown command since 6 Dec 2026 (its line: g
 w31.run(5)
 check(len(w31.sent) == 0 and len(w31.chat) == 0, "alone: nothing was sent, no add-on message, no chat")
 o = click_minimap(w31, SOLO)
-check(o is not None and o["name"] == SOLO, "alone: the minimap button opens your own details panel")
+check(o is not None and o["name"] == SOLO, "alone: the minimap button opens the Details tab")
 
 # Names: the game's own unit frames show "First Last"; UnitName may hand back the last name as a second value
 w31c = World([dict(name="Thorlas Verringtan", cls="PALADIN", addon=True, splitName=True),
@@ -61,7 +61,7 @@ check(w32.look(LEAD, "Cira Moonwhisper") == "broken", "the rules still apply: Ci
 check(g32.PR.Get(w32.guid("Borin Stonehand"), "game.near") is None and g32.PR.Get(cira, "game.guid") is None,
       "cache: no distance and no GUID copy any more")
 
-# The open details panel reads the game twice a second, but only a value that changed is a write
+# The open Details tab reads the game twice a second, but only a value that changed is a write
 w32.open(LEAD, "Cira Moonwhisper")
 GAME_KEYS = ("game.unit", "game.name", "game.displayName", "game.class", "game.classFile", "game.level", "game.role",
              "game.zone", "game.status")
@@ -166,7 +166,7 @@ ok, err = w33.clients[LEAD].execute("""
     for n, fn in pairs(seam) do PR.GameAPI[n] = fn end
     return ok, err
 """)
-check(ok, "the rule: the details panel and the rules read only the cache, no game API (%s)" % err)
+check(ok, "the rule: the Details tab and the rules read only the cache, no game API (%s)" % err)
 
 
 # The network part of the report: this client's add-on messages
@@ -403,7 +403,7 @@ w61b.run(5)
 load_character(w61b, V61, text61, LEAD)
 w61b.open(V61, LEAD)
 d61, e61 = w61.details(V61), w61b.details(V61)
-check_eq({k: e61[k] for k in d61}, d61, "character fingerprint: another player rebuilt draws the same details panel")
+check_eq({k: e61[k] for k in d61}, d61, "character fingerprint: another player rebuilt draws the same Details tab")
 g61b, a61 = w61b.g(V61), w61.guid(LEAD)
 check(g61b.PR.Look(a61) == g61.PR.Look(a61) == "installed" and g61b.PR.ReadinessExact(a61) == g61.PR.ReadinessExact(a61),
       "character fingerprint: and has the same badge and the same readiness, to the last digit: %r" % (g61.PR.ReadinessExact(a61),))
@@ -417,4 +417,4 @@ w61c.run(5)
 load_character(w61c, LEAD, text61, V61)
 w61c.open(LEAD, V61)
 re61 = w61c.details(LEAD)
-check_eq({k: re61[k] for k in own61}, own61, "character fingerprint: yourself rebuilt draws your own details panel")
+check_eq({k: re61[k] for k in own61}, own61, "character fingerprint: yourself rebuilt draws your own Details tab")

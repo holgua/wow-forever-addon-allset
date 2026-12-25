@@ -8,18 +8,18 @@
 -- Others: the class reagent and pet food, each a bar with its icon), Quests (Turned in, Ready to turn in,
 -- Open: each player's, by level, Turned in the last 24 hours; Not on: the quests the party is on that this player
 -- isn't, a row only while a player misses one, "-" for one who doesn't), Equipment (Durability &
--- Fit, two cells like Food & Drinks, and a small paper doll with the details panel's slots and crest). Every value a
+-- Fit, two cells like Food & Drinks, and a small paper doll with the game's slots and a class crest). Every value a
 -- bar (Holger, 15 Dec 2026, calm-party-rows: Framerate, Network, Unspent talent points and Spells to learn too), lit
 -- where to look: a yellow or red bar's track lit, a green one's dim (PR.PaintBar); nothing
 -- else dims ("Highlight problems" went, 20 Dec 2026). Pointing at a quest lights it in every column; a quest
 -- that moves while the panel is open is lit gold for 3 s, then fades.
--- Every value is the details panel's: each column is the details panel's model for that player (PR.DetailsPanelModel),
--- drawn small; the hovers are the details panel's tooltips (PR.DetailsTooltip), with one of its own: an Others bar
+-- Every value is DetailsPanel.lua's: each column is that player's model (PR.DetailsPanelModel),
+-- drawn small; the hovers are its tooltips (PR.DetailsTooltip), with one of its own: an Others bar
 -- (PR.OthersTooltip); a quest line has none. Which quests are fine and which the party is on is the rules'
 -- (PR.PartyQuests, Checks.lua); everything else that is "fine" is a green grade. A player's state is said once, in the
 -- header ("Checking...", "No AllSet", "Offline for 12 min"), and their column stays empty; a row still on its way says
 -- "Checking..." in its cell alone; a quest section with no quest says "None" (Holger's pick A, 9 Dec 2026) and Others
--- with neither a reagent nor pet food the details panel's words ("No class reagent"), in grey, dimmed as fine. Every
+-- with neither a reagent nor pet food DetailsPanel.lua's words ("No class reagent"), in grey, dimmed as fine. Every
 -- row is as tall as its tallest cell, so a key sits on the same line for every player. Reads only the cache; draws
 -- again only the column whose player (or Not on list) changed.
 -- Opened by a right-click on the minimap button (Minimap.lua); while open it watches every player in it (Watch.lua).
@@ -37,7 +37,7 @@ local PR = ns.PR
 local PAD, TOP = 12, 30                  -- the window's edge to the body; the title bar
 -- The header on the window's brighter ground, the rows on the template's darker inset (Holger, 9 Dec 2026: the bright
 -- ground ended above the Hearthstone and the experience bar): the ground shows from the title bar's foot (21 down) to
--- the inset's top, which is the experience bar's lowest pixel, as in the details panel; the names HEAD_TOP below the
+-- the inset's top, which is the experience bar's lowest pixel; the names HEAD_TOP below the
 -- body's top (Holger, 9 Dec 2026: "add a bit of padding to the very top"); the first category's header row FOLD.first
 -- (4) under the inset's top (Holger, 15 Dec 2026: Basics sat glued to the header)
 local HEAD_TOP = 7
@@ -88,9 +88,9 @@ local NONE = "None"                      -- an empty quest section
 -- missing one, the Not on row doesn't show (f.notOnShown)
 local NOT_ON_NONE = "-"
 
--- The bars' and texts' green: what the grades call good (the details panel's colours)
+-- The bars' and texts' green: what the grades call good (DetailsPanel.lua's colours)
 
--- The window: the game's own (ButtonFrameTemplate) when it has it, like the details panel, without the template's portrait
+-- The window: the game's own (ButtonFrameTemplate) when it has it, without the template's portrait
 local window = C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo("ButtonFrameTemplate") and true or false
 local f = CreateFrame("Frame", "AllSetPartyPanel", UIParent,
                       window and "ButtonFrameTemplate" or (BackdropTemplateMixin and "BackdropTemplate" or nil))
@@ -411,7 +411,7 @@ f.fold = FOLD              -- the headers' places, for the tests (keys under the
 ---------------------------------------------------------------------------
 -- The hovers and clicks: every cell is a frame of its own on PR.Mouse's list
 ---------------------------------------------------------------------------
--- Every cell's hover is the details panel's for its value (Holger, 13 Dec 2026: "always the bigger hovers. cleaner,
+-- Every cell's hover is DetailsPanel.lua's for its value (Holger, 13 Dec 2026: "always the bigger hovers. cleaner,
 -- simpler"; a narrow cell's short hover, its key and full words, went), a lamp's the hover of the value it stands for;
 -- an Others bar's is the Others tooltip, a folded quest number's its own (QuestCountTooltip, below)
 -- AllSet's own tooltip (Hover.lua) for every hover but an item's (the game's item hover is its header)
@@ -443,11 +443,11 @@ end
 local function HasTip(self)
     return self.guid ~= nil and (self.tip ~= nil or self.other ~= nil or self.qlog ~= nil or self.list ~= nil)
 end
--- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as the details panel gives its rows
+-- What the tooltip checks compare a cell's tooltip with (TooltipChecks.lua), as DetailsPanel.lua gives its rows
 -- (TreePanel.lua): the cell as drawn (its row's key, text without colour codes, the bar's or the text's colour), every
 -- row of its column as drawn, a slot's bar; nil for a tooltip they don't read (PR.DetailsTipKind)
 -- whole: a cell showing short words gives the words it stands for (c.full: "2 unspent" for "2"), so its column's rows
--- read as the details panel's in another cell's tooltip (the readiness hover)
+-- read as DetailsPanel.lua's in another cell's tooltip (the readiness hover)
 -- A cell folded away (c.folded, hidden) is still the column's row as drawn
 local function DrawnCell(c, whole)
     if not (c.key and (c:IsShown() or c.folded)) then return nil end
@@ -488,7 +488,7 @@ local function Agree(self)
     elseif self.slot then
         ctx.fill, ctx.fillColor = self.barFill, self.barColor
     else
-        ctx.row = DrawnCell(self.src or self, true)   -- a lamp: the value it stands for, in the details panel's words
+        ctx.row = DrawnCell(self.src or self, true)   -- a lamp: the value it stands for, in DetailsPanel.lua's words
     end
     return ctx
 end
@@ -741,10 +741,10 @@ local function Outline(c)
 end
 
 ---------------------------------------------------------------------------
--- The small paper doll: the details panel's slots (its cells: icon, the item button's own frame, the quality colour as
+-- The small paper doll: the game's slots (its cells: icon, the item button's own frame, the quality colour as
 -- the character window draws it, dashes round an empty slot to fill, the bar up the inner side, the level a slot opens
--- at), 22 px, around the 3D character or the details panel's class crest (Holger, 9 Dec 2026: the flat colour squares
--- looked like neither the character window nor the details panel). As wide as the content box (Holger's pick A, 15 Dec
+-- at), 22 px, around the 3D character or a class crest (Holger, 9 Dec 2026: the flat colour squares
+-- looked like neither the character window nor the old details panel). As wide as the content box (Holger's pick A, 15 Dec
 -- 2026: it was 150 wide, 7 in, so the left slots sat 7 right of the Durability icon, the right ones 3 short of the Fit
 -- bar's end and the figure, crest and weapons on 82): the left slots start at 0, the right ones end at 160, the rest
 -- centred on 80
@@ -767,7 +767,7 @@ for i, slot in ipairs(DOLL_BOTTOM) do
                                      "bottom"
 end
 local CIRCLES = "Interface\\TargetingFrame\\UI-Classes-Circles"
-local CREST = 80                                   -- the class crest: the details panel's Class Trial ring, smaller
+local CREST = 80                                   -- the class crest: the game's Class Trial ring
 local DASH, DASHES = 4, { 2, 9, 16 }               -- an empty slot to fill: three dashes on each side
 local function Slot(doll, slot)
     local c = Cell(PR.SlotName(slot) .. " slot", SLOT, SLOT)
@@ -776,7 +776,7 @@ local function Slot(doll, slot)
     c:SetPoint("TOPLEFT", doll, "TOPLEFT", SLOT_AT[slot][1], -SLOT_AT[slot][2])
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetAllPoints()
-    c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1)   -- the item button's own frame (the details panel's, 64 for 37)
+    c.ring = c:CreateTexture(nil, "ARTWORK", nil, 1)   -- the item button's own frame (64 for 37)
     c.ring:SetTexture("Interface\\Buttons\\UI-Quickslot2")
     c.ring:SetSize(math.floor(64 * SLOT / 37 + 0.5), math.floor(64 * SLOT / 37 + 0.5))
     c.ring:SetPoint("CENTER", c, "CENTER", 0, -1)
@@ -904,7 +904,7 @@ end
 
 ---------------------------------------------------------------------------
 -- A column: its cells, one column per player (keyed by GUID: a column re-sorted to another place is the same column,
--- never another player's cells), and what it shows (copied from the details panel's model, which is one pooled table)
+-- never another player's cells), and what it shows (copied from DetailsPanel.lua's model, which is one pooled table)
 ---------------------------------------------------------------------------
 local columns = {}             -- the columns shown, in the order of the party frames
 f.columns = columns
@@ -933,7 +933,7 @@ local function NewColumn()
     col.hdClip:SetClipsChildren(true)
     col.hdClip:SetSize(1, 1)
     local hc = col.hdClip
-    col.hd = PR.NewHeader(hc, "small", function(name, click)
+    col.hd = PR.NewHeader(hc, function(name, click)
         if click then return Mark(InviteCell(" " .. name, hc, click)) end
         return Mark(Cell(" " .. name, 10, 10, hc))
     end)
@@ -953,8 +953,8 @@ local function NewColumn()
     col.bags = Mark(BarCell("Bags bar", GRID.box, cf))
     col.bags.band = "bags"
     -- the party panel's bag window: the normal bags, then a section per special bag type (BagWindow.lua)
-    col.bags.click = function(g) PR.ToggleBagWindow(PR.BAG_WINDOW_ALL, f, g) end
-    col.bags.selected = function(g) return PR.BagWindowShows(PR.BAG_WINDOW_ALL, f, g) end
+    col.bags.click = function(g) PR.ToggleBagWindow(f, g) end
+    col.bags.selected = function(g) return PR.BagWindowShows(f, g) end
     -- each cell's place in the content box: a third, a half or the whole box (FOLD.Part)
     col.addons.at, col.fps.at, col.ms.at = FOLD.T1, FOLD.T2, FOLD.T3
     col.unspent.at, col.spells.at, col.weapons.at = FOLD.T1, FOLD.T2, FOLD.T3
@@ -967,7 +967,7 @@ local function NewColumn()
         col.food[k] = c
     end
     -- Others: the class reagent and pet food, each its own cell (keyed by its row's key), in the first free place;
-    -- the details panel's grey words for a player with neither ("No class reagent", "Soul Shards from level 18")
+    -- DetailsPanel.lua's grey words for a player with neither ("No class reagent", "Soul Shards from level 18")
     col.otherNone = WordCell(cf)
     col.otherNone.band = "others"
     col.otherList = Motion.List(f, "", function() return OtherCell(col) end, ReleaseOther)
@@ -1263,7 +1263,7 @@ ReleaseLine = function(q)
 end
 
 ---------------------------------------------------------------------------
--- What a column shows, copied from the details panel's model
+-- What a column shows, copied from DetailsPanel.lua's model
 ---------------------------------------------------------------------------
 local pass = 0
 local function Copy(col, key, e)
@@ -1280,23 +1280,18 @@ local function Snapshot(col, guid)
     if not m then col.gone = true; return end
     col.gone = false
     col.name, col.class = m.name, m.class
-    col.sub1, col.zone, col.phrase, col.phraseTip = m.sub1, m.sub2, m.sub3, m.sub3Tip
-    -- header A's model, copied (the details panel's is one pooled table)
+    -- the header's model, copied (the player's model is one pooled table)
     local hm = col.headModel or {}
     col.headModel = hm
     for k in pairs(hm) do hm[k] = nil end
     for k, v in pairs(m.head) do hm[k] = v end
-    hm.barX, hm.barW, hm.barDrop, hm.titleDrop = nil, nil, nil, nil   -- the details panel's own places
     hm.top, hm.rowH = HEAD_TOP, col.rowH              -- the padding above the names; the party's tallest lines
     col.unit = m.unit
     col.figureUnit, col.figureGear = m.figureUnit, m.figureGear
     local state = PR.State(guid)
     col.stateText = PR.HeaderStateText(guid)
-    if state == "offline" then col.zone = nil end
-    if state ~= "installed" then                       -- no AllSet, offline, not known yet: none of the three
-        hm.xp, hm.hearth, hm.mail = nil, nil, nil
-    end
-    hm.zone, hm.stateText, hm.offline = col.zone, col.stateText, state == "offline"
+    if state ~= "installed" then hm.xp, hm.mail = nil, nil end   -- no AllSet, offline, not known yet: neither
+    hm.stateText, hm.offline = col.stateText, state == "offline"
     hm.invite = state == "missing"                     -- "No AllSet": the whisper invite's click (Header.lua)
     col.dollPass = nil
     for _, g in ipairs(m.groups) do
@@ -1355,7 +1350,7 @@ local function Show(c, k, a, noMouse)
     FOLD.Alpha(c, k, off and 0 or a)
 end
 function FOLD.Gone(c) c.folded, c.painted = nil, nil; c:Hide() end
--- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when the details panel's
+-- A narrow cell's words: the short ones (PR.ShortText, in grey unless the row has a colour) when DetailsPanel.lua's
 -- would wrap, the full ones kept for the cell's hover. Spells to learn without a grade (some to learn, none new: the
 -- player's choice) in grey too, as the panel's other words without a judgement (Holger's pick A, 11 Dec 2026, design
 -- review finding 9: Brakka's "1" the only white value in its row); still no grade
@@ -1379,7 +1374,7 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
         local short = not wide and PR.ShortText(text, c:GetWidth() <= GRID.third)
         if short then text, c.full = short, r.text end
         local color = r.part and r.color or PR.BAR_NEUTRAL
-        local kind = PR.TextMotion(r.key, r.tip)
+        local kind = PR.TextMotion(r.key)
         PR.PaintBar(c.bar, text, r.part or 0, r.total or 1, color, r.tail, r.tailColor, f, k, kind)
         if c.text then c.text:Hide() end
         c:SetHeight(PR.BAR_H)                        -- snap: the hover's height, not drawn
@@ -1392,8 +1387,8 @@ local function PaintBarCell(col, c, r, guid, wide, empty)
     c.bar:Hide()
     local words = Words(c)
     local text, color = r.text or "", r.tcolor or WHITE
-    if not wide then text, color = Words1(c, r) end          -- Bags has the room for the details panel's words
-    Say(words, Key(col, r.key .. " words"), text, PR.TextMotion(r.key, r.tip), color)
+    if not wide then text, color = Words1(c, r) end          -- Bags has the room for DetailsPanel.lua's words
+    Say(words, Key(col, r.key .. " words"), text, PR.TextMotion(r.key), color)
     words:Show()
     c:SetHeight(math.max(PR.BAR_H, H(words)))       -- snap: the hover's height, not drawn
     CenterWords(c, words, H(words))
@@ -1430,7 +1425,7 @@ local function OthersIcon(guid, key)
     return it and it.icon or UNKNOWN_ICON
 end
 
--- The quest sections of one player (Holger, 9 Dec 2026: the details panel's quest overlay, its three lists, each by
+-- The quest sections of one player (Holger, 9 Dec 2026: the quest overlay's three lists, each by
 -- level, the turned in too): Turned in, Ready to turn in, Open; then Not on, the quests the party is on
 -- (PR.PartyQuests: at least two known players, more than half of them) that this player isn't. By level, then title
 local function ByLevel(a, b)
@@ -1617,7 +1612,7 @@ function FOLD.LogFill(col, content, why, guid)
     local known = r ~= nil and r.part ~= nil
     if known then
         local total = (r.total and r.total > 0) and r.total or 1
-        local k, kind = Key(col, PR.PARTY_FOLD_ROWS[2]), PR.RowMotion(PR.PARTY_FOLD_ROWS[2])
+        local k, kind = Key(col, PR.PARTY_FOLD_ROWS[2]), PR.ROW_MOTION[PR.PARTY_FOLD_ROWS[2]]
         Motion.To(f, k, "fill", r.part / total, kind, FOLD.ApplyReady, l)
         Motion.To(f, k, "tail", (r.tail or 0) / total, kind, FOLD.ApplyOpen, l)
         l.guid, l.key, l.tip = guid, r.key, r.tip
@@ -1748,7 +1743,7 @@ local function DrawColumn(col, now)
             ch:Show()
             d.crest:Hide()
         else
-            -- the details panel's crest: the Class Trial ring when the game has it, else the class circle
+            -- the class crest: the Class Trial ring when the game has it, else the class circle
             ch:Hide()
             local class = col.class
             local ring = class and ("ClassTrial-" .. class:sub(1, 1) .. class:sub(2):lower() .. "-Ring")
@@ -1843,7 +1838,7 @@ local function DrawColumn(col, now)
             -- below gives it its target); one that turns round goes on from what it shows
             if not first and Motion.Target(f, qk, "alpha") == nil then Motion.To(f, qk, "alpha", 0, "enter", FOLD.ApplyLine, q) end
             q.leaving = nil
-            -- every quest in its difficulty's colour for this player (the details panel's), Not on and turned in too
+            -- every quest in its difficulty's colour for this player (DetailsPanel.lua's), Not on and turned in too
             -- (Holger, 9 Dec 2026: "follow the other quests coloring"); turned in quests light grey (13 Dec 2026); white
             -- only for a level not known
             local c = PR.QUEST_COLOR[PR.QuestDifficulty(e.level, PR.Get(guid, "game.level")) or ""] or WHITE
@@ -2016,8 +2011,7 @@ local function ApplyHeight(_, h)
         f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left - uLeft, 0)
     end
 end
--- The template's darker inset from the experience bars' lowest pixel to the window's foot (the details panel does the
--- same, TreePanel.lua)
+-- The template's darker inset from the experience bars' lowest pixel to the window's foot
 local function ApplyInset(_, top)
     if f.window and f.Inset then
         f.Inset:ClearAllPoints()
@@ -2451,11 +2445,6 @@ local function Redraw(force)
         -- a new column comes in from nothing, one that turned round goes back
         FadeIn(col.frame, Key(col, "column"), 1, "enter")
     end
-    -- the details panel's own model back as it was: the model is one pooled table
-    if changed then
-        local dp = PR.detailsPanel
-        if dp and dp:IsShown() and dp.guid then PR.DetailsPanelModel(dp.guid) end
-    end
     FOLD.Portrait(nCols == 1 and columns[1] or nil)
     if changed or moved or before ~= nPlaced then
         AlignHeads()
@@ -2764,7 +2753,7 @@ end
 
 -- Opens where it was last dragged to; until then below and left of what was clicked (the minimap button)
 ---------------------------------------------------------------------------
--- The folded Quests lamp's hover (Holger, 20 Dec 2026, folded Quests A): the details panel's Quest log hover (the log's
+-- The folded Quests lamp's hover (Holger, 20 Dec 2026, folded Quests A): DetailsPanel.lua's Quest log hover (the log's
 -- count on its badge, the quests by section in their difficulty's colours), and in a group "With the party": In common,
 -- Only theirs, Missing (PR.PartyQuestCounts, Checks.lua), then in the footer who and what isn't counted (players
 -- offline, without AllSet or still checking; quests the filters hide)
@@ -2816,7 +2805,7 @@ function FOLD.LogTooltip(self, T)
 end
 
 -- A folded quest section's count (Holger, 23 Dec 2026): the section's name, then its quests as its lines say them, in their
--- colours; a turned in one's time on the right, as in the details panel's Quest log hover
+-- colours; a turned in one's time on the right, as in the Quest log hover
 function FOLD.CountTooltip(self, T)
     local guid, sec = self.guid, self.list
     local d = PR.HoverNew(BAND[sec].key)

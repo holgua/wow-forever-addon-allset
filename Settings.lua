@@ -154,10 +154,8 @@ PR.SETTINGS = {
                                                                                       -- (its default: Rules.lua)
     { key = "requiredAdded", part = "settings", kind = "list" },      -- required add-ons added to the defaults
     { key = "requiredRemoved", part = "settings", kind = "list" },    -- default required add-ons taken out
-    { key = "characterButton", part = "settings", kind = "flag" },    -- the button on the character sheet
     { key = "minimapHidden", part = "settings", kind = "flag" },      -- the minimap button hidden
     { key = "minimapAngle", part = "window", kind = "number", min = 0, max = 360, default = 225 },
-    { key = "detailsPos", part = "window", kind = "point" },
     { key = "changelogPos", part = "window", kind = "point" },
     { key = "partyPanelPos", part = "window", kind = "point" },
     { key = "dungeonFolded", part = "window", kind = "names" },        -- the Dungeons tab's folded level bands (known:

@@ -26,9 +26,9 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 AREAS = os.path.join(HERE, "areas")
 # The order the results are printed in; files not named here run after them, by name
-ORDER = ["group_check", "addons", "talents", "debug_panel", "bags_equipment", "consumables", "buttons_tabs",
+ORDER = ["group_check", "addons", "talents", "bags_equipment", "consumables", "buttons_tabs",
          "details_panel", "trainer_weapons", "cache_tests", "client_check_tests", "release_notes_tests",
-         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "janitor_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "memory_raid", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
+         "version_tests", "tests_changed_tests", "selftest_report_tests", "curseforge_tests", "janitor_tests", "settings", "budgets_check", "budgets_reload", "budgets_events", "memory", "network", "heartbeat_flaky", "protocol", "repo_checks", "screens"]
 # The slow files: 75 of about 2,000 checks, but 51 of a run's 60 s (simulated raids of 40 over minutes of game time;
 # measured 7 Dec 2026). A run with no file names skips them on Claude's and a developer's machine unless the change
 # touches what they measure (SLOW_TRIGGERS); with --all, on GitHub (CI is set) and for --coverage they always run.
@@ -51,8 +51,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
 # longest file. screens always goes into the last part with the visual report's time added (the workflow draws the
 # pictures there); the others go, the longest first, to the part with the least time so far.
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
-        "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "memory_raid": 2.5, "details_panel": 2.0,
-        "details_window": 4.0,
+        "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
          "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",

@@ -1,5 +1,5 @@
 // AllSet mock-up kit: builders for the game's pieces (docs/mockup-kit/README.md). Each returns an HTML string; the
-// details panel's categories are laid out as the game lays them out (WoW.column, WoW.LAYOUT), WoW.guides draws the
+// Details tab's categories are laid out as the game lays them out (WoW.column, WoW.LAYOUT), WoW.guides draws the
 // game's boxes and baselines over them, WoW.place is SetPoint for a piece of your own; WoW.bind
 // gives every element with a data-tip the game's tooltip, and WoW.setBar moves a bar to a new value (it glides, as in
 // AllSet's panels). Load kit.css with it. No library.
@@ -26,17 +26,20 @@
     if (text != null) el.querySelector("span").textContent = text;
   }
 
-  // ---- The game's layout (TreePanel.lua; measured on the 12 Dec 2026 self test, WoWScrnShot_121226_161120) ----
-  // Every number in game units. A text row is the game's line height of a 10 font (11), a bar row PR.BAR_H (16), each
-  // followed by 8; a category's plate is a 24 high frame (its art 18 high, 3 below its top, 4 to 6 in from its sides),
-  // its rows 6 below it, the next plate 4 more below its last row's 8. The stripe behind every second row of a category
-  // starts 4 above the row and is 7 taller. tests/visual.py checks these against the test client's details panel.
-  const LAYOUT = { width: 276, plate: 24, plateArtTop: 3, plateArt: 18, plateArtLeft: 4, plateArtRight: 6, afterPlate: 6,
-                   text: 11, bar: 16, gap: 8, afterCategory: 4, stripeAbove: 4, stripeMore: 7,
-                   keyX: 10, keyW: 110, valueX: 132, valueW: 136, labelX: 22, labelW: 232 };
-  // Where the game's letters stand, measured on the screenshot: each text's cap line from its row's (or plate's) centre,
-  // and the cap height of a 10 and a 12 font; a text's baseline is its cap line plus its cap height
-  const LETTERS = { key: -4.6, bar: -3.6, plate: -4.6, cap: { 10: 6.8, 12: 7.8 } };
+  // ---- The game's layout: a player's column on the Details tab, alone (PartyPanel.lua, Header.lua) ----
+  // Every number in game units, x from the window's body (12 in from its edge), y from the column's top. The header is 70
+  // high; a category is a 24 high row (its arrow at x 10, its name at x 23, a gold rule on its foot), 8 above it (4 above
+  // the first) and 4 below; every value row is 24 high, its bar 16 high 4 down, two bars in a row 8 apart, three or more 5;
+  // a key is a line of the 12 font (12), a value of the 10 font (10). tests/visual.py checks these against the test
+  // client's Details tab (solo-party-panel).
+  const LAYOUT = { width: 417, head: 70, name: 7, level: 20, zone: 32, phrase: 44, xp: 60,
+                   aboveFirst: 4, above: 8, category: 24, below: 4, arrowX: 10, catText: 7, ruleX: 10, ruleW: 397,
+                   row: 24, bar: 16, barTop: 4, gap2: 8, gap3: 5, keyX: 23, keyW: 110, keyTop: 7, valueX: 138, valueW: 269, textTop: 7,
+                   size12: 12, size10: 10 };
+  // Where the game's letters stand: a text's cap line from the middle of its box, by its font's size (measured on the 12
+  // Dec 2026 self test, WoWScrnShot_121226_161120: the labels' 12 font and the bars' numbers, the same fonts as here), and
+  // the cap height of a 10 and a 12 font; a text's baseline is its cap line plus its cap height
+  const LETTERS = { 12: -4.6, 10: -3.6, cap: { 10: 6.8, 12: 7.8 } };
   const U = n => `calc(var(--u) * ${+(+n).toFixed(3)})`;
 
   // A FontString as the game sizes it: { x, y, w, h } its box in units (from its parent's top left), size 10 or 12,
@@ -57,74 +60,79 @@
     return { left, top, w, h, style: `left:${U(left)};top:${U(top)};width:${U(w)};height:${U(h)}` };
   }
 
-  // A row: { key, value, grade (the value's colour), bar: [fill, text, grade], tip: tooltip lines, id, selected, lines
-  // (a value on more than one line) }, at y in a column (WoW.column), or in the flow when y is left out. Its texts sit in
-  // the game's boxes: the key and the value centred on the row, 11 high; a bar's number on the bar.
-  function rowHeight(r) { return r.bar ? LAYOUT.bar : LAYOUT.text * (r.lines || 1); }
-  function row(r, i, y, stripe) {
-    const h = rowHeight(r), c = h / 2, L = LAYOUT, top = c - L.text / 2;
-    const key = fs(r.key, { x: L.keyX, y: top, w: L.keyW, h: L.text, cap: LETTERS.key + L.text / 2, cls: "gold" });
-    const right = r.bar
-      ? `<div class="wow-rowbar" style="left:${U(L.valueX)};width:${U(L.valueW)}">${bar(r.bar[0], r.bar[1], r.bar[2])}</div>`
-      : fs(r.value, { x: L.valueX, y: r.lines > 1 ? 0 : top, w: L.valueW, h: r.lines > 1 ? h : L.text, cap: LETTERS.key + L.text / 2,
-                      justify: "RIGHT", cls: r.grade || "white" });
-    const tip = r.tip ? ` data-tip='${esc(JSON.stringify(r.tip))}'` : "";
-    const at = y == null ? "" : `top:${U(y)};`;
-    const alt = stripe == null ? i % 2 === 1 : stripe;
-    return `<div class="wow-row${alt ? " alt" : ""}${r.selected ? " selected" : ""}${y == null ? "" : " at"}"${r.id ? ` id="${esc(r.id)}"` : ""}` +
-      ` style="${at}height:${U(h)}"${tip}>${key}${right}</div>`;
+  // A line of text at x, y in the game's box for its font's size
+  const line = (text, x, y, w, size, justify, cls) => fs(text, { x, y, w, h: size, size, justify, cap: size / 2 + LETTERS[size], cls });
+  // A row of a player's column, 24 high, at y in a column (WoW.column), or in the flow when y is left out: { key, value,
+  // grade (the value's colour), bar: [fill, text, grade] or bars: several beside each other, tip: tooltip lines (or tips:
+  // one for each bar), id, selected }
+  function row(r, i, y) {
+    const L = LAYOUT, bars = r.bars || (r.bar ? [r.bar] : []), gap = bars.length > 2 ? L.gap3 : L.gap2;
+    const w = Math.floor((L.valueW + gap) / bars.length - gap), tipOf = t => t ? ` data-tip='${esc(JSON.stringify(t))}'` : "";
+    const right = bars.length ? bars.map((b, k) =>
+      `<div class="wow-rowbar" style="left:${U(L.valueX + k * (w + gap))};top:${U(L.barTop)};width:${U(w)}"${tipOf(r.tips && r.tips[k])}>${bar(b[0], b[1], b[2])}</div>`).join("")
+      : line(r.value, L.valueX, L.textTop, L.valueW, 10, "LEFT", r.grade || "white");
+    return `<div class="wow-row${r.selected ? " selected" : ""}${y == null ? "" : " at"}"${r.id ? ` id="${esc(r.id)}"` : ""}` +
+      ` style="${y == null ? "" : `top:${U(y)};`}height:${U(L.row)}"${tipOf(r.tip)}>` +
+      line(r.key, L.keyX, L.keyTop, L.keyW, 12, "LEFT", "gold") + right + `</div>`;
   }
-  // A category's header plate: the 24 high frame with its art and its white label, centred
-  function plate(name, y) {
-    return `<div class="wow-plate${y == null ? "" : " at"}"${y == null ? "" : ` style="top:${U(y)}"`}><i></i>` +
-      fs(name, { x: LAYOUT.labelX, y: 6, w: LAYOUT.labelW, h: 12, size: 12, justify: "CENTER", cap: LAYOUT.plate / 2 + LETTERS.plate - 6, cls: "white" }) + `</div>`;
+  // A category's row: its arrow, its white name, the gold rule on its foot
+  function categoryHead(name, y) {
+    const L = LAYOUT;
+    return `<div class="wow-cathead${y == null ? "" : " at"}"${y == null ? "" : ` style="top:${U(y)}"`}>` +
+      `<svg class="wow-cat-arrow" style="left:${U(L.arrowX)}" viewBox="0 0 9 9" aria-hidden="true"><path d="M0 2h9L4.5 7z" fill="currentColor"/></svg>` +
+      line(name, L.keyX, L.catText, L.keyW, 12, "LEFT", "white") + `</div>`;
   }
-  // Categories laid out as the game's details panel does: groups [[name, rows]] give { html, layout, height }; layout
-  // lists every piece with its place ({ plate, y, h } or { row, y, h, stripe }) for WoW.guides
+  // The header plate of a list in the game's statistics look (the changelog window): a 24 high frame, its white label centred
+  function plate(name) {
+    return `<div class="wow-plate"><i></i>` + line(name, 22, 6, 232, 12, "CENTER", "white") + `</div>`;
+  }
+  // Categories laid out as the Details tab does: groups [[name, rows]] give { html, layout, height }; layout lists every
+  // piece with its place ({ category, y, h } or { row, y, h }) for WoW.guides. y is where the column starts below the
+  // header (0 for a column with none)
   function column(groups) {
     const L = LAYOUT, layout = [];
     let y = 0;
     groups.forEach(([name, rows], gi) => {
-      if (gi) y += L.afterCategory;
-      layout.push({ plate: name, y, h: L.plate }); y += L.plate + L.afterPlate;
-      rows.forEach((r, i) => { const h = rowHeight(r); layout.push({ row: r, y, h, stripe: i % 2 === 1 }); y += h + L.gap; });
+      y += gi ? L.above : L.aboveFirst;
+      layout.push({ category: name, y, h: L.category }); y += L.category + L.below;
+      rows.forEach(r => { layout.push({ row: r, y, h: L.row }); y += L.row; });
     });
     const html = `<div class="wow-col" style="height:${U(y)}">` +
-      layout.map(e => e.plate != null ? plate(e.plate, e.y) : row(e.row, 0, e.y, e.stripe)).join("") + `</div>`;
+      layout.map(e => e.row ? row(e.row, 0, e.y) : categoryHead(e.category, e.y)).join("") + `</div>`;
     return { html, layout, height: y };
   }
-  // A category (one plate and its rows), laid out by the game's rules
+  // A category (its name and its rows), laid out by the game's rules
   const category = (name, rows) => column([[name, rows]]).html;
   // The designer's guides over a column (put the result inside the column's parent, at the column's place): the game's
   // frame boxes (dashed), text boxes (dotted) and the baselines its letters stand on; shown while an ancestor has
   // the class wow-guides
   function guides(layout, x0, y0) {
     const L = LAYOUT, ox = x0 || 0, oy = y0 || 0, i = (cls, x, y, w, h) => `<i class="${cls}" style="left:${U(ox + x)};top:${U(oy + y)};width:${U(w)};height:${U(h)}"></i>`;
-    return `<div class="wow-gd">` + layout.map(e => {
-      if (e.plate != null) return i("fr", 0, e.y, L.width, L.plate) + i("tb", L.labelX, e.y + 6, L.labelW, 12) +
-        i("bl", L.labelX, e.y + L.plate / 2 + LETTERS.plate + LETTERS.cap[12], L.labelW, 0);
-      const c = e.y + e.h / 2, b = e.row.bar;
-      return i("fr", 0, e.y, L.width, e.h) + i("tb", L.keyX, c - L.text / 2, L.keyW, L.text) +
-        i("tb", L.valueX, b ? e.y : c - L.text / 2, L.valueW, b ? L.bar : L.text) +
-        i("bl", L.keyX, c + LETTERS.key + LETTERS.cap[10], L.keyW, 0) +
-        i("bl", L.valueX, c + (b ? LETTERS.bar : LETTERS.key) + LETTERS.cap[10], L.valueW, 0);
-    }).join("") + `<i class="lab" style="left:${U(ox + L.keyX)};top:${U(oy - 9)}">KEY_W ${L.keyW}</i>` +
-      `<i class="lab" style="left:${U(ox + L.valueX)};top:${U(oy - 9)}">VALUE_W ${L.valueW}</i></div>`;
+    const text = (x, y, w, size) => i("tb", x, y, w, size) + i("bl", x, y + size / 2 + LETTERS[size] + LETTERS.cap[size], w, 0);
+    return `<div class="wow-gd">` + layout.map(e => !e.row
+      ? i("fr", 0, e.y, L.width, e.h) + text(L.keyX, e.y + L.catText, L.keyW, 12)
+      : i("fr", 0, e.y, L.width, e.h) + text(L.keyX, e.y + L.keyTop, L.keyW, 12) +
+        (e.row.bar || e.row.bars ? i("tb", L.valueX, e.y + L.barTop, L.valueW, L.bar) +
+          i("bl", L.valueX, e.y + L.barTop + L.bar / 2 + LETTERS[10] + LETTERS.cap[10], L.valueW, 0) : text(L.valueX, e.y + L.textTop, L.valueW, 10))
+    ).join("") + `<i class="lab" style="left:${U(ox + L.keyX)};top:${U(oy - 9)}">Labels ${L.keyW}</i>` +
+      `<i class="lab" style="left:${U(ox + L.valueX)};top:${U(oy - 9)}">Column ${L.valueW}</i></div>`;
   }
 
-  // The details panel's header: { level, name, cls, classFile, phrase: [text, grade, tip], zone }
+  // A column's header (Header.lua), every line centred on the column: { name, level, cls, classFile, zone, phrase: [text,
+  // grade], xp: [fill, rested stretch], tip: the one hover's lines }
   function head(h) {
-    const tip = h.phrase && h.phrase[2] ? ` data-tip='${esc(JSON.stringify(h.phrase[2]))}'` : "";
-    return `<div class="wow-head"><div class="wow-portrait">${h.level ? `<b>${esc(h.level)}</b>` : ""}</div><div class="wow-small">` +
-      (h.name ? `<div class="wow-normal">${esc(h.name)}</div>` : "") +
-      `<div>Level ${esc(h.level)} ${cls(h.cls, h.classFile)}</div>` + (h.zone ? `<div class="grey">${esc(h.zone)}</div>` : "") +
-      (h.phrase ? `<div><span class="${h.phrase[1] || ""}"${tip}>${esc(h.phrase[0])}</span></div>` : "") + `</div></div>`;
+    const L = LAYOUT, at = (text, y, size, c) => `<div class="wow-headline s${size}" style="top:${U(y)}"><span class="${c || ""}">${text}</span></div>`;
+    const xp = h.xp || [0, 0];
+    return `<div class="wow-head"${h.tip ? ` data-tip='${esc(JSON.stringify(h.tip))}'` : ""}>` + at(esc(h.name), L.name, 12, "gold") +
+      at(`<span class="gold">Level ${esc(h.level)}</span> ${cls(h.cls, h.classFile)}`, L.level, 10) + at(esc(h.zone), L.zone, 10) +
+      (h.phrase ? at(esc(h.phrase[0]), L.phrase, 10, h.phrase[1]) : "") +
+      `<div class="wow-xp${xp[1] ? " rested" : ""}" style="top:${U(L.xp + 1)}"><i class="stretch" style="width:${xp[1] * 100}%"></i><i class="fill" style="width:${xp[0] * 100}%"></i></div></div>`;
   }
 
-  // A window: { title, width (units), head, groups: [[name, rows]], tabs: [{ on }], body (extra HTML), close }
+  // A window: { title, width (units; one player's column alone when left out), head, groups: [[name, rows]], tabs: [{ on }], body (extra HTML), close }
   function panel(p) {
     const tabs = p.tabs ? `<div class="wow-tabs">${p.tabs.map((t, i) => `<button class="wow-tab${t.on ? " on" : ""}" data-tab="${i}" aria-label="${esc(t.label || "Player " + (i + 1))}"></button>`).join("")}</div>` : "";
-    return `<div class="wow wow-window" style="width:calc(var(--u) * ${p.width || 300})">` +
+    return `<div class="wow wow-window" style="width:calc(var(--u) * ${p.width || LAYOUT.width + 24})">` +
       `<div class="wow-titlebar">${esc(p.title || "")}</div>${p.close === false ? "" : '<button class="wow-close" aria-label="Close"></button>'}` +
       (p.head ? head(p.head) : "") + (p.groups ? column(p.groups).html : "") + (p.body || "") + tabs + `</div>`;
   }

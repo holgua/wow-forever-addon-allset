@@ -1008,8 +1008,6 @@ function List:Clear()
 end
 
 function List:Get(key) return self.items[key] end
--- Whether the key was used in this pass (before End: a key not used yet will leave)
-function List:Used(key) return self.used[key] == self.pass end
 function List:State(key) return self.state[key] end
 
 -- How many items the list holds, how many wait in its pool, how many it ever made, and turned round (the tests)

@@ -682,7 +682,7 @@ _bad_writer = sorted("%s (PR.KEYS says %s)" % (k, P.KEYS[k]) for k in _keys
                      if P.KEYS[k] not in _sources or k not in _sources[P.KEYS[k]])
 check(not _bad_writer, "border: the file PR.KEYS names for a key writes it (%s)" % ", ".join(_bad_writer))
 
-_DISPLAY = ("Badges.lua", "Minimap.lua", "CharacterButton.lua", "CharacterTab.lua", "TreePanel.lua", "DetailsPanel.lua",
+_DISPLAY = ("Badges.lua", "Minimap.lua", "CharacterTab.lua", "TreePanel.lua", "DetailsPanel.lua",
             "BagWindow.lua", "TalentWindow.lua", "SyncReport.lua")
 _writes = sorted(f for f in _DISPLAY if re.search(r"PR\.(Put|StoreOwnRows|RefreshFrequentRows)\(", _sources.get(f, "")))
 check(not _writes, "border: display code writes nothing into the cache (%s)" % ", ".join(_writes))

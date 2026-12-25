@@ -19,7 +19,7 @@ def borin_without(w, item):
                                          "table.remove(PR.ITEMS, i) end end; PR.IndexItems()" % item)
 
 
-# What the leader holds about a player, read from the decoded rows (the details panel draws bags as bars and the
+# What the leader holds about a player, read from the decoded rows (the Details tab draws bags as bars and the
 # equipment as a paper doll; these read the values under them)
 def bags(w, viewer, member):
     """The space row held: "12/36; Soul Bag 10/36" (normal bags free/all, then each special bag type), else its status"""
@@ -124,7 +124,7 @@ check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "
 # heading of its own, every bag with its places
 g34 = w34.g(LEAD)
 w34.open(LEAD, "Borin Stonehand")
-g34.DEBUG_HOVER("Bags/Bags", 0, None, True)
+g34.DEBUG_HOVER("Bags/Bags", 0, True)
 w34.run(2)                   # the list of his bags arrives while the pointer is there
 g34.HIDE_TIPS()
 pl34 = [g34.PR.PlainText(l or "").strip() for l in w34.hover(LEAD, "Bags/Bags")[0]]
@@ -220,7 +220,7 @@ check(V(o, "Equipment/Durability") == "Broken" and w36.details(LEAD)["bars"]["Eq
       "Durability: a broken item says Broken, the bar empty: %r" % (w36.details(LEAD)["bars"].get("Equipment/Durability"),))
 o = w36.open(LEAD, "Dax Ironfoot")
 check(gear(w36, LEAD, "Dax Ironfoot").startswith("Head = none;"), "no AllSet: no equipment row")
-# Readiness follows Durability (Holger, 9 Dec 2026: Condition split in two), the most worn item's as the details panel
+# Readiness follows Durability (Holger, 9 Dec 2026: Condition split in two), the most worn item's as the Details tab
 # shows it: Borin's chest at 18% (the 20% step), Cira's broken feet and hands, both red; their Fit (the empty slots
 # they could fill) is orange, no reason
 v36 = [w36.g(LEAD).PR.Violation(w36.guid(n), "durability") for n in ("Borin Stonehand", "Cira Moonwhisper")]
@@ -272,7 +272,7 @@ gb36.DURABILITY[1][1] = 5
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(3)
 check(not [m for s_, m, _ in news(w36.sent[start:]) if s_ == "Borin Stonehand"],
       "a durability point lost within its 5%% step sends nothing")
-# Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
+# Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's Details tab. Until the
 # new row is here, the panel, the cache and the rules keep the row held, never "Checking..."
 B36 = w36.guid("Borin Stonehand")
 gl36.OPEN_COLUMN(B36)
@@ -291,7 +291,7 @@ check(gl36.PR.RowStatus(B36, "equipment") == "pending" and e36.heard != e36.fp,
 mid36 = w36.details(LEAD)        # (System aside: Borin's framerate and network came in meanwhile, as they should)
 check(mid36["groups"][1:] == before36["groups"][1:] and mid36["doll"] == before36["doll"] and mid36["bars"] == before36["bars"]
       and "Checking..." not in str(mid36["rows"]),
-      "stale while revalidate: the details panel keeps the paper doll and bars held while the new row arrives: %r"
+      "stale while revalidate: the Details tab keeps the paper doll and bars held while the new row arrives: %r"
       % mid36["groups"])
 row36 = gl36.PR.Row(B36, "equipment")
 check(row36 is not None and row36.slots[1].itemLevel == 24,
@@ -558,7 +558,7 @@ o = w40.open(LEAD, "Borin Stonehand")
 check((reagent_label(w40, LEAD, "Borin Stonehand"), reagent_count(w40, LEAD, "Borin Stonehand")) == ("Ankh", "0"), "held: Ankh 0")
 check(w40.look(LEAD, "Borin Stonehand") == "broken" and w40.look(LEAD, "Dax Ironfoot") == "broken",
       "rules: no Ankh, no ammo: both break the reagents rule")
-# The details panel says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
+# The Details tab says why (6 Dec 2026, Holger: "one person in the group always has the thumbs down, although
 # everything seems to be alright"): the reagents rule made the badge thumbs-down while the panel had no reagent row
 # (only the debug panel, removed that morning, showed the count). Its own row in Consumables, keyed by the reagent.
 RED_B, GREEN_B = (0.6, 0.17, 0.14), (0.38, 0.56, 0.22)
@@ -656,7 +656,7 @@ w40d.check(LEAD)
 check(w40d.look(LEAD, "Borin Stonehand") == "installed", "an AllSet without reagents is not judged on them")
 
 # 40b. Readiness follows Durability and Fit (Holger, 9 Dec 2026: Condition split in two): the rules read the same values
-# the details panel shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, Fit
+# the Details tab shows, nobody's panel open. Borin, level 40, in level 20 gear fully repaired: every item Old, Fit
 # red at 15%, the most age takes (Holger's pick A, 8 Dec 2026), red for Fit, Durability green. Cira, level 20 in
 # gear of her level, her chest broken: Durability Broken, red; her Fit green.
 p40e = party()[:3]
@@ -695,13 +695,13 @@ check("Borin Stonehand" in w40e.last(LEAD)["broken"] and w40e.clients[LEAD].eval
       and len(w40e.sent) == sent40e,
       "durability minimum 1%: Fit untouched (15%, red, not worked out again), Cira's broken chest still below it")
 gl40e.PR.SetDurabilityMin(30)
-# The panel and the rules agree: the details panel's Durability and Fit are the rules'
+# The panel and the rules agree: the Details tab's Durability and Fit are the rules'
 gl40e.OPEN_COLUMN(c40e); w40e.run(0.6)
 check(w40e.details(LEAD)["rows"].get("Equipment/Durability") == "Broken",
-      "durability rule: the details panel says Broken for Cira's chest")
+      "durability rule: the Details tab says Broken for Cira's chest")
 gl40e.OPEN_COLUMN(b40e); w40e.run(0.6)
 check(w40e.details(LEAD)["rows"].get("Equipment/Fit") == "15%" and w40e.details(LEAD)["rows"].get("Equipment/Durability")
-      == "100%", "fit rule: the details panel shows the same Fit, 15%, and Durability 100%")
+      == "100%", "fit rule: the Details tab shows the same Fit, 15%, and Durability 100%")
 gl40e.PR.HidePartyPanel()
 
 # Anything equipped counts more than nothing (Holger's pick A, 8 Dec 2026: an Old helm and an empty Head slot were both

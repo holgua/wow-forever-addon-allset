@@ -2,7 +2,7 @@
 -- AllSet: the round button on the edge of the minimap. It shows that AllSet is loaded; a left click opens the party
 -- panel, a right click the dungeons. Drag it around the minimap's edge; the position is saved.
 -- Hidden only through PR.SetMinimapButton (a config UI to come). Display only: it decides nothing; its tooltip is
--- the readiness hover of your own panel.
+-- the readiness hover of your own column.
 local _, ns = ...
 local PR = ns.PR
 
@@ -46,7 +46,7 @@ end
 -- The one hover of the minimap button and AllSet's line in the game's add-on menu (Holger, 12 Dec 2026: "use the same
 -- menu for the minimap"; Questie's hover, variant A; one hover, 13 Dec 2026): "AllSet" and the version in muted grey
 -- on the right, then the two clicks as content rows, the key in the click blue and what it does in white. Your
--- readiness is the details panel's header and its hover.
+-- readiness is the Details tab's header and its hover.
 function PR.MinimapHover()
     local H = PR.HOVER
     return PR.HoverNew("AllSet"):Corner(PR.VERSION or "")
@@ -62,8 +62,8 @@ function PR.ShowTooltip(owner, anchor)
 end
 
 -- One click for the button and AllSet's line in the game's add-on menu (Holger, 22 Dec 2026): left, the AllSet window
--- on its Party tab; right, on its Dungeons tab (WindowTabs.lua); a click on the tab that shows closes the window.
--- Your own details panel opens from the character sheet's button and AllSet's side tab there.
+-- on its Details tab; right, on its Dungeons tab (WindowTabs.lua); a click on the tab that shows closes the window.
+-- AllSet's side tab on the character window opens Details too.
 -- The menu closes on the click, so the window opens by the minimap.
 function PR.MinimapClick(anchor, mouseButton)
     PR.ToggleWindowTab(mouseButton == "RightButton" and "dungeons" or "party", anchor)

@@ -1,8 +1,6 @@
 """Performance: memory over a long evening (200 joins in a raid of 10)
 
 Run alone: python tests/run_tests.py memory   (the harness: tests/harness.py)
-The old details panel's garbage and work in a raid of 40 are in memory_raid.py (split on 8 Dec 2026 so the parallel runner and
-GitHub's two test jobs balance: 27 s alone before, the longest file of the suite, 21 s now)
 """
 from harness import *  # noqa: F401,F403
 

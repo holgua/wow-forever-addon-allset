@@ -4,7 +4,7 @@
 local _, ns = ...
 local PR = ns.PR
 
--- Which weapon skills this player knows, Shield and Dual Wield too (the details panel's Weapon skills bar counts the
+-- Which weapon skills this player knows, Shield and Dual Wield too (the Details tab's Weapon skills bar counts the
 -- weapons; the paper doll reads the ranged ones, Shield and Dual Wield for the slots a player can fill). Read from the
 -- proficiency spells, one bit per skill in PR.WEAPON_SKILLS' order, in base 36: "2u9r"; "0" for none.
 local function ReadWeaponSkills()

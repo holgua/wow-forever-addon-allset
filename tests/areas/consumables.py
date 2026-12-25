@@ -160,7 +160,7 @@ gl41.OPEN_COLUMN(w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
 check(dc["rows"]["Consumables/Healing potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
       and dc["bars"]["Consumables/Healing potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
-      "potions: the leader's details panel, bars up to 5: %r" % dc["groups"])
+      "potions: the leader's Details tab, bars up to 5: %r" % dc["groups"])
 _pot = sorted((("h" if e.health else "") + ("m" if e.mana else "") + ("s" if e.stone else ""), e.level, e.count, e.amount)
               for e in w41.row(LEAD, "Cira Moonwhisper", "food")[0].entries.values() if e.potion or e.stone)
 check(_pot == [("h", 3, 5, 160), ("h", 12, 3, 320), ("h", 21, 2, 520), ("hm", 5, 1, 150), ("m", 5, 2, 160), ("s", 1, 1, None)],
