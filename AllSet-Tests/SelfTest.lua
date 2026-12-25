@@ -755,7 +755,7 @@ Step({ name = "Character window", limit = WAIT_FOR_WINDOW,
         end
         Screen("Character window", CharacterFrame)
         run.characterOpen = true
-        MouseShots("Character window", { tab, button }, CharacterFrame, "own")
+        MouseShots("Character window", { tab }, CharacterFrame, "own")
     end })
 
 Step({ name = "Weapon skills", check = function()

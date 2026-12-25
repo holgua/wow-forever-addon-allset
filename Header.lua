@@ -546,11 +546,11 @@ function PR.DrawHeader(h, m, owner, key, width)
     h.oneLine = m.oneLine == true or nil
     if h.oneLine then
         local cx = width / 2
-        local function One(fs, at)
+        local function One(fs, down)
             fs:SetWordWrap(false)                                -- snap: one line while the column moves
             fs:SetWidth(0)                                       -- snap: as wide as its words, never cut by a width
             fs:ClearAllPoints()
-            fs:SetPoint("TOP", fr, "TOPLEFT", cx, -at)           -- snap: on the header's centre
+            fs:SetPoint("TOP", fr, "TOPLEFT", cx, -down)         -- snap: on the header's centre
             fs.allsetAt = nil                                    -- placed again by the next draw
         end
         One(h.name, nameY)
@@ -558,8 +558,7 @@ function PR.DrawHeader(h, m, owner, key, width)
         h.mail:ClearAllPoints()
         h.mail:SetPoint("TOPLEFT", fr, "TOPLEFT", cx + math.floor(nw / 2) + 3, -(nameY + 2))    -- snap: after the name
         h.pip:ClearAllPoints()
-        local px = cx - math.floor(nw / 2) - S.pip - S.pipGap
-        h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", px, -(nameY + S.pipDown))                      -- snap: before the name
+        h.pip:SetPoint("TOPLEFT", fr, "TOPLEFT", cx - math.floor(nw / 2) - S.pip - S.pipGap, -(nameY + S.pipDown))   -- snap: before the name
         if zoneY then One(h.zone, zoneY) end
         -- (a phrase that goes fades out where it stood)
         if phraseY or h.phraseAt then One(h.phrase, phraseY or h.phraseAt) end
