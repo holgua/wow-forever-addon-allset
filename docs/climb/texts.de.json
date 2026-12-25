@@ -52,7 +52,6 @@
   "hoverFights": "Ab {start}: Eine Gruppe aus fünf typischen Spielern mit Tank und Heiler schafft den ganzen Dungeon. Auf {start} liegt sein schwerster Pull, {pull}, bei {pullShare} % dessen, was die Gruppe aushält; bis {limit} % gilt die Gruppe als bereit. Sein höchster Boss, {boss} ({bossLevel}), liegt bei {bossShare} %. Seltene und optionale Bosse zählen nicht.",
   "hoverFightsAdds": "Ab {start}: Eine Gruppe aus fünf typischen Spielern mit Tank und Heiler schafft den ganzen Dungeon. Auf {start} liegt sein schwerster Pull, {pull}, bei {pullShare} % dessen, was die Gruppe aushält; bis {limit} % gilt die Gruppe als bereit. Seine Adds zählen auf ihrer eigenen Stufe. Sein höchster Boss, {boss} ({bossLevel}), liegt bei {bossShare} %. Seltene und optionale Bosse zählen nicht.",
   "hoverEnd": "Bis {end}: Bis dahin geben mindestens 90 % der Kills Erfahrung ({share} % auf {end}, {shareNext} % auf {next}).",
-  "hoverEndNext": "Bis {end}: Bis dahin geben mindestens 90 % der Kills Erfahrung ({shareNext} % auf {next}).",
   "hoverEndTop": "Bis {end}: Bis dahin geben Kills Erfahrung; auf {end}, der höchsten Stufe, zählt Erfahrung nicht mehr.",
   "hoverRuns": {"one": "Etwa {n} Run. ", "many": "Etwa {n} Runs. "},
   "hoverRunsWhy": {"one": "Andere Dungeons passen zu {shared} seiner {n} Stufe, also teilt die Gruppe die Erfahrung dieser Stufe gleichmäßig zwischen ihnen auf. ", "many": "Andere Dungeons passen zu {shared} seiner {n} Stufen, also teilt die Gruppe die Erfahrung dieser Stufen gleichmäßig zwischen ihnen auf. "},

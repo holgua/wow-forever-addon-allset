@@ -22,6 +22,7 @@ import re
 import sys
 
 import dungeons
+import tome
 
 REPO = dungeons.REPO
 DIR = os.path.join(REPO, "docs", "climb")
@@ -43,6 +44,7 @@ LEVEL_UP = (400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 1010
             129100, 135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800)
 # From which level the experience for a lower enemy falls to nothing over so many levels
 FADE = ((7, 5), (9, 6), (11, 7), (15, 8), (19, 9), (29, 11), (39, 12), (44, 13), (49, 14), (54, 15), (59, 16))
+GRAY = tome.numbers()["party"]["gray"]
 PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
 SPLIT_AT = '"@CLIMB@"'
 BOSS_FIELDS = ("title", "pronoun") + dungeons.TEXT_FIELDS       # what the page takes of a boss's texts
@@ -62,12 +64,13 @@ def load():
 # ----- The add-on's math -----
 
 def ratings(facts, names):
-    """What DungeonRating.lua says, per dungeon id: { start, last, pull, boss (both fights at the start, percent of what
-    five typical players have) }, the order of each faction's dungeons, and the percent up to which a party is ready"""
+    """What DungeonRating.lua says, per dungeon id: { start, last, pays (percent of the kills that give five
+    players experience at the last level and one above), pull, boss (both fights at the start, percent of what five typical
+    players have) }, the order of each faction's dungeons, and the percent up to which a party is ready"""
     from lupa.lua51 import LuaRuntime             # the game's Lua
     lua = LuaRuntime()
     files = [open(os.path.join(REPO, f), encoding="utf-8").read()
-             for f in ("ReadinessSpec.lua", "Readiness.lua", "DungeonRating.lua")]
+             for f in ("ReadinessSpec.lua", "Grades.lua", "Readiness.lua", "DungeonRating.lua")]
     pr = lua.eval("""function(files)
         local ns = { PR = {} }
         for _, text in ipairs(files) do assert(loadstring(text))("AllSet", ns) end
@@ -82,15 +85,31 @@ def ratings(facts, names):
 
     def percent(parts, level):
         return int(100 * ratio(pr, parts, level, roles) + 0.5)
-    out = {ids[r.name]: {"start": r.start, "last": r.last, "pull": percent(r.pullParts, r.start),
-                         "boss": percent(r.bossParts, r.start)} for r in pr.DUNGEON_RANGES.values()}
+
+    def pays(r, level):
+        """The percent of the kills that give experience; one just under the last level's share or under all never reads as it"""
+        share = pr.DungeonPays(r, level)
+        shown = int(100 * share + 0.5)
+        return shown - any(share < edge - 1e-9 and shown >= 100 * edge for edge in (worth, 1))
+    worth = pr.DUNGEON_SPEC.experience.worth
+    out = {ids[r.name]: {"start": r.start, "last": r.last, "pays": [pays(r, r.last), pays(r, r.last + 1)],
+                         "pull": percent(r.pullParts, r.start), "boss": percent(r.bossParts, r.start)}
+           for r in pr.DUNGEON_RANGES.values()}
     order = {side: [ids[r.name] for r in pr.DungeonsFor(side).values()] for side in SIDES}
     return out, order, int(100 * pr.DUNGEON_MODEL.REF_RATIO.green + 0.5)
 
 
+def _gray(level):
+    """The highest level that is grey to a player: the gray rule's numbers in the Tome of Formulae"""
+    if level <= GRAY["none"]:
+        return 0
+    step = next(s for s in GRAY["steps"] if level <= s.get("to", level))
+    return level - step["below"] - (level // step["per"] if "per" in step else 0)
+
+
 def _kill(level, enemy):
     """Classic's experience for one ordinary enemy: more for a higher one, less for a lower one, none for a grey one"""
-    if enemy <= (0 if level <= 5 else level - 5 - level // 10 if level < 40 else level - 1 - level // 5):
+    if enemy <= _gray(level):
         return 0
     full = level * 5 + 45
     if enemy >= level:
@@ -105,7 +124,7 @@ def runs(facts, rating):
     out = {d["id"]: {} for d in facts["dungeons"]}
     for side in SIDES:
         here = [d for d in facts["dungeons"] if d["faction"] in ("both", side)]
-        levels = {d["id"]: range(rating[d["id"]]["start"], min(d["lastLevel"], TOP - 1) + 1) for d in here}
+        levels = {d["id"]: range(rating[d["id"]]["start"], min(rating[d["id"]]["last"], TOP - 1) + 1) for d in here}
         for d in here:
             e = d["enemies"]
             by = e.get("byLevel") or [[lv, 1] for lv in range(e["levels"][0], e["levels"][1] + 1)]
@@ -176,9 +195,8 @@ def hover(facts, names, own, rating, limit, dungeon, side, lang):
                pull=fighter(names, texts, dungeon, pull), pullShare=r["pull"],
                boss=fighter(names, texts, dungeon, boss), bossLevel=dungeons._top(boss["level"]), bossShare=r["boss"])]
 
-    share, after = enemies.get("xpShare", (None, None))
-    out.append(say(texts, "hoverEndTop" if r["last"] == TOP else "hoverEnd" if share is not None else "hoverEndNext",
-                   end=r["last"], next=r["last"] + 1, share=share, shareNext=after))
+    out.append(say(texts, "hoverEndTop" if r["last"] == TOP else "hoverEnd", end=r["last"], next=r["last"] + 1,
+                   share=r["pays"][0], shareNext=r["pays"][1]))
 
     # The levels that count, and how many of them another dungeon of this faction covers too
     others = [rating[d["id"]] for d in facts["dungeons"] if d["faction"] in ("both", side) and d is not dungeon]

@@ -52,7 +52,6 @@
   "hoverFights": "From {start}: a group of five typical players, with a tank and a healer, clears the whole dungeon. At {start} its hardest pull, {pull}, is at {pullShare}% of what the group can take; up to {limit}% the group counts as ready. Its highest boss, {boss} ({bossLevel}), is at {bossShare}%. Rare and optional bosses don't count.",
   "hoverFightsAdds": "From {start}: a group of five typical players, with a tank and a healer, clears the whole dungeon. At {start} its hardest pull, {pull}, is at {pullShare}% of what the group can take; up to {limit}% the group counts as ready. Its adds count at their own level. Its highest boss, {boss} ({bossLevel}), is at {bossShare}%. Rare and optional bosses don't count.",
   "hoverEnd": "Up to {end}: until then at least 90% of the kills give experience ({share}% at {end}, {shareNext}% at {next}).",
-  "hoverEndNext": "Up to {end}: until then at least 90% of the kills give experience ({shareNext}% at {next}).",
   "hoverEndTop": "Up to {end}: kills give experience until then; at {end}, the highest level, experience no longer counts.",
   "hoverRuns": {"one": "About {n} run. ", "many": "About {n} runs. "},
   "hoverRunsWhy": {"one": "Other dungeons fit {shared} of its {n} level, so the group splits that level's experience evenly between them. ", "many": "Other dungeons fit {shared} of its {n} levels, so the group splits those levels' experience evenly between them. "},

@@ -263,11 +263,30 @@ for levels, share, why in [
     got_ = paying(ladder, *levels)
     check(abs(got_.xpShare - share) < 1e-9 and got_.nobodyXp == (share < 0.5), "experience: %s: %s" % (levels, why), got_.xpShare)
 check(paying(find(g, "Stratholme"), *(60,) * 5).nobodyXp is False, "experience: a dungeon up to 60 never dims")
+# The gray level by hand (the original game's rule): none up to 5, then 5 + a tenth below, from 40 on 1 + a fifth, at 60 nine
+check_eq([PR.GrayTo(n_) for n_ in (1, 5, 6, 9, 10, 19, 20, 39, 40, 44, 45, 59, 60)],
+         [0, 0, 1, 4, 4, 13, 13, 31, 31, 35, 35, 47, 51], "gray: the highest level that gives nothing, at every step's edges")
+wrong_ = [(e_, n_) for n_ in range(1, 61) for e_ in range(1, 64)
+          if (PR.QuestDifficulty(e_, n_) == "trivial") != (e_ <= PR.GrayTo(n_))]
+check_eq(wrong_, [], "gray: a quest is gray by the same rule as an enemy")
+# The last level (Holger, 25 Dec 2026: "last levels follow the formula"): the highest at which at least 90% still pays
+last_ = lambda *kills: PR.DungeonLast(w.clients[LEAD].eval("function(k) return { kills = k } end")(
+    w.clients[LEAD].table_from([w.clients[LEAD].table_from(k_) for k_ in kills]))) if kills else PR.DungeonLast(
+    w.clients[LEAD].table_from({"name": "x"}))
+check_eq([last_([20, 10], [24, 30], [28, 60]), last_([20, 11], [24, 30], [28, 59]), last_([20, 1]), last_([55, 1]), last_()],
+         [31, 26, 26, 59, 60], "last level: 90% exactly is enough, 89% isn't, one level alone, no higher than 59 while kills "
+         "are listed, 60 without any")
+check_eq({d_.name: d_.last for d_ in PR.DUNGEON_RANGES.values() if d_.name in (
+              "Hall of Thanes", "Shadowfang Keep (front)", "The Deadmines", "Shadowfang Keep (back)", "The Drowned City",
+              "Scarlet Monastery (Cathedral)", "Sunken Temple")},
+         {"Hall of Thanes": 20, "Shadowfang Keep (front)": 24, "The Deadmines": 23, "Shadowfang Keep (back)": 26,
+          "The Drowned City": 46, "Scarlet Monastery (Cathedral)": 46, "Sunken Temple": 57},
+         "last level: the seven that moved when it was worked out (18, 25, 24, 27, 45, 45, 58 typed until then)")
 half_ = [(d_.name, d_.start, d_.last) for d_ in PR.DUNGEON_RANGES.values()
          if any(paying(d_, *(n_,) * 5).nobodyXp for n_ in range(1, d_.last + 1))]
 check_eq(half_, [], "experience: five of one level are never dimmed out of a dungeon inside its range")
 check_eq([paying(vc, *(n_,) * 5).nobodyXp for n_ in (24, 25, 26)], [False, False, True],
-         "experience: the Deadmines, up to 24, still give half their kills at 25, too few at 26")
+         "experience: the Deadmines, up to 23, still give half their kills at 25, too few at 26")
 check_eq([paying(vc, n_, 21, 21, 21, 20).nobodyXp for n_ in (31, 32, 36)], [False, True, True],
          "experience: a player from level 32 on in a group for the Deadmines dims them, though the others are inside its range")
 check_eq((find(g, "Scarlet Monastery (Library)").last, paying(find(g, "Scarlet Monastery (Library)"), *(41,) * 5).xpShare), (41, 1),
@@ -952,14 +971,17 @@ check_eq((sg.PR.ForeverTabMetrics().gap, list(stabs.dungeons.GetPoint(stabs.dung
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],
          "dungeon data: no dungeon is an estimate any more, the five Horde-only ones researched too")
 brd = find(g, "Blackrock Depths (front)")
-check_eq(list(PR.DungeonFacts(brd, "Horde")), ["4-6", 12], "dungeon facts: the Horde's runs and quests where they differ")
+check_eq(list(PR.DungeonFacts(brd, "Horde")), ["4-7", 12], "dungeon facts: the Horde's quests where only they differ")
+bfd = find(g, "Blackfathom Deeps")
+check_eq([list(PR.DungeonFacts(bfd, side)) for side in ("Alliance", "Horde")], [["5-8", 7], ["9-13", 6]],
+         "dungeon facts: the Horde's runs and quests where they differ")
 check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["4-7", 10], "dungeon facts: the Alliance's runs and quests")
 # Ruins of Lordaeron for both factions (Holger, 20 Dec 2026): in both grids, each faction's own runs and quests
 ruins = find(g, "Ruins of Lordaeron")
 check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values()]
       and "Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Horde").values()],
       "dungeon grid: Ruins of Lordaeron in the Alliance's grid and the Horde's")
-check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["5-8", 4], ["4-7", 6]],
+check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["5-7", 4], ["4-7", 6]],
          "dungeon facts: Ruins of Lordaeron's runs and quests for each faction")
 check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["13-17", 5],
          "dungeon facts: a Horde-only dungeon's own runs and quests")
