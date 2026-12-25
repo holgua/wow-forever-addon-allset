@@ -58,7 +58,7 @@ header.horde{background:linear-gradient(160deg,#5c1a1a,#0f141f 70%)}
 .lvr{position:relative;cursor:help;border-bottom:1px dotted #f5c54288}.lvh{display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:50;width:300px;text-align:left;white-space:normal;background:rgba(8,10,22,.97);border:1px solid #5e6680;border-radius:5px;box-shadow:0 0 0 1px #000 inset,0 6px 18px #0009;padding:8px 10px;font:13px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;color:#fff}.lvh b{display:block;font-size:14px;font-weight:600;margin-bottom:4px}.lvh p{margin:0 0 6px}.lvh p:last-child{margin:8px 0 0;color:#a8adb8;font-size:12px}.lvr:hover .lvh,.lvr:focus .lvh{display:block}.xpv{color:#fff;font-weight:600;margin-bottom:6px}.lv{padding-top:9px}.lv .lvr{display:inline-block;line-height:22px;vertical-align:top}.lv small{margin-top:0;line-height:19px;font-size:12px}</style></head><body>
 <header>
 <div class="top"><div class="lang fac" role="group" aria-label="Faction / Fraktion"><button data-f="alliance" aria-pressed="true">Alliance</button><button data-f="horde" aria-pressed="false">Horde</button></div><div class="lang" role="group" aria-label="Language / Sprache"><button data-l="en" aria-pressed="true">English</button><button data-l="de" aria-pressed="false">Deutsch</button></div></div>
-<h1>Alliance Dungeon Climb, Lvl 13–60</h1>
+<h1>Alliance Dungeon Climb, Lvl 14–60</h1>
 <p id="intro"></p>
 </header>
 <main>
@@ -98,7 +98,7 @@ const quests = d => D.dungeons[d].quests.filter(q => ["Both", SIDE[F]].includes(
 
 function statics() {
   document.documentElement.lang = L;
-  document.title = document.querySelector("header h1").textContent = say("title" + SIDE[F]);
+  document.title = document.querySelector("header h1").textContent = say("title" + SIDE[F], { start: Math.min(...D.ladders[SIDE[F]].map(r => r.start)) });
   document.querySelector("header").classList.toggle("horde", F === "horde");
   document.querySelectorAll(".fac button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === F));
   document.getElementById("intro").textContent = say("intro");
