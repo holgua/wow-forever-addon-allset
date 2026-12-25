@@ -91,6 +91,8 @@ check(entries and entries[-1]["results"] == tome_draft.print_of(KEPT["results"])
 check(all(e["why"].strip() and re.fullmatch(r"\d{4}-\d\d-\d\d", e["date"]) for e in entries)
       and all(b["edition"] - a["edition"] in (0, 1) and b["date"] >= a["date"] for a, b in zip([dict(edition=0, date="")] + entries, entries)),
       "what moves: every entry has its edition, date and reason, in order")
+check(all(bool((b.get("decision") or "").strip()) == (b["edition"] > a["edition"]) for a, b in zip([dict(edition=0)] + entries, entries)),
+      "what moves: every edition has Holger's yes in his words, and a corrected fact starts none")
 check([m[0] for m in tome_draft.moves({"start": {"a": 18}, "score": {"b": 77}}, {"start": {"a": 19}, "score": {"b": 77}, "pays": {"c": 1}})] == ["start"],
       "what moves: a result that differs is found, a new case is none")
 

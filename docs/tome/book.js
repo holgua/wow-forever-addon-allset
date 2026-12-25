@@ -17,7 +17,7 @@ rows,every,axis,plot,plotAt,setReading,signalBox,fillBox,boxInput,powerCost,powe
 // Part 2's reads every number when it needs it, so it starts once
 const makeParty=(M,PYR,D)=>{
 @PARTY@
-return{S,M,D,G,PAIR,NM,P,X,value,steep,impact,impactIn,fightImpact,partyImpact,hold,ratio,score,standIns,typical,top,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,rate,partyLevel,steps,sum,f1,f2,nf,ni,pc,pw,cap,packOf,two,isOne,byHand,handD,cur,real,seats,clamp,rated,shownFight,sendTo,against,chart,lv,levelNote,cliffT,perLevel,lostBy,drawImpact,levelMarks,levelBar,listed,factions,dungeonOptions}};
+};
 @SETS@
 
 let player=makePlayer(NUM.player),stale=false;

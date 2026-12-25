@@ -10,10 +10,11 @@
 <div class="tw"><div id="c1"></div><div id="c2"></div></div>
 <div class="row"><select id="dg" aria-label="Dungeon"></select></div>
 <div class="im" id="im"></div>
+<p id="kp"></p>
 <script>
 chapter({title:'Impact',question:'How do we compare a player with a boss?',
 formula:()=>'Impact = role × Power × level',
-words:()=>`Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Against enemies more than ${B.get('party.impact.cliffAt')} levels above, a player counts less with every level.`,
+words:()=>`Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Each level an enemy is more than ${B.get('party.impact.cliffAt')} above a player divides the player’s Impact by ${B.get('party.impact.cliff')}. With enemies of different levels that divisor is averaged, and each enemy counts in it by its own Impact.`,
 uses:['roles','level','keeps'],
 open(){const {S,M,NM,value,impact,impactIn,cur,sendTo,drawImpact,dungeonOptions,shownFight,rated,isOne,chart,levelNote,lv,nf,ni,cap,f1,against,perLevel}=party;
 let k=/^p\d$/.test(S.sel)&&S.ms[S.sel[1]].st!='empty'?+S.sel[1]:Math.max(0,S.ms.findIndex(m=>m.st!='empty'));
@@ -27,7 +28,7 @@ const W=420,H=190,x=v=>40+(v-1)/62*(W-56),y=v=>H-24-v/value(63)*(H-44);let d='';
 const dot=(v,c)=>`<circle cx="${x(v)}" cy="${y(value(v))}" r="6" fill="${c}" stroke="var(--ink)"/>`,key=(n,v,c)=>`<span><i style="background:${c}"></i>${n}, level ${v}</span>`;
 $('c1').innerHTML=`<h3>What a level is worth</h3><div class="ky">${key(NM[k],l,'var(--pb)')}${key(cap(f.name),top,'var(--db)')}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Impact of Power 100 by level"><path d="M40 10V${H-24}H${W-10}" fill="none" stroke="var(--mute)"/>${[0,.5,1].map(t=>`<text x="34" y="${y(value(63)*t)+4}" text-anchor="end">${ni(value(63)*t)}</text>`).join('')}${[1,10,20,30,40,50,60].map(v=>`<text x="${x(v)}" y="${H-8}" text-anchor="middle">${v}</text>`).join('')}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>${dot(top,'var(--db)')}${dot(l,'var(--pb)')}</svg><p>A damage player with Power 100, or an ordinary elite enemy. Each level is ${perLevel()} more.</p>`;
 $('c2').innerHTML=chart(q.map(p=>p[0]-l),`${cap(f.name)} against ${NM[k]}. ${levelNote(q,l)}`);
-drawImpact($('im'));B.save()};
+drawImpact($('im'));$('kp').textContent=`A weak tank or healer costs the whole party. Without a tank it keeps ${Math.round(100*M.missing)}% of its Impact, with one at Power 100 all of it, and in between it follows a straight line. The healer does the same once more to what is left. With two tanks or two healers the one with more Power counts here.`;B.save()};
 const own=()=>{if(S.ms[k].st=='no')S.ms[k].st='yes'};
 $('who').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;S.sel='p'+k;draw()}};$('ro').onclick=e=>{const b=e.target.closest('button');if(b){S.ms[k].role=b.dataset.r;own();draw()}};
 $('pw').oninput=e=>{S.ms[k].power=+e.target.value;own();draw()};$('lv').oninput=e=>{S.ms[k].level=+e.target.value;own();draw()};

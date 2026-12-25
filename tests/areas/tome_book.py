@@ -19,15 +19,16 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "words", "example", "experience", "runs", "measured", "certainty", "editions", "open-questions"]
+EMPTY = ["map", "words", "example", "experience", "runs", "measured", "certainty", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
 PAGE, TESTER = tome.page_html(), tome.tester_html()
 check(PAGE == tome.page_html() and TESTER == tome.tester_html(), "tome: built twice, the same bytes: the checksum can be compared")
 check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfilled")
-check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\nreturn" in TESTER,
-      "tome: the testers' page is public, so nothing about dungeons is in it")
+check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\n};" in TESTER
+      and not re.search(r"standIns|fightImpact|greyTo|json-editions", TESTER),
+      "tome: the testers' page is public, so nothing about dungeons is in it, not even the names of their formulas")
 
 
 # ------------------------------------------------------------------------------------------------------------------
@@ -92,7 +93,7 @@ def sentences(name):
 # The start of a sentence that has a number typed, and why that is no number of the math
 TYPED = {
     "Power 100": "100 is what Power is counted to", "(100 \u00d7 \u221a(health": "the formula, for an ordinary elite", "An ordinary elite enemy has Power 100": "the unit itself", "An ordinary elite enemy of his level has Power 100": "the unit itself",
-    "A damage player with Power 100": "the unit itself", "\u00a4 lost to a tank or healer below Power 100": "Power at its best",
+    "A damage player with Power 100": "the unit itself", "A weak tank or healer costs the whole party": "Power at its best", "\u00a4 lost to a tank or healer below Power 100": "Power at its best",
     "Lost to a tank or healer below Power 100": "Power at its best", "Impact of a damage player with Power 100": "the unit itself",
     "They are different problems": "Power and Pace at their best", "100 \u00d7 what each signal leaves": "Power at its best",
     "How strong the player is in a fight, 0 to 100": "Power's range", "Power is 100 \u00d7": "the formula, for an ordinary elite", "What an item lacks to Fit 100%": "Fit at its best",
@@ -111,6 +112,7 @@ TYPED = {
     "Run time and Pace were a switch": "what the Thunder Dome had",
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
     "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
+    "A kill gives a player no experience": "the game's own rule, as party.js has it (greyTo)",
     "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",
     "2. Worn items lose worth": "a heading", "3. Worn out items break": "a heading",
 }
@@ -129,7 +131,7 @@ check_eq(sorted(set(TYPED) - seen), [], "tome: every sentence on that list is st
 LOOK = """
 const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>REPORT.errors.push((open?.id||'contents')+': '+e.message));
 try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
-const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
+const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',page:x.id=='editions'?p:'',leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
 REPORT.chapters=visit();
 const rows=B.sets().flatMap(g=>g.rows),fixed=FIXED(NUM).map(r=>r[0]);
 REPORT.numbers={rows:rows.map(r=>r.path),fixed,out:rows.filter(r=>{const v=B.get(r.path);return typeof v!='number'||v<r.lo||v>r.hi}).map(r=>r.path)};
@@ -150,7 +152,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i == "numbers"))] == [],
+                                   and (first[i]["sources"] or i in ("numbers", "editions")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -170,6 +172,22 @@ if BROWSER and not said["errors"]:
              "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
     WORDS = ("readiness", "pace", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
+
+    # Editions: every entry of results.json, newest first, as text and never as markup
+    kept = tome.entries()
+    check([e["why"] for e in kept if first["editions"]["page"].count(e["why"]) != 1 or (e["decision"] or "") not in first["editions"]["page"]] == [],
+          "tome: Editions shows every entry with your decision, once each")
+    mean = "<img src=x onerror=alert(1)><b>no markup</b> @SCRIPT@"
+    last = kept[-1]["edition"] + 1
+    more = kept + [dict(edition=last, date="2099-01-02", why="A new curve", decision=mean, moved=[]),
+                   dict(edition=last, date="2099-01-03", why=mean, decision=None, moved=[mean] * 5),
+                   dict(edition=None, date=None, why="An idea", decision=None, moved=["One: 1 (a: 2 to 3)"])]
+    shown = tome_draft.opened(tome.page_html(editions=more), """location.hash='editions';show();document.querySelectorAll('#el details').forEach(d=>d.open=true);
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify({heads:[...document.querySelectorAll('#el h2')].map(h=>h.innerText),text:$('el').innerText,marked:$('el').querySelectorAll('img,b').length,now:$('fx').innerText}).replace(/</g,'\\\\u003c');document.body.append(out);""")
+    check_eq(shown["heads"], ["This draft"] + ["Edition %d" % n for n in range(last, 0, -1)], "tome: the newest edition first, a draft's own entry before it")
+    check(shown["text"].count(mean) == 7 and shown["marked"] == 0, "tome: an entry is text, never markup", shown["text"][:300])
+    check("Edition %d" % last in shown["now"] and "3 January 2099" in shown["now"] and "Corrected on" in shown["text"] and "One: 1 (a: 2 to 3)" in shown["text"],
+          "tome: a corrected fact stays in its edition, with its own date and what it moved", shown["now"])
 
     tester = tome_draft.opened(TESTER, """
 const REPORT={errors:[],text:document.body.innerText};try{REPORT.score=B.player.mix().shown;REPORT.signals=document.querySelectorAll('#s button').length;for(const e of document.querySelectorAll('[data-t]')){const[t,a]=e.dataset.t.split(':');if(!view.tip(t,a,e,40))REPORT.errors.push(e.dataset.t)}}catch(e){REPORT.errors.push(e.message)}
