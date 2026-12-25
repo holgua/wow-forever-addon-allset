@@ -33,8 +33,8 @@
  ],
 
  "dungeons": [
-  {"id": "thanes", "instance": "thanes", "faction": "Alliance", "zone": 1537, "lastLevel": 18, "minutes": 28, "minutesFrom": "recorded", "runs": {"Alliance": [4, 6]}, "new": true,
-   "enemies": {"kinds": 12, "levels": [13, 16], "kills": 114, "xpShare": [100, 82], "byLevel": [[13, 1], [14, 5], [15, 3], [16, 3]]},
+  {"id": "thanes", "instance": "thanes", "faction": "Alliance", "zone": 1537, "lastLevel": 18, "minutes": 28, "minutesFrom": "recorded", "runs": {"Alliance": [9, 13]}, "new": true,
+   "enemies": {"kinds": 12, "levels": [13, 16], "kills": 89, "killsRuns": 5, "xpShare": [100, 82], "byLevel": [[13, 1], [14, 5], [15, 3], [16, 3]]},
    "pull": {"npc": 261319},
    "bosses": [
     {"npc": 261306, "level": 16, "adds": 0, "spells": [1292602, 13860], "counted": {"health": 1.4, "damage": 1.24, "control": 0.024, "helpers": []}, "drops": [[271097, 34.13], [270227, 33.74], [271096, 32.13]]},
@@ -50,8 +50,8 @@
     {"id": 98423, "level": 16, "from": 9, "giver": {"item": 281030}, "zone": 16919, "xp": 2550, "rewards": []}
    ]},
 
-  {"id": "ragefire", "instance": "ragefire", "faction": "Horde", "zone": 1637, "lastLevel": 18, "minutes": 28, "minutesFrom": "recorded", "runs": {"Horde": [7, 11]},
-   "enemies": {"kinds": 11, "levels": [13, 16], "kills": 104, "xpShare": [100, 77], "byLevel": [[13, 44.2], [14, 44.2], [15, 38.7]]},
+  {"id": "ragefire", "instance": "ragefire", "faction": "Horde", "zone": 1637, "lastLevel": 18, "minutes": 28, "minutesFrom": "recorded", "runs": {"Horde": [13, 17]},
+   "enemies": {"kinds": 11, "levels": [13, 16], "kills": 108, "killsRuns": 7, "xpShare": [100, 77], "byLevel": [[13, 44.2], [14, 44.2], [15, 38.7]]},
    "pull": {"npc": 11518},
    "bosses": [
     {"npc": 11517, "level": 16, "adds": 2, "wowheadLevel": 16, "health": [[1424, 16]], "healthFrom": "classic", "counted": {"health": 1.33, "damage": 1.34, "control": 0, "helpers": [[15, 2, 100]]}, "drops": [[272998, 33.8], [272996, 31.63], [272999, 31.06]]},
@@ -67,8 +67,8 @@
     {"id": 5761, "level": 16, "from": 9, "giver": 3216, "zone": 1637, "at": [49.5, 50.6], "xp": 1150, "rewards": [], "target": {"npc": 11520, "level": 16, "of": 1}}
    ]},
 
-  {"id": "lordaeron", "instance": "lordaeron", "faction": "both", "zone": 85, "lastLevel": 21, "minutes": 35, "minutesFrom": "recorded", "runs": {"Alliance": [1, 2], "Horde": [1, 1]}, "new": true,
-   "enemies": {"kinds": 31, "levels": [14, 20], "kills": 250, "xpShare": [92, 72], "byLevel": [[14, 2.5], [15, 6.3], [16, 12.3], [17, 4.8], [18, 1], [19, 3], [20, 1]]},
+  {"id": "lordaeron", "instance": "lordaeron", "faction": "both", "zone": 85, "lastLevel": 21, "minutes": 35, "minutesFrom": "recorded", "runs": {"Alliance": [5, 8], "Horde": [4, 7]}, "new": true,
+   "enemies": {"kinds": 31, "levels": [14, 20], "kills": 82, "killsRuns": 10, "xpShare": [92, 72], "byLevel": [[14, 2.5], [15, 6.3], [16, 12.3], [17, 4.8], [18, 1], [19, 3], [20, 1]]},
    "pull": {"npc": 250627, "count": 4, "level": 16, "power": 100},
    "bosses": [
     {"npc": 250483, "level": 17, "adds": 3, "spells": [3358], "counted": {"health": 2.71, "damage": 1.28, "control": 0, "helpers": []}, "drops": [[271203, 32.23], [271202, 31.86], [271201, 28.74]]},
@@ -92,8 +92,8 @@
     {"id": 95204, "faction": "Horde", "level": 22, "from": 16, "giver": {"item": 275521}, "zone": 16611, "xp": 5450, "rewards": [280567]}
    ]},
 
-  {"id": "wailing", "instance": "wailing", "faction": "both", "zone": 17, "lastLevel": 24, "minutes": 61, "minutesFrom": "recorded", "runs": {"Alliance": [2, 3], "Horde": [1, 2]},
-   "enemies": {"kinds": 24, "levels": [17, 22], "kills": 228, "xpShare": [98, 81], "byLevel": [[17, 6.5], [18, 39], [19, 109.5], [20, 89.5], [21, 11.5]]},
+  {"id": "wailing", "instance": "wailing", "faction": "both", "zone": 17, "lastLevel": 24, "minutes": 61, "minutesFrom": "recorded", "runs": {"Alliance": [4, 5], "Horde": [3, 4]},
+   "enemies": {"kinds": 24, "levels": [17, 22], "kills": 193, "killsRuns": 13, "xpShare": [98, 81], "byLevel": [[17, 6.5], [18, 39], [19, 109.5], [20, 89.5], [21, 11.5]]},
    "pull": {"npc": 3654},
    "bosses": [
     {"npc": 3671, "level": 20, "adds": 2, "wowheadLevel": 20, "health": [[2165, 20]], "healthFrom": "classic", "spells": [23381, 20295, 8040, 8148], "counted": {"health": 1.78, "damage": 1.85, "control": 0.108, "helpers": [[19, 1, 100]]}, "drops": [[273088, 27.44], [10412, 26.97], [5404, 26.39]]},
@@ -117,8 +117,8 @@
     {"id": 962, "faction": "Horde", "level": 18, "from": 14, "giver": 3419, "zone": 1638, "at": [22.8, 20.9], "xp": 1350, "rewards": [10919]}
    ]},
 
-  {"id": "shadowfang-front", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 25, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [3, 4], "Horde": [3, 4]},
-   "enemies": {"kinds": 20, "levels": [18, 24], "kills": 190, "xpShare": [90, 85], "byLevel": [[18, 11.5], [19, 20], [20, 26.5], [21, 25], [22, 7.5], [23, 8], [24, 7.5]]},
+  {"id": "shadowfang-front", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 25, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [15, 30], "Horde": [16, 32]},
+   "enemies": {"kinds": 20, "levels": [18, 24], "kills": 41, "killsRuns": 9, "xpShare": [90, 85], "byLevel": [[18, 11.5], [19, 20], [20, 26.5], [21, 25], [22, 7.5], [23, 8], [24, 7.5]]},
    "pull": {"npc": 3914},
    "bosses": [
     {"npc": 3914, "level": 20, "adds": 3, "wowheadLevel": 20, "health": [[1936, 20]], "healthFrom": "classic", "spells": [7295, 7127], "counted": {"health": 1.35, "damage": 1.14, "control": 0, "helpers": [[19, 2, 100], [20, 1, 100]]}, "drops": [[273456, 30.44], [273457, 29.54], [5254, 28.57]]},
@@ -130,8 +130,8 @@
     {"id": 1098, "faction": "Horde", "level": 25, "from": 18, "giver": 1952, "zone": 130, "at": [43.4, 40.9], "xp": 2000, "rewards": [3324]}
    ]},
 
-  {"id": "deadmines", "instance": "deadmines", "faction": "both", "zone": 40, "lastLevel": 24, "minutes": 34, "minutesFrom": "recorded", "runs": {"Alliance": [1, 2], "Horde": [2, 3]},
-   "enemies": {"kinds": 22, "levels": [16, 21], "kills": 209, "xpShare": [91, 68], "byLevel": [[16, 0.7], [17, 30.2], [18, 62.7], [19, 63.5], [20, 31]]},
+  {"id": "deadmines", "instance": "deadmines", "faction": "both", "zone": 40, "lastLevel": 24, "minutes": 34, "minutesFrom": "recorded", "runs": {"Alliance": [3, 5], "Horde": [5, 7]},
+   "enemies": {"kinds": 22, "levels": [16, 21], "kills": 154, "killsRuns": 9, "xpShare": [91, 68], "byLevel": [[16, 0.7], [17, 30.2], [18, 62.7], [19, 63.5], [20, 31]]},
    "pull": {"npc": 646},
    "bosses": [
     {"npc": 644, "level": 19, "adds": 2, "wowheadLevel": 19, "health": [[4490, 19]], "healthFrom": "classic", "spells": [6304], "counted": {"health": 3.33, "damage": 1.41, "control": 0.076, "helpers": []}, "drops": [[872, 32.42], [273289, 31.75], [5187, 31.25]]},
@@ -153,8 +153,8 @@
     {"id": 373, "faction": "Alliance", "level": 22, "from": 16, "giver": {"item": 2874}, "zone": 1581, "xp": 875, "rewards": [2933], "filter": false}
    ]},
 
-  {"id": "shadowfang-back", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 27, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [2, 4], "Horde": [3, 4]},
-   "enemies": {"kinds": 20, "levels": [20, 26], "kills": 190, "xpShare": [null, 78], "byLevel": [[20, 18], [21, 25], [22, 7.5], [23, 8], [24, 15], [25, 10.5], [26, 1]]},
+  {"id": "shadowfang-back", "instance": "shadowfang", "faction": "both", "zone": 130, "lastLevel": 27, "minutes": 18, "minutesFrom": "half", "runs": {"Alliance": [15, 30], "Horde": [18, 36]},
+   "enemies": {"kinds": 20, "levels": [20, 26], "kills": 37, "killsRuns": 9, "xpShare": [null, 78], "byLevel": [[20, 18], [21, 25], [22, 7.5], [23, 8], [24, 15], [25, 10.5], [26, 1]]},
    "pull": {"npc": 4275},
    "bosses": [
     {"npc": 4278, "level": 24, "adds": 2, "wowheadLevel": 24, "health": [[2855, 24]], "healthFrom": "classic", "spells": [5588, 1026, 7074, 642], "counted": {"health": 1.9, "damage": 1.07, "control": 0.1, "helpers": []}, "drops": [[3191, 32.79], [273643, 32.43], [6320, 30.8]]},
@@ -170,8 +170,8 @@
     {"id": 1014, "faction": "Horde", "level": 27, "from": 18, "giver": 1938, "zone": 130, "at": [44.2, 39.8], "xp": 3300, "rewards": [6414], "target": {"npc": 10000, "level": 26, "of": 2}}
    ]},
 
-  {"id": "blackfathom", "instance": "blackfathom", "faction": "both", "zone": 331, "lastLevel": 30, "minutes": 51, "minutesFrom": "recorded", "runs": {"Alliance": [2, 3], "Horde": [3, 4]},
-   "enemies": {"kinds": 27, "levels": [22, 28], "kills": 250, "xpShare": [93, 78], "byLevel": [[22, 13.5], [23, 37.2], [24, 50.3], [25, 62.3], [26, 27.7], [27, 10]]},
+  {"id": "blackfathom", "instance": "blackfathom", "faction": "both", "zone": 331, "lastLevel": 30, "minutes": 51, "minutesFrom": "recorded", "runs": {"Alliance": [5, 7], "Horde": [7, 11]},
+   "enemies": {"kinds": 27, "levels": [22, 28], "kills": 152, "killsRuns": 8, "xpShare": [93, 78], "byLevel": [[22, 13.5], [23, 37.2], [24, 50.3], [25, 62.3], [26, 27.7], [27, 10]]},
    "pull": {"npc": 4829},
    "bosses": [
     {"npc": 4887, "level": 25, "adds": 0, "wowheadLevel": 25, "health": [[4194, 25]], "healthFrom": "classic", "spells": [5568], "counted": {"health": 2, "damage": 1.49, "control": 0, "helpers": []}, "drops": [[273839, 31.99], [6907, 31.35], [6908, 30.41]]},
@@ -198,8 +198,8 @@
     {"id": 6921, "faction": "Horde", "level": 27, "from": 21, "giver": 12736, "zone": 331, "at": [11.6, 34.3], "xp": 2750, "rewards": []}
    ]},
 
-  {"id": "stockade", "instance": "stockade", "faction": "Alliance", "zone": 1519, "lastLevel": 30, "minutes": 23, "minutesFrom": "recorded", "runs": {"Alliance": [4, 7]},
-   "enemies": {"kinds": 11, "levels": [23, 29], "kills": 104, "xpShare": [100, 86], "byLevel": [[23, 16.5], [24, 38.5], [25, 27], [26, 6]]},
+  {"id": "stockade", "instance": "stockade", "faction": "Alliance", "zone": 1519, "lastLevel": 30, "minutes": 23, "minutesFrom": "recorded", "runs": {"Alliance": [7, 12]},
+   "enemies": {"kinds": 11, "levels": [23, 29], "kills": 94, "killsRuns": 8, "xpShare": [100, 86], "byLevel": [[23, 16.5], [24, 38.5], [25, 27], [26, 6]]},
    "pull": {"npc": 1716},
    "bosses": [
     {"npc": 1696, "level": 24, "adds": 0, "wowheadLevel": 24, "health": [[1953, 24]], "healthFrom": "classic", "spells": [3391, 8599], "counted": {"health": 1, "damage": 1.36, "control": 0, "helpers": []}, "drops": [[273806, 30.72], [273805, 29.71], [273804, 27.85]]},
@@ -218,8 +218,8 @@
     {"id": 378, "level": 27, "from": 22, "giver": 1074, "zone": 11, "at": [49.6, 18.2], "xp": 2750, "rewards": [3562, 1264, 270036], "target": {"npc": 1666, "level": 27, "of": 1}}
    ]},
 
-  {"id": "excavation", "instance": "excavation", "faction": "both", "zone": 11, "lastLevel": 33, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [2, 3], "Horde": [3, 5]}, "new": true,
-   "enemies": {"kinds": 17, "levels": [26, 31], "kills": 162, "xpShare": [100, 62], "byLevel": [[26, 6], [27, 8], [28, 6.5], [29, 1.5], [31, 1]]},
+  {"id": "excavation", "instance": "excavation", "faction": "both", "zone": 11, "lastLevel": 33, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [5, 11], "Horde": [9, 18]}, "new": true,
+   "enemies": {"kinds": 17, "levels": [26, 31], "kills": 66, "killsRuns": 9, "xpShare": [100, 62], "byLevel": [[26, 6], [27, 8], [28, 6.5], [29, 1.5], [31, 1]]},
    "pull": {"npc": 260325},
    "bosses": [
     {"npc": 260322, "level": 28, "adds": 0, "spells": [1316382, 16495, 3604], "counted": {"health": 3.14, "damage": 3.34, "control": 0.023, "helpers": []}, "drops": [[273022, 33.62], [273024, 30.64], [273023, 30.22]]},
@@ -235,8 +235,8 @@
     {"id": 95810, "faction": "Alliance", "level": 31, "from": 24, "giver": {"item": 270865}, "zone": 16732, "xp": 1250, "rewards": []}
    ]},
 
-  {"id": "gnomeregan-front", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 32, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [1, 2], "Horde": [2, 4]},
-   "enemies": {"kinds": 22, "levels": [20, 32], "kills": 209, "xpShare": [95, 86], "byLevel": [[25, 24.7], [26, 24.7], [27, 1.7], [28, 63], [29, 97], [30, 34]]},
+  {"id": "gnomeregan-front", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 32, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [4, 7], "Horde": [8, 13]},
+   "enemies": {"kinds": 22, "levels": [20, 32], "kills": 98, "killsRuns": 5, "xpShare": [95, 86], "byLevel": [[25, 24.7], [26, 24.7], [27, 1.7], [28, 63], [29, 97], [30, 34]]},
    "pull": {"npc": 6235},
    "bosses": [
     {"npc": 7079, "level": 30, "adds": 0, "wowheadLevel": 30, "health": [[2865, 30]], "healthFrom": "classic", "spells": [21687], "counted": {"health": 1, "damage": 2.77, "control": 0, "helpers": []}, "drops": [[9452, 33.01], [9453, 32.13], [9454, 31.85]]},
@@ -255,7 +255,7 @@
    ]},
 
   {"id": "dalaran", "instance": "dalaran", "faction": "both", "zone": 36, "lastLevel": 33, "minutes": 39, "minutesFrom": "recorded", "runs": {"Alliance": [1, 1], "Horde": [1, 1]}, "new": true,
-   "enemies": {"kinds": 24, "levels": [24, 32], "kills": 228, "xpShare": [97, 81], "byLevel": [[24, 0.3], [25, 0.3], [26, 3.8], [27, 2.5], [28, 5.5], [29, 9], [30, 4.5], [31, 3], [32, 1], [33, 1]]},
+   "enemies": {"kinds": 24, "levels": [24, 32], "kills": 100, "killsRuns": 8, "xpShare": [97, 81], "byLevel": [[24, 0.3], [25, 0.3], [26, 3.8], [27, 2.5], [28, 5.5], [29, 9], [30, 4.5], [31, 3], [32, 1], [33, 1]]},
    "pull": {"npc": 246016},
    "bosses": [
     {"npc": 247126, "level": 29, "adds": 0, "spells": [6713, 1303266, 12057, 3391, 1303264], "counted": {"health": 2.9, "damage": 3.33, "control": 0.013, "helpers": [[29, 2, 50]]}, "drops": [[273032, 35.07], [273036, 34.71], [273033, 30.23]]},
@@ -278,8 +278,8 @@
     {"id": 96988, "faction": "Horde", "level": 33, "from": 24, "giver": 11044, "zone": 1497, "at": [46.6, 74.4], "xp": 9400, "rewards": [279847, 279848]}
    ]},
 
-  {"id": "gnomeregan-back", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 35, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [4, 6], "Horde": [4, 7]},
-   "enemies": {"kinds": 19, "levels": [28, 34], "kills": 180, "xpShare": [100, 87], "byLevel": [[28, 63], [29, 97], [30, 36], [31, 2], [32, 17], [33, 18]]},
+  {"id": "gnomeregan-back", "instance": "gnomeregan", "faction": "both", "zone": 1, "lastLevel": 35, "minutes": 30, "minutesFrom": "half", "runs": {"Alliance": [10, 19], "Horde": [11, 20]},
+   "enemies": {"kinds": 19, "levels": [28, 34], "kills": 93, "killsRuns": 5, "xpShare": [100, 87], "byLevel": [[28, 63], [29, 97], [30, 36], [31, 2], [32, 17], [33, 18]]},
    "pull": {"npc": 7800},
    "bosses": [
     {"npc": 6229, "level": 32, "adds": 0, "wowheadLevel": 32, "health": [[5285, 32]], "healthFrom": "classic", "spells": [8374, 10887, 5568], "counted": {"health": 1.67, "damage": 1.61, "control": 0, "helpers": []}, "drops": [[9449, 32.52], [274068, 32.14], [9450, 31.52]]},
@@ -293,8 +293,8 @@
     {"id": 2949, "faction": "Horde", "level": 34, "from": 28, "giver": {"object": 142487}, "zone": 721, "xp": 2700, "rewards": []}
    ]},
 
-  {"id": "scarlet-graveyard", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 37, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [8, 13], "Horde": [8, 12]},
-   "enemies": {"kinds": 14, "levels": [30, 34], "kills": 133, "xpShare": [100, 89], "byLevel": [[25, 5], [30, 12], [31, 37.8], [32, 28.8], [33, 7.3]]},
+  {"id": "scarlet-graveyard", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 37, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [27, 53], "Horde": [25, 51]},
+   "enemies": {"kinds": 14, "levels": [30, 34], "kills": 49, "killsRuns": 4, "xpShare": [100, 89], "byLevel": [[25, 5], [30, 12], [31, 37.8], [32, 28.8], [33, 7.3]]},
    "pull": {"npc": 4543},
    "bosses": [
     {"npc": 3983, "level": 32, "adds": 1, "wowheadLevel": 32, "health": [[5328, 32]], "healthFrom": "classic", "spells": [9034, 14032], "counted": {"health": 2, "damage": 2.31, "control": 0, "helpers": [[31, 1, 100]]}, "drops": [[274290, 32.34], [7682, 31.03], [7683, 30.9], [252455, null], [252456, null]]},
@@ -308,8 +308,8 @@
     {"id": 1113, "faction": "Horde", "level": 33, "from": 30, "giver": 2055, "zone": 1497, "at": [48.8, 69.3], "xp": 3300, "rewards": []}
    ]},
 
-  {"id": "kraul", "instance": "kraul", "faction": "both", "zone": 17, "lastLevel": 32, "minutes": 39, "minutesFrom": "recorded", "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
-   "enemies": {"kinds": 35, "levels": [24, 33], "kills": 250, "xpShare": [97, 86], "byLevel": [[15, 2], [24, 10], [25, 28], [26, 20], [27, 22.5], [28, 27.5], [29, 16.5], [30, 22.5], [31, 20], [32, 8]]},
+  {"id": "kraul", "instance": "kraul", "faction": "both", "zone": 17, "lastLevel": 32, "minutes": 39, "minutesFrom": "recorded", "runs": {"Alliance": [2, 3], "Horde": [2, 3]},
+   "enemies": {"kinds": 35, "levels": [24, 33], "kills": 110, "killsRuns": 8, "xpShare": [97, 86], "byLevel": [[15, 2], [24, 10], [25, 28], [26, 20], [27, 22.5], [28, 27.5], [29, 16.5], [30, 22.5], [31, 20], [32, 8]]},
    "pull": {"npc": 4421},
    "bosses": [
     {"npc": 6168, "level": 30, "adds": 1, "kind": "optional", "wowheadLevel": 28, "health": [[2196, 28]], "healthFrom": "classic", "spells": [9532, 8270], "drops": [[274152, 34.64], [274155, 30.11], [274149, 29.81], [252455, null]]},
@@ -330,8 +330,8 @@
     {"id": 1109, "faction": "Horde", "level": 33, "from": 30, "giver": 2055, "zone": 1497, "at": [48.8, 69.3], "xp": 3300, "rewards": [], "target": {"npc": 4539, "level": 32, "of": 2}}
    ]},
 
-  {"id": "scarlet-library", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 41, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [4, 7], "Horde": [5, 7]},
-   "enemies": {"kinds": 24, "levels": [33, 37], "kills": 228, "xpShare": [100, 82], "byLevel": [[33, 16], [34, 30.3], [35, 27.3], [36, 17.3]]},
+  {"id": "scarlet-library", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 41, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [16, 32], "Horde": [17, 33]},
+   "enemies": {"kinds": 24, "levels": [33, 37], "kills": 78, "killsRuns": 5, "xpShare": [100, 82], "byLevel": [[33, 16], [34, 30.3], [35, 27.3], [36, 17.3]]},
    "pull": {"npc": 6487},
    "bosses": [
     {"npc": 3974, "level": 34, "adds": 3, "wowheadLevel": 34, "health": [[7736, 34]], "healthFrom": "classic", "spells": [6742], "counted": {"health": 2.67, "damage": 1.34, "control": 0, "helpers": []}, "drops": [[7710, 32.84], [7756, 31.67], [274292, 28.5], [3456, 24.27]]},
@@ -345,16 +345,16 @@
     {"id": 1160, "faction": "Horde", "level": 36, "from": 25, "giver": 4488, "zone": 1497, "at": [57.8, 65.4], "xp": 2100, "rewards": []}
    ]},
 
-  {"id": "scarlet-armory", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [8, 13], "Horde": [8, 13]},
-   "enemies": {"kinds": 16, "levels": [35, 40], "kills": 152, "xpShare": [91, 72], "byLevel": [[35, 9], [36, 20], [37, 36], [38, 25]]},
+  {"id": "scarlet-armory", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [26, 52], "Horde": [26, 52]},
+   "enemies": {"kinds": 16, "levels": [35, 40], "kills": 61, "killsRuns": 5, "xpShare": [91, 72], "byLevel": [[35, 9], [36, 20], [37, 36], [38, 25]]},
    "pull": {"npc": 3975},
    "bosses": [
     {"npc": 3975, "level": 40, "adds": 0, "wowheadLevel": 40, "health": [[12192, 40]], "healthFrom": "classic", "spells": [15496, 8269, 8260, 8989], "counted": {"health": 2.67, "damage": 2.93, "control": 0, "helpers": []}, "drops": [[7717, 25.17], [7718, 24.68], [274295, 24.13], [7719, 23.88], [10330, null]]}
    ],
    "quests": []},
 
-  {"id": "uldaman-front", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 43, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [6, 9], "Horde": [6, 9]},
-   "enemies": {"kinds": 12, "levels": [35, 42], "kills": 114, "xpShare": [100, 88], "byLevel": [[35, 23], [36, 24.5], [37, 21], [38, 22.5], [39, 17.5], [40, 8], [41, 1.5]]},
+  {"id": "uldaman-front", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 43, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [13, 25], "Horde": [14, 27]},
+   "enemies": {"kinds": 12, "levels": [35, 42], "kills": 61, "killsRuns": 3, "xpShare": [100, 88], "byLevel": [[35, 23], [36, 24.5], [37, 21], [38, 22.5], [39, 17.5], [40, 8], [41, 1.5]]},
    "pull": {"npc": 7023},
    "bosses": [
     {"npc": 6910, "level": 40, "adds": 2, "wowheadLevel": 40, "health": [[3678, 40]], "healthFrom": "classic", "spells": [16006, 15801], "counted": {"health": 1, "damage": 3.16, "control": 0, "helpers": [[37, 1, 37]]}, "drops": [[9388, 24.13], [9390, 22.9], [9389, 22.63], [9387, 22.4]]},
@@ -373,8 +373,8 @@
     {"id": 2283, "faction": "Horde", "level": 41, "from": 37, "giver": 6986, "zone": 1637, "at": [59.5, 36.6], "xp": 2450, "rewards": [], "target": {"npc": 4852, "level": 38, "of": 6}}
    ]},
 
-  {"id": "downs", "instance": "downs", "faction": "both", "zone": 17, "lastLevel": 43, "minutes": 36, "minutesFrom": "recorded", "runs": {"Alliance": [2, 3], "Horde": [2, 3]},
-   "enemies": {"kinds": 24, "levels": [34, 41], "kills": 228, "xpShare": [92, 77], "byLevel": [[34, 13], [35, 24], [36, 22], [37, 29], [38, 46.5], [39, 31], [40, 7.5]]},
+  {"id": "downs", "instance": "downs", "faction": "both", "zone": 17, "lastLevel": 43, "minutes": 36, "minutesFrom": "recorded", "runs": {"Alliance": [7, 13], "Horde": [6, 12]},
+   "enemies": {"kinds": 24, "levels": [34, 41], "kills": 89, "killsRuns": 2, "xpShare": [92, 77], "byLevel": [[34, 13], [35, 24], [36, 22], [37, 29], [38, 46.5], [39, 31], [40, 7.5]]},
    "pull": {"npc": 7358},
    "bosses": [
     {"npc": 7355, "level": 40, "adds": 0, "wowheadLevel": 40, "health": [[12192, 40]], "healthFrom": "classic", "spells": [12251, 12252, 12255], "counted": {"health": 2.67, "damage": 1.56, "control": 0.037, "helpers": []}, "drops": [[10776, 33.08], [10777, 32.74], [10775, 31.91]]},
@@ -393,8 +393,8 @@
     {"id": 6521, "faction": "Horde", "level": 36, "from": 28, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 4200, "rewards": [17039, 17042, 17043], "target": {"npc": 12865, "level": 36, "of": 1}}
    ]},
 
-  {"id": "drowned", "instance": "drowned", "faction": "both", "zone": 33, "lastLevel": 45, "minutes": 73, "minutesFrom": "recorded", "runs": {"Alliance": [4, 7], "Horde": [4, 7]}, "new": true,
-   "enemies": {"kinds": 19, "levels": [35, 40], "kills": 180, "xpShare": [97, 89], "byLevel": [[35, 1], [36, 2], [37, 10], [38, 10.5], [39, 4.5], [40, 1], [45, 1]]},
+  {"id": "drowned", "instance": "drowned", "faction": "both", "zone": 33, "lastLevel": 45, "minutes": 73, "minutesFrom": "recorded", "runs": {"Alliance": [5, 9], "Horde": [5, 9]}, "new": true,
+   "enemies": {"kinds": 19, "levels": [35, 40], "kills": 217, "killsRuns": 8, "xpShare": [97, 89], "byLevel": [[35, 1], [36, 2], [37, 10], [38, 10.5], [39, 4.5], [40, 1], [45, 1]]},
    "pull": {"npc": 260243},
    "bosses": [
     {"npc": 258905, "level": 37, "adds": 0, "spells": [1282504, 1282519, 1282511], "counted": {"health": 2.36, "damage": 1.98, "control": 0.073, "helpers": []}, "drops": [[274598, 33.6], [274599, 33.57], [274600, 32.82], [271718, null]]},
@@ -418,8 +418,8 @@
     {"id": 95776, "faction": "Horde", "level": 38, "from": 30, "giver": 2464, "zone": 33, "at": [32.2, 28.8], "xp": 9500, "rewards": [279888, 279889]}
    ]},
 
-  {"id": "scarlet-cathedral", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [5, 8], "Horde": [5, 8]},
-   "enemies": {"kinds": 18, "levels": [35, 42], "kills": 171, "xpShare": [92, 75], "byLevel": [[37, 29], [38, 45.5], [39, 23.5], [40, 7]]},
+  {"id": "scarlet-cathedral", "instance": "scarlet", "faction": "both", "zone": 85, "lastLevel": 45, "minutes": 20, "minutesFrom": "recorded", "runs": {"Alliance": [17, 33], "Horde": [17, 33]},
+   "enemies": {"kinds": 18, "levels": [35, 42], "kills": 64, "killsRuns": 3, "xpShare": [92, 75], "byLevel": [[37, 29], [38, 45.5], [39, 23.5], [40, 7]]},
    "pull": {"npc": 3976},
    "bosses": [
     {"npc": 4542, "level": 40, "adds": 0, "wowheadLevel": 40, "health": [[6130, 40]], "healthFrom": "classic", "spells": [8282, 15090, 22678, 12039, 11647, 8399], "counted": {"health": 2.11, "damage": 0.93, "control": 0.01, "helpers": []}, "drops": [[19509, 34.49], [19508, 33.07], [19507, 31.34]]},
@@ -430,8 +430,8 @@
     {"id": 1048, "faction": "Horde", "level": 42, "from": 33, "giver": 2425, "zone": 1497, "at": [56.2, 92.2], "xp": 5150, "rewards": [6802, 6803, 10711], "target": {"npc": 3976, "level": 42, "of": 4}}
    ]},
 
-  {"id": "kroldok", "instance": "kroldok", "faction": "both", "zone": 16591, "lastLevel": 50, "minutes": 65, "minutesFrom": "recorded", "runs": {"Alliance": [12, 19], "Horde": [13, 20]}, "new": true,
-   "enemies": {"kinds": 17, "levels": [38, 45], "kills": 162, "xpShare": [94, 82], "byLevel": [[38, 1], [39, 1], [40, 2.5], [41, 6.5], [42, 5], [43, 4], [44, 1], [45, 1]]},
+  {"id": "kroldok", "instance": "kroldok", "faction": "both", "zone": 16591, "lastLevel": 50, "minutes": 65, "minutesFrom": "recorded", "runs": {"Alliance": [16, 30], "Horde": [16, 31]}, "new": true,
+   "enemies": {"kinds": 17, "levels": [38, 45], "kills": 163, "killsRuns": 4, "xpShare": [94, 82], "byLevel": [[38, 1], [39, 1], [40, 2.5], [41, 6.5], [42, 5], [43, 4], [44, 1], [45, 1]]},
    "pull": {"npc": 258968},
    "bosses": [
     {"npc": 258966, "level": 42, "adds": 0, "spells": [21049, 1280085, 11428], "counted": {"health": 2.2, "damage": 1.43, "control": 0.025, "helpers": []}, "drops": [[274995, 34.89], [274997, 33.41], [274996, 30.97]]},
@@ -454,8 +454,8 @@
     {"id": 94973, "faction": "Horde", "level": 41, "from": 38, "giver": {"item": 267137}, "zone": 16842, "xp": 3300, "rewards": [267089]}
    ]},
 
-  {"id": "uldaman-back", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 52, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [8, 13], "Horde": [8, 13]},
-   "enemies": {"kinds": 24, "levels": [40, 47], "kills": 228, "xpShare": [96, 85], "byLevel": [[40, 1.5], [41, 1.5], [42, 24], [43, 40], [44, 86], [45, 52], [46, 4]]},
+  {"id": "uldaman-back", "instance": "uldaman", "faction": "both", "zone": 3, "lastLevel": 52, "minutes": 28, "minutesFrom": "half", "runs": {"Alliance": [22, 43], "Horde": [22, 44]},
+   "enemies": {"kinds": 24, "levels": [40, 47], "kills": 108, "killsRuns": 3, "xpShare": [96, 85], "byLevel": [[40, 1.5], [41, 1.5], [42, 24], [43, 40], [44, 86], [45, 52], [46, 4]]},
    "pull": {"npc": 2748},
    "bosses": [
     {"npc": 7206, "level": 44, "adds": 0, "wowheadLevel": 44, "health": [[8910, 44]], "healthFrom": "classic", "spells": [10094], "counted": {"health": 1.67, "damage": 1.17, "control": 0, "helpers": []}, "drops": [[274431, 32.51], [9410, 31.62], [9411, 31.2], [9425, null]]},
@@ -471,8 +471,8 @@
     {"id": 2342, "faction": "Horde", "level": 43, "from": 33, "giver": 5651, "zone": 1497, "at": [62.3, 48.6], "xp": 3600, "rewards": []}
    ]},
 
-  {"id": "zulfarrak", "instance": "zulfarrak", "faction": "both", "zone": 440, "lastLevel": 55, "minutes": 55, "minutesFrom": "recorded", "runs": {"Alliance": [11, 18], "Horde": [11, 18]},
-   "enemies": {"kinds": 18, "levels": [30, 48], "kills": 171, "xpShare": [92, 83], "byLevel": [[43, 12.5], [44, 87.7], [45, 106.5], [46, 57], [47, 9.3]]},
+  {"id": "zulfarrak", "instance": "zulfarrak", "faction": "both", "zone": 440, "lastLevel": 55, "minutes": 55, "minutesFrom": "recorded", "runs": {"Alliance": [11, 19], "Horde": [11, 19]},
+   "enemies": {"kinds": 18, "levels": [30, 48], "kills": 247, "killsRuns": 3, "xpShare": [92, 83], "byLevel": [[43, 12.5], [44, 87.7], [45, 106.5], [46, 57], [47, 9.3]]},
    "pull": {"npc": 7604},
    "bosses": [
     {"npc": 10081, "level": 45, "adds": null, "kind": "rare", "wowheadLevel": 45, "health": [[5544, 45]], "healthFrom": "classic", "spells": [15667, 12251], "drops": [[12469, 46.79], [12471, 42.87]]},
@@ -499,8 +499,8 @@
     {"id": 2936, "faction": "Horde", "level": 45, "from": 40, "giver": 3188, "zone": 14, "at": [56.0, 74.7], "xp": 4850, "rewards": []}
    ]},
 
-  {"id": "maraudon", "instance": "maraudon", "faction": "both", "zone": 405, "lastLevel": 53, "minutes": 74, "minutesFrom": "recorded", "runs": {"Alliance": [4, 7], "Horde": [4, 7]},
-   "enemies": {"kinds": 31, "levels": [42, 51], "kills": 250, "xpShare": [95, 86], "byLevel": [[42, 31.8], [43, 45.8], [44, 40.8], [45, 90.7], [46, 173.7], [47, 106.2], [48, 56], [49, 8]]},
+  {"id": "maraudon", "instance": "maraudon", "faction": "both", "zone": 405, "lastLevel": 53, "minutes": 74, "minutesFrom": "recorded", "runs": {"Alliance": [8, 15], "Horde": [8, 15]},
+   "enemies": {"kinds": 31, "levels": [42, 51], "kills": 170, "killsRuns": 2, "xpShare": [95, 86], "byLevel": [[42, 31.8], [43, 45.8], [44, 40.8], [45, 90.7], [46, 173.7], [47, 106.2], [48, 56], [49, 8]]},
    "pull": {"npc": 12201},
    "bosses": [
     {"npc": 12236, "level": 47, "adds": 2, "wowheadLevel": 47, "health": [[14925, 47]], "healthFrom": "classic", "spells": [16100, 21390, 7964, 21655], "counted": {"health": 2.5, "damage": 2.67, "control": 0.116, "helpers": []}, "drops": [[17754, 23.8], [275864, 22.44], [17752, 22.37], [17755, 21.68]]},
@@ -527,8 +527,8 @@
     {"id": 7068, "faction": "Horde", "level": 42, "from": 38, "giver": 7311, "zone": 1637, "at": [39.2, 86.3], "xp": 3450, "rewards": [17773, 17772], "target": {"npc": 11778, "level": 42, "of": 2}}
    ]},
 
-  {"id": "alcaz", "instance": "alcaz", "faction": "both", "zone": 15, "lastLevel": 58, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [8, 12], "Horde": [8, 13]}, "new": true,
-   "enemies": {"kinds": 14, "levels": [47, 53], "kills": 133, "xpShare": [100, 79], "byLevel": [[47, 4], [48, 4], [49, 4], [50, 2], [51, 1], [52, 1], [53, 1]]},
+  {"id": "alcaz", "instance": "alcaz", "faction": "both", "zone": 15, "lastLevel": 58, "minutes": 31, "minutesFrom": "recorded", "runs": {"Alliance": [16, 32], "Horde": [17, 34]}, "new": true,
+   "enemies": {"kinds": 14, "levels": [47, 53], "kills": 81, "killsRuns": 4, "xpShare": [100, 79], "byLevel": [[47, 4], [48, 4], [49, 4], [50, 2], [51, 1], [52, 1], [53, 1]]},
    "pull": {"npc": 255997},
    "bosses": [
     {"npc": 255997, "level": 50, "adds": 2, "spells": [1271375, 15532, 8398], "counted": {"health": 3.04, "damage": 3.21, "control": 0, "helpers": [[49, 2, 100]]}, "drops": [[276737, 32.87], [276735, 30.7], [276736, 29.32]]},
@@ -547,8 +547,8 @@
     {"id": 95309, "faction": "Horde", "level": 53, "from": 48, "giver": 260383, "zone": 15, "at": [70.2, 19.0], "xp": 12100, "rewards": null}
    ]},
 
-  {"id": "sunken", "instance": "sunken", "faction": "both", "zone": 8, "lastLevel": 58, "minutes": 79, "minutesFrom": "recorded", "runs": {"Alliance": [5, 7], "Horde": [5, 7]},
-   "enemies": {"kinds": 29, "levels": [46, 55], "kills": 250, "xpShare": [95, 85], "byLevel": [[45, 27.5], [46, 50], [47, 38.2], [48, 24.7], [49, 64.7], [50, 72], [51, 25], [52, 3], [53, 1]]},
+  {"id": "sunken", "instance": "sunken", "faction": "both", "zone": 8, "lastLevel": 58, "minutes": 79, "minutesFrom": "recorded", "runs": {"Alliance": [5, 8], "Horde": [5, 8]},
+   "enemies": {"kinds": 29, "levels": [46, 55], "kills": 349, "killsRuns": 1, "xpShare": [95, 85], "byLevel": [[45, 27.5], [46, 50], [47, 38.2], [48, 24.7], [49, 64.7], [50, 72], [51, 25], [52, 3], [53, 1]]},
    "pull": {"npc": [5720, 5721]},
    "bosses": [
     {"npc": 8580, "level": 50, "adds": 0, "kind": "optional", "wowheadLevel": 50, "health": [[16612, 50]], "healthFrom": "classic", "spells": [6524], "drops": [[10799, 31.85], [10800, 29.42], [10798, 28.87]]},
@@ -571,7 +571,7 @@
     {"id": 4146, "faction": "Horde", "level": 52, "from": 47, "giver": 8496, "zone": 17, "at": [62.5, 38.7], "xp": 5100, "rewards": [], "target": {"npc": 8384, "level": 49, "of": 3}}
    ]},
 
-  {"id": "depths-front", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [3, 4], "Horde": [3, 4]},
+  {"id": "depths-front", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [4, 7], "Horde": [4, 6]},
    "enemies": {"kinds": 30, "levels": [48, 56], "kills": 200, "xpShare": [100, 85], "byLevel": [[48, 2], [49, 68], [50, 112.2], [51, 73.2], [52, 110.5], [53, 99.3], [54, 126.2], [55, 95.8], [56, 49.8]]},
    "pull": {"npc": 9041},
    "bosses": [
@@ -612,8 +612,8 @@
     {"id": 4082, "faction": "Horde", "level": 54, "from": 50, "giver": {"object": 164868}, "zone": 3, "xp": 5450, "rewards": [], "target": {"npc": 8895, "level": 54, "of": 3}}
    ]},
 
-  {"id": "diremaul-east", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "minutes": 31, "minutesFrom": "videos", "runs": {"Alliance": [2, 4], "Horde": [2, 4]},
-   "enemies": {"kinds": 58, "levels": [54, 60], "kills": 250},
+  {"id": "diremaul-east", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "minutes": 31, "minutesFrom": "videos", "runs": {"Alliance": [4, 6], "Horde": [4, 6]},
+   "enemies": {"kinds": 58, "levels": [54, 60], "kills": 221, "killsRuns": 2},
    "pull": {"npc": 14354},
    "bosses": [
     {"npc": 14354, "level": 57, "adds": 4, "wowheadLevel": 57, "health": [[13362, 57]], "healthFrom": "classic", "spells": [17145, 14145, 15242, 22735], "byHand": [[57, 272]], "drops": [[18316, 20.37], [18320, 18.99]]},
@@ -631,7 +631,7 @@
     {"id": 7489, "faction": "Horde", "level": 57, "from": 54, "giver": 7776, "zone": 357, "at": [76.2, 43.8], "xp": 7550, "rewards": [18491], "target": {"npc": 14327, "level": 57, "of": 1}}
    ]},
 
-  {"id": "depths-back", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [3, 5], "Horde": [3, 4]},
+  {"id": "depths-back", "instance": "depths", "faction": "both", "zone": 25, "lastLevel": 59, "minutes": 61, "minutesFrom": "half", "runs": {"Alliance": [4, 8], "Horde": [4, 7]},
    "enemies": {"kinds": 18, "levels": [52, 59], "kills": 150, "xpShare": [100, 85], "byLevel": [[52, 79.8], [53, 99.3], [54, 126.2], [55, 95.8], [56, 49.8], [57, 1]]},
    "pull": {"npc": 8983},
    "bosses": [
@@ -650,7 +650,7 @@
    ]},
 
   {"id": "spire-lower", "instance": "spire", "faction": "both", "zone": 25, "lastLevel": 60, "minutes": 50, "minutesFrom": "recorded", "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
-   "enemies": {"kinds": 61, "levels": [52, 60], "kills": 250},
+   "enemies": {"kinds": 61, "levels": [52, 60], "kills": 296, "killsRuns": 2},
    "pull": {"npc": 9196},
    "bosses": [
     {"npc": 10263, "level": 57, "adds": null, "kind": "rare", "wowheadLevel": [56, 57], "health": [[11136, 57]], "healthFrom": "classic", "spells": [16046, 15580, 15548], "drops": [[13182, 33.33], [13181, 32.7]]},
@@ -687,7 +687,7 @@
     {"id": 4982, "faction": "Horde", "level": 59, "from": 55, "giver": 10257, "zone": 1583, "xp": 6400, "rewards": []}
    ]},
 
-  {"id": "diremaul-west", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "minutes": 47, "minutesFrom": "videos", "runs": {"Alliance": [1, 1], "Horde": [1, 1]},
+  {"id": "diremaul-west", "instance": "diremaul", "faction": "both", "zone": 357, "lastLevel": 60, "minutes": 47, "minutesFrom": "videos", "runs": {"Alliance": [1, 2], "Horde": [1, 2]},
    "enemies": {"kinds": 60, "levels": [54, 62], "kills": 250},
    "pull": {"npc": 11488},
    "bosses": [

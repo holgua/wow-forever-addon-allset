@@ -467,7 +467,8 @@ def faults(facts=None, names=None):
             if not all(c is None or 0 < c <= 100 for _, c in b["drops"]):
                 bad("boss %s: a drop chance outside 0 to 100" % b["npc"])
         e = d["enemies"]
-        if not 1 <= e["levels"][0] <= e["levels"][1] <= 60 + 3 or e["kinds"] < 1 or e["kills"] < 1:
+        if not 1 <= e["levels"][0] <= e["levels"][1] <= 60 + 3 or e["kinds"] < 1 or e["kills"] < 1 or (
+                "killsRuns" in e and not _is_id(e["killsRuns"])):
             bad("enemies %s" % e)
         if ("xpShare" in e) != (d["lastLevel"] < 60) or not all(v is None or 0 <= v <= 100 for v in e.get("xpShare", [])):
             bad("xpShare %s with last level %d" % (e.get("xpShare"), d["lastLevel"]))

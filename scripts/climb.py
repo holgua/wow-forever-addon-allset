@@ -29,8 +29,13 @@ OUT = os.path.join(REPO, "_climb", "index.html")
 LANGS = ("en", "de")
 SIDES = dungeons.SIDES
 TOP = 60                                        # the highest level: no experience any more
-KILLS = (0.8, 1.25)                             # how far the kills of a run may be off, down and up
-REST = 0.66                                     # how the guessed kills of a run count, rested experience and a group's share in it
+# What each player of a full group gets of the experience an ordinary enemy would give one player alone (25 Dec 2026): an
+# elite's is double, five players share it with 1.4 on top (Classic's rules), and WoW Forever gives 60% of Classic's in a
+# dungeon (Blizzard, 10 Nov 2026: https://us.forums.blizzard.com/en/wow/t/2406555/254)
+SHARE = 2 * 1.4 / 5 * 0.6
+# Rested, a kill gives double while the rest lasts: two days off in an inn give 30% of a level (5% every 8 hours), and a
+# play day has 4 runs to use it up. An assumption, as nobody knows how a group plays
+RESTED, DAY = 0.3, 4
 # Classic's experience from each level to the next, 1 to 59
 LEVEL_UP = (400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 10100, 11400, 12900, 14400, 16000, 17700,
             19400, 21300, 23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400, 50800, 54500,
@@ -96,7 +101,7 @@ def _kill(level, enemy):
 def runs(facts, rating):
     """How many runs take a group from each dungeon's start through its last level, [fewest, most] per dungeon id and
     faction: the experience those levels need, shared evenly with every other dungeon that fits them, less what its quests
-    give, over the experience of its kills. A guess, as the kills of a run are one."""
+    give, over the experience of its kills: the fewest with two days off before each play day, the most with no rest at all."""
     out = {d["id"]: {} for d in facts["dungeons"]}
     for side in SIDES:
         here = [d for d in facts["dungeons"] if d["faction"] in ("both", side)]
@@ -105,10 +110,11 @@ def runs(facts, rating):
             e = d["enemies"]
             by = e.get("byLevel") or [[lv, 1] for lv in range(e["levels"][0], e["levels"][1] + 1)]
             quests = sum(q["xp"] or 0 for q in dungeons.quests_of(d, side))
+            tired = [SHARE * e["kills"] * sum(n * _kill(lv, m) for m, n in by) / sum(n for _, n in by)
+                     for lv in levels[d["id"]]]
+            rested = [xp + min(xp, RESTED * LEVEL_UP[lv - 1] / DAY) for lv, xp in zip(levels[d["id"]], tired)]
             row = []
-            for k in reversed(KILLS):
-                each = [REST * round(e["kills"] * k) * sum(n * _kill(lv, m) for m, n in by) / sum(n for _, n in by)
-                        for lv in levels[d["id"]]]
+            for each in (rested, tired):
                 need = sum(LEVEL_UP[lv - 1] / sum(lv in o for o in levels.values()) / xp for lv, xp in zip(levels[d["id"]], each) if xp)
                 row.append(max(1, round(need - quests * len(each) / sum(each))))
             out[d["id"]][side] = row
@@ -178,11 +184,11 @@ def hover(facts, names, own, rating, limit, dungeon, side, lang):
     others = [rating[d["id"]] for d in facts["dungeons"] if d["faction"] in ("both", side) and d is not dungeon]
     levels = range(r["start"], min(r["last"], TOP - 1) + 1)
     shared = sum(any(o["start"] <= level <= o["last"] for o in others) for level in levels)
-    fewest, most = (round(enemies["kills"] * k) for k in KILLS)
     out.append(say(texts, "hoverRuns", n="–".join(str(n) for n in dict.fromkeys(dungeon["runs"][side])))
                + say(texts, "hoverRunsWhy", n=len(levels), shared=shared)
-               + say(texts, "hoverRunsHow", kills=enemies["kills"], fewest=fewest, most=most,
-                     xp=number(sum(q["xp"] or 0 for q in dungeons.quests_of(dungeon, side)), lang)))
+               + say(texts, "hoverRunsHow", xp=number(sum(q["xp"] or 0 for q in dungeons.quests_of(dungeon, side)), lang))
+               + (say(texts, "hoverRunsKills", kills=enemies["kills"], n=enemies["killsRuns"]) if "killsRuns" in enemies
+                  else say(texts, "hoverRunsKillsGuess", kills=enemies["kills"])))
 
     source = next((ENEMIES[k] for k, ids in own["sources"]["enemies"].items() if dungeon["id"] in ids), "hoverEnemies")
     out.append(say(texts, source) + say(texts, "hoverEnemiesLevels", kinds=enemies["kinds"], lowest=enemies["levels"][0],
