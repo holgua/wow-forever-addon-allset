@@ -5,7 +5,7 @@ description: The nightly privacy and security janitor - unattended, reads every 
 
 # The security janitor
 
-Unattended, one run a night on Opus (Holger, 23 Dec 2026: "scan anything that goes online (repository, website, addon code) for leaks of personal or security-related information, privacy issues, security issues"; built as planned: https://claude.ai/artifact/9bx2BdSyqasZm88bTpfXRL). A script reads and compares, you judge only what is new, and Holger hears of it only when something needs him or was fixed.
+Unattended (Holger, 23 Dec 2026: "scan anything that goes online (repository, website, addon code) for leaks of personal or security-related information, privacy issues, security issues"; built as planned: https://claude.ai/artifact/9bx2BdSyqasZm88bTpfXRL). A script reads and compares, you judge only what is new, and Holger hears of it only when something needs him or was fixed.
 
 Its private folder is `/mnt/project-files/security-janitor/` (`$S` below): `private-words.txt`, `accepted.json`, `state.json` and `log.md`.
 
