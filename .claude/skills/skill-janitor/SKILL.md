@@ -177,7 +177,7 @@ Holger, 23 Dec 2026. When `/mnt/project-files/refine/skill-janitor/self-audit/<Y
 
 ## The final message
 
-It starts with "Needs you: <what>" (a question of step 10 or 11, a pull request left open, a skip that waits on Holger) or "Needs you: nothing". The summary for Holger, every night, skips included, at most 80 words: the skill (or the skip and why), the pull request with its link (merged, left open and why, or nothing kept), words before and after, scenarios changed, `CLAUDE.md` cuts made and proposed, advice that couldn't be reached. The scheduled task posts it.
+The summary for Holger, every night, skips included, at most 80 words: the skill (or the skip and why), the pull request with its link (merged, left open and why, or nothing kept), words before and after, scenarios changed, `CLAUDE.md` cuts made and proposed, advice that couldn't be reached, and what waits on Holger (a question of step 10 or 11, a pull request left open, a skip that waits on him). The scheduled task posts it.
 
 ## Scheduling
 
