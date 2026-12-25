@@ -190,8 +190,8 @@ end
 -- from the durability row (this player's own: the same steps from the cache's game.durability), or nil without the equipment
 -- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability, enchant, suffix } } }: durability is
 -- { percent, 100, about, step }, the 5% step (DecodeDurability above), this player's own with points = { current, max },
--- which only an item's own hover shows; false when the game didn't give it, nil for an item without durability or while the durability row isn't here. Made again only
--- when one of its rows changed (the cache puts a new table in for a new row).
+-- which only an item's own hover shows; false when the game didn't give it, nil for an item without
+-- durability or while the durability row isn't here. Made again only when one of its rows changed (the cache puts a new table in for a new row).
 local gearOf = setmetatable({}, { __mode = "k" })     -- [equipment row] = { dur, exact, out }
 function PR.Gear(guid)
     local row = PR.Row(guid, "equipment")
