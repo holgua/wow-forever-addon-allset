@@ -1,7 +1,8 @@
-# AllSet 388-alpha
+# AllSet 389-alpha
 
 ## Every change since 380
 
+- **Dungeon levels that follow the enemies.** A dungeon's suggested range now ends at the last level where at least 90% of its enemies still give your party experience. Seven moved: Hall of Thanes up to 20, The Deadmines 23, Shadowfang Keep 24 (front) and 26 (back), The Drowned City and Scarlet Monastery (Cathedral) 46, Sunken Temple 57.
 - **The changelog window no longer lies through the AllSet window.** `/allset changelog` opens it in front, and the one you click last stays in front, like AllSet's other windows.
 - **A dungeon dims only when it is really too low for your party.** Its tile on the Dungeons tab goes dim when nobody gets experience from at least half of the kills. That also counts the game's rule that one player more than 12 levels above an enemy stops its experience for the whole group. Until now a dungeon could go dim while most of its enemies still gave experience.
 - **Two dungeons have corrected levels.** Alcaz Island Prison starts at 51 instead of 52, and the Scarlet Monastery (Library) goes up to 41 instead of 38.
