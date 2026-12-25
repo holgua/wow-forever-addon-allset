@@ -72,6 +72,11 @@ MISTAKES = [
     ("a missing ID", lambda f: vc(f)["drops"].append([None, 5]), None, "an ID that isn't one"),
     ("a drop chance over 100%", lambda f: vc(f)["drops"][0].__setitem__(1, 207), None, "a drop chance outside"),
     ("a boss of an unknown kind", lambda f: vc(f).update(kind="elite"), None, "a boss of kind elite"),
+    ("a counted boss without his damage", lambda f: vc(f)["counted"].pop("damage"), None, "boss 639: counted"),
+    ("control that takes everything", lambda f: vc(f)["counted"].update(control=1), None, "boss 639: counted"),
+    ("a helper without a Power", lambda f: vc(f)["counted"]["helpers"].append([20, 1, 0]), None, "boss 639: counted"),
+    ("a boss counted and set by hand", lambda f: vc(f).update(byHand=[[21, 300]]), None, "boss 639: Power by hand"),
+    ("a hardest pull that is no boss there", lambda f: dungeon(f, "deadmines")["pull"].update(npc=3654), None, "neither a pack nor one of its bosses"),
     ("adds that join later without a count", lambda f: vc(f).update(later="two"), None, "later two"),
     ("a quest from a level above its own", lambda f: bandanas(f).update({"from": 40}), None, "level 17, from 40"),
     ("an unknown faction", lambda f: bandanas(f).update(faction="both"), None, "quest 214: faction both"),
@@ -90,6 +95,26 @@ for what, change, names_too, want in MISTAKES:
 # What the bosses' spells do (docs/dungeons/spells.json, 24 Dec 2026), for the Thunder Dome
 SPELLS = dungeons.load_spells()
 ONE = next(iter(SPELLS["spells"]))
+FIGHTS = dungeons.load_fights()
+
+
+def broken_fights(change):
+    fights = copy.deepcopy(FIGHTS)
+    change(fights)
+    return dungeons.fight_faults(FACTS, fights)
+
+
+# The words behind the counted bosses' numbers (docs/dungeons/fights.json, 25 Dec 2026), for the Thunder Dome
+check_eq(dungeons.fight_faults(FACTS, FIGHTS), [], "boss fights: no fault as they are")
+for what, change, want in (
+        ("a counted boss without his words", lambda f: f.pop("639"), "nothing on 639, but the boss is counted"),
+        ("a boss nobody has counted", lambda f: f.update({"9156": f["639"]}), "9156 is no counted boss"),
+        ("a helper too many", lambda f: f["639"]["helpers"].append({"what": "a pirate"}), "639: 2 helpers in words, 1 in numbers"),
+        ("a helper kept out without his Power", lambda f: f["639"]["kept"][0].pop("power"), "639: a helper kept out"),
+        ("a timer from nowhere", lambda f: f["639"]["spells"][0].update(timer="heard"), "639: spell"),
+        ("a field missing", lambda f: f["639"].pop("levels"), "639: not its fields")):
+    found = broken_fights(change)
+    check(len(found) == 1 and want in found[0], "boss fights: %s is found" % what, found)
 
 
 def broken_spells(change):
@@ -164,6 +189,10 @@ def boss(npc, level, adds, **more):
     return dict(npc=npc, level=level, adds=adds, drops=[], **more)
 
 
+def counted(health, damage, control=0, *helpers):
+    return dict(health=health, damage=damage, control=control, helpers=list(helpers))
+
+
 def highest(*bosses):
     return dungeons.highest_boss({"bosses": list(bosses)})["npc"]
 
@@ -171,9 +200,18 @@ def highest(*bosses):
 check_eq(highest(boss(1, 20, 3), boss(2, 21, 0)), 2, "highest boss: by level first")
 check_eq(highest(boss(1, 21, 1), boss(2, 21, 0)), 1, "highest boss: the one with more adds among equals")
 check_eq(highest(boss(1, 21, 0), boss(2, 21, None)), 2, "highest boss: the later one among equals, unknown adds as none")
+check_eq(highest(boss(1, 21, 0, counted=counted(2, 2)), boss(2, 21, 3, counted=counted(1, 1))), 1,
+         "highest boss: the one with the most Impact among equals, not the one with the most adds")
 check_eq(highest(boss(1, 20, 0), boss(2, 25, 0, kind="rare"), boss(3, 25, 0, kind="optional")), 1,
          "highest boss: rares and optional bosses don't count")
 check_eq(highest(boss(1, [55, 56], 0), boss(2, 55, 5)), 1, "highest boss: a group counts at its highest level")
+# A boss's fight, [level, Power] of him and his helpers (25 Dec 2026)
+rounded = lambda parts: parts and [[lv, round(p, 2)] for lv, p in parts]
+check_eq([rounded(dungeons.fight(b)) for b in (
+    boss(1, 20, 2, counted=counted(2, 2)), boss(1, 20, 2, counted=counted(4, 1, 0.2, [19, 2, 50])), boss(1, 20, 2, byHand=[[21, 300]]),
+    boss(1, 20, 0), boss(1, 20, 3), boss(1, [50, 52], None), boss(1, None, 2))],
+         [[[20, 200]], [[20, 250], [19, 125]], [[21, 300]], [[20, 187.5]], [[20, 187.5], [20, 150]], [[52, 187.5]], None],
+         "boss's fight: counted from health, damage, helpers and control; set by hand; the rule; none without a level")
 check_eq([dungeons.who(NAMES, e) for e in ({"npc": 639}, {"npc": [5720, 5721]}, {"npc": 250627, "count": 4},
                                            {"npc": [9035], "group": "the-seven"})],
          ["Edwin VanCleef", "Weaver and Dreamscythe", "a pack of four Ghouls", "The Seven"],
@@ -197,10 +235,10 @@ check_eq(counts[("diremaul-east", "Horde")][0], 4,
 # One number changed moves what follows from it, on every side: VanCleef one level higher
 facts = copy.deepcopy(FACTS)
 vc(facts).update(level=22)
-dungeon(facts, "deadmines")["pull"]["parts"][0][0] = 22
 line = dungeons.lua(facts, NAMES)
-check("bossLevel = 22" in line.split('"The Deadmines"')[1].split("name = ")[0],
-      "dungeon data: a boss's level changed once changes the highest boss the add-on gets")
+part = line.split('"The Deadmines"')[1].split("name = ")[0]
+check("bossLevel = 22" in part and "bossParts = { { 22, " in part and line.count("parts = { { 22, 190.8979 }, { 20, 200 } }") == 1,
+      "dungeon data: a boss's level changed once changes his fight everywhere the add-on has it", part)
 
 # The side panel's bosses and quests (23 Dec 2026): every one of the file's, by the names of its IDs, the highest level first
 check_eq([e["n"] for e in dungeons.highest_first([dict(n=1, level=20), dict(n=2, level=[52, 53]), dict(n=3, level=None),
@@ -243,10 +281,11 @@ check_eq(PR.DUNGEON_BY_MAP[291].key, "deadmines", "quest filter: a dungeon by th
 # 5. For a reader: names beside the IDs
 now = dungeons.readable(FACTS, NAMES)
 check_eq(now[("The Deadmines", "Edwin VanCleef (639)", "level")], "21", "dungeon file, readable: a boss by name")
+check_eq([now[(d, "hardest pull", "")] for d in ("The Deadmines", "Ruins of Lordaeron")],
+         ["Mr. Smite", "a pack of four Ghouls, count 4, level 16, power 100"], "dungeon file, readable: a dungeon's hardest pull")
 then = dungeons.readable(facts, NAMES)
 check_eq({k: (now[k], then[k]) for k in now if now[k] != then[k]},
-         {("The Deadmines", "Edwin VanCleef (639)", "level"): ("21", "22"),
-          ("The Deadmines", "hardest pull", ""): ("Edwin VanCleef, [[21, 4.166]]", "Edwin VanCleef, [[22, 4.166]]")},
+         {("The Deadmines", "Edwin VanCleef (639)", "level"): ("21", "22")},
          "dungeon file, readable: a change is told by name")
 out = io.StringIO()
 with redirect_stdout(out):

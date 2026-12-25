@@ -3,9 +3,9 @@ Holger, 24 Dec 2026: it "will keep in sync with the code at all times"): the add
 (PR.DUNGEON_SPEC in DungeonData.lua, none typed into DungeonRating.lua), and the page's own math, run in node, agrees with
 the add-on's on random parties with a fixed seed against every dungeon: both fights, the score with its color and phrase,
 the party's level, each dungeon's start and the levels it needs. Then every number of the page is changed in turn: both
-move, and still agree. The page's Pace is off and moves nothing, and so is Impact, one unit
-for the party and the encounter; switched on, it is compared with its formula written out here. The page's pyramid takes each fight's weight apart: its
-steps add up to the weight the math uses, and it shows every boss and spell the dungeon files know. The expected numbers come from the page at test time.
+move, and still agree. The page's Pace is off and moves nothing. The formula itself, both sides in Impact, is written out
+here once more and compared. The page's pyramid takes each boss's fight apart: its steps add up to the Impact the math uses,
+and it shows every boss and spell the dungeon files know. The expected numbers come from the page at test time.
 
 Run alone: python tests/run_tests.py thunder_dome   (the harness: tests/harness.py; needs node)
 """
@@ -68,9 +68,6 @@ check('"@' not in BUILT and len(block(BUILT, "facts")) == len(FACTS["dungeons"])
 pyramid = readiness_spec.load()
 check_eq(block(BUILT, "pyramid"), {"split": pyramid["split"], "colors": pyramid["readinessColors"], "phrases": pyramid["phrases"]},
          "thunder dome: Power's and Pace's shares, the colors and the phrases are the double pyramid's")
-traces, ids = block(PAGE, "traces"), {d["id"] for d in FACTS["dungeons"]}
-check(set(traces["pulls"]) | set(traces["scaledDown"]) | set(traces["weakAdds"]) <= ids,
-      "thunder dome: the traces of the hardest pulls' weights name dungeons there are")
 
 # ------------------------------------------------------------------------------------------------------------------
 # 2. Parties: random ones with a fixed seed, and each kind that is special
@@ -93,9 +90,9 @@ PARTIES = ([party(FIVE, dice.randint(8, 60)) for _ in range(50)] + [party(some(5
            + [party(FIVE, n, 0, 88) for n in (12, 30, 60)] + [party(FIVE, 30, 0, 0)]                  # nobody has any Power
            + [[dict(m, power=None) for m in party(FIVE, n)] for n in (18, 40)])                        # nobody's Power known
 
-JS = """const RUNS=%s,D=%s,P=%s,RECOUNT=false;
+JS = """const RUNS=%s,D=%s,P=%s;
 const near=x=>x===Infinity?'endless':x;
-console.log(JSON.stringify(RUNS.map(([M,PYR,n,pace,impactCounts])=>{M.paceCounts=pace;M.impact.counts=impactCounts;
+console.log(JSON.stringify(RUNS.map(([M,PYR,n,pace])=>{M.paceCounts=pace;
 %s
 return{
 dungeons:D.map(d=>[start(d),...[pullOf(d),bossOf(d)].flatMap(q=>[needs(q,PYR.colors.green),needs(q,PYR.colors.orange)])]),
@@ -104,15 +101,15 @@ return[r.ready,grade(r.ready),phrase(r.ready),near(r.pull),near(r.boss),r.worse,
 
 
 def page_says(runs):
-    """What the page's own math says; a run: (the page, the pyramid, how many parties, whether Pace counts,
-    whether Impact does)"""
+    """What the page's own math says; a run: (the page, the pyramid, how many parties, whether Pace
+    counts)"""
     if not NODE:
         return []
     args = []
-    for page, pyr, n, pace, impact in runs:
+    for page, pyr, n, pace in runs:
         p = readiness_spec.load(pyr)
         args.append([{**block(page, "spec"), **block(page, "ready")},
-                     {"split": p["split"], "colors": p["readinessColors"], "phrases": p["phrases"]}, n, pace, impact])
+                     {"split": p["split"], "colors": p["readinessColors"], "phrases": p["phrases"]}, n, pace])
     js = JS % (json.dumps(args), json.dumps(block(BUILT, "facts")), json.dumps(PARTIES), readiness_spec.math(PAGE))
     out = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True)
     if out.returncode:
@@ -195,10 +192,7 @@ edges = [("green", 5), ("orange", 5)]
 runs += [(PAGE, with_spec(PYRAMID, replaced(pyramid, ("readinessColors", k), pyramid["readinessColors"][k] + n)), FEW, "no") for k, n in edges]
 # the parties the few run with: five, one with empty seats, one without a tank, one without a healer among them
 PARTIES = [PARTIES[i] for i in (0, 1, 2, 50, 51, 80, 90, 100, 110, 120, 123, 126)] + PARTIES
-runs = [(p, y, len(PARTIES) if n != FEW else n, pace, "no") for p, y, n, pace in runs]
-READY = block(PAGE, "ready")
-OTHER = with_spec(PAGE, replaced(READY, ("impact", "perLevel"), changed(READY["impact"]["perLevel"])), "ready")      # another worth of a level
-runs += [(PAGE, PYRAMID, len(PARTIES), "no", "yes"), (OTHER, PYRAMID, FEW, "no", "yes"), (OTHER, PYRAMID, FEW, "no", "no")]
+runs = [(p, y, len(PARTIES) if n != FEW else n, pace) for p, y, n, pace in runs]
 pages = page_says(runs)
 if pages:
     base, paced = pages[:2]
@@ -210,8 +204,12 @@ if pages:
     check(seen == {"good", "warn", "bad", "pull", "boss", True, False},
           "thunder dome: the parties reach every color, either fight as the worse one, with and without experience", seen)
     few = {"dungeons": base["dungeons"], "parties": base["parties"][:FEW]}
+    SCALE = ("impact.unit", "impact.unitLevel")               # how large the numbers shown are, on both sides alike
     for name, run, theirs in zip([".".join(map(str, p)) for p, _ in places] + ["the pyramid's " + k for k, _ in edges], runs[2:], pages[2:]):
         bad = differences(addon_says(*run[:3]), theirs)
+        if name in SCALE:
+            check(not differences(few, theirs) and not bad, "thunder dome: %s is only the scale of Impact, it moves no score" % name, bad[:2])
+            continue
         check(theirs != few and not bad, "thunder dome: %s changed on the page moves the add-on the same way" % name,
               bad[:2] or "nothing moved")
     # Pace: off on the page as in the add-on. Every party above has its own Paces, and the add-on knows none of them; the
@@ -219,93 +217,94 @@ if pages:
     check(block(PAGE, "ready")["paceCounts"] == "no" and paced["parties"] != base["parties"] and paced["dungeons"] == base["dungeons"],
           "thunder dome: Pace is ready on the page, off, and moves nothing")
 
-    # Impact, one unit for the party and the encounter: off, and nothing of it reaches the add-on
-    impact, moved, idle = pages[-3:]
-    check(READY["impact"]["counts"] == "no" and idle == few, "thunder dome: Impact is ready on the page, off, and moves nothing")
-    check(dungeons.lua(FACTS, NAMES, OTHER) == source("DungeonData.lua") and "impact" not in source("DungeonData.lua").lower(),
-          "thunder dome: nothing of Impact goes into DungeonData.lua")
-    check(moved["parties"] != impact["parties"][:FEW] and moved["dungeons"] != impact["dungeons"],
-          "thunder dome: with Impact on, what a level is worth moves the scores and the levels the dungeons need")
-    # On: the formula written out here. A player: role x Power x level; an enemy: weight x level; the party's loses for a weak tank
-    # or healer; an enemy past the cliff counts more for that player alone
-    worth = lambda level: READY["impact"]["unit"] * READY["impact"]["perLevel"] ** (level - READY["impact"]["unitLevel"])
-    steep, first = SPEC["curve"]["cliff"] / READY["impact"]["perLevel"], SPEC["curve"]["cliffAt"]
-    shown = {d["id"]: d for d in block(BUILT, "facts")}
+    # The formula, written out here from the dungeon file. A player: role x Power x level; an enemy: Power x level; the party's
+    # loses for a weak tank or healer; an enemy past the cliff takes from that player alone. A counted boss's Power is 100 x the
+    # root of health x damage, his helpers beside him, all of it more by what his control takes from the party
+    impact = SPEC["impact"]
+    worth = lambda level: impact["unit"] * impact["perLevel"] ** (level - impact["unitLevel"])
 
-    def weighed(d):
-        high = SPEC["highestBoss"]
-        return d["pull"], [[d["bossLevel"], high["boss"]]] + ([[d["bossLevel"], high["add"] * d["bossAdds"]]] if d["bossAdds"] else [])
+    def fight_of(b):
+        level = b["level"][1] if isinstance(b["level"], list) else b["level"]
+        if "counted" in b:
+            c = b["counted"]
+            return [[lv, p / (1 - c["control"])] for lv, p in [[level, 100 * math.sqrt(c["health"] * c["damage"])]]
+                    + [[lv, n * power] for lv, n, power in c["helpers"]]]
+        return b.get("byHand") or [[level, SPEC["byHand"]["boss"] + SPEC["byHand"]["add"] * (b["adds"] or 0)]]
+
+    def fights_of(d):
+        pull, places = d["pull"], {str(b["npc"]): b for b in d["bosses"]}
+        high = next(x for x in block(BUILT, "facts") if x["id"] == d["id"])["boss"]
+        return ([[pull["level"], pull["count"] * pull["power"]]] if "count" in pull else fight_of(places[str(pull["npc"])]),
+                fight_of(d["bosses"][high]))
 
     def by_hand(fight, members):
-        """The encounter's Impact, the party's before enemies far above are counted, and the ratio the page should give"""
+        """The party's Impact before enemies far above are counted, and the two ratios: without them, and the page's"""
         members = [dict(m, power=SPEC["typical"]["power"] if m["power"] is None else m["power"]) for m in members]
         own = [SPEC["roles"][m["role"]] * m["power"] / 100 * worth(m["level"]) for m in members]
         keeps = 1
         for role in ("Tank", "Healer"):
             keeps *= SPEC["missing"] + (1 - SPEC["missing"]) * max([m["power"] / 100 for m in members if m["role"] == role] + [0])
-        encounter = sum(w * worth(l) for l, w in fight)
-        left = [o * encounter / sum(w * worth(l) * steep ** max(0, l - m["level"] - first) for l, w in fight) for o, m in zip(own, members)]
-        return encounter, sum(own) * keeps, encounter / (sum(left) * keeps) if sum(left) else "endless"
+        enemy = sum(p / 100 * worth(l) for l, p in fight)
+        left = [o * enemy / sum(p / 100 * worth(l) * impact["cliff"] ** max(0, l - m["level"] - impact["cliffAt"]) for l, p in fight)
+                for o, m in zip(own, members)]
+        return enemy / (sum(own) * keeps) if sum(own) else "endless", enemy / (sum(left) * keeps) if sum(left) else "endless"
 
     off, plain, far = [], 0, 0
-    for p, row in zip(PARTIES, impact["parties"]):
+    for p, row in zip(PARTIES, base["parties"]):
         if len(p) != SPEC["seats"]:
-            continue                                                             # the stand-ins are part 3's
+            continue                                                             # the stand-ins are compared above
         for d, says in zip(FACTS["dungeons"], row):
-            for fight, ratio in zip(weighed(shown[d["id"]]), says[3:5]):
-                encounter, team, expected = by_hand(fight, p)
-                above = any(l - m["level"] > first and m["power"] != 0 for l, _ in fight for m in p)
-                simple = encounter / team if team else "endless"
+            for fight, ratio in zip(fights_of(d), says[3:5]):
+                simple, expected = by_hand(fight, p)
+                above = any(l - m["level"] > impact["cliffAt"] and m["power"] != 0 for l, _ in fight for m in p)
                 plain, far = plain + (not above), far + above
                 if not same(ratio, expected) or (ratio <= simple * (1 + 1e-9) if above else not same(ratio, simple)):
                     off.append((d["id"], p, ratio, expected, simple))
-    check(not off and plain > 500 and far > 500, "thunder dome: with Impact on, a fight is the encounter's Impact against the party's, and "
-          "harder than that only with an enemy past the cliff (%d and %d fights)" % (plain, far), off[:2])
-    starts = {d["id"]: (a[0], b[0]) for d, a, b in zip(FACTS["dungeons"], base["dungeons"], impact["dungeons"]) if a[0] != b[0]}
-    check_eq(starts, {"drowned": (39, 38), "shapers": (59, 60)}, "thunder dome: Impact would move two dungeons' starts, by one level each")
+    check(not off and plain > 500 and far > 500, "thunder dome: a fight is the enemies' Impact against the party's, and harder than "
+          "that only with an enemy past the cliff (%d and %d fights)" % (plain, far), off[:2])
 
 # ------------------------------------------------------------------------------------------------------------------
-# 4. The pyramid: what a fight's weight is made of. Its steps add up to the weight, whichever fight and whichever rule
-STEPS = """const M=%s,PYR=%s,D=%s,TR=%s,OUT={};let RECOUNT=false;
+# 4. The pyramid: what a boss's Impact is made of. Its steps add up to it, for every boss and the pack
+STEPS = """const M=%s,PYR=%s,D=%s,OUT={fights:[]};
 %s
 %s
-for(const again of[false,true]){RECOUNT=again;for(const d of D)for(const w of['pull','boss']){const s=steps(d,w);
-OUT[[again?'counted again':'as in the add-on',d.id,w]]=[weight(s.q),s.rule,s.o.map(x=>[x.id,x.n,x.each,x.w,x.lv,x.why,x.im]),encounterImpact(s.q)]}}
-RECOUNT=false;M.impact.counts='yes';
-const five=[['Tank',21,90],['Healer',20,85],['Damage',20,92],['Damage',19,80],['Damage',20,88]].map(([role,level,power])=>({role,level,power})),vc=pullOf(D.find(d=>d.id=='deadmines')),low=five.map(m=>({...m,level:15}));
-OUT.example=[partyImpact(vc,five),encounterImpact(vc),score(ratio(vc,five)),sum(low.map(impact)),sum(low.map(m=>impactIn(vc,m))),ratio(vc,low),encounterImpact(vc)/partyImpact(vc,low)];
+for(const d of D)for(const f of[...d.fights,...(d.pack?[{name:'pack',pack:d.pack,level:d.pack.level}]:[])]){const q=f.pack?pullOf(d):fightOf(f);
+OUT.fights.push([d.id,f.name,f.level??null,f.counted?'counted':f.byHand?'by hand':'rule',q&&fightImpact(q),steps(f).map(s=>[s.id,s.t,s.im,s.p,s.lv]),
+f.counted?[f.counted.levels,needs(q,PYR.colors.green)]:null])}
+const five=[['Tank',21,90],['Healer',20,85],['Damage',20,92],['Damage',19,80],['Damage',20,88]].map(([role,level,power])=>({role,level,power})),vc=bossOf(D.find(d=>d.id=='deadmines')),low=five.map(m=>({...m,level:15}));
+OUT.example=[partyImpact(vc,five),fightImpact(vc),score(ratio(vc,five)),sum(low.map(impact)),sum(low.map(m=>impactIn(vc,m))),ratio(vc,low),fightImpact(vc)/partyImpact(vc,low)];
 console.log(JSON.stringify(OUT))"""
 if NODE:
     pyr = {"split": pyramid["split"], "colors": pyramid["readinessColors"], "phrases": pyramid["phrases"]}
     js = STEPS % (json.dumps({**block(PAGE, "spec"), **block(PAGE, "ready")}), json.dumps(pyr), json.dumps(block(BUILT, "facts")),
-                  json.dumps(traces), readiness_spec.math(PAGE), PAGE.split("// STEPS:")[1].split("\n", 1)[1].split("// END STEPS")[0])
+                  readiness_spec.math(PAGE), PAGE.split("// STEPS:")[1].split("\n", 1)[1].split("// END STEPS")[0])
     ran = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True)
     check(ran.returncode == 0, "thunder dome: the pyramid's steps run in node", ran.stderr[:600])
-    fights = json.loads(ran.stdout) if ran.returncode == 0 else {}
-    example = fights.pop("example", [0] * 7)
-    check_eq(len(fights), 4 * len(FACTS["dungeons"]), "thunder dome: both fights of every dungeon taken apart, by both rules")
-    off = {k: v for k, v in fights.items() if abs(sum(x[3] for x in v[2]) - v[0]) > 1e-9 or any(abs(x[1] * x[2] - x[3]) > 1e-9 for x in v[2])}
-    check(off == {}, "thunder dome: the steps add up to the fight's weight, and each is its count times what one weighs", dict(list(off.items())[:3]))
-    blank = {k: v for k, v in fights.items() if not v[1] or any(not x[5] or x[3] and not x[4] for x in v[2])
-             or re.search(r"undefined|NaN|Infinity|null", json.dumps(v))}
-    check(blank == {}, "thunder dome: every step says why, and one that weighs something has its level", dict(list(blank.items())[:3]))
-    apart = {k: v for k, v in fights.items() if not same(sum(x[6] for x in v[2]), v[3]) or any(bool(x[6]) != bool(x[3]) for x in v[2])}
-    check(apart == {}, "thunder dome: the steps' Impacts add up to the encounter's, and only what weighs something has one", dict(list(apart.items())[:3]))
-    # The party Holger was shown (24 Dec 2026): 218 against VanCleef's 207, a score of 83. At level 15 he is past the cliff
-    check_eq([round(x) for x in example[:3]], [218, 207, 83], "thunder dome: five players around level 20 against VanCleef, both in Impact")
+    out = json.loads(ran.stdout) if ran.returncode == 0 else {"fights": [], "example": [0] * 7}
+    fights, example = out["fights"], out["example"]
+    check_eq(len(fights), sum(len(d["bosses"]) + ("count" in d["pull"]) for d in FACTS["dungeons"]), "thunder dome: every boss's fight taken apart, and the pack's")
+    check_eq([f[:3] for f in fights if (f[4] is None) != (f[2] is None) or not f[5] and f[2] is not None], [], "thunder dome: a boss has an Impact when his level is known")
+    off = [f for f in fights if f[4] is not None and not same(sum(x[2] for x in f[5]), f[4])]
+    check(off == [], "thunder dome: the steps' Impacts add up to the fight's", off[:3])
+    blank = [f for f in fights if any(not x[1] or not x[2] > 0 or x[0] != "control" and not x[3] or x[0] == "boss" and not x[4] for x in f[5])]
+    check(blank == [], "thunder dome: every step has a name and an Impact, the boss's and his helpers' their Power", blank[:3])
+    check_eq(sum(f[3] == "counted" for f in fights), sum("counted" in b for d in FACTS["dungeons"] for b in d["bosses"]), "thunder dome: every counted boss is counted there")
+    # The levels a counted boss needs in 8 of 10 tries with other guesses, worked out with him: the number shown is among them
+    loose = [(f[1], f[6]) for f in fights if f[6] and not f[6][0][0] - 0.5 <= f[6][1] <= f[6][0][1] + 0.5]
+    check(loose == [], "thunder dome: the level a counted boss needs lies in the range given for him", loose[:5])
+    # Five players around level 20 against VanCleef; at level 15 he is past the cliff
+    check_eq([round(x) for x in example[:3]], [216, 187, 87], "thunder dome: five players around level 20 against VanCleef, both in Impact")
     check(example[4] < example[3] and same(example[5], example[6]), "thunder dome: what an enemy past the cliff takes from the party's Impact is in "
           "the number shown, which gives the score", example)
-    # The fight the page's own words were worked out on: VanCleef's 4.17, and its two halves
-    vancleef = {x[0]: x[1:4] for x in fights["as in the add-on,deadmines,pull"][2]}
-    check(vancleef["boss"][2] == 1.5 and vancleef["adds"][0] == vancleef["later"][0] == 2
-          and same(vancleef["adds"][1], 2 * vancleef["later"][1]), "thunder dome: VanCleef weighs 1.5, his later adds half of the first two", vancleef)
 
 shown, spells = {d["id"]: d for d in block(BUILT, "facts")}, block(BUILT, "spells")
 check([len(shown[d["id"]]["fights"]) for d in FACTS["dungeons"]] == [len(d["bosses"]) for d in FACTS["dungeons"]],
       "thunder dome: the pyramid has every boss of every dungeon")
-wrong = [d["id"] for d in shown.values() if d["fights"][d["bossAt"]]["name"] != d["bossName"]
-         or (d["pack"][1] not in d["pullName"] if d["pullAt"] is None else d["fights"][d["pullAt"]]["name"] != d["pullName"])]
-check_eq(wrong, [], "thunder dome: the two weighed fights are the ones it names")
+ranges = LuaRuntime().eval("""function(text) local ns = { PR = {} }; assert(loadstring(text))("AllSet", ns); return ns.PR.DUNGEON_RANGES end""")(source("DungeonData.lua"))
+names = {r.name: (r.pull, r.boss) for r in ranges.values()}
+wrong = [d["id"] for d in shown.values() if d["fights"][d["boss"]]["name"] != names[d["name"]][1]
+         or (d["pack"]["name"] not in names[d["name"]][0] if d["pull"] is None else d["fights"][d["pull"]]["name"] != names[d["name"]][0])]
+check_eq(wrong, [], "thunder dome: the two fights that stand for a dungeon are the add-on's")
 check_eq({str(i) for d in shown.values() for b in d["fights"] for i in b.get("spells", [])}, set(spells),
          "thunder dome: every spell of a boss is on the page, and no other")
 check_eq([i for i, s in spells.items() if not s.get("name")], [], "thunder dome: every spell has its name")

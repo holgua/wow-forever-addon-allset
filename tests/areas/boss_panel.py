@@ -78,7 +78,7 @@ vc = next(d for d in PR.DUNGEON_RANGES.values() if d.name == "The Deadmines")
 # ---------------------------------------------------------------------------------------------------------------------
 # Unit: the level any boss needs (DungeonRating.lua), who an item is for (GameData.lua)
 # ---------------------------------------------------------------------------------------------------------------------
-wrong = []
+wrong, harder = [], []
 ps = PR.DungeonPanelPlayers()
 for d in PR.DUNGEON_RANGES.values():
     ch = PR.DungeonChart(d, ps)
@@ -89,16 +89,22 @@ for d in PR.DUNGEON_RANGES.values():
         elif x and (x.party != ch.party or not 1 < x.warn < x.green < 70 or bool(x.atLeast) != (b.adds is None)):
             wrong.append((d.name, b.name, x.warn, x.green))
         elif x and b.name in (d.pull, d.boss):
-            fight = ch.one or (ch.boss if b.name == d.boss else ch.pull)
+            fight = ch.boss if b.name == d.boss else ch.pull
             if (x.green, x.warn, x.grade) != (fight.green, fight.warn, fight.grade):
                 wrong.append((d.name, b.name, "not the chart's", x.green, fight.green))
+        if x and not b.kind and x.green > max(ch.pull.green, ch.boss.green) + 1e-6:
+            harder.append((d.name, b.name, x.green, ch.pull.green, ch.boss.green))
 check_eq(wrong, [], "boss level: every boss of the 37 dungeons, a fight of the chart as the chart has it, none without a level")
+check_eq(harder, [], "boss level: no boss that counts needs more than the two fights that stand for his dungeon")
 need = lambda t: PR.DungeonBossFight(vc, lua.eval(t), ps)
-check(need("{ name = 'X', level = 20, adds = 0 }").green < need("{ name = 'X', level = 20, adds = 3 }").green
-      < need("{ name = 'X', level = 23, adds = 3 }").green, "boss level: more adds and a higher level need more")
-check_eq(need("{ name = 'X', level = '20-23', adds = 3 }").green, need("{ name = 'X', level = 23, adds = 3 }").green,
-         "boss level: a pair's higher level counts")
-grade = lambda lv: need("{ name = 'X', level = %d, adds = 0 }" % lv).grade
+check(need("{ name = 'X', level = 20, parts = { { 20, 200 } }, adds = 0 }").green < need("{ name = 'X', level = 20, parts = { { 20, 350 } }, adds = 3 }").green
+      < need("{ name = 'X', level = 23, parts = { { 23, 350 } }, adds = 3 }").green, "boss level: more Power and a higher level need more")
+# One Power a boss, wherever he stands (25 Dec 2026): his own fight is the one his dungeon is graded by
+flat = lambda parts: [tuple(p.values()) for p in parts.values()]
+two = [(d.name, b.name) for d in PR.DUNGEON_RANGES.values() for b in PR.DungeonDetails(d.name).bosses.values()
+       if b.name == d.pull and flat(b.parts) != flat(d.pullParts) or b.name == d.boss and flat(b.parts) != flat(d.bossParts)]
+check_eq(two, [], "boss level: a boss's fight is the same as hardest pull, as highest boss and in his own window")
+grade = lambda lv: need("{ name = 'X', level = %d, parts = { { %d, 187.5 } }, adds = 0 }" % (lv, lv)).grade
 check_eq((grade(12), grade(40)), ("good", "bad"), "boss level: the party's grade on it")
 
 uses = lua.eval("function(c, s, l) return PR.ItemUse(c, s, l) end")
@@ -125,7 +131,7 @@ check_eq([PR.ClassUses("armour2", None, 20), PR.ClassUses("armour3", "WARRIOR", 
 # ---------------------------------------------------------------------------------------------------------------------
 # A click opens it: what it says
 # ---------------------------------------------------------------------------------------------------------------------
-l1, l2 = side().bosses[1], side().bosses[2]
+l1, l2 = side().bosses[2], side().bosses[3]             # VanCleef, Captain Greenskin; Mr. Smite, the hardest, is first
 row_before = PR.ReadAddOns()
 check_eq((len(g.LOADED_ON_DEMAND), PR.BossText(639)), (0, None), "boss texts: not loaded at login nor by the Dungeons tab with a dungeon selected")
 q_ = side().quests[1]
@@ -140,17 +146,17 @@ check_eq((bp.GetWidth(bp), plain(bp.front.name), plain(bp.front.sub)), (330, "Ed
          "boss window: as wide as the quest panel, the boss's name, his level and title")
 x = PR.DungeonChart(vc, ps)
 check_eq((bool(bp.sheet.adds.shown), plain(bp.sheet.needs), plain(bp.sheet.strip.lvl)),
-         (False, "Needs lvl %.1f" % x.one.green, "lvl %.1f" % x.party),
+         (False, "Needs lvl %.1f" % x.boss.green, "lvl %.1f" % x.party),
          "boss window: the level he needs, the party's, as the chart says; no count of adds, his fight names them")
 TOLD = json.load(open(os.path.join(REPO, "docs", "dungeons", "bosses.json"), encoding="utf-8"))
 check_eq(told(bp), [("Story", TOLD["639"]["story"]), ("The fight", TOLD["639"]["fight"]), ("Where to find him", TOLD["639"]["place"])],
          "boss window: his story, the fight and where to find him, whole")
 zones = [z.GetWidth(z) for z in bp.sheet.strip.zones.values()]
 mark = list(bp.sheet.strip.rim.GetPoint(bp.sheet.strip.rim))[3] - 140
-span = x.one.green - x.one.warn + 8
+span = x.boss.green - x.boss.warn + 8
 check(zones[0] == 90 > zones[1] > zones[2] > 0 and abs(zones[1] - 90 * (span - 4) / span) < 0.01 and abs(zones[2] - 90 * 4 / span) < 0.01,
       "boss window: the strip: red up to the level that scores orange, orange up to green, green above", zones)
-check((mark >= zones[1]) == (x.one.grade == "good") and 0 < mark < 90, "boss window: the party's mark in its grade's colour", (mark, zones, x.one.grade))
+check((mark >= zones[1]) == (x.boss.grade == "good") and 0 < mark < 90, "boss window: the party's mark in its grade's colour", (mark, zones, x.boss.grade))
 d1 = drops(bp)
 check_eq([(n, c) for n, _, c in d1], [("Cruel Barb Shields", "21%"), ("Cape of the Brotherhood Legs Leather", "20%"),
                                       ("Blackened Defias Armor Shields", "20%"), ("Corsair's Overshirt Chest Cloth", "19%")],
@@ -202,7 +208,7 @@ def first_boss(**member):
     w_, g_, PR_ = world([dict(party()[0], **member)])
     select(g_, "The Deadmines")
     chat = len(g_.PRINTS)
-    click(PR_.DungeonDetailsDrawn().bosses[1])
+    click(PR_.DungeonDetailsDrawn().bosses[2])
     play(w_, LEAD, 1)
     return w_, g_, PR_, len(g_.PRINTS) - chat
 
@@ -225,7 +231,7 @@ model = w_.clients[LEAD].eval("""function(level, kind, title, who, fight, place)
     for _, range in ipairs(PR.DUNGEON_RANGES) do if range.name == "The Deadmines" then d = range end end
     local bosses = PR.DungeonDetails("The Deadmines").bosses
     local first = bosses[1]
-    bosses[1] = { name = "X", npc = 1, level = level, kind = kind, adds = 2, drops = {} }
+    bosses[1] = { name = "X", npc = 1, level = level, kind = kind, parts = level and { { 21, 287.5 } }, adds = 2, drops = {} }
     local m = PR.BossPanelModel(d, 1, PR.DungeonPanelPlayers())
     bosses[1] = first
     local heads = {}
@@ -257,7 +263,7 @@ bp.banner.sc.OnDragStop(bp.banner)
 check(bp.banner.sc.OnUpdate is None, "model: let go, it stays")
 click(l2)
 play(w, LEAD, 1)
-check_eq((fig.modelNpc, fig.facing, PR.BossPanelShows()), (647, 0, 5), "model: another boss's (the second line, Captain Greenskin), facing you again")
+check_eq((fig.modelNpc, fig.facing, PR.BossPanelShows()), (647, 0, 5), "model: another boss's (the third line, Captain Greenskin), facing you again")
 lua.execute("NO_CREATURE_MODEL = { [639] = true }")
 asks = fig.creatureAsks
 click(l1)
@@ -320,7 +326,7 @@ check(not bp.shown, "boss window: and stays closed when that opens again")
 # Its place: the quest panel's; it scrolls where it would be higher than the AllSet window
 # ---------------------------------------------------------------------------------------------------------------------
 select(g, "The Deadmines")
-click(side().bosses[1])
+click(side().bosses[2])
 lua.execute("AllSetDungeonPanel.GetRect = function() return 10, 48, 1066, 752 end")
 UI = g.UIParent
 wide = UI.w
@@ -465,7 +471,7 @@ wh = gh = PRh = None
 # Motion: opening draws in place; a party that changes glides the mark, flips the texts and lands
 # ---------------------------------------------------------------------------------------------------------------------
 select(g, "The Deadmines")
-click(side().bosses[1])
+click(side().bosses[2])
 check(PR.Motion.driver.sc.OnUpdate is None or not lua.eval("PR.Motion.Moving and PR.Motion.Moving(AllSetBossPanel)"),
       "motion: opening draws in place")
 strip = bp.sheet.strip
@@ -502,6 +508,6 @@ check(drops(bp)[0][0].startswith(g.NAMED_ITEMS[late][1]) and drops(bp)[0][1].sta
 # Alone: your own name, or other classes
 ws, gs, PRs = world(party()[:1])
 select(gs, "The Deadmines")
-click(PRs.DungeonDetailsDrawn().bosses[1])
+click(PRs.DungeonDetailsDrawn().bosses[2])
 play(ws, LEAD, 1)
 check_eq([x_[1] for x_ in drops(gs.AllSetBossPanel)], ["For: Arin", "For: other classes", "For: Arin", "For: other classes"], "alone: your own name, or other classes")

@@ -123,13 +123,12 @@ check_eq(wrong, [], "climb: the party behind the percentages is the add-on's sta
 
 # One fact changed once moves everything that follows from it
 facts = copy.deepcopy(FACTS)
-boss_of(facts).update(level=22)
-dungeon(facts, "deadmines")["pull"]["parts"][0][0] = 22
+boss_of(facts).update(level=24)
 then = next(r for r in climb.data(facts, NAMES, OWN)["ladders"]["Alliance"] if r["id"] == "deadmines")
 now = next(r for r in DATA["ladders"]["Alliance"] if r["id"] == "deadmines")
-check((now["start"], then["start"]) == (20, 21) and "Edwin VanCleef (22), is at" in then["hover"]["en"][0]
-      and "Edwin van Cleef (22), liegt bei" in then["hover"]["de"][0],
-      "climb: VanCleef one level higher moves the start level and both languages' sentences", (now, then))
+check((now["start"], then["start"]) == (20, 21) and "Edwin VanCleef (24), is at" in then["hover"]["en"][0]
+      and "Edwin van Cleef (24), liegt bei" in then["hover"]["de"][0],
+      "climb: VanCleef three levels higher moves the start level and both languages' sentences", (now, then))
 
 
 def hovers(key, lang="en", side="Alliance"):
@@ -143,7 +142,7 @@ check_eq([hovers("deadmines")[1], hovers("shadowfang-back")[1], hovers("scholoma
          "climb: until which level the kills count: with both shares, with the later one only, up to the highest level")
 check("a pack of four Ghouls" in hovers("lordaeron")[0] and "ein Rudel aus vier Ghulen" in hovers("lordaeron", "de")[0]
       and "Weaver and Dreamscythe" not in hovers("lordaeron")[0], "climb: a pack by name in both languages")
-check("Its adds count at their own level" in hovers("wailing")[0] + hovers("ragefire", side="Horde")[0]
+check("Its adds count at their own level" in hovers("thanes")[0] and "Its adds count" in hovers("ragefire", side="Horde")[0]
       and "Its adds count" not in hovers("deadmines")[0], "climb: adds at their own level are said only where there are any")
 check("13,300 experience" in hovers("thanes")[2] and "13.300 Erfahrung" in hovers("thanes", "de")[2],
       "climb: the quests' experience adds up, each language with its own thousands")
