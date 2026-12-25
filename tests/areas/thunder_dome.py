@@ -25,7 +25,7 @@ import dungeons  # noqa: E402
 import tome  # noqa: E402
 import tome_draft  # noqa: E402
 
-SPEC = tome.numbers()["party"]
+SPEC = dungeons.spec()               # without the run counts' numbers, which the add-on doesn't need
 PYRAMID = tome.numbers()["player"]
 FACTS, NAMES = dungeons.load()
 NODE = shutil.which("node")
@@ -66,7 +66,7 @@ check(typed == [], "thunder dome: no number of the page typed into DungeonRating
 
 BUILT = tome.page_html()
 SHOWN = block(BUILT, "dungeons")
-check(len(SHOWN) == len(FACTS["dungeons"]) and block(BUILT, "numbers") == {"player": PYRAMID, "party": SPEC},
+check(len(SHOWN) == len(FACTS["dungeons"]) and block(BUILT, "numbers") == tome.numbers(),
       "thunder dome: the page is built with every dungeon and its own numbers, the player's colors and phrases among them")
 
 # ------------------------------------------------------------------------------------------------------------------

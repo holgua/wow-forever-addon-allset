@@ -42,6 +42,25 @@ const paying=(d,ms)=>{if(!d.kills)return 1;const X=M.experience,lv=ms.map(m=>m.l
 const lastLevel=d=>{let l=M.experience.maxLevel;while(l>1&&paying(d,typical(l))<M.experience.worth-1e-9)l--;return l};
 // its start level, never above the last
 const start=(d,last=lastLevel(d))=>{for(let l=1;l<last;l++)if(Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l))))>=G.green)return l;return last};
+// the experience of a run (M.runs). What one enemy of level e gives a player of level l alone, an ordinary one outside a dungeon:
+// more for a higher one, less for a lower one, nothing for a gray one
+const killXp=(l,e)=>{const k=M.runs.kill,n=e-l;if(l>=M.experience.maxLevel||e<=grayTo(l))return 0;return(k.base+k.perLevel*l)*(n<0?1+n/k.fade.find(f=>!f.to||l<=f.to).levels:1+k.above*Math.min(n,k.mostAbove))};
+// what each player of a full group gets of that in a dungeon, where the enemies are elite
+const eachGets=()=>M.runs.elite*M.runs.group/M.seats*M.runs.dungeon;
+// a dungeon's enemies by level: counted, else spread evenly from the lowest to the highest
+const spread=d=>d.kills||Array.from({length:d.levels[1]-d.levels[0]+1},(_,i)=>[d.levels[0]+i,1]);
+// what one run gives each of five players of level l, and what rest adds to it at most: the group logged out in an inn before
+// each play day, and only a part of the rest used up is extra experience
+const runXp=(d,l)=>{const k=spread(d);return d.perRun*eachGets()*sum(k.map(([e,n])=>n*killXp(l,e)))/sum(k.map(([,n])=>n))};
+const restXp=l=>{const r=M.runs.rest;return r.perDay*r.daysOff*r.extra*M.runs.levelUp[l-1]/r.runsPerDay};
+// how many runs take a group through a dungeon's levels: level by level the experience to the next one, shared evenly with every
+// other dungeon that fits it (others: their first and last levels), over what a run gives, less what the quests save. Rest
+// doubles a kill at most. The fewest are with rest, the most without
+const countRuns=(d,[from,to],quests,others)=>{const rows=[];for(let l=from;l<=Math.min(to,M.experience.maxLevel-1);l++){const by=1+others.filter(([a,b])=>a<=l&&l<=b).length,tired=runXp(d,l);rows.push({l,by,need:M.runs.levelUp[l-1]/by,tired,rested:tired+Math.min(tired,restXp(l))})}
+const count=k=>{const all=sum(rows.map(r=>r.need/r[k])),saved=quests/(sum(rows.map(r=>r[k]))/rows.length);return{all,saved,runs:Math.max(1,Math.round(all-saved))}};
+return{rows,quests,rested:count('rested'),tired:count('tired')}};
+// the same for every dungeon a faction can enter
+const runsFor=side=>{const here=D.filter(d=>d.faction=='both'||d.faction==side).map(d=>{const e=lastLevel(d);return{d,range:[start(d,e),e]}});return here.map(x=>({...x,...countRuns(x.d,x.range,x.d.questXp[side],here.filter(o=>o!=x).map(o=>o.range))}))};
 // ms: the real players, { role, level, power }
 const rate=(d,ms)=>{const all=[...ms,...standIns(ms)],p=ratio(pullOf(d),all),b=ratio(bossOf(d),all),x=Math.min(score(p),score(b));
 return{all,pull:p,boss:b,worse:p>=b?'pull':'boss',fights:x,ready:Math.floor(x+.5),xpShare:paying(d,ms),noXp:paying(d,ms)<M.experience.share}};

@@ -98,12 +98,19 @@ check([m[0] for m in tome_draft.moves({"start": {"a": 18}, "score": {"b": 77}}, 
 
 # ------------------------------------------------------------------------------------------------------------------
 # 6. The chain
+def leaves(v, path=()):
+    if isinstance(v, (dict, list)):
+        return [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in leaves(c, path + (str(k),))]
+    return [(".".join(path), v)] if isinstance(v, (int, float)) else []
+
+
 GROUPS = tome_draft.asked(tome.source("sets.js") + """
 const g=[...PLAYER_SETS(N.player),...PARTY_SETS(N.party,{})].map(([id,,rows])=>[id,rows.map(r=>r[0])]);return Object.fromEntries(g)""", N=NUMBERS)
 # the numbers with no slider, by the group they belong to
 GROUPS["split"].append("player.split.pace")
 GROUPS["keeps"].append("party.seats")
 GROUPS["experience"] += ["party.experience.maxLevel", "party.gray.none"] + ["party.gray.steps.%d.%s" % (i, k) for i, s in enumerate(NUMBERS["party"]["gray"]["steps"]) for k in s]
+GROUPS["runs"] += [p for p, _ in leaves(NUMBERS["party"]["runs"], ("party", "runs")) if p not in GROUPS["runs"]]
 GROUPS["score"] += ["party.score.%d.1" % i for i in range(len(NUMBERS["party"]["score"]))]
 GROUP = {p: g for g, paths in GROUPS.items() for p in paths}
 USES = {c: re.findall(r"'(\w+)'", re.search(r"uses:\[(.*?)\]", tome.chapter(c)[2])[1]) for c in MATH}
@@ -161,12 +168,6 @@ NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same a
            "player.gear.slotFromLevel.back": "no slot counts before emptyFromLevel, which is later",
            "player.gear.itemCurve.0.0": "the curve is flat there",
            "player.scales.Bags.redBelow": "stands for no free slot at all, so anything below one slot is the same"}
-
-
-def leaves(v, path=()):
-    if isinstance(v, (dict, list)):
-        return [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in leaves(c, path + (str(k),))]
-    return [(".".join(path), v)] if isinstance(v, (int, float)) else []
 
 
 def moved_number(path, n):

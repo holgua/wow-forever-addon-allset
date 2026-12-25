@@ -6,7 +6,7 @@ const T=new Function('M',playerText+`
 return{S,M,SL,PH,FI,DU,BA,RUN,TWO,READ,ROLE,WAITS,best,mix,cost,both,all,brk,colorOf,band,avg,lost,gear,limit,itemWear,potionCounts,foodCounts,petEats,slotCounts,slotFrom,say,gr,most,wt,off,part,share,broken,
 get v(){return V},set v(x){V=x},get own(){return OWN},set own(x){OWN=x}}`)(N.player);
 const Q=new Function('M','PYR','D',partyText+`
-return{value,impact,fightImpact,impactIn,partyImpact,hold,ratio,score,standIns,typical,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,grayTo,sum,PAIR}`)(N.party,{colors:N.player.readinessColors,phrases:N.player.phrases},D);
+return{value,impact,fightImpact,impactIn,partyImpact,hold,ratio,score,standIns,typical,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,grayTo,killXp,eachGets,runXp,restXp,countRuns,runsFor,sum,PAIR}`)(N.party,{colors:N.player.readinessColors,phrases:N.player.phrases},D);
 const at=Object.fromEntries(T.S.map((q,i)=>[q[0],i])),COLORS=['green','orange','red'],RARITY=Object.keys(N.player.itemAge.rarityLife),GREEN=N.player.readinessColors.green;
 const add=(l,f)=>l.reduce((n,x)=>n+(f(x)?x[x.length-1]:0),0);
 
@@ -45,6 +45,7 @@ impact:p=>{const o={},ms=(p.members||[]).map(typical);if(p.member)o.own=Q.impact
 score:p=>{const d=p.dungeon?dungeon(p.dungeon):{fights:[{byHand:p.pull},{byHand:p.boss||p.pull}],pull:0,boss:1,kills:p.kills},r=Q.rate(d,p.members.map(typical));
 return{enemies:near(r[r.worse]),worse:r.worse,score:r.ready,pays:r.xpShare,greyed:r.noXp,seats:r.all.map(m=>`${m.role} ${m.level}`)}},
 experience:p=>{const o={},d=p.dungeon?dungeon(p.dungeon):{kills:p.kills};if(p.level)o.gray=Q.grayTo(p.level);if(p.levels)o.pays=Q.paying(d,p.levels.map(level=>({level})));else if(!p.level)o.last=Q.lastLevel(d);return o},
+runs:p=>{if(p.enemy)return{each:Q.killXp(p.level,p.enemy)*Q.eachGets()};const r=p.dungeon?Q.runsFor(p.side).find(r=>r.d.name==p.dungeon):Q.countRuns(p,p.levels,p.quests||0,p.others||[]);return{fewest:r.rested.runs,most:r.tired.runs}},
 'start-level':p=>{const d=p.dungeon?dungeon(p.dungeon):{fights:[{byHand:p.pull},{byHand:p.boss||p.pull}],pull:0,boss:1};return{start:Q.start(d,p.last),green:Math.max(Q.needs(Q.pullOf(d),GREEN),Q.needs(Q.bossOf(d),GREEN))}}};
 
 // The fixed set: what the math gives for its players, its parties and every dungeon, by the value of the chain
@@ -56,6 +57,9 @@ put('colors',n,Object.entries(m.color).map(([s,c])=>`${s} ${COLORS[c]}`).join(',
 // one signal alone, on and beside the numbers it turns at: Fit's reading is how far every item is behind, Durability's the most worn item
 for(const s in set.readings)for(const r of set.readings[s]){const m=player(s=='Fit'?{items:{all:{behind:r[0]}}}:s=='Durability'?{low:r[0]}:{v:{[s]:r}}),c=`${s} ${r.join(', ')}`;put('colors',c,COLORS[m.color[s]]);put('readiness',c,m.readiness);put('shown',c,m.shown);put('score-color',c,m.grade)}
 for(let l=1;l<=N.party.experience.maxLevel;l++)put('gray','level '+l,Q.grayTo(l));
+// a kill at every player level: the lowest enemy that isn't gray, one of their own level, one far above; and the runs
+for(let l=1;l<=N.party.experience.maxLevel;l++){for(const e of new Set([Q.grayTo(l)+1,l,l+9]))put('kill-xp',`level ${l}, enemy ${e}`,Q.killXp(l,e)*Q.eachGets());if(l<N.party.experience.maxLevel)put('rest-xp','level '+l,Q.restXp(l))}
+for(const side of['Alliance','Horde'])for(const r of Q.runsFor(side)){const a=r.rows[0],z=r.rows[r.rows.length-1];for(const x of new Set([a,z]))put('run-xp',`${r.d.name}, level ${x.l}`,x.tired);put('runs',`${r.d.name}, ${side}`,[...new Set([r.rested.runs,r.tired.runs])].join('–'))}
 const parties=Object.entries(set.parties).map(([n,ms])=>[n,ms.map(m=>typical(m.player?{...m,power:P[m.player].power}:m))]);
 for(const[n,ms]of parties)ms.forEach((m,i)=>put('impact',`${n}, ${i+1}`,Q.impact(m)));
 for(const d of D){const p=Q.pullOf(d),b=Q.bossOf(d);d.fights.forEach((f,i)=>{const q=Q.fightOf(f);if(q){put('boss-power',`${d.name}, ${f.name}`,Q.sum(q.map(x=>x[1])));put('fight-impact',`${d.name}, ${f.name}`,Q.fightImpact(q));const s=Q.sum(Q.steps(f).map(x=>x.im));if(!(Math.abs(s-Q.fightImpact(q))<1e-6*s))put('fight-impact',`${d.name}, ${f.name}, its steps`,s)}});
@@ -136,6 +140,11 @@ if(says!=c)o(`${d.name}: score ${r.fights.toFixed(3)} is ${c}, its level ${L.toF
 for(const d of D)bad(d,d.name);for(let i=0;i<n/20;i++){const a=z.int(5,50),kills=[0,1,2,3,4].slice(0,z.int(1,5)).map(k=>[a+k,z.int(1,40)]);bad({kills},SAY(kills))}},
 'experience':(z,n,o)=>{const half=(a,b)=>Q.rate({fights:[{byHand:[[30,100]]}],pull:0,boss:0,kills:[[20,a],[30,b]]},Q.typical(30));if(half(1,1).noXp||!half(3,2).noXp)o('half of the kills give experience, and greyed out is '+half(1,1).noXp);
 for(;n--;){const{d}=bouts(z),ms=party(z,z.int(5,60)),i=z.int(0,4),a=rate(d,ms),q=clone(ms);q[i].level=Math.min(60,q[i].level+1);const b=rate(d,q);if(b.xpShare>a.xpShare+EPS||!(a.xpShare>=0&&a.xpShare<=1)||a.noXp!=a.xpShare<N.party.experience.share)o(`${d.name}: ${a.xpShare} to ${b.xpShare}, ${ms.map(m=>m.level)}`)}},
+'kill':(z,n,o)=>{const top=N.party.experience.maxLevel;for(let l=1;l<=top;l++)for(let e=1;e<=top+5;e++){const a=Q.killXp(l,e),b=Q.killXp(l,e+1),none=l>=top||e<=Q.grayTo(l);if(b<a-EPS||none!=(a==0)||a<0)o(`level ${l}, enemy ${e}: ${a}, one level higher ${b}`)}},
+'fewer-runs':(z,n,o)=>{for(;n--;){const a=z.int(8,54),d={perRun:z.int(20,300),kills:[0,1,2,3,4].slice(0,z.int(1,5)).map(k=>[a+k,z.int(1,40)])},r=[a+z.int(0,3),0];r[1]=Math.min(59,r[0]+z.int(0,4));const q=z.is(.3)?0:z.int(0,60000),x=[...Array(z.int(0,4))].map(()=>{const s=r[0]+z.int(-5,4);return[s,s+z.int(0,8)]});
+const go=(d,q,x)=>{const c=Q.countRuns(d,r,q,x);return[c.rested.runs,c.tired.runs]},was=go(d,q,x);if(was[0]>was[1]||was[0]<1)o(`${was}: ${SAY([d,r,q,x])}`);
+for(const[what,now]of[['more kills',go({...d,perRun:d.perRun+10},q,x)],['more from quests',go(d,q+2000,x)],['another dungeon',go(d,q,[...x,r])]])if(now[0]>was[0]||now[1]>was[1])o(`${what}: ${was} to ${now}, ${SAY([d,r,q,x])}`)}},
+'shared-once':(z,n,o)=>{for(const side of['Alliance','Horde']){const by={};for(const r of Q.runsFor(side))for(const x of r.rows){by[x.l]=(by[x.l]||0)+x.need;if(x.rested>2*x.tired+EPS||x.rested<x.tired)o(`${r.d.name}, level ${x.l}: ${x.tired} to ${x.rested} with rest`)}for(const l in by)if(Math.abs(by[l]-N.party.runs.levelUp[l-1])>1e-6)o(`${side}, level ${l}: ${by[l]}`)}},
 'steps':(z,n,o)=>{for(let i=0;i<n/20;i++){const f={byHand:[[z.int(5,60),z.int(50,900)],[z.int(5,60),z.int(50,400)]].slice(0,z.int(1,2))},a=Q.sum(Q.steps(f).map(s=>s.im)),b=Q.fightImpact(Q.fightOf(f));if(!(Math.abs(a-b)<1e-6*b))o(`${SAY(f)}: ${a} of ${b}`)}
 for(const d of D)for(const f of[...d.fights,...(d.pack?[{pack:d.pack}]:[])]){const q=f.pack?Q.pullOf(d):Q.fightOf(f);if(!q)continue;const s=Q.steps(f),all=Q.sum(q.map(x=>x[1]))*(1-(f.counted?.control||0));if(Math.abs(Q.sum(s.map(s=>s.im))-Q.fightImpact(q))>1e-6||Math.abs(Q.sum(s.map(s=>s.p||0))-all)>1e-6)o(`${d.name}, ${f.name}`)}}};
 const laws=(n,only)=>Object.fromEntries(Object.keys(LAWS).filter(k=>!only||only.includes(k)).map((k,i)=>{const out=[];LAWS[k](dice(1000+i),n,(x,why)=>out.push([x,why||null]));return[k,out]}));
@@ -161,6 +170,9 @@ score:z=>{const{d,l}=bouts(z),ms=party(z,l,z.int(1,5)),e={fights:d.fights,pack:d
 experience:z=>{const k=z.int(0,2),l=z.int(1,60);if(k==0)return[{playerLevel:l},{highestGrayEnemy:Q.grayTo(l)}];
 const a=z.int(5,52),kills=z.is(.4)?z.one(D).kills||null:[...Array(z.int(1,7)).keys()].map(k=>[a+k,z.int(1,60)]);
 if(k==1)return[{kills},{lastLevel:Q.lastLevel({kills})}];const m=kills?kills[0][0]+z.int(2,10):l,ms=[0,1,2,3,4].slice(0,z.int(1,5)).map(()=>Math.max(1,Math.min(60,m+z.int(-3,3)+(z.is(.1)?z.int(4,12):0))));return[{kills,partyLevels:ms},{killsWithExperience:Q.paying({kills},ms.map(level=>({level})))}]},
+runs:z=>{const l=z.int(5,59);if(z.is(.4)){const e=Math.max(1,l+z.int(-14,8));return[{playerLevel:l,enemyLevel:e},{experienceForEachOfFive:Q.killXp(l,e)*Q.eachGets()}]}
+const a=z.int(8,52),kills=[0,1,2,3,4,5].slice(0,z.int(1,6)).map(k=>[a+k,z.int(1,60)]),s=a+z.int(0,3),r=[s,Math.min(60,s+z.int(0,5))],d={perRun:z.int(10,300),kills},q=z.is(.2)?0:z.int(0,50000),x=[...Array(z.int(0,4))].map(()=>{const s=r[0]+z.int(-5,4);return[s,Math.min(60,s+z.int(0,8))]});if(r[0]>59)r[0]=59;
+const c=Q.countRuns(d,r,q,x);return[{killsPerRun:d.perRun,enemies:kills,startLevel:r[0],lastLevel:r[1],questExperience:q,otherDungeons:x},{fewestRuns:c.rested.runs,mostRuns:c.tired.runs}]},
 'start-level':z=>{const d=z.is(.5)?z.one(D):{fights:[{byHand:[[z.int(8,60),z.int(100,900)]]},{byHand:[[z.int(8,60),z.int(100,900)]]}],pull:0,boss:1},last=d.id?Q.lastLevel(d):z.int(20,60);return[{hardestPull:Q.pullOf(d),highestBoss:Q.bossOf(d),lastLevel:last},{start:Q.start(d,last)}]}};
 const cases=(c,n,seed=77)=>{const z=dice(seed);return[...Array(n)].map(()=>{const[i,o]=CASES[c](z);return{in:clone(i),out:clone(o)}})};
 return{N,T,Q,D,ask,player,typical,results,laws,LAWS,cases,GIVEN,dice,at,COLORS,RARITY}};

@@ -45,7 +45,8 @@ const MORE=[
 ['score','Highest boss and hardest pull',()=>`The two fights that stand for a whole dungeon: the boss with the highest level, and the fight picked as the hardest. In ${D.filter(isOne).length} of ${D.length} dungeons one boss is both.`],
 ['score','Stand-in',()=>`Fills an empty seat with Power ${M.typical.power}, at the party’s average level, rounded down.`],
 ['experience','Gray',()=>'An enemy or a quest so far below a player that it gives them no experience. The game writes it in gray.'],
-['start-level','Typical party',()=>`A tank, a healer and three damage of one level, each with Power ${M.typical.power}.`]];
+['start-level','Typical party',()=>`A tank, a healer and three damage of one level, each with Power ${M.typical.power}.`],
+['runs','Rest',()=>'Collected while logged out, fastest in an inn. Until it is used up, a kill gives double experience.']];
 const spec=([is,range,unit,at])=>`<p>${cap(is)}.</p><dl><dt>Range</dt><dd>${range}</dd><dt>Unit</dt><dd>${unit}</dd>${at?`<dt>Chapter</dt><dd>${at}</dd>`:''}</dl>`;
 $('five').innerHTML=FIVE.map(([id,word,what,a,b])=>`<section class="wr" data-w="${word}"><div><h2>${word}</h2><p>${what}</p></div><div><div class="ax" id="x-${id}"></div><div class="sd">${[a,b].map(([who,s])=>`<div><h3>${who}</h3>${s?spec(s):'<p>Has none.</p>'}</div>`).join('')}</div></div></section>`).join('');
 // the rest by chapter, in the book's order
