@@ -2,6 +2,7 @@
 # (the repo copy's rules, the diff against the live page, can a version be deployed) and scripts/curseforge_cards.py
 # (gallery cards from in-game screenshots). Holger, 6 Dec 2026.
 # Run by run_tests.py, which defines check() and REPO.
+import contextlib as _cl
 import copy
 import importlib.util as _ilu
 import io
@@ -20,6 +21,16 @@ def _load(name):
 
 cp = _load("curseforge_page")
 cc = _load("curseforge_cards")
+
+
+def _refused(read, text):
+    """Whether this reader refuses this text (a ValueError)"""
+    try:
+        read(text)
+        return False
+    except ValueError:
+        return True
+
 
 PAGE, GALLERY, DESCRIPTION = cp.load()
 with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
@@ -568,13 +579,7 @@ with tempfile.TemporaryDirectory() as _d:
 check([cc.parse_hide("1,2,30,4,Borin Stonehand")] == [(1.0, 2.0, 30.0, 4.0, "Borin Stonehand")],
       "curseforge: --hide X,Y,W,H,WHO")
 for _bad_hide in ("1,2,3", "1,2,0,4,X", "a,b,c,d,X", "1,2,3,4,"):
-    try:
-        cc.parse_hide(_bad_hide)
-        _ok = False
-    except ValueError:
-        _ok = True
-    check(_ok, "curseforge: --hide %r is refused" % _bad_hide)
-import contextlib as _cl
+    check(_refused(cc.parse_hide, _bad_hide), "curseforge: --hide %r is refused" % _bad_hide)
 with _cl.redirect_stdout(io.StringIO()):
     _rc = cc.main(["--hide", "1,2,30,4,Borin Stonehand"])
 check(_rc == 2, "curseforge: --hide without --only one card is refused")
@@ -617,17 +622,12 @@ _body = json.dumps(_payload, ensure_ascii=False, separators=(",", ":"))
 _good = json.dumps({"payload": _payload, "sha256": _hl.sha256(_body.encode("utf-8")).hexdigest()}, indent=2)
 check(cp.live_check(_good) == _payload, "curseforge: live.json whose sha256 matches is read, spaces don't matter")
 for _bad in (_good.replace("quotes", "qoutes"), json.dumps(_payload)):
-    try:
-        cp.live_check(_bad)
-        check(False, "curseforge: a changed or unsigned live.json is refused")
-    except ValueError:
-        check(True, "curseforge: a changed or unsigned live.json is refused")
+    check(_refused(cp.live_check, _bad), "curseforge: a changed or unsigned live.json is refused")
 with tempfile.TemporaryDirectory() as _d:
     _live = os.path.join(_d, "live.json")
     with open(_live, "w") as _f:
         _f.write(_good.replace("quotes", "qoutes"))
     _out = io.StringIO()
-    import contextlib as _cl
     with _cl.redirect_stdout(_out):
         _rc = cp.main(["diff", _live])
     check(_rc == 2 and "sha256" in _out.getvalue(), "curseforge: diff refuses a live.json that changed on the way")
@@ -638,11 +638,8 @@ check(cc.parse_shot("chat=/tmp/a.png") == ("chat", "/tmp/a.png", None)
       and cc.parse_shot("chat=C:/x.png:10,20,300,80") == ("chat", "C:/x.png", (10, 20, 300, 80)),
       "curseforge: a hand-taken shot with or without the box to cut")
 for _bad in ("chat", "chat=/a.png:300,20,10,80"):
-    try:
-        cc.parse_shot(_bad)
-        check(False, "curseforge: a --shot without = or with a box the wrong way round is refused: %s" % _bad)
-    except ValueError:
-        check(True, "curseforge: a --shot without = or with a box the wrong way round is refused")
+    check(_refused(cc.parse_shot, _bad), "curseforge: a --shot without = or with a box the wrong way round is refused",
+          _bad)
 with tempfile.TemporaryDirectory() as _d:
     _saved = os.path.join(_d, "AllSet-Tests.lua")
     with open(_saved, "w") as _f:
@@ -671,8 +668,7 @@ with tempfile.TemporaryDirectory() as _d:
     check("not on 194-alpha's code" in cc.played(_saved, "194-alpha")[1]
           and "193-alpha" in cc.played(_saved, "194-alpha")[1],
           "curseforge: a self test on another version says which version it ran on: %s" % cc.played(_saved, "194-alpha")[1])
-    import contextlib
-    with contextlib.redirect_stdout(io.StringIO()):
+    with _cl.redirect_stdout(io.StringIO()):
         _codes = (cc.main(["--played", _saved, "193"]), cc.main(["--played", _saved, "194-alpha"]))
     check(_codes == (0, 1),
           "curseforge: --played exits 0 for the version's code, 1 otherwise")

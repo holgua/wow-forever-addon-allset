@@ -41,7 +41,11 @@ def quest_party(lead_locale=None, borin_quests=True):
 
 
 def world(**kw):
-    w = World(quest_party(**kw))
+    return settled_in(World(quest_party(**kw)))
+
+
+def settled_in(w):
+    """Every member logs in, the leader checks the group and its rows settle"""
     for n in w.clients:
         w.fire(n, "PLAYER_ENTERING_WORLD", True, False)
     w.check(LEAD); w.settle(); w.run(70)
@@ -75,6 +79,18 @@ def sent_by(w, start, name=None, kind=None, item=None):
     return out
 
 
+def pages_named(w, start):
+    """The page each of the leader's W messages names, the ones that name none left out"""
+    return [t.get("page") for _, _, t in sent_by(w, start, LEAD, "W") if t.get("page")]
+
+
+def set_page(w, name, qid, page):
+    """This quest's page in this player's game from now on"""
+    lua = w.clients[name]
+    w.g(name).QUEST_PAGES[qid] = lua.table_from(
+        {k: lua.table_from([lua.table_from(list(x)) for x in v]) if isinstance(v, list) else v for k, v in page.items()})
+
+
 def kill(w, name, qid, have, obj=1):
     w.g(name).QUEST_OBJS[qid][obj][2] = have
     w.fire(name, "QUEST_LOG_UPDATE")
@@ -105,18 +121,14 @@ sel = gc.QUEST_SELECTED
 gc.PR.ReadQuestPage(214)
 check(gc.QUEST_SELECTED == sel, "questPage row: the quest log's selection put back")
 tricky = dict(BANDANAS, summary="Bring 3; say |cffff0000hi|r ^ * ~ now", text="Line one\nLine two")
-w.g(BORIN).QUEST_PAGES[214] = w.clients[BORIN].table_from(
-    {k: (w.clients[BORIN].table_from([w.clients[BORIN].table_from(list(x)) for x in v]) if isinstance(v, list) else v)
-     for k, v in tricky.items()})
+set_page(w, BORIN, 214, tricky)
 dt = g.PR.DecodeQuestPage(gb.PR.ReadQuestPage(214))
 check(dt.summary == "Bring 3; say hi ^ * ~ now" and dt.text == tricky["text"] and ";" not in gb.PR.ReadQuestPage(214)
       and "|" not in gb.PR.ReadQuestPage(214),
       "questPage row: ; ^ * ~ and line breaks travel escaped and come back, another player's colour codes don't", dt.summary)
 check_eq(g.PR.DecodeQuestPage(gb.PR.ReadQuestPage(214), True).summary, tricky["summary"],
          "questPage row: your own page keeps the text as your game gave it")
-w.g(BORIN).QUEST_PAGES[214] = w.clients[BORIN].table_from(
-    {k: (w.clients[BORIN].table_from([w.clients[BORIN].table_from(list(x)) for x in v]) if isinstance(v, list) else v)
-     for k, v in BANDANAS.items()})
+set_page(w, BORIN, 214, BANDANAS)
 
 # The page memory: the last 20 pages, by quest ID
 for i in range(1, 23):
@@ -161,7 +173,7 @@ qpf.abandon.sc.OnClick(qpf.abandon, "LeftButton")
 check_eq(lua_list(g.QUEST_ACTIONS), ["share 135", "abandon 135", "popup ABANDON_QUEST The Defias Brotherhood"],
          "your quest: Share shares it, Abandon asks the game's confirmation")
 play(w, LEAD, 4)
-pages_asked = [t.get("page") for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")]
+pages_asked = pages_named(w, start)
 check(not pages_asked and not sent_by(w, start, item="questPage"), "your quest: no page asked, none sent %r" % pages_asked)
 check_eq((counts(w, 135, BORIN), counts(w, 135, CIRA)), ((7, 10, False), (10, 10, True)),
          "your quest: every player's counts come (Cira done)")
@@ -181,7 +193,7 @@ check(not model(w, 214).buttons.on, "another's quest: the buttons greyed out")
 check(all(g.PR.mouseListed[b].tip(b) is False for b in (qpf.abandon, qpf.share, qpf.track)),
       "quest panel: Abandon, Share and Track are listed with no tooltip")
 play(w, LEAD, 4)
-ws = [t.get("page") for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")]
+ws = pages_named(w, start)
 bshort = gb.PR.ShortId(gb.PR.myGUID)
 check(ws and all(p == "214:" + bshort for p in ws), "another's quest: the W names one sender, Borin %r" % ws)
 pages = sent_by(w, start, item="questPage")
@@ -224,7 +236,7 @@ check(n <= 24 * (w.now - t0) / 60 + 2, "quest panel open, a kill every 10 s: %d 
 start = len(w.sent)
 w.members[1]["online"] = False; w.sync_roster(); w.fire(LEAD, "UNIT_CONNECTION", "party1", False)
 play(w, LEAD, 4)
-ws = [t.get("page") for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")]
+ws = pages_named(w, start)
 cshort = gc.PR.ShortId(gc.PR.myGUID)
 check(ws and ws[-1] == "214:" + cshort, "sender offline: the next one, Cira, is named %r" % ws)
 check_eq(states(w, 214).get("offline"), "Offline: Borin Stonehand, Eli Dawnshade", "sender offline: in the Offline line")
@@ -254,7 +266,7 @@ for key, r in g.AllSetQuestPanel.lines["items"].items():
 g.PR.ToggleQuestPanel(214)
 start = len(w.sent)
 play(w, LEAD, 35)
-check(not g.PR.QuestPanelShows() and not [1 for _, k, t in sent_by(w, start, LEAD, "W") if t.get("page")],
+check(not g.PR.QuestPanelShows() and not pages_named(w, start),
       "closed: no page named any more")
 g.PR.HidePartyPanel()
 
@@ -275,7 +287,7 @@ g2.PR.ShowPartyPanel(); play(w2, LEAD, 2)
 start = len(w2.sent)
 g2.PR.ToggleQuestPanel(214)
 play(w2, LEAD, 4)
-ws = [t.get("page") for _, k, t in sent_by(w2, start, LEAD, "W") if t.get("page")]
+ws = pages_named(w2, start)
 c2 = w2.g(CIRA).PR.ShortId(w2.g(CIRA).PR.myGUID)
 check(ws and all(p == "214:" + c2 for p in ws), "German leader: Cira, in the leader's language, is named %r" % ws)
 check(model(w2, 214)["from"] == CIRA and model(w2, 214).page.summary == BANDANAS_DE["summary"],
@@ -296,9 +308,7 @@ PR.IndexItems()
 local w = PR.MESSAGE_BY_TYPE.W.fields
 if w[#w][1] == "page" then table.remove(w) end
 """)
-for n in w3.clients:
-    w3.fire(n, "PLAYER_ENTERING_WORLD", True, False)
-w3.check(LEAD); w3.settle(); w3.run(70)
+settled_in(w3)
 g3 = w3.g(LEAD)
 g3.PR.ShowPartyPanel(); play(w3, LEAD, 2)
 g3.PR.ToggleQuestPanel(214)

@@ -3,12 +3,31 @@ header, the badge's line in the unit tooltip, the minimap button's tooltip)
 
 Run alone: python tests/run_tests.py readiness   (the harness: tests/harness.py)
 """
+import contextlib
 import glob
 import os
 
 from harness import *  # noqa: F401,F403
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def panel_open(w, viewer, guid):
+    """The viewer's details panel on this player, drawn now: what it shows (World.details)"""
+    w.g(viewer).PR.ShowDetailsPanel(guid)
+    return w.details(viewer)
+
+
+@contextlib.contextmanager
+def phrase_hover(w, viewer):
+    """The pointer on the phrase of the panel open now, for the length of the block: the hover's lines"""
+    g = w.g(viewer)
+    hv = g.AllSetDetailsPanel.sub3Hover
+    g.CLEAR_TIPS()
+    hv.sc.OnEnter(hv)
+    yield [str(x) for x in g.SHOWN_TIP().lines.values()]
+    hv.sc.OnLeave(hv)
+
 
 # 1. Unit: the eleven phrases, best first, "Born ready" only at 100, then each band 10 wide, one table; their colour
 # from the score by thirds of the list, in its own table beside them (Holger's pick C, 11 Dec 2026)
@@ -81,10 +100,7 @@ for x in (100, 81, 79, 51, 49, 12):
 # 4. Where it shows: the details panel's header leads with the phrase in its grade's colour
 hexc = lambda grade: c.eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % grade)[:10]
 pb = g.PR.ReadinessPhrase(B)
-g.PR.ShowDetailsPanel(B)
-g.NOW = w.now
-g.PR.RefreshDetailsPanel()
-dt = w.details(LEAD)
+dt = panel_open(w, LEAD, B)
 check(dt["sub2"] == "Westfall" and dt["sub3"] == "%s%s|r" % (hexc(pb.grade), pb.text),
       "details: the location, then the phrase on its own line in its colour (Holger's option A): %r %r"
       % (dt["sub2"], dt["sub3"]))
@@ -115,14 +131,9 @@ c.execute("AllSetDetailsPanel.GetRect = nil; AllSetTooltip.h, AllSetTooltip.w = 
 
 
 def phrase_tip(guid):
-    g.PR.ShowDetailsPanel(guid)
-    g.NOW = w.now
-    g.PR.RefreshDetailsPanel()
-    c.execute("CLEAR_TIPS()")
-    hov.sc.OnEnter(hov)
-    lines = [str(x) for x in g.SHOWN_TIP().lines.values()]
-    hov.sc.OnLeave(hov)
-    return lines
+    panel_open(w, LEAD, guid)
+    with phrase_hover(w, LEAD) as lines:
+        return lines
 
 
 def fails(guid):
@@ -174,11 +185,9 @@ check(all(rows_c.get(LABEL_KEY.get(l.split("  ")[0], l.split("  ")[0])) == l.spl
           for l in fails_lines if l.split("  ")[0] not in ("Required AddOns", "Equipment Fit")),
       "tooltip: each line is the panel's row, key and value: %r" % fails_lines)
 # The explanation in the game's small font; the line gets its own font back once the tooltip is cleared or hidden
-c.execute("CLEAR_TIPS()")
-hov.sc.OnEnter(hov)
-n_about = c.eval("SHOWN_TIP():NumLines()")
-small = c.eval("TIP_LINE(%d):GetFontObject() == GameTooltipTextSmall" % n_about)
-hov.sc.OnLeave(hov)
+with phrase_hover(w, LEAD):
+    n_about = c.eval("SHOWN_TIP():NumLines()")
+    small = c.eval("TIP_LINE(%d):GetFontObject() == GameTooltipTextSmall" % n_about)
 c.execute("if GameTooltip.sc.OnHide then GameTooltip.sc.OnHide(GameTooltip) end")
 back = c.eval("TIP_LINE(%d):GetFontObject() == GameTooltipText" % n_about)
 check(small and back, "tooltip: the explanation in the small font, the line back to the normal one after: %r %r"
@@ -238,17 +247,11 @@ c.execute("_G.SAVED_CG6 = PR.CheckGrade; PR.CheckGrade = function(g, id) return 
 ORANGE = tuple(g.PR.GRADE_TEXT.warn.values())
 rgb = lambda i: tuple(round(x, 2) for x in g.SHOWN_TIP().colors[i].values())[:3]
 check(score(ME) == 57 and g.PR.ReadinessPhrase(ME).text == "Kind of ready", "one red check: 57, Kind of ready")
-g.PR.ShowDetailsPanel(ME)
-g.NOW = w.now
-g.PR.RefreshDetailsPanel()
-check(w.details(LEAD)["sub3"] == "%sKind of ready|r" % hexc("warn"),
-      "one red check: the header's phrase in orange: %r" % w.details(LEAD)["sub3"])
-c.execute("CLEAR_TIPS()")
-hov.sc.OnEnter(hov)
-ht = [str(x) for x in g.SHOWN_TIP().lines.values()]
-hc = [rgb(i) for i in range(1, len(ht) + 1)]
-badge_ = tip_badge(g)
-hov.sc.OnLeave(hov)
+sub3 = panel_open(w, LEAD, ME)["sub3"]
+check(sub3 == "%sKind of ready|r" % hexc("warn"), "one red check: the header's phrase in orange: %r" % sub3)
+with phrase_hover(w, LEAD) as ht:
+    hc = [rgb(i) for i in range(1, len(ht) + 1)]
+    badge_ = tip_badge(g)
 fix = ht.index("Fix these") if "Fix these" in ht else -1
 check(ht[:1] == ["Kind of ready  57%"] and hc[0] == ORANGE and badge_ == ("57%", tuple(round(x, 2) for x in ORANGE))
       and fix > 0 and hc[fix] == (1, 0.82, 0) and hc[fix + 1] == tuple(g.PR.GRADE_TEXT.bad.values()),
@@ -305,10 +308,7 @@ TEXT_RGB = {k: tuple(round(x, 2) for x in v.values()) for k, v in g.PR.GRADE_TEX
 bad_rows = []
 seen_ids = set()
 for who in (B, C, w.guid(LEAD)):
-    g.PR.ShowDetailsPanel(who)
-    g.NOW = w.now
-    g.PR.RefreshDetailsPanel()
-    d = w.details(LEAD)
+    d = panel_open(w, LEAD, who)
     by_key = {k.split("/", 1)[1]: k for k in d["rows"]}
     for ch in g.PR.CHECKS.values():
         grade = c.eval("PR.CheckGrade(%r, %r)" % (who, ch.id))
@@ -410,11 +410,9 @@ HOVER_KEYS = {"Talent points": "Unspent talent points", "Repair All Items": "Dur
 
 def hover_of(guid):
     """The readiness hover's lines on the panel open now, and the keys under Fix these and Improve these"""
-    hv_ = gr.AllSetDetailsPanel.sub3Hover
-    cr.execute("CLEAR_TIPS()")
-    hv_.sc.OnEnter(hv_)
-    tip_ = [str(x) for x in gr.SHOWN_TIP().lines.values()]
-    hv_.sc.OnLeave(hv_); gr.HIDE_TIPS()
+    with phrase_hover(wr, LEAD) as tip_:
+        pass
+    gr.HIDE_TIPS()
     out, at = {"Fix these": set(), "Improve these": set()}, None
     for l in tip_[1:-1]:
         if l in out:
@@ -429,8 +427,7 @@ def reds_of(who):
     """The rows the panel draws red for this player, the checks that are red, the hover's two groups, the phrase's
     colour against its score's, the badge"""
     guid = wr.guid(who)
-    gr.PR.ShowDetailsPanel(guid); gr.NOW = wr.now; gr.PR.RefreshDetailsPanel()
-    d = wr.details(LEAD)
+    d = panel_open(wr, LEAD, guid)
     # a bar shows red only when it has a red fill, or is empty and its track is red's (Holger's screenshot, 7 Dec 2026)
     reds = {k for k, v in d["bars"].items() if tuple(round(x, 2) for x in v[2]) == RED_BAR and v[0] > 0}
     reds |= {k for k, v in d["empties"].items() if tuple(round(x, 2) for x in v) == LIT_RED_}
@@ -480,19 +477,23 @@ gy.SlashCmdList.ALLSET("")
 wy.deliver()
 wy.run(5)
 cy, gby, By = wy.clients[LEAD], wy.g("Borin Stonehand"), wy.guid("Borin Stonehand")
+
+
+def borin_wear():
+    """Borin's durability has changed: his AllSet shares it"""
+    wy.now += 200
+    wy.run(0)
+    wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
+    wy.run(5)
+
+
 for v_ in gby.DURABILITY.values():
     if v_:
         v_[1] = v_[2]
-wy.now += 200
-wy.run(0)
-wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
-wy.run(5)
+borin_wear()
 fit_before = cy.eval("PR.WearTotals(%r).wear" % By)
 gby.DURABILITY[5][1] = int(gby.DURABILITY[5][2] * 0.4)
-wy.now += 200
-wy.run(0)
-wy.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
-wy.run(5)
+borin_wear()
 tipv = list(cy.eval("PR.ReadinessTipValue(%r, { key = 'durability', check = PR.Check('durability'), grade = 'warn' }, "
                     "PR.READINESS_TIP.Model(%r))" % (By, By)).values())
 check(cy.eval("PR.WearTotals(%r).wear" % By) == fit_before and cy.eval("PR.CheckGrade(%r, 'durability')" % By) == "warn"
@@ -577,13 +578,10 @@ def lia(dur=None, req=None):
         gd.PR.Put(LG, "game.items", None, "local")
         wd.fire(LIA, "PLAYER_EQUIPMENT_CHANGED", 6)
     wd.run(3)
-    gd.PR.ShowDetailsPanel(LG); gd.NOW = wd.now; gd.PR.RefreshDetailsPanel()
-    d = wd.details(LIA)
-    hv_ = gd.AllSetDetailsPanel.sub3Hover
-    cd_.execute("CLEAR_TIPS()")
-    hv_.sc.OnEnter(hv_)
-    tip_ = [str(x) for x in gd.SHOWN_TIP().lines.values()]
-    hv_.sc.OnLeave(hv_); gd.HIDE_TIPS()
+    d = panel_open(wd, LIA, LG)
+    with phrase_hover(wd, LIA) as tip_:
+        pass
+    gd.HIDE_TIPS()
     rules = sorted(v.rule for v in gd.PR.Violations(LG).values() if v.rule != "has-allset")
     hammers = {s: x["hammer"] for s, x in d["doll"].items() if x.get("hammer")}
     return d, tip_, rules, hammers
