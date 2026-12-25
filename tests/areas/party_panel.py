@@ -1657,6 +1657,32 @@ for over_ in (BW, ZP, None):
           "panels: a press %s changes nothing: %r" % ("on a window" if over_ else "beside both", strata()))
 zg.MOUSE_OVER = None
 
+# The changelog window (/allset changelog) is in the same order (25 Dec 2026: it sat on DIALOG outside it, opened in the
+# middle like the AllSet window, and no press on either sorted them): opening it puts it in front, a press on the AllSet
+# window puts that in front again, a press on the changelog the changelog; both are on DIALOG or HIGH, never both on DIALOG
+zw.slash(LEAD, "changelog")
+CHW = zg.AllSetChangelog
+
+
+def order():
+    return ZP.GetFrameStrata(ZP), CHW.GetFrameStrata(CHW)
+
+
+check(CHW.shown and order() == ("HIGH", "DIALOG"), "panels: the changelog opened over the AllSet window is in front of it: %r" % (order(),))
+zg.MOUSE_OVER = ZP
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(order() == ("DIALOG", "HIGH"), "panels: a press on the AllSet window brings it in front of the changelog: %r" % (order(),))
+zg.MOUSE_OVER = CHW
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(order() == ("HIGH", "DIALOG"), "panels: a press on the changelog brings it in front of the AllSet window: %r" % (order(),))
+zg.MOUSE_OVER = None
+zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(order() == ("HIGH", "DIALOG"), "panels: a press beside both changes nothing: %r" % (order(),))
+zw.slash(LEAD, "changelog")
+check(not CHW.shown, "panels: /allset changelog again closes the changelog")
+zg.PR.ToFront(ZP)
+check(order() == ("DIALOG", "HIGH"), "panels: the AllSet window comes in front again with the changelog closed: %r" % (order(),))
+
 # ---------------------------------------------------------------------------------------------------------------------
 # The quest filter (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the design page's last round
 # (https://claude.ai/artifact/V75psFEqUUsvzKr5UXk913) on four players: Aldric (warrior 20, the leader, in Westfall),
