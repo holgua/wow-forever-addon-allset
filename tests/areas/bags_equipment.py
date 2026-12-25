@@ -56,7 +56,7 @@ def held_slot(w, viewer, member, slot_):
         return text + " · Durability unknown"
     if d is None:
         return text
-    return text + " · " + (g.PR.DurabilityWords(d) if d.step else "%d of %d" % (d[1], d[2]))
+    return text + " · " + g.PR.DurabilityWords(d)
 
 
 SLOTS = {"Head": 1, "Neck": 2, "Shoulder": 3, "Shirt": 4, "Chest": 5, "Waist": 6, "Legs": 7, "Feet": 8, "Wrist": 9,
@@ -210,8 +210,17 @@ check(gear(w36, LEAD, "Borin Stonehand") == "Head = Gear 1 · iLvl 24 · about 8
       "held: every slot, the item's name, item level and another player's durability in 5% steps: "
       + gear(w36, LEAD, "Borin Stonehand"))
 own36 = w36.open("Borin Stonehand", "Borin Stonehand")
-check(held_slot(w36, "Borin Stonehand", "Borin Stonehand", 1) == "Gear 1 · iLvl 24 · 52 of 60" and held_slot(w36, "Borin Stonehand", "Borin Stonehand", 10) == "Gear 10 · iLvl 20 · 35 of 35",
-      "held: your own durability stays exact: " + gear(w36, "Borin Stonehand", "Borin Stonehand"))
+check(held_slot(w36, "Borin Stonehand", "Borin Stonehand", 1) == "Gear 1 · iLvl 24 · 87%" and held_slot(w36, "Borin Stonehand", "Borin Stonehand", 10) == "Gear 10 · iLvl 20 · 100%",
+      "held: your own item's words stay exact, 52 of 60 points: " + gear(w36, "Borin Stonehand", "Borin Stonehand"))
+# ... but it is judged by the 5% step the group gets, so both screens say the same (the Tome, "How values are measured")
+def judged_as(viewer):
+    ev = w36.clients[viewer].eval
+    at = "PR.Gear(%r).slots" % w36.guid("Borin Stonehand")
+    return [ev("(function() local d = %s[%d].durability return d[1] .. '/' .. d[2] .. (d.about or '') end)()" % (at, s))
+            for s in (1, 5, 10, 16)]
+check(judged_as("Borin Stonehand") == judged_as(LEAD) == ["85/100about", "20/100about", "100/100more", "75/100about"],
+      "held: your own durability is judged by the same 5%% steps as on the leader's screen: %r %r"
+      % (judged_as("Borin Stonehand"), judged_as(LEAD)))
 w36.close("Borin Stonehand")
 o = w36.open(LEAD, "Cira Moonwhisper")
 check(held_slot(w36, LEAD, "Cira Moonwhisper", 8) == "Gear 8 · iLvl 20 · 0%" and held_slot(w36, LEAD, "Cira Moonwhisper", 1) == "Gear 1 · iLvl 24",
@@ -474,7 +483,7 @@ check(held_slot(w39b, LEAD, "Cira Moonwhisper", 1) == "Gear 1 · iLvl unknown ·
       "no item level API: iLvl unknown, the rest as it is: " + gear(w39b, LEAD, "Cira Moonwhisper"))
 check(w39b.look(LEAD, "Borin Stonehand") == "installed", "item level is shown, never judged")
 own = w39b.open(LEAD, LEAD)
-check(held_slot(w39b, LEAD, LEAD, 1) == "Gear 1 · iLvl 24 · 60 of 60" and held_slot(w39b, LEAD, LEAD, 16) == "Gear 16 · iLvl 30 · 80 of 105"
+check(held_slot(w39b, LEAD, LEAD, 1) == "Gear 1 · iLvl 24 · 100%" and held_slot(w39b, LEAD, LEAD, 16) == "Gear 16 · iLvl 30 · 76%"
       and w39b.g(LEAD).PR.CacheEntry(w39b.guid(LEAD), "equipment").source == "local",
       "held: your own equipment, exact durability, a local value: %r" % held_slot(w39b, LEAD, LEAD, 1))
 # A gear change: one F message and the row right after it; no chat line

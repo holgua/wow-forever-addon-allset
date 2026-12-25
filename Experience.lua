@@ -7,16 +7,19 @@ local PR = ns.PR
 
 local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 
--- The rounding steps and their one-character codes on the wire: the step is the largest of them not above 1% of the
--- level's total, never below 100 (level 21, 25,000 XP: 200; level 59, about 210,000: 2,000)
-local STEPS = { { 100, "1" }, { 200, "2" }, { 500, "5" }, { 1000, "a" }, { 2000, "b" }, { 5000, "c" }, { 10000, "d" } }
+-- The rounding steps (the Tome of Formulae's, chapter "How values are measured") and their one-character codes on the
+-- wire: the step is the largest of them not above 1% of the level's total, never below 100 (level 21, 25,000 XP: 200;
+-- level 59, about 210,000: 2,000). Every AllSet reads a code as its step: another step needs a new code
+local SPEC = PR.SPEC.measured.experience
+local STEPS = {}
+for i, code in ipairs({ "1", "2", "5", "a", "b", "c", "d" }) do STEPS[i] = { SPEC.steps[i], code } end
 local STEP_BY_CODE = {}
 for _, s in ipairs(STEPS) do STEP_BY_CODE[s[2]] = s[1] end
 -- The step for a level's total: its size and its code
 function PR.ExperienceStep(total)
     local size, code = STEPS[1][1], STEPS[1][2]
     for _, s in ipairs(STEPS) do
-        if s[1] * 100 <= total then size, code = s[1], s[2] end
+        if s[1] * 100 <= SPEC.most * total then size, code = s[1], s[2] end
     end
     return size, code
 end

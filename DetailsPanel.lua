@@ -473,11 +473,13 @@ local function Empty(slot, level)
     return availableText[slot]
 end
 
--- An item's durability in words: "85%" for this player's own, "about 85%", "less than 5%" or "more than 95%" for another
+-- An item's durability in words: "87%", exact, for this player's own (judged by its 5% step like everybody's, 25 Dec
+-- 2026; plain says the step), "about 85%", "less than 5%" or "more than 95%" for another
 -- player's 5% step (Holger, 6 Dec 2026: "use 'more than' and 'less than' for the edges"), "0%" for a broken item
 -- (moved here from Equipment.lua, review F10: display words live with the display). plain: no "about" (the Durability
 -- hover's list of slots, the one hover, 13 Dec 2026: "10%", the 5% step is the list's own)
 function PR.DurabilityWords(d, plain)
+    if d.points and not plain then return PR.Percent(d.points[1], d.points[2]) .. "%" end
     if d.about == "less" then return "less than 5%" elseif d.about == "more" then return "more than 95%" end
     local pct = PR.Percent(d[1], d[2]) .. "%"
     return (d.about and not plain) and ("about " .. pct) or pct

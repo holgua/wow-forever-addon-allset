@@ -23,8 +23,10 @@
 local _, ns = ...
 local PR = ns.PR
 
-local WINDOW = 900                       -- seconds kept: 15 minutes
-local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = 1, 30, 15
+-- What is kept, read, left out and which percentiles: the Tome of Formulae's (chapter "How values are measured")
+local SPEC = PR.SPEC.measured
+local WINDOW = SPEC.minutes * 60         -- seconds kept: 15 minutes
+local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = SPEC.every.framerate, SPEC.every.latency, 15
 -- While a window of this client shows this player (the Details tab), Min, Avg and Max are
 -- worked out every LIVE_STATS seconds and the network read every LIVE_NET
 -- (Holger, 9 Dec 2026: "values like fps and latency don't update more than every 30 s when looking at the details
@@ -32,8 +34,9 @@ local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = 1, 30, 15
 -- A latency read that differs from the last one kept is a new sample at once; an unchanged one is kept every NET_EVERY,
 -- as before.
 local LIVE_STATS, LIVE_NET = 2, 5
-local IDLE = 10                          -- seconds without input before a capped framerate counts as background
-local AFTER_LOADING = 5                  -- seconds after a loading screen whose samples don't count
+local IDLE = SPEC.skip.still             -- seconds without input before a capped framerate counts as background
+local OVER_CAP = SPEC.skip.overCap       -- how far above the cap a framerate still counts as capped
+local AFTER_LOADING = SPEC.skip.afterLoading     -- seconds after a loading screen whose samples don't count
 
 -- A ring of (time, value): the last cap samples
 local function Ring(cap) return { cap = cap, n = 0, t = {}, v = {} } end
@@ -61,7 +64,8 @@ local function Stats(r, now)
     if n == 0 then return nil end
     table.sort(buf)
     local minutes = math.min(WINDOW / 60, math.max(1, math.ceil((now - oldest) / 60)))
-    return Percentile(n, 5), Percentile(n, 50), Percentile(n, 95), minutes
+    local p = SPEC.percentile
+    return Percentile(n, p.min), Percentile(n, p.avg), Percentile(n, p.max), minutes
 end
 PR.PerfStats = function(values, now)          -- the tests: Stats over a list of { time, value }
     local r = Ring(#values + 1)
@@ -175,7 +179,7 @@ local function Sample()
     if type(v) ~= "number" then return end
     secret.framerate, lastFps = false, v
     local cap = BackgroundCap()
-    if cap and v <= cap + 0.5 and now - lastActive >= IDLE then skipped.background = skipped.background + 1; return end
+    if cap and v <= cap + OVER_CAP and now - lastActive >= IDLE then skipped.background = skipped.background + 1; return end
     Push(fps, now, math.floor(v + 0.5))
 end
 

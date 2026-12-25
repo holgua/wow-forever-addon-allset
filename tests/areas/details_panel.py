@@ -396,7 +396,7 @@ check(locs is not None and {k: locs[k] for k in (50003, 50005, 50011)}
 tip = w47.hover(LEAD, "Equipment/Durability", 0)
 DUR_TEXT = ("Durability is durability left: the most worn item's. Repair All Items at any repair vendor restores every "
             "item at once.")
-check(tip[0] == ["Durability  20%", GAP, "Chest  20%", "Shoulder  100%"] + SCALE_ROOM + FOOT + [DUR_TEXT]
+check(tip[0] == ["Durability  20%", GAP, "Chest  20%", "Shoulder  more than 95%"] + SCALE_ROOM + FOOT + [DUR_TEXT]
       and tip[1][2:4] == [RED_TEXT, GREEN_TEXT] and tip[1][-1] == EXPLAIN and g47.PR.DURABILITY_TEXT == DUR_TEXT,
       "details: Durability's tooltip: the items lowest first in their colours, the scale, what it is: %r" % (tip,))
 stay("Equipment/Durability", 0)
