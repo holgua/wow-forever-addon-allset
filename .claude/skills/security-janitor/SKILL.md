@@ -85,4 +85,4 @@ One scheduled task a night on Opus, with this repository: "Run the security jani
 
 ## Changing this skill
 
-It lives in the repo: change it in a pull request with `scripts/security_janitor.py`'s tests (`tests/security_janitor_tests.py`). It never changes itself, and it isn't in the skill janitor's rotation: a rule lost here would not show until something leaks.
+It lives in the repo: change it in a pull request with `scripts/security_janitor.py`'s tests (`tests/security_janitor_tests.py`). It never changes itself.
