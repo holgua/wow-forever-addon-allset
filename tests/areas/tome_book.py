@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "example", "experience", "runs", "measured", "certainty", "open-questions"]
+EMPTY = ["map", "example", "runs", "measured", "certainty", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -27,7 +27,7 @@ PAGE, TESTER = tome.page_html(), tome.tester_html()
 check(PAGE == tome.page_html() and TESTER == tome.tester_html(), "tome: built twice, the same bytes: the checksum can be compared")
 check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfilled")
 check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\n};" in TESTER
-      and not re.search(r"standIns|fightImpact|greyTo|json-editions|json-values", TESTER),
+      and not re.search(r"standIns|fightImpact|grayTo|json-editions|json-values", TESTER),
       "tome: the testers' page is public, so nothing about dungeons is in it, not even the names of their formulas")
 
 
@@ -111,12 +111,10 @@ TYPED = {
     "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
     "One player further above an enemy": "the date of the game's rule", "Age limit at level": "the names of two numbers",
     "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
-    "The black line is how strong": "how a dungeon's last level was chosen", "Five typical players are orange": "how a dungeon's last level was chosen",
-    "Show up to which level": "how a dungeon's last level was chosen", "Explain what Min, Avg and Max mean": "what to write there",
+    "Explain what Min, Avg and Max mean": "what to write there",
     "Run time and Pace were a switch": "what the Thunder Dome had",
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
     "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
-    "A kill gives a player no experience": "the game's own rule, as party.js has it (greyTo)",
     "1 or more, \u00a4 at most so far": "the lowest level there is", "How strong someone is for their level": "Power at its best, and the unit itself",
     "How well the run flows": "Pace at its best", "The common enemy of a dungeon": "the unit itself",
     "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",

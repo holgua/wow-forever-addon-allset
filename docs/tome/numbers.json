@@ -51,7 +51,8 @@
  "typical": {"power": 88},
  "impact": {"unit": 1000, "unitLevel": 60, "perLevel": 1.08, "cliffAt": 3, "cliff": 1.25},
  "score": [[0.6, 100], [1.0, 80], [1.2, 50], [1.5, 0]],
- "experience": {"share": 0.5, "above": 12, "maxLevel": 60},
+ "experience": {"worth": 0.9, "share": 0.5, "above": 12, "maxLevel": 60},
+ "gray": {"none": 5, "steps": [{"to": 39, "below": 5, "per": 10}, {"to": 59, "below": 1, "per": 5}, {"below": 9}]},
  "byHand": {"boss": 187.5, "add": 50}
  }
 }

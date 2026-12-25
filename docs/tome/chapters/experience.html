@@ -1,5 +1,67 @@
+<!-- Chapter: what still gives experience: the gray rule, a party's share of the kills, every dungeon's last level -->
+<style>
+:scope{--c:minmax(150px,250px) 64px 1fr;--en:light-dark(#9c6ba8,#b98ac4);--gone:light-dark(#b9b9b2,#6b6b66)}
+section{margin:0 0 36px}section>h2{font-size:24px;line-height:1.15;margin:0 0 4px}section>p{margin:0 0 14px;max-width:80ch}
+.pk{display:grid;grid-template-columns:300px minmax(0,1fr);gap:8px 34px;background:var(--pac);padding:16px 20px;align-items:center}.pk h3{margin:0;font-size:22px;line-height:1.15}.pk p{margin:4px 0 0;font-size:15px}.pk .big{font-size:54px;font-weight:800;line-height:1.05;display:block}
+svg{width:100%;height:auto;overflow:visible;display:block}svg text{font-size:12px;fill:var(--ink)}
+.two{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px 34px;align-items:start}.two label{display:block;margin-bottom:10px}.two output{float:right;font-weight:700}.two .btn{margin-bottom:6px;width:100%;text-align:left}
+.sh{margin:0 0 4px;font-size:17px}.sh b{font-size:36px;line-height:1;margin-right:6px;font-variant-numeric:tabular-nums}.mt{position:relative;height:22px;background:var(--gone);margin:8px 0 22px}.mt i{display:block;height:100%;background:var(--en)}.mt u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ink)}.mt span{position:absolute;top:28px;font-size:13px;color:var(--mute);transform:translateX(-50%);white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:6px 0 0}.key span::before{content:'';display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-2px;background:var(--en)}.key .g::before{background:var(--gone)}.key .f::before{background:repeating-linear-gradient(135deg,var(--ink) 0 2px,var(--gone) 2px 5px)}
+.gl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 24px;margin:0 0 14px}.gl>*{border-top:1px solid var(--plane);padding-top:4px}
+.dr{display:grid;grid-template-columns:var(--c);gap:0 14px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--plane);padding:4px 6px;text-align:left;min-height:36px;line-height:1.2}button.dr:hover,.dr[aria-pressed=true]{background:var(--pac)}.dr b{font-size:19px;font-variant-numeric:tabular-nums;text-align:right}.dr small{display:block;color:var(--mute);font-size:13px}.lm{position:relative;height:20px;font-size:13px;color:var(--mute)}.lm span{position:absolute;transform:translateX(-50%)}.hd{border:0;min-height:0}
+.dr .tk{height:24px}.dr .tk i{top:auto;bottom:0;background:var(--en)}.dr .tk .rg{top:0;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+@media(max-width:759px){:scope{--c:130px 34px 1fr}.pk,.two{grid-template-columns:1fr}.dr{font-size:14.5px;gap:0 8px}}
+</style>
+<section><div class="pk" id="pk"></div></section>
+<section><h2>The enemies of one run, as a party sees them</h2><p id="how"></p>
+<div class="two"><div><label for="lo" data-t="lo">Lowest level in the party <output id="loo"></output><input type="range" id="lo" min="1" max="60"></label><label for="hi" data-t="hi">Highest level in the party <output id="hio"></output><input type="range" id="hi" min="1" max="60"></label><div id="pre"></div></div>
+<div><p class="sh" id="sh"></p><div class="mt" id="mt"></div><div id="en"></div><div class="key"><span>Gives experience</span><span class="g">Gray to everybody</span><span class="f">Too far below the highest player</span></div></div></div></section>
+<section><h2>When an enemy turns gray</h2><p id="gt"></p><div class="gl" id="gl"></div><p id="gn"></p><div id="gr"></div></section>
+<section><h2>Every dungeon</h2><p id="dt"></p><div class="row"><div class="seg" id="fa"></div></div>
+<div class="dr hd"><span></span><b style="font-size:14px">Last</b><span class="lm" id="ax"></span></div><div id="al" class="quiet"></div></section>
 <script>
-chapter({title:'What still gives experience',
-todo:'Show up to which level a dungeon is worth it: today, the last level at which about 9 of 10 kills give experience. Draw the enemies by level, turning gray as the player’s level goes up. Quests follow the same gray rule.',
-need:'The last levels are still typed. The enemies of every run by level are in the repository, and the game’s rule about a player far above them is among the numbers, under “When a dungeon is greyed out”. The formula that works the last levels out from both is missing.'})
+chapter({title:'What still gives experience',question:'Up to which level is a dungeon worth it?',
+formula:()=>`The highest level at which ${Math.round(100*B.get('party.experience.worth'))}% of the kills still give experience`,
+words:()=>`Counted for five players of one level, on the kills of one run. A kill gives experience when the enemy isn’t gray to the player, and nobody in the party is more than ${B.get('party.experience.above')} levels above it. At level ${B.get('party.experience.maxLevel')} nobody gets any. The same share of the kills, for the party as it is, decides whether a dungeon is <a href="#score">greyed out</a>.`,
+uses:['experience'],
+open(){const {S,M,D,X,cur,sendTo,start,lastLevel,paying,grayTo,listed,factions,levelMarks,sum}=party;
+const x=M.experience,TOP=x.maxLevel,W=()=>innerWidth<760,pct=v=>(v>=.995&&v<1?Math.floor(v*1000)/10:v>0&&v<.01?Math.ceil(v*1000)/10:Math.round(v*100))+'%',five=l=>[{level:l}],all=d=>sum(d.kills.map(k=>k[1]));
+let lo,hi;const at=l=>{lo=hi=Math.max(1,Math.min(TOP,l))};at(lastLevel(cur())+1);
+const none=d=>`Nobody has counted the enemies of ${d.name} by level, so every kill counts as giving experience up to the highest level.`;
+// the curve: the share of the kills by the level of five equal players
+const curve=d=>{const w=W()?360:640,h=190,e=lastLevel(d),ls=d.kills.map(k=>k[0]),a=Math.max(1,e-7),b=Math.min(TOP,e+7),X1=l=>40+(l-a)/(b-a+1)*(w-50),Y=v=>14+(1-v)*(h-46);let p='';for(let l=a;l<=b;l++){const y=Y(paying(d,five(l))).toFixed(1);p+=`${p?'L':'M'}${X1(l).toFixed(1)} ${y}L${X1(l+1).toFixed(1)} ${y}`}
+const every=W()?3:1;return`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Share of the kills that give experience, by the level of five equal players"><rect x="${X1(a)}" y="${Y(1)}" width="${X1(e+1)-X1(a)}" height="${Y(0)-Y(1)}" fill="var(--ink)" opacity=".1"/>${[0,x.share,x.worth,1].map((v,i,l)=>l.indexOf(v)==i?`<path d="M40 ${Y(v)}H${w-10}" stroke="var(--ink)" stroke-width="1" ${v==x.worth?'':'stroke-dasharray="3 4" opacity=".6"'}/><text x="34" y="${Y(v)+(v==1&&x.worth>.85?1:v==x.worth&&x.worth>.85?8:4)}" text-anchor="end">${pct(v)}</text>`:'').join('')}<path d="${p}" fill="none" stroke="var(--en)" stroke-width="4"/>${Array.from({length:b-a+1},(_,i)=>a+i).filter(l=>(l-e)%every==0).map(l=>`<text x="${(X1(l)+X1(l+1))/2}" y="${h-12}" text-anchor="middle"${l==e?' font-weight="800" style="font-size:15px"':''}>${l}</text>`).join('')}</svg>`};
+const enemies=d=>{const w=W()?360:820,h=230,K=d.kills,a=Math.max(1,Math.min(K[0][0],lo)-1),b=Math.max(K[K.length-1][0],hi)+1,bw=(w-20)/(b-a+1),X1=l=>10+(l-a)*bw,most=Math.max(...K.map(k=>k[1])),g=grayTo(lo),far=hi-x.above,T=all(d),base=h-56;
+const mark=(l,t,y)=>`<path d="M${X1(l)+bw/2} ${base+20}l-7 11h14z" fill="var(--ink)"/><text x="${X1(l)+bw/2}" y="${base+y}" text-anchor="${l-a<3?'start':b-l<3?'end':'middle'}">${t}</text>`;
+return`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Kills by the enemies’ level"><defs><pattern id="hx" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="var(--gone)"/><rect width="2.4" height="7" fill="var(--ink)"/></pattern></defs>
+${K.map(([l,n])=>{const H=Math.max(2,n/most*(base-24)),no=l<far,gr=l<=g||lo>=TOP;return`<g data-t="k:${l}"><rect x="${X1(l)}" y="0" width="${bw}" height="${base}" fill="transparent"/><rect x="${X1(l)+1}" y="${base-H}" width="${Math.max(1,bw-2)}" height="${H}" fill="${gr?'var(--gone)':no?'url(#hx)':'var(--en)'}"/>${bw>24?`<text x="${X1(l)+bw/2}" y="${base-H-6}" text-anchor="middle">${pct(n/T)}</text>`:''}</g>`}).join('')}
+<path d="M10 ${base}H${w-10}" stroke="var(--ink)"/>${Array.from({length:b-a+1},(_,i)=>a+i).filter(l=>bw>17||l%5==0).map(l=>`<text x="${X1(l)+bw/2}" y="${base+15}" text-anchor="middle">${l}</text>`).join('')}
+${lo==hi?mark(lo,'The party',46):mark(lo,'Lowest player',46)+mark(hi,'Highest player',hi-lo<9?62:46)}</svg>`};
+const gray=()=>{const w=W()?360:1100,h=190,bw=(w-44)/TOP,X1=l=>34+(l-1)*bw,m=Math.max(...Array.from({length:TOP},(_,i)=>i+1-grayTo(i+1)).filter((v,i)=>grayTo(i+1)>0)),Y=v=>12+(1-v/m)*(h-44);
+return`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="How many levels below a player an enemy turns gray, by the player’s level">${[5,10].map(v=>`<path d="M34 ${Y(v)}H${w-10}" stroke="var(--ink)" opacity=".25"/><text x="28" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('')}${Array.from({length:TOP},(_,i)=>i+1).map(l=>{const v=grayTo(l)?l-grayTo(l):0;return`<g data-t="g:${l}"><rect x="${X1(l)}" y="12" width="${bw}" height="${h-44}" fill="transparent"/>${v?`<rect x="${X1(l)+.5}" y="${Y(v)}" width="${bw-1}" height="${Y(0)-Y(v)}" fill="${l==lo?'var(--ink)':'var(--gone)'}"/>`:''}</g>`}).join('')}<path d="M34 ${Y(0)}H${w-10}" stroke="var(--ink)"/>${[1,10,20,30,40,50,60].map(l=>`<text x="${X1(l)+bw/2}" y="${h-14}" text-anchor="middle">${l}</text>`).join('')}</svg>`};
+const say=()=>{const d=cur(),v=paying(d,[{level:lo},{level:hi}]);$('lo').value=lo;$('hi').value=hi;$('loo').textContent=lo;$('hio').textContent=hi;
+$('sh').innerHTML=`<b>${pct(v)}</b> of the kills give ${lo==hi?'this party':'somebody in this party'} experience${v<x.share?', so the dungeon is greyed out':''}.`;
+$('mt').innerHTML=`<i style="width:${100*v}%"></i>${[[x.worth,'last level'],[x.share,'greyed out below']].map(([s,t])=>`<u style="left:${100*s}%"></u><span style="left:${Math.min(88,Math.max(18,100*s))}%">${pct(s)}, ${t}</span>`).join('')}`;
+$('en').innerHTML=d.kills?enemies(d):`<p>${none(d)}</p>`;
+const g=M.gray,st=g.steps;$('gt').innerHTML=`An enemy gives a player nothing from so many levels below them on, and further down. A quest turns gray by the same rule, by its own level. The rule is the original game’s: Blizzard has not published the one of WoW Forever.`;
+$('gl').innerHTML=[[`1 to ${g.none}`,'No enemy is gray'],...st.map((s,i)=>[i<st.length-1?`${i?st[i-1].to+1:g.none+1} to ${s.to}`:`${st[i-1].to+1}`,`${s.below} below${s.per?`, and another one for every full ${s.per} levels the player has`:''}`])].map(([a,t])=>`<b>Level ${a}</b><span>${t}</span>`).join('');
+$('gn').textContent=grayTo(lo)?`To the lowest player above, level ${lo}, enemies up to level ${grayTo(lo)} are gray: ${lo-grayTo(lo)} levels below.`:`To the lowest player above, level ${lo}, no enemy is gray.`;
+$('gr').innerHTML=gray()};
+const draw=()=>{const d=cur(),e=lastLevel(d),v=paying(d,five(e)),z=e<TOP?paying(d,five(e+1)):0;
+$('pk').innerHTML=`<div><h3>${d.name}</h3><span class="big">${e}</span><p>${d.kills?`At level ${e} five players get experience from ${pct(v)} of the kills, at ${e+1} ${z?`from ${pct(z)}`:'from none'}.`:none(d)}</p></div>${d.kills?curve(d):'<div></div>'}`;
+$('how').innerHTML=`${d.kills?`One run of ${d.name}. Each column is a level of enemies, as tall as its part of the kills. `:''}In a mixed party the lowest player gets the most: what is gray to them is gray to everybody.`;
+$('pre').innerHTML=`<button class="btn" data-l="${e}">Five at level ${e}, its last</button>${e<TOP?`<button class="btn" data-l="${e+1}">Five at level ${e+1}, one too high</button>`:''}`;
+const L=listed(),U=L.filter(q=>!q.kills);$('dt').innerHTML=`The columns are its enemies by level, the lighter band behind them goes from its <a href="#start-level">start level</a> to its last. ${U.length} of ${L.length} have no count of their enemies by level: there every kill counts as giving experience up to level ${TOP}.`;
+$('fa').innerHTML=factions();$('ax').innerHTML=levelMarks();
+$('al').innerHTML=L.map(q=>({q,e:lastLevel(q)})).map(o=>({...o,s:start(o.q,o.e)})).sort((a,b)=>a.e-b.e||a.s-b.s||(a.q.name<b.q.name?-1:1)).map(({q,s,e})=>{const m=q.kills&&Math.max(...q.kills.map(k=>k[1]));return`<button class="dr" data-d="${q.id}" data-t="d" aria-pressed="${q==d}"><span>${q.name}${q.kills?'':'<small>enemies not counted</small>'}</span><b>${e}</b><span class="tk"><i class="rg" style="left:${X(s)}%;width:${X(e+1)-X(s)}%"></i>${q.kills?q.kills.map(([l,n])=>`<i style="left:${X(l)}%;width:${X(l+1)-X(l)}%;height:${Math.max(6,100*n/m)}%"></i>`).join(''):''}<u style="left:${X(e+1)}%"></u></span></button>`}).join('');
+say();B.save()};
+$('lo').oninput=e=>{lo=+e.target.value;hi=Math.max(lo,hi);say()};$('hi').oninput=e=>{hi=+e.target.value;lo=Math.min(lo,hi);say()};
+$('pre').onclick=e=>{const b=e.target.closest('[data-l]');if(b){at(+b.dataset.l);say()}};
+$('fa').onclick=e=>{const b=e.target.closest('button');if(b){S.f=b.dataset.f;draw()}};
+$('al').onclick=e=>{const b=e.target.closest('[data-d]');if(b){sendTo(b.dataset.d);at(lastLevel(cur())+1);draw();$('al').querySelector(`[data-d="${S.d}"]`).focus({preventScroll:true})}};
+draw();
+return{tip:(t,a,el)=>{if(t=='lo')return['The lowest player','Decides what is gray to everybody.'];if(t=='hi')return['The highest player',`An enemy more than ${x.above} levels below this one gives nobody in the party experience.`];
+if(t=='k'){const d=cur(),[l,n]=d.kills.find(k=>k[0]==a),g=l<=grayTo(lo);return[`Level ${l}: ${pct(n/all(d))} of the kills`,lo>=TOP?`At level ${TOP} nobody gets experience.`:g?`Gray to a level ${lo} player: ${lo-l} levels below.`:l<hi-x.above?`${hi-l} levels below the highest player: nobody gets experience.`:`Gives a level ${lo} player experience.`]}
+if(t=='g'){const g=grayTo(+a);return[`Level ${a}`,g?`Enemies and quests up to level ${g} are gray, ${a-g} levels below.`:'Nothing is gray.']}
+const q=D.find(y=>y.id==el.dataset.d),e=lastLevel(q);return[`${q.name}: last level ${e}`,q.kills?`Five players of one level get experience from ${pct(paying(q,five(e)))} of the kills at level ${e}${e<TOP?`, from ${pct(paying(q,five(e+1)))} at ${e+1}`:''}.`:none(q)]},resize:draw}}})
 </script>

@@ -25,7 +25,9 @@
  "party-impact": {"name": "The party’s Impact in a fight", "range": "0 or more", "unit": "Impact", "from": "impact", "is": "after what a weak tank or healer and enemies far above take"},
  "score": {"name": "A dungeon’s score", "range": "0 to 100, whole", "unit": "points", "from": "score", "is": "of its worse fight"},
  "score-says": {"name": "What a dungeon’s tile says", "range": "those of a score", "unit": "words", "from": "score", "is": "phrase, color, the fight that decides, greyed out"},
- "pays": {"name": "Kills that give experience", "range": "0 to 1", "unit": "share of all kills", "from": "score", "is": "to the player it is the most for"},
+ "pays": {"name": "Kills that give experience", "range": "0 to 1", "unit": "share of all kills", "from": "experience", "is": "to the player it is the most for"},
+ "gray": {"name": "The highest gray enemy", "range": "0 to 51, whole", "unit": "levels", "from": "experience", "is": "gives a player of this level no experience"},
+ "last": {"name": "A dungeon’s last level", "range": "1 to 60, whole", "unit": "levels", "from": "experience", "is": "the highest one at which enough kills give experience"},
  "party-level": {"name": "The party’s level on the scale", "range": "1 or more", "unit": "levels", "from": "score", "is": "of the typical party that does as well"},
  "needs": {"name": "The level a fight needs", "range": "1 or more", "unit": "levels", "from": "start-level", "is": "for a typical party to be green"},
  "start": {"name": "A dungeon’s start level", "range": "1 or more, whole", "unit": "levels", "from": "start-level", "is": "the first one that is green"}
@@ -38,8 +40,9 @@
  "colors": {"takes": ["readings", "waits", "counts", "latency", "fit", "bags-share", "conjures"]},
  "impact": {"takes": ["readings", "power", "boss-power"]},
  "boss-power": {"takes": ["facts"], "shows": ["fight-impact", "needs"]},
- "score": {"takes": ["facts", "readings", "party-impact", "fight-impact", "phrase", "score-color"]},
- "start-level": {"takes": ["facts", "score", "fight-impact", "party-impact"]}
+ "score": {"takes": ["facts", "readings", "party-impact", "fight-impact", "phrase", "score-color", "pays"]},
+ "start-level": {"takes": ["facts", "score", "fight-impact", "party-impact"], "shows": ["last"]},
+ "experience": {"takes": ["facts", "readings"]}
 },
 "examples": [
  {"chapter": "readiness", "title": "Half the ammo, one required add-on missing", "in": {"kind": "Hunter", "v": {"Ammo": [400], "AddOns": [1]}}, "steps": ["Power: 100 − 60 × (1 − 400 ÷ 800) = 70", "Pace: 100 × 45 ÷ (45 + 2) = 95.745", "0.95745 ^ (40 ÷ 60) = 0.97143", "70 × 0.97143 = 68.00"], "out": {"power": 70, "pace": 95.745, "readiness": 68.0, "shown": 68, "phrase": "Ready enough, I suppose", "color": "orange"}},
@@ -80,7 +83,13 @@
  {"chapter": "score", "title": "One at level 60 with four at 24", "in": {"members": [{"role": "Damage", "level": 60, "power": 90}, {"role": "Tank", "level": 24, "power": 90}, {"role": "Healer", "level": 24, "power": 90}, {"role": "Damage", "level": 24, "power": 90}, {"role": "Damage", "level": 24, "power": 90}], "pull": [[26, 100]], "kills": [[24, 10], [26, 10]]}, "steps": ["60 − 12 = 48", "Every enemy is below that, so nobody gets experience and the tile is greyed out"], "out": {"pays": 0, "greyed": true}},
  {"chapter": "start-level", "title": "One enemy side of Power 400 at level 20", "in": {"pull": [[20, 400]], "last": 30}, "steps": ["Five typical players count 5.75 × 0.88 × 0.964 × 0.964 = 4.7022 times Power 100 at their level", "4 ÷ 4.7022 = 0.8507 at level 20, which is easy", "Two levels lower: 0.8507 × 1.08 ^ 2 = 0.9923, still green", "Three levels lower: 0.8507 × 1.08 ^ 3 = 1.0716, not any more"], "out": {"start": 18}},
  {"chapter": "start-level", "title": "One enemy side of Power 600 at level 30", "in": {"pull": [[30, 600]], "last": 40}, "steps": ["6 ÷ 4.7022 = 1.276 at level 30", "Three levels higher: 1.276 ÷ 1.08 ^ 3 = 1.0129, not green yet", "Four levels higher: 1.276 ÷ 1.08 ^ 4 = 0.9379, green"], "out": {"start": 34}},
- {"chapter": "start-level", "title": "The same with a last level of 33", "in": {"pull": [[30, 600]], "last": 33}, "steps": ["It would be 34, but no dungeon starts above its last level: 33"], "out": {"start": 33}}
+ {"chapter": "start-level", "title": "The same with a last level of 33", "in": {"pull": [[30, 600]], "last": 33}, "steps": ["It would be 34, but no dungeon starts above its last level: 33"], "out": {"start": 33}},
+ {"chapter": "experience", "title": "What is gray to a level 37 player", "in": {"level": 37}, "steps": ["Up to level 39 it is 5 levels below, and 1 more for every full 10: 5 + 3 = 8", "37 − 8 = 29"], "out": {"gray": 29}},
+ {"chapter": "experience", "title": "What is gray to a level 52 player", "in": {"level": 52}, "steps": ["From level 40 to 59 it is 1 level below, and 1 more for every full 5: 1 + 10 = 11", "52 − 11 = 41"], "out": {"gray": 41}},
+ {"chapter": "experience", "title": "100 kills, 10 of them at level 18, 60 at 20, 30 at 22", "in": {"kills": [[18, 10], [20, 60], [22, 30]]}, "steps": ["At level 26 enemies up to 26 − 5 − 2 = 19 are gray: the 10 at level 18 give nothing", "(60 + 30) ÷ 100 = 0.9, just enough", "At level 27 enemies up to 27 − 5 − 2 = 20 are gray: 30 ÷ 100 = 0.3, too few"], "out": {"last": 26}},
+ {"chapter": "experience", "title": "100 kills, 12 of them at level 36, 88 at 40", "in": {"kills": [[36, 12], [40, 88]]}, "steps": ["At level 45 enemies up to 45 − 1 − 9 = 35 are gray: every kill still gives experience", "At level 46 enemies up to 46 − 1 − 9 = 36 are gray: 88 ÷ 100 = 0.88, too few"], "out": {"last": 45}},
+ {"chapter": "experience", "title": "Enemies that never turn gray: 10 kills at level 52, 10 at 56", "in": {"kills": [[52, 10], [56, 10]]}, "steps": ["At level 59 enemies up to 59 − 1 − 11 = 47 are gray, so every kill gives experience", "At level 60, the highest level, nobody gets any"], "out": {"last": 59}},
+ {"chapter": "experience", "title": "One at level 30 with four at 21 and 22", "in": {"levels": [30, 22, 22, 21, 21], "kills": [[17, 20], [19, 50], [24, 30]]}, "steps": ["The highest player: 30 − 12 = 18, so enemies below level 18 give nobody anything", "The lowest player: 21 − 5 − 2 = 14, so nothing here is gray to them", "(50 + 30) ÷ 100 = 0.8"], "out": {"pays": 0.8}}
 ],
 "laws": [
  {"id": "worse-value", "part": "player", "says": "When one value gets worse and everything else stays, Readiness never goes up.", "exceptions": [{"id": "slot-not-counting", "when": "an item is taken off a slot that doesn’t count at this level yet, such as a trinket at level 30", "why": "An empty slot costs nothing before items for it exist, but an old item in it does. In the cases tried it moved Readiness by a fraction of a point."}]},
@@ -110,6 +119,8 @@
  {"id": "same-story", "part": "party", "says": "The color of a dungeon’s score and the levels in its chart say the same.", "exceptions": [{"id": "rounding", "when": "the score lies less than half a point below green or orange", "why": "The score is shown as a whole number, so 79.6 reads 80 and green, while the chart shows that a little is missing."}]},
  {"id": "start-green", "part": "party", "says": "At its start level a dungeon is green for five typical players, and one level lower it isn’t."},
  {"id": "start-last", "part": "party", "says": "Every dungeon starts below its last level."},
+ {"id": "gray", "part": "party", "says": "With a higher level never fewer enemies are gray to a player, and one of their own level never is. Up to level 5 none are."},
+ {"id": "last-level", "part": "party", "says": "Up to its last level a dungeon gives five players of one level experience from enough of its kills, and from too few on every level after it. It is never greyed out for them before it ends."},
  {"id": "experience", "part": "party", "says": "One more level for anybody never raises the share of kills that give experience, and a dungeon is greyed out only when fewer than half of them give any."},
  {"id": "steps", "part": "party", "says": "The steps a boss is taken apart into add up to the Impact the math uses, however his fight is known."}
 ],

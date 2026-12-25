@@ -350,7 +350,7 @@ def page_facts(facts, names, numbers=None):
     texts, named, words, out = load_texts(), load_spells()["named"], load_fights(), []
     for d in facts["dungeons"]:
         pull, own = d["pull"], pull_boss(d)
-        entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"], "last": d["lastLevel"],
+        entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"],
                  "pull": d["bosses"].index(own) if own else None,
                  "boss": d["bosses"].index(highest_boss(d, numbers))}
         if not own:
