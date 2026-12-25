@@ -82,7 +82,7 @@ MISTAKES = [
     ("a German text that isn't whole", lambda f, n, o: o["bosses"]["de"]["639"].update(place="Er wartet"), "its place isn't a text of whole"),
     ("an English pronoun in the German texts", lambda f, n, o: o["bosses"]["de"]["639"].update(pronoun="him"), "pronoun him, not one of"),
     ("a quest found in two places", lambda f, n, o: o["sources"]["quests"]["wt"].append(214), "quest 214 isn't in the central file once"),
-    ("a start that moved, its neighbours' runs left", lambda f, n, o: boss_of(f).update(level=24), "wailing: runs"),
+    ("a start that moved, its neighbours' runs left", lambda f, n, o: boss_of(f).update(level=24), "lordaeron: runs"),
     ("a last level that moved, its runs left", lambda f, n, o: dungeon(f, "deadmines").update(lastLevel=30), "deadmines: runs"),
     ("a neighbour's last level that moved, its own runs left", lambda f, n, o: dungeon(f, "deadmines").update(lastLevel=30),
      "stockade: runs"),
@@ -150,18 +150,27 @@ check("Its adds count at their own level" in hovers("thanes")[0] and "Its adds c
       and "Its adds count" not in hovers("deadmines")[0], "climb: adds at their own level are said only where there are any")
 check("13,300 experience" in hovers("thanes")[2] and "13.300 Erfahrung" in hovers("thanes", "de")[2],
       "climb: the quests' experience adds up, each language with its own thousands")
+check("from 5 recorded runs." in hovers("thanes")[2] and "aus 5 aufgezeichneten Runs." in hovers("thanes", "de")[2]
+      and "from 1 recorded run." in hovers("sunken")[2] and "a guess from its kinds of enemies" in hovers("scholomance")[2]
+      and "geschätzt aus seinen Gegnerarten" in hovers("scholomance", "de")[2],
+      "climb: the hover says how many recorded runs its kills come from, or that they are a guess")
 
 # The runs (25 Dec 2026), by hand: Classic's experience for a kill, and a dungeon alone at one level
 check_eq([climb._kill(20, 20), climb._kill(20, 22), climb._kill(20, 30), climb._kill(20, 9 + 5), climb._kill(20, 13)],
          [145, 145 * 1.1, 145 * 1.2, 145 * (1 - 6 / 11), 0], "climb: a kill gives more above your level, less below, none when grey")
 alone = {"dungeons": [{"id": "a", "faction": "Alliance", "lastLevel": 20, "quests": [{"id": 1, "xp": 14500}],
                        "enemies": {"kills": 100, "levels": [20, 20], "kinds": 1, "byLevel": [[20, 3]]}}]}
-# level 20 takes 23,200; 125 or 80 kills of 145, two thirds of them counting, give 11,890 or 7,656 a run; the quest 14,500
-check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [1, 1]}}, "climb: a dungeon's runs, less what its quests give")
+# level 20 takes 23,200; 100 kills of 145, 0.336 of each for a player of five, give 4,872 a run, or 6,612 with rest: a quarter
+# of 30% of the level (1,740) on top; the quest 14,500
+check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [1, 2]}}, "climb: a dungeon's runs, less what its quests give")
 alone["dungeons"][0].update(quests=[])
-check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [2, 3]}}, "climb: a dungeon's runs without a quest")
+check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [4, 5]}}, "climb: a dungeon's runs without a quest")
+few = copy.deepcopy(alone)
+few["dungeons"][0]["enemies"].update(kills=10)
+check_eq(climb.runs(few, {"a": {"start": 20}}), {"a": {"Alliance": [24, 48]}},
+         "climb: rest doubles a kill's experience at most, however few kills there are")
 twice = {"dungeons": alone["dungeons"] + [dict(alone["dungeons"][0], id="b")]}
-check_eq(climb.runs(twice, {"a": {"start": 20}, "b": {"start": 20}})["a"], {"Alliance": [1, 2]},
+check_eq(climb.runs(twice, {"a": {"start": 20}, "b": {"start": 20}})["a"], {"Alliance": [2, 2]},
          "climb: two dungeons of one level share its experience")
 
 # ---------------------------------------------------------------------------------------------------------------------
