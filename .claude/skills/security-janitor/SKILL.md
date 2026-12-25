@@ -33,7 +33,7 @@ python scripts/security_janitor.py collect $S $N
 python scripts/security_janitor.py scan $S $N
 ```
 
-- `selftest` plants a fake of each kind in a scratch copy; each must be found and none printed. Anything else: the night has failed. Still run the rest, and say in the final message what was missed.
+- `selftest` plants a fake of each kind in a scratch copy; each must be found and none printed. Anything else: the night has failed; still run the rest.
 - `collect` names each place it couldn't read (it reads that place again the next night). Try once more into a new folder when a place failed on the network; a place that fails two nights in a row goes to Holger.
 - `scan` prints an ID, area, kind and place for each finding: **New**, **Still open**, **Gone or accepted**, and tonight's subject.
 
