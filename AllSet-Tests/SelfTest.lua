@@ -2612,7 +2612,7 @@ Step({ name = "Dungeons tab",
                 -- its painting set; a dark classic one lifted by a copy added to it (22 Dec 2026)
                 if not t.art:GetTexture() then bare[#bare + 1] = name end
                 if t.copy:IsShown() and t.copy:GetBlendMode() == "ADD" then lifted = lifted + 1 end
-                -- dimmed only without experience; a red one lit, its bar whole (22 Dec 2026)
+                -- dimmed only without enough experience (25 Dec 2026: under half of the kills); a red one lit, its bar whole (22 Dec 2026)
                 local a = Windows.DungeonTileRating(t)
                 if a then
                     local isRed = a.grade == "bad" and not a.nobodyXp
@@ -2622,7 +2622,7 @@ Step({ name = "Dungeons tab",
                 end
             end
         end
-        Report(#off == 0, ("Dungeons tab: only the dungeons without experience dimmed, %d red ones lit with a whole bar"):format(red)
+        Report(#off == 0, ("Dungeons tab: only the dungeons with too little experience dimmed, %d red ones lit with a whole bar"):format(red)
                .. (off[1] and (", but not " .. table.concat(off, ", ")) or ""))
         Report(#bare == 0 and lifted > 0, ("Dungeons tab: every tile has its painting, %d dark ones lifted"):format(lifted)
                .. (bare[1] and (", none on " .. table.concat(bare, ", ")) or ""))
