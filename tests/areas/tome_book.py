@@ -178,14 +178,15 @@ if BROWSER and not said["errors"]:
     check([e["why"] for e in kept if first["editions"]["page"].count(e["why"]) != 1 or (e["decision"] or "") not in first["editions"]["page"]] == [],
           "tome: Editions shows every entry with your decision, once each")
     mean = "<img src=x onerror=alert(1)><b>no markup</b> @SCRIPT@"
-    more = kept + [dict(edition=2, date="2027-01-02", why="A new curve", decision=mean, moved=[]),
-                   dict(edition=2, date="2027-01-03", why=mean, decision=None, moved=[mean] * 5),
+    last = kept[-1]["edition"] + 1
+    more = kept + [dict(edition=last, date="2099-01-02", why="A new curve", decision=mean, moved=[]),
+                   dict(edition=last, date="2099-01-03", why=mean, decision=None, moved=[mean] * 5),
                    dict(edition=None, date=None, why="An idea", decision=None, moved=["One: 1 (a: 2 to 3)"])]
     shown = tome_draft.opened(tome.page_html(editions=more), """location.hash='editions';show();document.querySelectorAll('#el details').forEach(d=>d.open=true);
 const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify({heads:[...document.querySelectorAll('#el h2')].map(h=>h.innerText),text:$('el').innerText,marked:$('el').querySelectorAll('img,b').length,now:$('fx').innerText}).replace(/</g,'\\\\u003c');document.body.append(out);""")
-    check_eq(shown["heads"], ["This draft", "Edition 2", "Edition 1"], "tome: the newest edition first, a draft's own entry before it")
+    check_eq(shown["heads"], ["This draft"] + ["Edition %d" % n for n in range(last, 0, -1)], "tome: the newest edition first, a draft's own entry before it")
     check(shown["text"].count(mean) == 7 and shown["marked"] == 0, "tome: an entry is text, never markup", shown["text"][:300])
-    check("Edition 2" in shown["now"] and "3 January 2027" in shown["now"] and "Corrected on" in shown["text"] and "One: 1 (a: 2 to 3)" in shown["text"],
+    check("Edition %d" % last in shown["now"] and "3 January 2099" in shown["now"] and "Corrected on" in shown["text"] and "One: 1 (a: 2 to 3)" in shown["text"],
           "tome: a corrected fact stays in its edition, with its own date and what it moved", shown["now"])
 
     tester = tome_draft.opened(TESTER, """

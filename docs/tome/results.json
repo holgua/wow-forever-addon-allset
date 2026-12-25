@@ -1,6 +1,7 @@
 {
 "entries": [
-{"edition": 1, "date": "2026-12-25", "why": "The move: three pages became one book, with the math as it was", "decision": "Yes, make the move", "moved": [], "results": "6bf40bd25a291735"}
+{"edition": 1, "date": "2026-12-25", "why": "The move: three pages became one book, with the math as it was", "decision": "Yes, make the move", "moved": [], "results": "6bf40bd25a291735"},
+{"edition": 2, "date": "2026-12-25", "why": "The book lists its editions, and four chapters say in words what only their formulas said: Power, Impact, A dungeon’s score, Fit and Durability", "decision": "Yes, make it edition 2", "moved": [], "results": "6bf40bd25a291735"}
 ],
 "results": {
 "counts": {
