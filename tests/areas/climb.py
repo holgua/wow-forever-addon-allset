@@ -200,6 +200,9 @@ for view, shown in SHOWN.items():
     check_eq([len(re.findall(p, shown["page"])) for p in ('class="rung"', "data-b=", "data-q=")] + [len(shown["dialogs"])],
              [len(here), boss_count, quest_count, boss_count + quest_count],
              "climb, %s: every dungeon, boss and quest is on the page, each with its window" % view)
+    lowest = min(r["start"] for r in DATA["ladders"][side])
+    check(re.search(r"\b%d\u2013%d\b" % (lowest, climb.TOP), shown["head"][0]) is not None,
+          "climb, %s: the title names this faction's lowest start level (%d), not the other's" % (view, lowest), shown["head"][0])
     texts = dict(shown["dialogs"], page=shown["page"], head=" ".join(shown["head"]))
     gaps = {k: re.findall(r".{0,40}(?:undefined|null|NaN|\{\w+\}).{0,20}", t)[:2] for k, t in texts.items()}
     check_eq({k: g for k, g in gaps.items() if g}, {}, "climb, %s: no value is missing anywhere" % view)
