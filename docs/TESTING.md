@@ -175,6 +175,8 @@ What a thread couldn't find out itself. Nothing here is a request to Holger, and
 
 **The game's names are answered** (23 Dec 2026, `scripts/game_facts.py`, client 1.60.1.71619; "The game's own files" above). Where a line below only wonders whether a function, event, `Enum` value, template, atlas or texture exists on Forever, it does, or it stands with its reason in `ON_PURPOSE`. What stays open is what they give and how they look. A plain global the client's files don't mention may still exist (the game's own C code can hold it: `GetTrainerServiceLevelReq` answers on Forever); for `C_` functions, events, `Enum` values and art a no is a no.
 
+Not covered by the tests, seen only in the game (25 Dec 2026, hover names): that the game's `SPELL_DATA_LOAD_RESULT` arrives for a spell the Spells to learn or class reagent hover asked for, so the hover fills in by itself; the fake client answers it, a spell the real game never loads stays at "Loading..." in the first and has no "Reagent for" line in the second.
+
 Not covered by the tests, seen only in the game (23 Dec 2026, every frame of every movement): whether the 3D figure is cut with its paper doll while Equipment folds (`SetClipsChildren` on a model; the fake client draws a model as a box).
 
 Not covered by the tests, seen only in the game (23 Dec 2026, who a message is from): how the game writes the sender of an add-on message in a party of players with first and last names. A name that is nobody's in the group is accepted, so a wording the tests don't know loses no message.
