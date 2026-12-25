@@ -584,8 +584,33 @@ check(reagent_rows == {"Borin Stonehand": {"Ankh": ("0 left", (0, 1, RED_B))},
                        "Eli Dawnshade": {"Soul Shard": ("14 left", (1, 1, GREEN_B))}, LEAD: {}},
       "details: the class reagent in Consumables, a bar full and green while any is left, empty and red at none, no "
       "row for a Warrior: %r" % reagent_rows)
+# The class reagent's hover says which spell it is for, "Reagent for Reincarnation", on the first hover with no other
+# hover before it (the spells' names were read only by the Spells to learn hover until 25 Dec 2026), and fills the line
+# in when the game has loaded the spell later (PartyPanel.lua, CheckTip)
+c40 = w40.clients[LEAD]
+c40.execute("SPELL_DB[20608] = { 'Reincarnation', 'Wiedergeburt', nil, 136080 }")
+w40.open(LEAD, "Borin Stonehand")
+w40.g(LEAD).HIDE_TIPS()
+w40.g(LEAD).DEBUG_HOVER("Consumables/Ankh", 0, True)
+lines_ = tip_now(w40, LEAD)
+check("Reagent for Reincarnation." in lines_,
+      "details: the Ankh's first hover names its spell, Reagent for Reincarnation: %r" % lines_)
+w40.g(LEAD).HIDE_TIPS()
+w40.g(LEAD).PR.Put(w40.guid("Borin Stonehand"), "game.spellNames", None)      # a client that hasn't named it yet
+c40.execute("SPELL_UNLOADED[20608] = true")
+w40.g(LEAD).DEBUG_HOVER("Consumables/Ankh", 0, True)
+lines_ = tip_now(w40, LEAD)
+check(not any(l.startswith("Reagent for") for l in lines_),
+      "details: the Ankh's hover has no spell line while the game hasn't named the spell: %r" % lines_)
+c40.execute("SPELL_UNLOADED[20608] = nil")
+w40.fire(LEAD, "SPELL_DATA_LOAD_RESULT", 20608, True); w40.run(1)
+lines_ = tip_now(w40, LEAD)
+check("Reagent for Reincarnation." in lines_,
+      "details: the Ankh's hover still open gets its spell line once the game has loaded the spell: %r" % lines_)
+w40.g(LEAD).HIDE_TIPS()
 o = w40.open(LEAD, "Dax Ironfoot")
 check((reagent_label(w40, LEAD, "Dax Ironfoot"), reagent_count(w40, LEAD, "Dax Ironfoot")) == ("Ammo", "0"), "held: an empty ammo slot is Ammo 0")
+
 o = w40.open(LEAD, LEAD)
 check(reagent_label(w40, LEAD, LEAD) is None and w40.row(LEAD, LEAD, "reagents")[0] is None,
       "held: a Warrior has no reagent and no row: %r" % (w40.row(LEAD, LEAD, "reagents"),))

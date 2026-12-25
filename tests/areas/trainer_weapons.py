@@ -337,10 +337,8 @@ check(lines[6] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden"
       "spells, mixed languages: once loaded, Evasion by its English name; no German word anywhere: %r" % lines)
 gde.OPEN_COLUMN(gde.PR.myGUID)
 wde.details(C48)
-gde.DEBUG_HOVER("Talents/Spells to learn", 0, True)
-gde.HIDE_TIPS()
-# Twice: the first hover of a row that is already here fills its lines before it reads the spells' names, and stays at
-# Loading... until the next one (PartyPanel.lua, TipEnter; found when this test moved to the Details tab, 25 Dec 2026)
+# Once: the first hover of a row already here names the spells at once (it stayed at Loading... until the next hover
+# until 25 Dec 2026, PartyPanel.lua TipEnter)
 gde.DEBUG_HOVER("Talents/Spells to learn", 0, True)
 wde.run(1)
 lines = tip_now(wde, C48)
