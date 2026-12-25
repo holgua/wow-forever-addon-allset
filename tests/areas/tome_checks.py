@@ -103,7 +103,7 @@ const g=[...PLAYER_SETS(N.player),...PARTY_SETS(N.party,{})].map(([id,,rows])=>[
 # the numbers with no slider, by the group they belong to
 GROUPS["split"].append("player.split.pace")
 GROUPS["keeps"].append("party.seats")
-GROUPS["experience"].append("party.experience.maxLevel")
+GROUPS["experience"] += ["party.experience.maxLevel", "party.gray.none"] + ["party.gray.steps.%d.%s" % (i, k) for i, s in enumerate(NUMBERS["party"]["gray"]["steps"]) for k in s]
 GROUPS["score"] += ["party.score.%d.1" % i for i in range(len(NUMBERS["party"]["score"]))]
 GROUP = {p: g for g, paths in GROUPS.items() for p in paths}
 USES = {c: re.findall(r"'(\w+)'", re.search(r"uses:\[(.*?)\]", tome.chapter(c)[2])[1]) for c in MATH}
@@ -154,7 +154,8 @@ check_eq([x["id"] for law in HAND["laws"] for x in law.get("exceptions", []) if 
 # ------------------------------------------------------------------------------------------------------------------
 # 8. Tests of the tests: a number or a formula broken on purpose, one at a time
 # A number: one step more. What moves is what the chain says: only values of a chapter that uses its group, or that rest on one
-NO_MATH = {"player.ankh.fromLevel": "said in a sentence: the game tells whether Reincarnation is learned",
+NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same at level 40",
+           "player.ankh.fromLevel": "said in a sentence: the game tells whether Reincarnation is learned",
            "player.rebirthSeeds.fromLevel": "said in a sentence: the game tells whether Rebirth is learned",
            "player.split.power": "the rest of split.pace, which the formula reads: together they are 100, checked below",
            "player.gear.slotFromLevel.back": "no slot counts before emptyFromLevel, which is later",
@@ -243,18 +244,15 @@ SAME = {
         ("if(r[<=", "on its own points a curve gives the same from either side"),
         ("steep=x=>x[<=", "at the cliff itself the cliff counts to the power of 0, which is 1"),
         ("return p[>0?", "divided by 0 is endless too"),
-        ("l=1;l[<d.last", "every dungeon starts below its last level (the law start-last)"),
+        ("l=1;l[<last", "every dungeon starts below its last level (the law start-last)"),
         ("typical(l))))[>=G.green", "no score is exactly the edge at a whole level"),
-        ("greyTo=l=>l<=[5", "at level 6 the next rule makes only level 1 grey, and no dungeon has that"),
         ("power:M.typical.power,stand:[1", "1 or 2 both say yes"),
         ("while(b-a[>.01", "the search stops one step sooner or later, far below what is shown"),
         ("typical(l)))[>=e-1e-9", "a billionth, against rounding"), ("typical(l)))>=e[-1e-9", "a billionth, against rounding"),
-        ("start=d=>{for(let l=[1", "no dungeon starts at level 1"),
-        ("greyTo=l=>l[<=5?0", "at level 5 the next rule gives 0 too"),
-        ("l<=5?0:l[<40?", "both rules give the same at 40 and 41"), ("l<=5?0:l<[40?", "both rules give the same at 40 and 41"),
-        ("l<60?l-1-Math.floor(l/5):l-[9", "at the highest level nobody gets experience before this is read"),
-        ("Math.floor(l/5):l[-9", "the same"), ("Math.floor(l/10):l[<60?", "the same"), ("Math.floor(l/10):l<[60?", "the same"),
+        ("lastLevel(d))=>{for(let l=[1", "no dungeon starts at level 1"),
         ("typical(l))[<=r[r.worse]+1e-9", "a billionth, against rounding"), ("typical(l))<=r[r.worse][+1e-9", "a billionth, against rounding"),
+        ("while(l>[1&&paying", "every dungeon's last level is far above 1"), ("while(l[>1&&paying", "the same"),
+        ("typical(l))[<M.experience.worth-1e-9", "a billionth, against rounding"), ("if(l[<=g.none", "at level 5 the next step gives 0 too"),
         ("put('boss',!h[&&f.adds?", "only picks a name"),
     ],
 }

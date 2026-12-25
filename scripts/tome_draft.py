@@ -277,7 +277,8 @@ def blind_cases(chapter, n=40):
 # What a chapter takes from others as functions, in words: as GIVEN in checks.js has them
 GIVEN = {
     "score": """given.fightImpact(fight): the Impact of a fight, a list of [level, Power]
-given.partyImpact(fight, players): the Impact of five players in that fight, what the party loses without a tank or healer taken off""",
+given.partyImpact(fight, players): the Impact of five players in that fight, what the party loses without a tank or healer taken off
+given.killsWithExperience(kills, players): the share of the kills, 0 to 1, that gives somebody in the party experience""",
     "start-level": """given.fightImpact(fight) and given.partyImpact(fight, players): the Impact of both sides
 given.score(fight, players): the party's score on one fight, not rounded""",
 }
@@ -291,9 +292,11 @@ NAMES = {
               "tank or healer takes from the whole party. `party`: what all five bring against it.",
     "boss-power": "`counted` null: nobody has counted this boss. `impact`: the Impact of the whole fight, with everything the page lists.",
     "score": "A fight: a list of [level, Power]. `kills`: [enemy level, how many]; null: not known, and then all count as giving experience. "
-             "`score`: the whole number the page shows. `killsWithExperience`: a share from 0 to 1.",
+             "`score`: the whole number the page shows.",
+    "experience": "`kills`: [enemy level, how many]; null: the page has no count of them for this dungeon. `highestGrayEnemy`: 0 for none. "
+                  "`killsWithExperience`: a share from 0 to 1, for a party with players of these levels.",
     "start-level": "A fight: a list of [level, Power]. A player: `{ role: \"Tank\", \"Healer\" or \"Damage\", level, power }`. "
-                   "`lastLevel`: the highest level the game names for the dungeon; `start` is never above it.",
+                   "`lastLevel`: worked out in the chapter What still gives experience; `start` is never above it.",
 }
 # One signal after the other, where a chapter shows only the one picked
 SIGNALS = {"power": "POWER", "pace": "PACE", "gear": "[2,S.findIndex(q=>q[0]=='Durability')]", "colors": "S.map((q,i)=>i)"}
@@ -406,9 +409,10 @@ def draft(name, ref="origin/main", notes="", cases=2000):
     hand, new = checks(), book()
     with edition_at(ref):
         old = book()
+        was = asked("return askTome(N,PLAYER,PARTY,DUNGEONS).results(SET)", SET=the_set(old["N"], hand), **old)      # its own checks.js
         before = opened(tome.page_html(), READ.replace("ASKED", "{}"))
     after = opened(tome.page_html(), READ.replace("ASKED", "{}"))
-    was, now = [asked("return askTome(N,PLAYER,PARTY,DUNGEONS).results(SET)", SET=the_set(b["N"], hand), **b) for b in (old, new)]
+    now = asked("return askTome(N,PLAYER,PARTY,DUNGEONS).results(SET)", SET=the_set(new["N"], hand), **new)
     moved = moves(was, now)
     told = at(ref, "docs/tome/checks.json")
     told = json.loads(told) if told else {"examples": [], "laws": []}
@@ -446,7 +450,7 @@ def draft(name, ref="origin/main", notes="", cases=2000):
         code=[["%s.js" % part] + x for part in ("player", "party") for x in _pieces(old[part.upper()], new[part.upper()])],
         texts=[dict(t, old=t["old"] and {k: t["old"][k] for k in ("formula", "words")}, new={k: t["new"][k] for k in ("formula", "words")}) for t in texts],
         facts=dungeons.changes(ref) or [], moves=in_words(hand["values"], moved), parties=list(hand["parties"]), examples=examples, laws=laws,
-        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
+        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), last=pair("last", d["name"]), scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
                   for d in new["DUNGEONS"]],
         players=[dict(name=n, moved=any(m[1] == n for m in moved), phrase=pair("phrase", n),
                       **{k: [round(x, 1) if k != "shown" else x for x in pair(v, n)] for k, v in (("shown", "shown"), ("power", "power"), ("pace", "pace"))})
@@ -516,8 +520,8 @@ def main(args):
     elif what == "moves" and len(more) < 2:
         ref, hand = (more or ["origin/main"])[0], checks()
         with edition_at(ref):
-            old = book()
-        moved = moves(results(**old), results())
+            old = results()
+        moved = moves(old, results())
         print("\n".join(in_words(hand["values"], moved)) or "Nothing moves against %s" % ref)
     elif what == "page" and 0 < len(more) < 4:
         notes = more.pop() if more[-1].endswith(".txt") else None

@@ -31,12 +31,17 @@ const where=t=>{let a=1,b=90;if(!t(b))return b;if(t(a))return a;while(b-a>.01){c
 // the level a typical party needs for a score of e on a fight
 const needs=(q,e)=>where(l=>score(ratio(q,typical(l)))>=e-1e-9);
 const G=PYR.colors,grade=n=>n>=G.green?'good':n>=G.orange?'warn':'bad',phrase=n=>PYR.phrases.filter(p=>n>=p[0]).pop()[1];
-const start=d=>{for(let l=1;l<d.last;l++)if(Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l))))>=G.green)return l;return d.last};
-// experience: a kill gives a player some when the enemy isn't grey to them (the game's own rule) and nobody in the group is
-// more than M.experience.above levels above it. A dungeon's kills by level (none listed: every one gives experience); the
-// share of them that pays the player it pays most, who is always the lowest one below the highest level there is
-const greyTo=l=>l<=5?0:l<40?l-5-Math.floor(l/10):l<60?l-1-Math.floor(l/5):l-9;
-const paying=(d,ms)=>{if(!d.kills)return 1;const X=M.experience,lv=ms.map(m=>m.level),lo=Math.min(...lv),hi=Math.max(...lv);if(lo>=X.maxLevel)return 0;return sum(d.kills.map(([l,n])=>l>greyTo(lo)&&l>=hi-X.above?n:0))/sum(d.kills.map(([,n])=>n))};
+// experience, by the game's own rules. An enemy far enough below a player is gray to them and gives them nothing: the highest
+// level that is gray to a player of level l
+const grayTo=l=>{const g=M.gray;if(l<=g.none)return 0;const s=g.steps.find(s=>!s.to||l<=s.to);return l-s.below-(s.per?Math.floor(l/s.per):0)};
+// and nobody in the group is more than M.experience.above levels above the enemy. A dungeon's kills by level (none listed:
+// every one gives experience); the share of them that pays the player it pays most, who is always the lowest one below the
+// highest level there is
+const paying=(d,ms)=>{if(!d.kills)return 1;const X=M.experience,lv=ms.map(m=>m.level),lo=Math.min(...lv),hi=Math.max(...lv);if(lo>=X.maxLevel)return 0;return sum(d.kills.map(([l,n])=>l>grayTo(lo)&&l>=hi-X.above?n:0))/sum(d.kills.map(([,n])=>n))};
+// a dungeon's last level: the highest at which enough kills still pay five players of that level
+const lastLevel=d=>{let l=M.experience.maxLevel;while(l>1&&paying(d,typical(l))<M.experience.worth-1e-9)l--;return l};
+// its start level, never above the last
+const start=(d,last=lastLevel(d))=>{for(let l=1;l<last;l++)if(Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l))))>=G.green)return l;return last};
 // ms: the real players, { role, level, power }
 const rate=(d,ms)=>{const all=[...ms,...standIns(ms)],p=ratio(pullOf(d),all),b=ratio(bossOf(d),all),x=Math.min(score(p),score(b));
 return{all,pull:p,boss:b,worse:p>=b?'pull':'boss',fights:x,ready:Math.floor(x+.5),xpShare:paying(d,ms),noXp:paying(d,ms)<M.experience.share}};

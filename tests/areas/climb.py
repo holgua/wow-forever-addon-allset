@@ -83,8 +83,8 @@ MISTAKES = [
     ("an English pronoun in the German texts", lambda f, n, o: o["bosses"]["de"]["639"].update(pronoun="him"), "pronoun him, not one of"),
     ("a quest found in two places", lambda f, n, o: o["sources"]["quests"]["wt"].append(214), "quest 214 isn't in the central file once"),
     ("a start that moved, its neighbours' runs left", lambda f, n, o: boss_of(f).update(level=24), "lordaeron: runs"),
-    ("a last level that moved, its runs left", lambda f, n, o: dungeon(f, "deadmines").update(lastLevel=30), "deadmines: runs"),
-    ("a neighbour's last level that moved, its own runs left", lambda f, n, o: dungeon(f, "deadmines").update(lastLevel=30),
+    ("a last level that moved, its runs left", lambda f, n, o: dungeon(f, "deadmines")["enemies"].update(byLevel=[[25, 188]]), "deadmines: runs"),
+    ("a neighbour's last level that moved, its own runs left", lambda f, n, o: dungeon(f, "deadmines")["enemies"].update(byLevel=[[25, 188]]),
      "stockade: runs"),
     ("a dungeon nobody knows", lambda f, n, o: o["sources"]["enemies"]["wiki"].append("mines"), "no dungeon mines"),
 ]
@@ -140,10 +140,10 @@ def hovers(key, lang="en", side="Alliance"):
 
 
 check_eq([hovers("deadmines")[1], hovers("shadowfang-back")[1], hovers("scholomance")[1]],
-         ["Up to 24: until then at least 90% of the kills give experience (91% at 24, 68% at 25).",
-          "Up to 27: until then at least 90% of the kills give experience (78% at 28).",
+         ["Up to 23: until then at least 90% of the kills give experience (99% at 23, 84% at 24).",
+          "Up to 26: until then at least 90% of the kills give experience (100% at 26, 79% at 27).",
           "Up to 60: kills give experience until then; at 60, the highest level, experience no longer counts."],
-         "climb: until which level the kills count: with both shares, with the later one only, up to the highest level")
+         "climb: until which level the kills count: with the shares there and one level above, up to the highest level")
 check("a pack of four Ghouls" in hovers("lordaeron")[0] and "ein Rudel aus vier Ghulen" in hovers("lordaeron", "de")[0]
       and "Weaver and Dreamscythe" not in hovers("lordaeron")[0], "climb: a pack by name in both languages")
 check("Its adds count at their own level" in hovers("thanes")[0] and "Its adds count" in hovers("ragefire", side="Horde")[0]
@@ -158,19 +158,19 @@ check("from 5 recorded runs." in hovers("thanes")[2] and "aus 5 aufgezeichneten 
 # The runs (25 Dec 2026), by hand: Classic's experience for a kill, and a dungeon alone at one level
 check_eq([climb._kill(20, 20), climb._kill(20, 22), climb._kill(20, 30), climb._kill(20, 9 + 5), climb._kill(20, 13)],
          [145, 145 * 1.1, 145 * 1.2, 145 * (1 - 6 / 11), 0], "climb: a kill gives more above your level, less below, none when grey")
-alone = {"dungeons": [{"id": "a", "faction": "Alliance", "lastLevel": 20, "quests": [{"id": 1, "xp": 14500}],
+alone = {"dungeons": [{"id": "a", "faction": "Alliance", "quests": [{"id": 1, "xp": 14500}],
                        "enemies": {"kills": 100, "levels": [20, 20], "kinds": 1, "byLevel": [[20, 3]]}}]}
 # level 20 takes 23,200; 100 kills of 145, 0.336 of each for a player of five, give 4,872 a run, or 6,612 with rest: a quarter
 # of 30% of the level (1,740) on top; the quest 14,500
-check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [1, 2]}}, "climb: a dungeon's runs, less what its quests give")
+check_eq(climb.runs(alone, {"a": {"start": 20, "last": 20}}), {"a": {"Alliance": [1, 2]}}, "climb: a dungeon's runs, less what its quests give")
 alone["dungeons"][0].update(quests=[])
-check_eq(climb.runs(alone, {"a": {"start": 20}}), {"a": {"Alliance": [4, 5]}}, "climb: a dungeon's runs without a quest")
+check_eq(climb.runs(alone, {"a": {"start": 20, "last": 20}}), {"a": {"Alliance": [4, 5]}}, "climb: a dungeon's runs without a quest")
 few = copy.deepcopy(alone)
 few["dungeons"][0]["enemies"].update(kills=10)
-check_eq(climb.runs(few, {"a": {"start": 20}}), {"a": {"Alliance": [24, 48]}},
+check_eq(climb.runs(few, {"a": {"start": 20, "last": 20}}), {"a": {"Alliance": [24, 48]}},
          "climb: rest doubles a kill's experience at most, however few kills there are")
 twice = {"dungeons": alone["dungeons"] + [dict(alone["dungeons"][0], id="b")]}
-check_eq(climb.runs(twice, {"a": {"start": 20}, "b": {"start": 20}})["a"], {"Alliance": [2, 2]},
+check_eq(climb.runs(twice, {"a": {"start": 20, "last": 20}, "b": {"start": 20, "last": 20}})["a"], {"Alliance": [2, 2]},
          "climb: two dungeons of one level share its experience")
 
 # ---------------------------------------------------------------------------------------------------------------------

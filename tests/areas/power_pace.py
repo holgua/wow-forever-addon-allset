@@ -32,8 +32,8 @@ check("ReadinessSpec.lua" in open(os.path.join(REPO, "AllSet.toc"), encoding="ut
 ALLOWED = {
     "Grades.lua": {
         "5": "the bars' and quest difficulty's numbers (PR.GradeFull, PR.QuestDifficulty), and arrays", "3": "the scale's third edge, quest difficulty",
-        "4": "the scale's fourth edge", "10": "Buff food's bar and Spells to learn's, full; quest difficulty", "20": "food's bar, full",
-        "60": "Framerate's bar, full; quest difficulty", "600": "Network's bar, full", "40": "quest difficulty"},
+        "4": "the scale's fourth edge", "10": "Buff food's bar and Spells to learn's, full", "20": "food's bar, full",
+        "60": "Framerate's bar, full", "600": "Network's bar, full"},
     "Costs.lua": {"60": "minutes in an hour"},
     "Checks.lua": {"3": "the quest section's counts", "5": "the quest section's counts", "10": "the quest section's counts",
                    "4": "the quest section's counts", "8": "the quest section's counts",

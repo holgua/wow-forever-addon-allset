@@ -60,8 +60,8 @@ HEAD = """-- Layer: shared
 -- numbers). Never edit by hand: change those, then run the script.
 -- PR.DUNGEON_BANDS: the dungeon panel's level columns.
 -- PR.DUNGEON_RANGES: 37 dungeons, Classic's split ones by their parts. Each: its name (a split part in brackets), faction
--- ("Alliance", "Horde" or "both"), zone, last (the last level where about 9 of 10 kills give experience; no start:
--- DungeonRating.lua works each out once at load, with the function that scores a party), kills (how the kills spread over
+-- ("Alliance", "Horde" or "both"), zone (no start and no last level:
+-- DungeonRating.lua works each out once at load, with the functions that rate a party), kills (how the kills spread over
 -- the enemies' levels, each { level, how many }; none: all of them give experience up to the highest level), runs (how
 -- many runs take a group from its start through its last level), quests (the
 -- Alliance's for a dungeon of both; hordeRuns and hordeQuests: the Horde's, where they differ), new (new in WoW Forever);
@@ -233,10 +233,11 @@ def _runs(r):
 def _range(names, d, numbers):
     home = "Horde" if d["faction"] == "Horde" else "Alliance"
     out = ["name = " + _q(names["dungeon"][d["id"]]), "faction = " + _q(d["faction"]),
-           "zone = " + _q(names["zone"][str(d["zone"])]), "last = %d" % d["lastLevel"]]
+           "zone = " + _q(names["zone"][str(d["zone"])])]
     if "byLevel" in d["enemies"]:
         levels = ["{ %d, %s }" % (lv, n) for lv, n in d["enemies"]["byLevel"]]
-        levels[0], levels[-1] = "kills = { " + levels[0], levels[-1] + " }"
+        levels[0] = "kills = { " + levels[0]
+        levels[-1] += " }"
         out += levels
     out += ["runs = " + _q(_runs(d["runs"][home])), "quests = %d" % len(quests_of(d, home))]
     if d["faction"] == "both":
@@ -350,7 +351,7 @@ def page_facts(facts, names, numbers=None):
     texts, named, words, out = load_texts(), load_spells()["named"], load_fights(), []
     for d in facts["dungeons"]:
         pull, own = d["pull"], pull_boss(d)
-        entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"], "last": d["lastLevel"],
+        entry = {"id": d["id"], "name": names["dungeon"][d["id"]], "faction": d["faction"],
                  "pull": d["bosses"].index(own) if own else None,
                  "boss": d["bosses"].index(highest_boss(d, numbers))}
         if not own:
@@ -470,12 +471,10 @@ def faults(facts=None, names=None):
         if not 1 <= e["levels"][0] <= e["levels"][1] <= 60 + 3 or e["kinds"] < 1 or e["kills"] < 1 or (
                 "killsRuns" in e and not _is_id(e["killsRuns"])):
             bad("enemies %s" % e)
-        if ("xpShare" in e) != (d["lastLevel"] < 60) or not all(v is None or 0 <= v <= 100 for v in e.get("xpShare", [])):
-            bad("xpShare %s with last level %d" % (e.get("xpShare"), d["lastLevel"]))
         by = e.get("byLevel", [])
-        if bool(by) != (d["lastLevel"] < 60) or [lv for lv, _ in by] != sorted({lv for lv, _ in by}) or not all(
+        if not by and e["levels"][1] < 60 or [lv for lv, _ in by] != sorted({lv for lv, _ in by}) or not all(
                 1 <= lv <= 60 + 3 and n > 0 for lv, n in by):
-            bad("byLevel %s with last level %d" % (by, d["lastLevel"]))
+            bad("byLevel %s with enemies of level %d to %d" % (by, *e["levels"]))
         for q in d["quests"]:
             if not all(_is_id(i) for i in [q["id"], q["zone"]] + (q["rewards"] or [])):
                 bad("quest %s: an ID that isn't one" % q["id"])
@@ -592,7 +591,7 @@ def readable(facts, names):
             out[(name, "quest %d" % q, "")] = "listed"
     for d in facts["dungeons"]:
         name = names["dungeon"].get(d["id"], d["id"])
-        for k in ("faction", "lastLevel", "minutes", "minutesFrom", "new", "runs"):
+        for k in ("faction", "minutes", "minutesFrom", "new", "runs"):
             out[(name, "", k)] = str(d.get(k, False))
         out[(name, "", "zone")] = n("zone", d["zone"])
         for k, v in d.get("enemies", {}).items():         # not in the file before 23 Dec 2026

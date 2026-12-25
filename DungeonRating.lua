@@ -16,7 +16,7 @@
 -- 2026: "dim under half"; until then when everyone was above its last level), by the game's two rules: an enemy grey to a
 -- player gives them nothing, and one player more than 12 levels above an enemy stops its experience for the whole group
 -- (Blizzard, 14 Nov 2026: https://us.forums.blizzard.com/en/wow/t/2416343). Only the real players count for it.
--- Each dungeon's start comes from the same math, worked out once at load (one source, no start numbers shipped;
+-- Each dungeon's start and last level come from the same math, worked out once at load (one source, no such numbers shipped;
 -- PR.DungeonStart, d.start). The side panel's chart (PR.DungeonChart) puts the party and the two fights on one scale, in
 -- levels of a standard party (tank, healer, three damage, one level, typical Power): the party's bar is the level of the
 -- standard party that does as well as this party on the dungeon's worse fight, each fight's the levels that standard party
@@ -109,6 +109,44 @@ function PR.DungeonMissing(members)
     return not tank, not healer
 end
 
+-- The share of a dungeon's kills (d.kills, by the enemies' levels; none listed: every one) that give experience to the
+-- player they give the most, 0 to 1. That is always the lowest one: what is grey to them is grey to everyone. Nobody has
+-- any at the highest level. With a level not known only the players above the enemies count: one alone can stop it
+local X = S.experience
+local function PayingShare(d, members)
+    if not d.kills then return 1 end
+    local lowest, highest, known = math.huge, 0, true
+    for _, m in ipairs(members) do
+        if m.level then lowest, highest = math.min(lowest, m.level), math.max(highest, m.level) else known = false end
+    end
+    if known and lowest >= X.maxLevel then return 0 end
+    local gray = known and PR.GrayTo(lowest) or 0
+    local sum, pays = 0, 0
+    for _, k in ipairs(d.kills) do
+        sum = sum + k[2]
+        if k[1] >= highest - X.above and k[1] > gray then
+            pays = pays + k[2]
+        end
+    end
+    return pays / sum
+end
+
+-- The same share for five players of one level
+local equals = { {} }
+function PR.DungeonPays(d, level)
+    equals[1].level = level
+    return PayingShare(d, equals)
+end
+
+-- A dungeon's last level: the highest at which enough of its kills still give five players of that level experience
+-- (Holger, 25 Dec 2026; typed until then)
+function PR.DungeonLast(d)
+    for level = X.maxLevel, 2, -1 do
+        if PR.DungeonPays(d, level) >= X.worth - 1e-9 then return level end
+    end
+    return 1
+end
+
 -- The lowest level where five players of that level (tank, healer, three damage) with typical Power score
 -- green on both pulls, at most the dungeon's last level
 function PR.DungeonStart(d)
@@ -122,7 +160,10 @@ function PR.DungeonStart(d)
     return d.last
 end
 
-for _, d in ipairs(PR.DUNGEON_RANGES) do d.start = PR.DungeonStart(d) end
+for _, d in ipairs(PR.DUNGEON_RANGES) do
+    d.last = PR.DungeonLast(d)
+    d.start = PR.DungeonStart(d)
+end
 
 -- The party's members as the rating reads them: { guid, level, role, power } in the order given, power the player's
 -- Power (nil: No AllSet, offline or not known yet)
@@ -175,27 +216,6 @@ end
 -- The score of a dungeon from its two ratios: the worse fight's, rounded
 local function Score(ratio, bossRatio)
     return math.floor(math.min(PR.DungeonPullScore(ratio), PR.DungeonPullScore(bossRatio)) + 0.5)
-end
-
--- The share of a dungeon's kills (d.kills, by the enemies' levels; none listed: every one) that give experience to the
--- player they give the most, 0 to 1. That is always the lowest one: what is grey to them is grey to everyone. Nobody has
--- any at the highest level. With a level not known only the players above the enemies count: one alone can stop it
-local X = S.experience
-local function PayingShare(d, members)
-    if not d.kills then return 1 end
-    local lowest, highest, known = math.huge, 0, true
-    for _, m in ipairs(members) do
-        if m.level then lowest, highest = math.min(lowest, m.level), math.max(highest, m.level) else known = false end
-    end
-    if known and lowest >= X.maxLevel then return 0 end
-    local sum, pays = 0, 0
-    for _, k in ipairs(d.kills) do
-        sum = sum + k[2]
-        if k[1] >= highest - X.above and not (known and PR.QuestDifficulty(k[1], lowest) == "trivial") then
-            pays = pays + k[2]
-        end
-    end
-    return pays / sum
 end
 
 -- The party's rating for one dungeon (d, an entry of PR.DUNGEON_RANGES), for the players guids:

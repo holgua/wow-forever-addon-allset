@@ -3,7 +3,7 @@ party part, the Thunder Dome until 25 Dec 2026; Holger, 24 Dec 2026: it "will ke
 add-on's numbers are the page's
 (PR.DUNGEON_SPEC in DungeonData.lua, none typed into DungeonRating.lua), and the page's own math, run in node, agrees with
 the add-on's on random parties with a fixed seed against every dungeon: both fights, the score with its color and phrase,
-the party's level, each dungeon's start and the levels it needs. Then every number of the page is changed in turn: both
+the party's level, each dungeon's start, last level and the levels it needs, and the level gray to each player. Then every number of the page is changed in turn: both
 move, and still agree. The formula itself, both sides in Impact, is written out
 here once more and compared. The page's pyramid takes each boss's fight apart: its steps add up to the Impact the math uses,
 and it shows every boss and spell the dungeon files know. The expected numbers come from the page at test time.
@@ -61,7 +61,7 @@ numbers = {float(n) for _, n in leaves(SPEC)} - {0.0, 1.0, 2.0, 100.0, 0.5}
 typed = []
 for i, text in enumerate(source("DungeonRating.lua").splitlines(), 1):
     text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', text).split("--")[0]
-    typed += ["%d: %s" % (i, n) for n in re.findall(r"(?<![\w.])(\d+\.?\d*|\.\d+)(?![\w.])", text) if float(n) in numbers]
+    typed += ["%d: %s" % (i, n) for n in re.findall(r"(?<![\w.])(\d+\.?\d*(?:e-?\d+)?|\.\d+)(?![\w.])", text) if float(n) in numbers]
 check(typed == [], "thunder dome: no number of the page typed into DungeonRating.lua", typed)
 
 BUILT = tome.page_html()
@@ -99,7 +99,8 @@ const near=x=>x===Infinity?'endless':x;
 console.log(JSON.stringify(RUNS.map(([M,PYR,n])=>{
 %s
 return{
-dungeons:D.map(d=>[start(d),...[pullOf(d),bossOf(d)].flatMap(q=>[needs(q,PYR.colors.green),needs(q,PYR.colors.orange)])]),
+gray:Array.from({length:60},(_,i)=>grayTo(i+1)),
+dungeons:D.map(d=>[start(d),lastLevel(d),...[pullOf(d),bossOf(d)].flatMap(q=>[needs(q,PYR.colors.green),needs(q,PYR.colors.orange)])]),
 parties:P.slice(0,n).map(p=>{p=p.map(m=>({...m,power:m.power??M.typical.power}));return D.map(d=>{const r=rate(d,p);
 return[r.ready,grade(r.ready),phrase(r.ready),near(r.pull),near(r.boss),r.worse,r.noXp,r.xpShare,partyLevel(d,r)]})})}})))"""
 
@@ -128,7 +129,8 @@ def addon_says(party_spec, player, n):
         local ns = { PR = {} }
         local PR = ns.PR
         for _, text in ipairs(files) do assert(loadstring(text))("AllSet", ns) end
-        local by, out = {}, { dungeons = {}, parties = {} }
+        local by, out = {}, { gray = {}, dungeons = {}, parties = {} }
+        for level = 1, 60 do out.gray[level] = PR.GrayTo(level) end
         for _, d in ipairs(PR.DUNGEON_RANGES) do by[d.name] = d end
         local near = function(x) return x == math.huge and "endless" or x end
         for i, members in ipairs(parties) do
@@ -138,7 +140,7 @@ def addon_says(party_spec, player, n):
                 local d = by[name]
                 local r, c = PR.DungeonRating(d, guids, members), PR.DungeonChart(d, guids, members)
                 row[k] = { r.score, r.grade, r.phrase, near(r.ratio), near(r.bossRatio), r.worse, r.nobodyXp, r.xpShare, c.party }
-                out.dungeons[k] = { d.start, c.pull.green, c.pull.warn, c.boss.green, c.boss.warn }
+                out.dungeons[k] = { d.start, d.last, c.pull.green, c.pull.warn, c.boss.green, c.boss.warn }
             end
             out.parties[i] = row
         end
@@ -147,7 +149,7 @@ def addon_says(party_spec, player, n):
         [lua.table_from([lua.table_from({k: v for k, v in dict(guid=i, level=m["level"], role=ROLES[m["role"]], power=m["power"]).items()
                                          if v is not None}) for i, m in enumerate(p, 1)]) for p in PARTIES[:n]]))
     rows = lambda t: [list(r.values()) for r in t.values()]
-    return {"dungeons": rows(says["dungeons"]), "parties": [rows(p) for p in says["parties"].values()]}
+    return {"gray": list(says["gray"].values()), "dungeons": rows(says["dungeons"]), "parties": [rows(p) for p in says["parties"].values()]}
 
 
 def same(a, b):
@@ -158,7 +160,7 @@ def same(a, b):
 
 def differences(ours, theirs):
     """Where the add-on and the page disagree, by dungeon and party"""
-    out = []
+    out = [] if ours["gray"] == theirs["gray"] else ["gray: add-on %s, page %s" % (ours["gray"], theirs["gray"])]
     for d, a, b in zip(FACTS["dungeons"], ours["dungeons"], theirs["dungeons"]):
         out += [] if len(a) == len(b) and all(map(same, a, b)) else ["%s: add-on %s, page %s" % (d["id"], a, b)]
     for p, ra, rb in zip(PARTIES, ours["parties"], theirs["parties"]):
@@ -202,12 +204,16 @@ if pages:
     seen = {row[k] for p in ours["parties"] for row in p for k in (1, 5, 6)}
     check(seen == {"good", "warn", "bad", "pull", "boss", True, False},
           "thunder dome: the parties reach every color, either fight as the worse one, with and without experience", seen)
-    few = {"dungeons": base["dungeons"], "parties": base["parties"][:FEW]}
+    few = {"gray": base["gray"], "dungeons": base["dungeons"], "parties": base["parties"][:FEW]}
     SCALE = ("impact.unit", "impact.unitLevel")               # how large the numbers shown are, on both sides alike
+    SAME = ("gray.steps.0.to",)                              # one level later: both steps give 31 at level 40
     for name, run, theirs in zip([".".join(map(str, p)) for p, _ in places] + ["the player's " + k for k, _ in edges], runs[1:], pages[1:]):
         bad = differences(addon_says(*run), theirs)
         if name in SCALE:
             check(not differences(few, theirs) and not bad, "thunder dome: %s is only the scale of Impact, it moves no score" % name, bad[:2])
+            continue
+        if name in SAME:
+            check(theirs == few and not bad, "thunder dome: %s one level later moves nothing, on both sides" % name, bad[:2])
             continue
         check(theirs != few and not bad, "thunder dome: %s changed on the page moves the add-on the same way" % name,
               bad[:2] or "nothing moved")
