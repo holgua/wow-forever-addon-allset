@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "387-alpha", {
+        { "", "No change for players." },
+    } },
     { "386-alpha", {
         { "The changelog window no longer lies through the AllSet window.", "/allset changelog opens it in front, and the one you click last stays in front, like AllSet's other windows." },
     } },
