@@ -1219,7 +1219,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # 269 s since the quest steps run with the quest filters off (23 Dec 2026): the party's quests are drawn and fly in for
     # the pointed quest, the quest panel and the folded sections, three screenshots wait about a second longer (208
     # screenshots, 266 s and 3959 KB); the run's own limit went from 300 to 330 s with it
-    ok(t_[-1] - t_[0] < 270 and size_ < 4000000,
+    # 170 s since the old details panel's steps went (25 Dec 2026): 101 screenshots, 150 s and 3420 KB (every player's
+    # own panel was swept and photographed before; the Details tab shows them all at once)
+    ok(t_[-1] - t_[0] < 170 and size_ < 4000000,
        "/allset-tests: a party run's %d screenshots take %d s, its saved run %d KB" % (len(t_), t_[-1] - t_[0], size_ // 1000))
     ok(e.full == 0, "/allset-tests: a screen the new run took is not taken from the earlier run")
     # the gallery cards' screens (Holger, 8 Dec 2026): the group frames with every badge, the party panel with its header's

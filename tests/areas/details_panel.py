@@ -56,8 +56,10 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       % (dp["groups"][1], dp["bars"].get("Talents/Unspent talent points")))
 # No empty band under Unspent talent points (Holger, 8 Dec 2026, 229 look fix 13): the test client measured the key at
 # 5.5 px a character, so a key wrapped into two lines and its row ran 12 px tall; the game draws it on one line
-tall_ = [b.label.text for b in g47.AllSetPartyPanel.bands.values() if g47.rawget(b, "label") and b.label.GetStringHeight(b.label) > 12]
-check(tall_ == [], "details: every key left of the columns is one line tall, Unspent talent points too: %r" % tall_)
+keys_ = [b.label for b in g47.AllSetPartyPanel.bands.values() if g47.rawget(b, "label")]
+tall_ = [k.text for k in keys_ if k.GetStringHeight(k) > 12]
+check({"Talents", "Food & Drinks", "Durability & Fit"} <= {k.text for k in keys_} and tall_ == [],
+      "details: every key left of the columns is one line tall, Durability & Fit too: %r, taller %r" % ([k.text for k in keys_], tall_))
 check(dp["groups"][2] == "Bags: Bags = 24/36 used",
       "details: Bags: the used of all slots, one bar (the reagent bag in its hover): " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
@@ -370,7 +372,6 @@ tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][4:7] == ["Durability  100%", "Fit  88%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then), no hammer: %r"
       % (tip,))
-check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's Fit (Holger, 3 Dec 2026; Condition's until 9 Dec 2026): the weighted average of the items, a row
 # above the paper doll. shoulders 0.75, chest 1, ring 0.55 and 8 empty slots he could fill at level 21, each an item at
 # 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1; hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off
