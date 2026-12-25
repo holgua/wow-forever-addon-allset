@@ -11,9 +11,8 @@ local Tests = ns.Tests
 
 -- needs: nil (alone is enough), "party" (a party member with AllSet: alone, the simulated party is one), "groupFrames"
 -- (a real group: the game's group frames, which the simulated party doesn't have), "character" (you open the character window
--- when the self test asks), "mail" (unread mail or a full inbox, so your envelope shows). mouse: "hover" or "click",
--- a window's places as met (Holger, 8 Dec 2026: states are met, not staged): none met this run (empty bags, no
--- clickable row) is said, not a Fail. visual: the screens of
+-- when the self test asks). mouse: "hover" or "click", a window's places as met (Holger, 8 Dec 2026: states are met,
+-- not staged): none met this run (empty bags, no clickable row) is said, not a Fail. visual: the screens of
 -- tests/visual.py (tests/visual/golden) this one shows in the game.
 Tests.SCREENS = {
     { name = "Group frames", step = "Badges", needs = "groupFrames", visual = { "party-group-frames" } },
@@ -24,42 +23,25 @@ Tests.SCREENS = {
     { name = "Character window hover", mouse = "hover", step = "Character window", needs = "character", visual = {} },
     { name = "Character window click", mouse = "click", step = "Character window", needs = "character",
       visual = { "character-window-open" } },
-    { name = "Details panel", step = "Details panel",
-      visual = { "party-details-own", "solo-details-plain", "pawn-details-own", "details-weapon-poison" } },
-    { name = "Details panel hover", mouse = "hover", step = "Details panel",
-      visual = { "tooltip-slot-head-new", "tooltip-slot-ranged-cant-use", "tooltip-slot-finger-no-durability",
-                 "tooltip-slot-finger-pawn", "tooltip-slot-off-hand-upgrade", "tooltip-slot-ranged-relic" } },
-    { name = "Details panel click", mouse = "click", step = "Details panel", visual = {} },
-    { name = "Repair hammer", step = "Repair hammer", needs = "worn", visual = { "details-repair-hammers" } },
-    { name = "Readiness repair line", step = "Readiness repair line", needs = "worn", visual = {} },
-    { name = "Bag window", step = "Bag window", visual = { "party-bag-window-bags", "party-bag-window-reagent-bag" } },
+    { name = "Bag window", step = "Bag window", visual = {} },
     { name = "Bag window hover", mouse = "hover", step = "Bag window", visual = {} },
     { name = "Talent window", step = "Talent window",
       visual = { "party-talent-window", "party-talent-window-low-level" } },
     { name = "Talent window hover", mouse = "hover", step = "Talent window", visual = {} },
-    { name = "Other player's panel", step = "Other players' panels", needs = "party",
-      visual = { "party-details-borin", "party-details-cira", "party-details-dax", "party-details-eli",
-                 "simulated-details-maelwyn" } },
-    { name = "Other player's panel hover", mouse = "hover", step = "Other players' panels", needs = "party",
-      visual = { "tooltip-addons", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-buff-food", "tooltip-framerate",
-                 "tooltip-health-potions", "tooltip-network", "tooltip-reagent-bag", "tooltip-side-tab",
-                 "tooltip-slot-chest", "tooltip-slot-legs", "tooltip-spells-to-learn", "tooltip-weapon-skills",
-                 "tooltip-durability", "tooltip-fit", "details-pointer-row", "details-pointer-tab",
-                 "tooltip-details-no-allset" } },
-    { name = "Readiness hover", step = "Readiness hover", visual = { "tooltip-readiness" } },
-    { name = "Experience hover", step = "Experience hover", visual = { "tooltip-experience", "tooltip-experience-max" } },
-    { name = "Location hover", step = "Location hover",
-      visual = { "tooltip-location-ready", "tooltip-location-cooldown" } },
-    { name = "Mail hover", step = "Mail hover", needs = "mail", visual = { "tooltip-mail-unread", "tooltip-mail-full" } },
-    { name = "Quest log hover", step = "Quest log hover", visual = { "tooltip-quest-log" } },
-    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-three",
+    { name = "Repair hammer", step = "Repair hammer", needs = "worn", visual = { "party-panel-repair-hammers" } },
+    { name = "Readiness repair line", step = "Readiness repair line", needs = "worn", visual = {} },
+    { name = "Party panel, your header's hover", step = "Party panel header hover",
+      visual = { "tooltip-party-header-max" } },
+    { name = "Party panel", step = "Party panel", visual = { "party-panel", "party-panel-three", "party-panel-pawn",
                                                                 "solo-party-panel", "simulated-party-panel" } },
-    { name = "Party panel hover", mouse = "hover", step = "Party panel", visual = { "tooltip-party-others",
-                                                                                       "tooltip-weapon-poison",
-                                                                                       "tooltip-party-header",
-                                                                                       "party-panel-pointer-bags",
-                                                                                       "tooltip-party-no-allset",
-                                                                                       "party-panel-pointer-no-allset" } },
+    { name = "Party panel hover", mouse = "hover", step = "Party panel",
+      visual = { "tooltip-party-others", "tooltip-weapon-poison", "tooltip-party-header", "party-panel-pointer-bags",
+                 "tooltip-party-no-allset", "party-panel-pointer-no-allset", "tooltip-addons", "tooltip-framerate",
+                 "tooltip-network", "tooltip-bags", "tooltip-bags-on-its-way", "tooltip-weapon-skills",
+                 "tooltip-spells-to-learn", "tooltip-buff-food", "tooltip-health-potions", "tooltip-durability",
+                 "tooltip-fit", "tooltip-slot-chest", "tooltip-slot-legs", "tooltip-slot-head-new",
+                 "tooltip-slot-ranged-cant-use", "tooltip-slot-finger-no-durability", "tooltip-slot-finger-pawn",
+                 "tooltip-slot-off-hand-upgrade", "tooltip-slot-ranged-relic" } },
     -- the whisper invite (16 Dec 2026): "No AllSet" lit in a column of a player without AllSet, its hover, the click
     { name = "Whisper invite", step = "Whisper invite", needs = "party", visual = {} },
     { name = "Party panel, a quest pointed", step = "Party panel quest pointed", needs = "partyQuest", visual = { "party-panel-pointed" } },
@@ -92,9 +74,6 @@ Tests.SCREENS = {
     -- the View menu (13 Dec 2026): Expand all, Collapse all
     { name = "Party panel, View menu", step = "Party panel View menu", visual = { "party-panel-view-menu" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },
-    { name = "Panels overlapping", step = "Panels overlapping", visual = { "panels-overlap" } },
-    { name = "Panels overlapping, party panel in front", step = "Panels overlapping",
-      visual = { "panels-overlap-party-front" } },
     { name = "Party panel moving", step = "Party panel motion", visual = {} },
     { name = "Party panel settled", step = "Party panel motion", visual = {} },
     -- the AllSet window's Dungeons tab (20 Dec 2026): the header, the bands, the tiles, the side panel with the dungeon
@@ -117,11 +96,39 @@ Tests.SCREENS = {
     { name = "Changelog window, every change", step = "Changelog every change", visual = { "changelog-every-change" } },
 }
 
+-- The old details panel's own pictures (it goes, its pictures and this list with it, 25 Dec 2026)
+local OLD_PANEL = "the old details panel, which no player can open any more"
 -- The screens of tests/visual.py the self test leaves out, and why
 Tests.SCREENS_LEFT_OUT = {
     ["raid-group-frames"] = "raids are not supported",
-    ["raid-details-own"] = "raids are not supported",
     ["selftest-results"] = "the self test's own window, opened once the run is over",
+    ["party-details-own"] = OLD_PANEL,
+    ["party-details-borin"] = OLD_PANEL,
+    ["party-details-cira"] = OLD_PANEL,
+    ["party-details-dax"] = OLD_PANEL,
+    ["party-details-eli"] = OLD_PANEL,
+    ["solo-details-plain"] = OLD_PANEL,
+    ["pawn-details-own"] = OLD_PANEL,
+    ["details-weapon-poison"] = OLD_PANEL,
+    ["details-repair-hammers"] = OLD_PANEL,
+    ["simulated-details-maelwyn"] = OLD_PANEL,
+    ["raid-details-own"] = OLD_PANEL,
+    ["details-pointer-row"] = OLD_PANEL,
+    ["details-pointer-tab"] = OLD_PANEL,
+    ["panels-overlap"] = OLD_PANEL,
+    ["panels-overlap-party-front"] = OLD_PANEL,
+    ["party-bag-window-reagent-bag"] = OLD_PANEL,
+    ["tooltip-reagent-bag"] = OLD_PANEL,
+    ["tooltip-readiness"] = OLD_PANEL,
+    ["tooltip-experience"] = OLD_PANEL,
+    ["tooltip-experience-max"] = OLD_PANEL,
+    ["tooltip-location-ready"] = OLD_PANEL,
+    ["tooltip-location-cooldown"] = OLD_PANEL,
+    ["tooltip-mail-unread"] = OLD_PANEL,
+    ["tooltip-mail-full"] = OLD_PANEL,
+    ["tooltip-quest-log"] = OLD_PANEL,
+    ["tooltip-side-tab"] = OLD_PANEL,
+    ["tooltip-details-no-allset"] = OLD_PANEL,
 }
 
 -- What a screen that wasn't taken needed, in the run's last lines
@@ -129,7 +136,6 @@ Tests.SCREEN_NEEDS = {
     party = "needs a party member with AllSet",
     groupFrames = "needs a real group",
     character = "needs the character window open (C) when the self test asks",
-    mail = "needs unread mail or a full inbox",
     worn = "needs an item of yours or your party's below 50% durability",
     quest = "needs a quest in your log",
     questOther = "needs a quest in a party member's log and not in yours",

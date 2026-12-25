@@ -1,49 +1,43 @@
 """A panel open during a fight goes on after it (Holger, 10 Dec 2026: "panels don't refresh after a fight")
 
-In an encounter the game hides other members' GUIDs, names and levels. An open details panel used to close itself when
-its player's unit couldn't be found by a GUID; both panels must stay and show what changed once the fight is over.
+In an encounter the game hides other members' GUIDs, names and levels. The party panel must stay open and show what
+changed once the fight is over.
 
 Run alone: python tests/run_tests.py combat_refresh
 """
 from harness import *  # noqa: F401,F403
 
 
-def scenario(secret, panel):
+def scenario(secret):
     w = World(details_party())
     for m_ in w.members:
         m_["no_fps"] = m_["no_net"] = True
     w.slash(LEAD, ""); w.run(20)
     g = w.g(LEAD)
     borin = w.guid("Borin Stonehand")
-    if panel == "details":
-        g.PR.ShowDetailsPanel(borin); w.run(1)
-        frame = g.AllSetDetailsPanel
-        text = lambda: frame.head.level.text
-    else:
-        g.PR.ShowPartyPanel(); w.run(1)
-        frame = g.AllSetPartyPanel
-        text = lambda: next((c.hd.Drawn().level for c in frame.columns.values() if c.guid == borin), None)
+    g.PR.ShowPartyPanel(); w.run(1)
+    frame = g.AllSetPartyPanel
+    text = lambda: next((c.hd.Drawn().level for c in frame.columns.values() if c.guid == borin), None)
     play(w, LEAD, 2)
     g.COMBAT = True
     g.SECRET_UNITS = secret
     w.fire(LEAD, "PLAYER_REGEN_DISABLED")
     w.members[1]["level"] = 21; w.sync_roster(frames=False)
     play(w, LEAD, 120)
-    check(frame.shown, "%s panel, %r hidden: still open in the fight" % (panel, secret))
+    check(frame.shown, "party panel, %r hidden: still open in the fight" % (secret,))
     g.COMBAT = False
     g.SECRET_UNITS = None
     w.fire(LEAD, "PLAYER_REGEN_ENABLED")
     play(w, LEAD, 3)
     check(frame.shown and str(text()).endswith("21"),
-          "%s panel, %r hidden: after the fight it shows the new level: %r" % (panel, secret, text()))
+          "party panel, %r hidden: after the fight it shows the new level: %r" % (secret, text()))
     w.members[1]["level"] = 22; w.sync_roster(frames=False)
     play(w, LEAD, 2)
-    check(str(text()).endswith("22"), "%s panel, %r hidden: and goes on refreshing: %r" % (panel, secret, text()))
+    check(str(text()).endswith("22"), "party panel, %r hidden: and goes on refreshing: %r" % (secret, text()))
 
 
 for secret_ in (True, "names"):
-    for panel_ in ("details", "party"):
-        scenario(secret_, panel_)
+    scenario(secret_)
 
 
 # ---------------------------------------------------------------------------
@@ -121,8 +115,8 @@ check(bags1 != bags0, "after the fight the party panel asks again and shows Bori
 
 
 # ---------------------------------------------------------------------------
-# Every value the game gives about the others secret at once, in a fight: no error in either panel's tick, and the
-# panels draw the new state when the values are readable again
+# Every value the game gives about the others secret at once, in a fight: no error in the panel's tick, and it
+# draws the new state when the values are readable again
 # ---------------------------------------------------------------------------
 SECRETS = """
 local api = PR.GameAPI
@@ -164,14 +158,12 @@ check(cl.eval("#PR.errors") == 1 and cl.eval("PR.errors[1].count") == 3,
 # a panel's tick that errors: the next one still runs
 cl.execute("""
 TICKED = 0
-local f = AllSetDetailsPanel
+local f = AllSetPartyPanel
 SAVED_TICK = f.Tick
 f.Tick = function() TICKED = TICKED + 1; error('tick failed') end
 """)
-gq.PR.ShowDetailsPanel(bq)
-cl.execute("AllSetDetailsPanel.Tick = function() TICKED = TICKED + 1; error('tick failed') end")
 play(wq, LEAD, 3)
-check(cl.eval("TICKED") >= 4, "an error in the details panel's tick doesn't stop the next ones: %r" % cl.eval("TICKED"))
+check(cl.eval("TICKED") >= 4, "an error in the party panel's tick doesn't stop the next ones: %r" % cl.eval("TICKED"))
 check(cl.eval("PR.errors[#PR.errors].text:find('tick failed') ~= nil"), "the tick's error is kept")
 # the motion driver: a channel that errors is dropped, the others land
 cl.execute("""

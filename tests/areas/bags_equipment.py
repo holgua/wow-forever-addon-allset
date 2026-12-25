@@ -100,14 +100,14 @@ check("space" in fps_of(answer), "bag space: its fingerprint travels in the answ
 rows = [m for s_, m, _ in w34.sent if is_kind(m, "I", "space") and s_ != LEAD]
 check(len(rows) == 2 and all(len(m) <= 255 for m in rows), "bag space: one row in one part per player, asked for: %r" % rows)
 o = w34.open(LEAD, "Borin Stonehand")
-check(G(o, "Bags") == "Bags: Bags = 24/36 used; Soul Bag = 26/36 used; Quiver = 0/18 used; Reagent Bag = 1/30 used",
-      "panel: one row per kind of bag, two soul bags added up, no row per bag: " + G(o, "Bags"))
+check(G(o, "Bags") == "Bags: Bags = 24/36 used" and o["bars"]["Bags/Bags"][:2] == (24, 36),
+      "details: one Bags bar, the normal bags together, the special ones in its hover: " + G(o, "Bags"))
 check(rows[0].endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") or any(m.endswith(";12/36,1.1:10/36,11.2:18/18,1.11:29/30") for m in rows),
       "bag space: added up on the sender, one total per kind of bag: %r" % rows)
 o = w34.open(LEAD, "Cira Moonwhisper")
 check(G(o, "Bags") == "Bags: Bags = Unknown, the game didn't say", "panel: a client without the container API: %r" % G(o, "Bags"))
 o = w34.open(LEAD, "Dax Ironfoot")
-check(G(o, "Bags") == "Bags: Bags = Unknown", "panel: no AllSet: Unknown: %r" % G(o, "Bags"))
+check(not o["content"] and o["rows"] == {}, "details: no AllSet: no bags, no value at all: %r" % o["rows"])
 o = w34.open(LEAD, LEAD)
 check(G(o, "Bags") == "Bags: Bags = 16/30 used", "panel: yourself, no special bags: %r" % G(o, "Bags"))
 # An AllSet of 0.29-alpha or older sends per-bag rows under another name: Unknown, older AllSet, nothing asked for
@@ -120,39 +120,21 @@ check(G(w34b.open(LEAD, "Borin Stonehand"), "Bags") == "Bags: Bags = Unknown, ol
 check(w34b.g(LEAD).PR.ITEM_BY_NAME.space.decode("8/30,?:4/6").types[1].name == "Special bag",
       "bag space: a special bag the game doesn't name")
 
-# The party panel's Bags hover (Holger, 20 Dec 2026, special bags A): the normal bags first, then each special bag type
-# under a heading of its own; the details panel keeps its own rows, so its Bags hover has no such heading
+# The Bags hover (Holger, 20 Dec 2026, special bags A): the normal bags first, then each special bag type under a
+# heading of its own, every bag with its places
 g34 = w34.g(LEAD)
-g34.PR.ShowPartyPanel(); w34.run(3)
-bcell = next(c for c in g34.AllSetPartyPanel.columns.values() if c.guid == borin).bags
-
-
-def lines34(cell):
-    g34.HIDE_TIPS()
-    cell.sc.OnEnter(cell)
-    w34.run(2)
-    g34.HIDE_TIPS(); cell.sc.OnEnter(cell)
-    T_ = g34.SHOWN_TIP()
-    out = [T_.lines[i] for i in range(1, len(T_.lines) + 1)]
-    cell.sc.OnLeave(cell)
-    return out
-
-
-pl34 = [g34.PR.PlainText(l or "").strip() for l in lines34(bcell)]
-heads34 = [h for h in ("Soul Bag", "Quiver", "Reagent Bag") if h in pl34]
-check(heads34 == ["Soul Bag", "Quiver", "Reagent Bag"] and pl34.index("Soul Bag") > 1,
-      "party Bags hover: the normal bags first, then each special bag type under its heading %r" % pl34)
-g34.PR.HidePartyPanel()
 w34.open(LEAD, "Borin Stonehand")
-g34.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
-w34.run(2)
-T34 = g34.SHOWN_TIP()
-dl34 = [g34.PR.PlainText(T34.lines[i] or "").strip() for i in range(1, len(T34.lines) + 1)]
-check(dl34 and not any(h in dl34 for h in ("Soul Bag", "Quiver", "Reagent Bag")),
-      "details panel's Bags hover: no special bag heading, its own rows show them %r" % dl34)
+g34.DEBUG_HOVER("Bags/Bags", 0, None, True)
+w34.run(2)                   # the list of his bags arrives while the pointer is there
 g34.HIDE_TIPS()
-g34.PR.HideDetailsPanel()
-w34.run(90)                  # the watch lease both panels took runs out before the traffic checks below
+pl34 = [g34.PR.PlainText(l or "").strip() for l in w34.hover(LEAD, "Bags/Bags")[0]]
+heads34 = {h: pl34[pl34.index(h) + 1:pl34.index("", pl34.index(h))] for h in ("Soul Bag", "Quiver", "Reagent Bag") if h in pl34}
+check(pl34[:4] == ["Bags  12/36 free", "", "Backpack  2/16 free", "Bag 1  10/20 free"]
+      and heads34 == {"Soul Bag": ["Item ID 32000  4/24 free", "Item ID 34000  6/12 free"],
+                      "Quiver": ["Item ID 33000  18/18 free"], "Reagent Bag": ["Item ID 35000  29/30 free"]}
+      and list(heads34) == [l for l in pl34 if l in heads34],
+      "Bags hover: the normal bags first, then each special bag type under its heading, every bag with its places %r" % pl34)
+w34.close(LEAD)              # nobody watches Borin in the traffic checks below
 
 
 # Looting: bags change all the time. One F message at most every 30 s, no chat line, no check-time change
@@ -230,6 +212,7 @@ check(gear(w36, LEAD, "Borin Stonehand") == "Head = Gear 1 · iLvl 24 · about 8
 own36 = w36.open("Borin Stonehand", "Borin Stonehand")
 check(held_slot(w36, "Borin Stonehand", "Borin Stonehand", 1) == "Gear 1 · iLvl 24 · 52 of 60" and held_slot(w36, "Borin Stonehand", "Borin Stonehand", 10) == "Gear 10 · iLvl 20 · 35 of 35",
       "held: your own durability stays exact: " + gear(w36, "Borin Stonehand", "Borin Stonehand"))
+w36.close("Borin Stonehand")
 o = w36.open(LEAD, "Cira Moonwhisper")
 check(held_slot(w36, LEAD, "Cira Moonwhisper", 8) == "Gear 8 · iLvl 20 · 0%" and held_slot(w36, LEAD, "Cira Moonwhisper", 1) == "Gear 1 · iLvl 24",
       "held: a broken item at 0; an item without durability shows no durability: " + gear(w36, LEAD, "Cira Moonwhisper"))
@@ -252,8 +235,9 @@ check(names == {50001: "Gear 1", 50005: "Gear 5", 50010: "Gear 10", 50016: "Gear
 check(all(v.quality is not None and v.requiredLevel is not None and v.icon is not None for v in items.values()),
       "cache: each item's name, quality, required level and icon in one entry of game.items")
 writes = w36.g(LEAD).PR.cacheWrites["game.items"].n
-w36.run(5)
+play(w36, LEAD, 5)
 check(w36.g(LEAD).PR.cacheWrites["game.items"].n == writes, "the open panel doesn't write unchanged item names")
+w36.close(LEAD)              # nobody watches Borin in the traffic checks below
 
 # The leader's minimum: on, off, a percentage (saved only when it isn't 30)
 w36.rule(LEAD, "durability", True, 15)
@@ -274,7 +258,7 @@ prints = len(w36.prints(LEAD))
 start = len(w36.sent)
 gb36.DURABILITY[5][1] = 100; gb36.DURABILITY[1][1] = 6
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(2)
-sent = [m for _, m, _ in news(w36.sent[start:])]
+sent = [m for s_, m, _ in news(w36.sent[start:]) if s_ == "Borin Stonehand" or not is_kind(m, "F")]
 check([kind_letter(m) for m in sent] == ["F"] and fps_of(sent[0]) == {"durability": "2---k----k-----f"},
       "a death: one F message with the durability steps only, nothing asked or sent after it: %r" % sent)
 check(held_slot(w36, LEAD, "Borin Stonehand", 1) == "Gear 1 · iLvl 24 · about 10%"
@@ -291,7 +275,7 @@ check(not [m for s_, m, _ in news(w36.sent[start:]) if s_ == "Borin Stonehand"],
 # Stale while revalidate (Holger, 4 Dec 2026): another change while the leader looks at Borin's details panel. Until the
 # new row is here, the panel, the cache and the rules keep the row held, never "Checking..."
 B36 = w36.guid("Borin Stonehand")
-gl36.PR.ShowDetailsPanel(B36)
+gl36.OPEN_COLUMN(B36)
 before36 = w36.details(LEAD)
 check(before36["doll"] and "Durability" in str(before36["groups"]), "stale while revalidate: setup, the doll is drawn")
 w36.now += 40; w36.run(0)                       # frequent rows are announced at most every 30 s
@@ -314,7 +298,7 @@ check(row36 is not None and row36.slots[1].itemLevel == 24,
       "stale while revalidate: PR.Row hands out the row held while a newer one is pending")
 check(w36.look(LEAD, "Borin Stonehand") == "broken",
       "stale while revalidate: the rules keep their verdict from the row held")
-gl36.PR.ShowDetailsPanel(B36)
+gl36.OPEN_COLUMN(B36)
 w36.run(2)
 after36 = w36.details(LEAD)
 check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipment").slots[1].itemLevel == 26
@@ -331,14 +315,14 @@ check(gl36.PR.RowStatus(B36, "equipment") == "here" and gl36.PR.Row(B36, "equipm
       and held_slot(w36, LEAD, "Borin Stonehand", 1).startswith("Gear 1 · iLvl 24"),
       "the item before put on again: the open panel shows it, not the one taken off: %r"
       % held_slot(w36, LEAD, "Borin Stonehand", 1))
-gl36.PR.HideDetailsPanel()
+gl36.PR.HidePartyPanel()
 import math  # noqa: E402
 # One model (Wear.lua): the paper doll's bars and hammers, Durability and its tooltip's items, Fit and its tooltip's
 # slots come from the same PR.SlotWear, for every slot of every player in durability_party (the panel open on each)
 gl36 = w36.g(LEAD)
 for name in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ironfoot", "Eli Dawnshade"):
     gid = w36.guid(name)
-    gl36.PR.ShowDetailsPanel(gid); w36.run(0.6)
+    gl36.OPEN_COLUMN(gid); w36.run(0.6)
     dd = w36.details(LEAD)
     t = gl36.PR.SlotWear(gid)
     if t is None:
@@ -348,7 +332,7 @@ for name in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ir
     for slot, c in (dd["doll"] or {}).items():
         it = t.slots[slot]
         want = (100 - it.wear) / 100 if it.item and it.wear is not None else 0 if it.fill else None
-        got = c["bar"] / (c["barAt"][4] - 2) if c["bar"] is not None else None
+        got = c["bar"]
         if (want is None) != (got is None) or (want is not None and abs(want - got) > 0.02):
             bad.append((slot, want, got))
         hammer = gl36.PR.Grade("durability", it.dur, 100) if it.item and it.dur is not None else None
@@ -367,13 +351,13 @@ for name in ("Arin Lightbringer", "Borin Stonehand", "Cira Moonwhisper", "Dax Ir
           "model agrees: %s's doll bars and hammers, Durability and its items, Fit and its slots to fill all from one "
           "model: %r %r %r %r" % (name, bad, dd["rows"].get("Equipment/Fit"), dlines, fill_line))
 # Worked out once per change, not per redraw: the panel open on Borin for 5 s (10 redraws) works nothing out again
-gl36.PR.ShowDetailsPanel(w36.guid("Borin Stonehand")); w36.run(0.6)
+gl36.OPEN_COLUMN(w36.guid("Borin Stonehand")); w36.run(0.6)
 computes36 = gl36.PR.slotWearComputes
-w36.run(5)
+play(w36, LEAD, 5)
 check(gl36.PR.slotWearComputes == computes36,
       "wear: the open panel redraws twice a second without working wear & tear out again (%r times in 5 s)"
       % (gl36.PR.slotWearComputes - computes36))
-gl36.PR.HideDetailsPanel()
+gl36.PR.HidePartyPanel()
 # Repaired: green again
 gb36.DURABILITY[1][1] = 60
 w36.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY"); w36.run(31)
@@ -495,6 +479,7 @@ check(held_slot(w39b, LEAD, LEAD, 1) == "Gear 1 · iLvl 24 · 60 of 60" and held
       "held: your own equipment, exact durability, a local value: %r" % held_slot(w39b, LEAD, LEAD, 1))
 # A gear change: one F message and the row right after it; no chat line
 gb39 = w39b.g("Borin Stonehand")
+w39b.close(LEAD)    # nobody watches Borin
 w39b.run(3)         # let the first fingerprints settle
 w39b.now += 200; w39b.run(0)
 prints = len(w39b.prints(LEAD))
@@ -588,9 +573,9 @@ for who_ in ("Borin Stonehand", "Dax Ironfoot", "Cira Moonwhisper", "Eli Dawnsha
         p40 = w40.g(LEAD).PR
         bg_ = w40.guid(who_)
         hex_ = w40.clients[LEAD].eval("PR.ColorText('', PR.GRADE_TEXT.%s)" % p40.ReadinessGradeFor(p40.Readiness(bg_)))[:10]
-        check(dp40["groups"][3].endswith("; Ankh = 0 left") and dp40["sub3"].startswith(hex_),
+        check(dp40["groups"][3].endswith("; Ankh = 0 left") and dp40["phrase"].startswith(hex_),
               "details: a Shaman without an Ankh: the phrase in its score's colour, the reason Ankh 0 left: %r %r"
-              % (dp40["groups"][3], dp40["sub3"]))
+              % (dp40["groups"][3], dp40["phrase"]))
 # a bar like Pet food's (Holger's pick B, 11 Dec 2026, design review finding 4): full and green while any is left,
 # empty and red at none; "None" in red text and "5 left" in green text until then
 check(reagent_rows == {"Borin Stonehand": {"Ankh": ("0 left", (0, 1, RED_B))},
@@ -613,6 +598,7 @@ check("Players in sync = 5 of 5;" in w40.sync(LEAD), "sync report: a Warrior sen
 
 # Buying Ankhs: one F message, no chat line; the leader's overlay follows
 gb40 = w40.g("Borin Stonehand")
+w40.close(LEAD)     # nobody watches Borin
 w40.run(3)          # let the first fingerprints settle
 w40.now += 200; w40.run(0)
 prints = len(w40.prints(LEAD))
@@ -636,9 +622,9 @@ check(reagent_count(w40b, LEAD, "Borin Stonehand") == "No spell uses it yet" and
       "Reincarnation not learned: \"-\" on the wire, No spell uses it yet")
 w40b.details(LEAD)
 check(w40b.details(LEAD)["rows"].get("Consumables/Ankh") == "Ankh with Reincarnation"
-      and w40b.details(LEAD)["textColors"].get("Consumables/Ankh") == (0.66, 0.66, 0.66),
-      "details: before Reincarnation the Ankh row says Ankh with Reincarnation, in grey (15 Dec 2026, calm-party-rows; "
-      "No spell uses it yet until then): %r" % w40b.details(LEAD)["rows"])
+      and w40b.details(LEAD)["bars"].get("Consumables/Ankh") == (0, 1, (0.353, 0.333, 0.306)),
+      "details: before Reincarnation the Ankh row says Ankh with Reincarnation on an empty grey bar (15 Dec 2026, "
+      "calm-party-rows; No spell uses it yet until then): %r" % w40b.details(LEAD)["rows"])
 w40b.g("Borin Stonehand").SPELLS[20608] = True
 w40b.fire("Borin Stonehand", "SPELLS_CHANGED"); w40b.run(2)
 check(reagent_count(w40b, LEAD, "Borin Stonehand") == "3", "Reincarnation learned: the Ankh count: " + reagent_count(w40b, LEAD, "Borin Stonehand"))
@@ -710,13 +696,13 @@ check("Borin Stonehand" in w40e.last(LEAD)["broken"] and w40e.clients[LEAD].eval
       "durability minimum 1%: Fit untouched (15%, red, not worked out again), Cira's broken chest still below it")
 gl40e.PR.SetDurabilityMin(30)
 # The panel and the rules agree: the details panel's Durability and Fit are the rules'
-gl40e.PR.ShowDetailsPanel(c40e); w40e.run(0.6)
+gl40e.OPEN_COLUMN(c40e); w40e.run(0.6)
 check(w40e.details(LEAD)["rows"].get("Equipment/Durability") == "Broken",
       "durability rule: the details panel says Broken for Cira's chest")
-gl40e.PR.ShowDetailsPanel(b40e); w40e.run(0.6)
+gl40e.OPEN_COLUMN(b40e); w40e.run(0.6)
 check(w40e.details(LEAD)["rows"].get("Equipment/Fit") == "15%" and w40e.details(LEAD)["rows"].get("Equipment/Durability")
       == "100%", "fit rule: the details panel shows the same Fit, 15%, and Durability 100%")
-gl40e.PR.HideDetailsPanel()
+gl40e.PR.HidePartyPanel()
 
 # Anything equipped counts more than nothing (Holger's pick A, 8 Dec 2026: an Old helm and an empty Head slot were both
 # 0%): Borin and Cira, both level 40 in gear of their level, Borin's helm from level 20 (Old), Cira's Head slot empty.
@@ -774,12 +760,12 @@ check(idol.relic and idol.held and idol.limit == plain * gl40r.PR.RELIC_LIFE and
       and gl40r.PR.AgeWear(24, idol.limit) > red40r and idol.wear == idol.a == red40r
       and gl40r.PR.Grade("wear", idol.wear) == "warn" and [e for e in gl40r.PR.ProblemSlots(c40r).values()] == [],
       "relic: an idol 24 levels behind at level 40 ages three times slower and stops at Worn, Fit 30%%; not red: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
-gl40r.PR.ShowDetailsPanel(c40r); w40r.run(0.6)
+gl40r.OPEN_COLUMN(c40r); w40r.run(0.6)
 tip40r = w40r.hover(LEAD, "Equipment/", -18)
 check(gl40r.PR.RELIC_TEXT in tip40r[0] and "Fit  30%" in tip40r[0] and "    Age  Worn" in tip40r[0]
       and not any(l.startswith("Durability") for l in tip40r[0]),
       "relic: its tooltip says Fit 30%%, Age Worn, no Durability (an idol has none), and how a relic ages: %r" % (tip40r[0],))
-gl40r.PR.HideDetailsPanel()
+gl40r.PR.HidePartyPanel()
 # A better relic in Cira's bags (a Pawn upgrade for the Ranged slot): the floor goes, the idol ages in full and is red
 cira = w40r.clients["Cira Moonwhisper"]
 cira.execute('PAWN_UP[60010] = "|Hitem:50018|h"; PR.RefreshOwnRows("pawn")')   # Pawn changed its mind
@@ -788,6 +774,7 @@ idol = gl40r.PR.SlotWear(c40r).slots[18]
 check(not idol.held and idol.wear > red40r and [e.slot for e in gl40r.PR.ProblemSlots(c40r).values()] == [18],
       "relic: with a better one in the bags it ages in full, red: %r" % ((idol.held, idol.wear),))
 # PR.WearTotals, the rules', is PR.SlotWear's totals without the slots
+gl40e.PR.SlotWear(b40e)              # the slots kept (one player's) are Borin's: Cira's totals are worked out alone
 tw40e = gl40e.PR.WearTotals(c40e)
 sw40e = gl40e.PR.SlotWear(c40e)
 check(tw40e.slots is None and sw40e.slots is not None
@@ -881,7 +868,8 @@ def consumables41(who):
 
 
 d41, c41 = consumables41("Wren Duskmantle")
-check(c41.get("Soul Shard") == "Soul Shards from level 18" and "Consumables/Soul Shard" not in d41["bars"],
+check(c41.get("Others") == "Soul Shards from level 18" and "Soul Shard" not in c41
+      and "Consumables/Others" not in d41["bars"],
       "details: a Warlock below 18: Soul Shards from level 18, words, no bar (15 Dec 2026, calm-party-rows; no row until "
       "then): %r" % c41)
 fails41 = [f.key for f in (g41.PR.ReadinessFails(wren41) or {}).values()]
@@ -935,7 +923,7 @@ s36 = gl36.PR.Gear(B36).slots[1]
 check(own36.startswith("1:50001:25:e15:s-1203,") and s36.enchant == 15 and s36.suffix == -1203
       and gl36.PR.GearLink(s36) == "item:50001:15:0:0:0:0:-1203",
       "equipment: the row carries an item's enchant and random suffix, the leader's gear has them: %s" % own36)
-gl36.PR.ShowDetailsPanel(B36)
+gl36.OPEN_COLUMN(B36)
 w36.run(1)
 tip36 = w36.hover(LEAD, "Equipment/", -1)[0]
 check(gl36.LAST_ITEM_LINK == "item:50001:15:0:0:0:0:-1203" and tip36[0] == "Gear 1"

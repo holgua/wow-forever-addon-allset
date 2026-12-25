@@ -13,8 +13,6 @@ w.slash(LEAD, "")
 w.run(4)
 g = w.g(LEAD)
 c = w.clients[LEAD]
-g.PR.ShowDetailsPanel(w.guid("Cira Moonwhisper"))
-g.PR.ShowOwnDetailsPanel()
 g.PR.ToggleBagWindow("")
 g.PR.ToggleTalentWindow()
 g.PR.ShowPartyPanel()

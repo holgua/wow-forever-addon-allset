@@ -223,8 +223,8 @@ check(d["rows"]["System/Framerate"] == "24 fps" and d["bars"]["System/Framerate"
       "perf: 24 fps yellow, 500 ms red: %r %r" % (d["groups"][0], d["bars"]))
 w.open(LEAD, "Dax Ironfoot")
 d = w.details(LEAD)
-check(d["rows"]["System/Framerate"] == "Unknown" and d["rows"]["System/Network"] == "Unknown",
-      "perf: no AllSet: Unknown in their place")
+check(d["state"] == "No AllSet" and d["groups"][0] == "System",
+      "perf: no AllSet: said once in the header, no framerate or network: %r" % d["groups"][0])
 # Your own panel: your own values, from your own client
 w.open(LEAD, LEAD)
 d = w.details(LEAD)
@@ -260,5 +260,5 @@ gl.LATENCY = 300
 w.run(7)
 check(gl.PR.Row(w.guid(LEAD), "network").max == 300,
       "perf live: own panel open: a new latency is in the row within 7 s: %r" % (gl.PR.Row(w.guid(LEAD), "network").max,))
-w.open(LEAD, B); play(w, LEAD, 3)
-check(not gl.PR.PerfLive(), "perf live: the panel shows somebody else and nobody watches you: the 15-s pace")
+w.close(LEAD); w.run(2)
+check(not gl.PR.PerfLive(), "perf live: the window closed and nobody watches you: the 15-s pace")

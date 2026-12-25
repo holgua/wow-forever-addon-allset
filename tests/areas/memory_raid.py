@@ -1,4 +1,5 @@
-"""Performance: garbage per redraw and the details panel's work in a raid of 40
+"""Performance: garbage per redraw and the old details panel's work in a raid of 40 (its window, which goes with it: the
+AllSet window shows at most a party of five)
 
 Run alone: python tests/run_tests.py memory_raid   (the harness: tests/harness.py)
 Split from memory.py on 8 Dec 2026, so the parallel runner and GitHub's two test jobs balance.
@@ -10,7 +11,8 @@ from harness import *  # noqa: F401,F403
 # Raider 05, ten players AFK (the debug panel until it went, 6 Dec 2026)
 wp6 = World(big_raid(addons=False), raid=True)
 wp6.slash(RL, ""); wp6.run(4)
-wp6.open(RL, "Raider 05 Longlastname")
+wp6.g(RL).NOW = wp6.now
+wp6.g(RL).PR.ShowDetailsPanel(wp6.guid("Raider 05 Longlastname"))
 for m in wp6.members[1:11]:
     m["afk"] = True
 wp6.sync_roster(frames=False); wp6.run(4)

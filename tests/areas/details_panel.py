@@ -19,9 +19,15 @@ def own_level(w, member, level):
         "function(u) if u == 'player' then return %d end return 1 end" % level)
 
 
+# The column of the player opened last, in the game
+COL = """(function()
+    for _, c in ipairs(AllSetPartyPanel.columns) do if c.guid == COLUMN then return c end end
+end)()"""
+
+
 # ---------------------------------------------------------------------------
-# 47. The details panel: what a player needs to know, from the cache, without sources, ages or versions. The minimap
-# button opens it.
+# 47. A player's column on the Details tab: what a leader needs to know, from the cache, without sources, ages or
+# versions. The minimap button opens it; what the window around the columns does: party_panel.py
 # ---------------------------------------------------------------------------
 
 
@@ -30,18 +36,14 @@ w47.check(LEAD)
 g47 = w47.g(LEAD)
 o = click_minimap(w47, LEAD)
 dp = w47.details(LEAD)
-check(o is not None and dp is not None, "details: the minimap button opens your details panel")
-# The header of the game's character windows (Holger, 3 Dec 2026): the name in gold; header A (9 Dec 2026): the level
-# on the portrait's rim, the class in its class colour with the readiness phrase, the location below; no Player category
-check(dp["title"] == LEAD and dp["name"] == LEAD and dp["titleColor"] == (1, 0.82, 0),
-      "details: the name alone in gold: %r" % dp["title"])
-check(dp["level"] == "21" and dp["sub1"] == "|c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
-      and dp["sub2"] == "Westfall" and dp["sub3"] == "|cffff4d4dReady-adjacent|r",
-      "details: \"Level 21 Paladin\" (the level in gold, the class in its colour), the location, the readiness phrase "
-      "in its colour (a rule fails here: red): %r %r %r" % (dp["sub1"], dp["sub2"], dp["sub3"]))
-check(w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'stripe') == nil") and w47.clients[LEAD].eval("rawget(AllSetDetailsPanel, 'brand') == nil"),
-      "details: no class stripe, no AllSet tag in the corner (Holger, 3 Dec 2026)")
-check(g47.AllSetDetailsPanel.portrait.portraitUnit == "player", "details: the portrait: the player's face")
+check(o is not None and dp is not None, "details: the minimap button opens the Details tab, your column first")
+# The header (header A, 9 Dec 2026): the name, the level and the class in its class colour, the location, the readiness
+# phrase; no Player category
+check(dp["name"] == LEAD and dp["level"] == "21"
+      and dp["classLine"] == "Level 21 |c%s%s|r" % (g47.RAID_CLASS_COLORS["PALADIN"].colorStr, "Paladin")
+      and dp["zone"] == "Westfall" and dp["phrase"] == "|cffff4d4dReady-adjacent|r",
+      "details: the name, \"Level 21 Paladin\" (the class in its colour), the location, the readiness phrase in its "
+      "colour (a rule fails here: red): %r %r %r" % (dp["classLine"], dp["zone"], dp["phrase"]))
 DETAILS = ["System", "Talents", "Bags", "Consumables", "Quests", "Equipment"]
 check([x.split(":")[0] for x in dp["groups"]] == DETAILS, "details: six categories in order, System (AddOns until 7 Dec "
       "2026) on top (Holger, 4 Dec 2026), Quests after Consumables (Holger, 7 Dec 2026): %r" % dp["groups"])
@@ -53,14 +55,13 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
       "details: no unspent talent points: None, an empty green bar of the 12 points level 21 gives: %r %r"
       % (dp["groups"][1], dp["bars"].get("Talents/Unspent talent points")))
 # No empty band under Unspent talent points (Holger, 8 Dec 2026, 229 look fix 13): the test client measured the key at
-# 5.5 px a character, so "Unspent talent points" (21 characters, 110 px wide) wrapped into two lines and the row ran 12 px
-# tall; the game draws it on one line
-tall_ = w47.clients[LEAD].eval("(function() local n = 0; for _, l in ipairs(AllSetDetailsPanel.lines) do "
-                               "if l.key:IsShown() and (l.rowH or 0) > 12 and not l.bar and not l.doll "
-                               "then n = n + 1 end end; return n end)()")
-check(tall_ == 0, "details: every text row of the panel is one line tall, Unspent talent points too: %r rows" % tall_)
-check(dp["groups"][2] == "Bags: Bags = 24/36 used; Reagent Bag = 2/6 used",
-      "details: Bags: free / all slots, bag space only: " + dp["groups"][2])
+# 5.5 px a character, so a key wrapped into two lines and its row ran 12 px tall; the game draws it on one line
+keys_ = [b.label for b in g47.AllSetPartyPanel.bands.values() if g47.rawget(b, "label")]
+tall_ = [k.text for k in keys_ if k.GetStringHeight(k) > 12]
+check({"Talents", "Food & Drinks", "Durability & Fit"} <= {k.text for k in keys_} and tall_ == [],
+      "details: every key left of the columns is one line tall, Durability & Fit too: %r, taller %r" % ([k.text for k in keys_], tall_))
+check(dp["groups"][2] == "Bags: Bags = 24/36 used",
+      "details: Bags: the used of all slots, one bar (the reagent bag in its hover): " + dp["groups"][2])
 # Consumables (Holger, 3 Dec 2026): food, drinks and potions together, the game's own word for them
 # No Plain food since 7 Dec 2026 (Holger: "we will, from now on, only count buff foods")
 check(dp["groups"][3] == "Consumables: Buff food = 51 left; Drinks = 0 left; "
@@ -72,13 +73,17 @@ GREEN, YELLOW, RED = (0.38, 0.56, 0.22), (0.68, 0.54, 0.15), (0.6, 0.17, 0.14)
 NEUTRAL = (0.353, 0.333, 0.306)  # warm grey #5a554e (Holger, 15 Dec 2026, calm-party-rows round 13; blue-tinted gun metal #66737f from 8 Dec 2026, light gun metal #8a99a4, gun metal, then 45% grey before)
 # a grade in a tooltip's words: the text colours (PR.GRADE_TEXT; the bars' colours, too dark for words since 8 Dec 2026)
 GREEN_TEXT, RED_TEXT = (0.25, 0.9, 0.25), (1, 0.3, 0.3)
-check(dp["groups"][4] == "Quests: Quest log = 0/35",
-      "details: Quests: nothing in the quest log: 0 ready of the 35 it holds: " + dp["groups"][4])
-check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, GREEN), "Bags/Reagent Bag": (2, 6, NEUTRAL),
+w47.fold(LEAD, "quests")
+lamp_ = w47.details(LEAD)
+check(dp["groups"][4].startswith("Quests") and lamp_["log"] == (0, 0) and lamp_["logWord"] is None,
+      "details: Quests: nothing in the quest log: the folded lamp has 0 ready and 0 open of the 35 it holds: %r"
+      % (lamp_["log"],))
+w47.fold(LEAD)
+check({k: v for k, v in dp["bars"].items() if not k.startswith("Equipment/")} == {"Bags/Bags": (24, 36, GREEN),
                      "Consumables/Buff food": (10, 10, GREEN),
                      "Consumables/Drinks": (0, 20, RED), "Consumables/Healing potions": (2, 5, YELLOW),
                      "Consumables/Mana potions": (5, 5, GREEN), "System/AddOns": (1, 1, GREEN),
-                     "Quests/Quest log": (0, 35, NEUTRAL), "Talents/Weapon skills": (0, 7, GREEN),
+                     "Talents/Weapon skills": (0, 7, GREEN),
                      "Talents/Unspent talent points": (0, 12, GREEN), "Talents/Spells to learn": (0, 1, NEUTRAL),
                      "System/Framerate": (0, 1, NEUTRAL), "System/Network": (0, 1, NEUTRAL)},
       "details: a fuller bar is a fuller bag (Holger's user test, 3 Dec 2026): bags filled by used slots, the text "
@@ -120,21 +125,21 @@ check(_TT.BarFault("41 fps", 0, 60, 41) is None and _TT.BarFault("85 ms", 0, 600
 _c47 = w47.clients[LEAD]
 # (taking the file out while the panel is open changes no state, so the panel is redrawn by hand, as opening it does)
 _c47.execute("_G.SAVED_GRADE, _G.SAVED_SCALE = PR.Grade, PR.GradeScale; PR.Grade, PR.GradeScale = nil, nil; "
-             "PR.detailsPanel.Refresh()")
+             "AllSetPartyPanel.Refresh()")
 _dn = w47.details(LEAD)
 _nobars = {k: v[2] for k, v in _dn["bars"].items() if k != "Talents/Weapon skills"}   # always green
 check(_nobars and all(c == NEUTRAL for c in _nobars.values())
-      and _dn["textColors"] == {"Consumables/Others": (0.66, 0.66, 0.66)},
+      and {k: v for k, v in _dn["textColors"].items() if not k.startswith("Quests/")} == {"Consumables/Others": (0.66, 0.66, 0.66)},
       "grades: without Grades.lua the panel still draws, every graded bar the grey of no grade, no text coloured: %r %r"
       % (_nobars, _dn["textColors"]))
-_tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
+_tn = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", nil, true)')
 check(_tn is not None and tip_scale(g47) is None,
       "grades: without Grades.lua a bar's tooltip has no colour scale")
 _c47.execute("HIDE_TIPS()")
-_c47.eval('DEBUG_HOVER("Equipment/", -5, "AllSetDetailsPanel", true)')
+_c47.eval('DEBUG_HOVER("Equipment/", -5, nil, true)')
 check(tip_scale(g47) is None, "grades: without Grades.lua an item's hover has no scale either (one scale, from the grades)")
-_c47.execute("HIDE_TIPS(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; PR.detailsPanel.Refresh()")
-_tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", "AllSetDetailsPanel", true)')
+_c47.execute("HIDE_TIPS(); PR.Grade, PR.GradeScale = _G.SAVED_GRADE, _G.SAVED_SCALE; AllSetPartyPanel.Refresh()")
+_tg = _c47.eval('DEBUG_HOVER("Consumables/Drinks", "bar", nil, true)')
 check(_tg is not None and tip_scale(g47) is not None and tip_scale(g47)[0] == "drinks",
       "grades: with Grades.lua the same tooltip has its colour scale")
 _c47.execute("HIDE_TIPS()")
@@ -173,86 +178,16 @@ check(dp["groups"][5] == "Equipment: Durability = 20%; Fit = 10%;  = doll" and "
 # & tear: green up to 50%, yellow up to 70% (100% minus the durability rule's minimum), red above; an empty slot dimmed
 doll = dp["doll"]
 check(sorted(doll) == list(range(1, 20)), "details: a slot for every equipment slot: %r" % sorted(doll))
-# Where each slot sits and its frame's art: the golden pictures party-details-*.png
-PARTS = "Interface\\CharacterFrame\\Char-Paperdoll-Parts"
-# Forever draws its own slot frames (bronze, gold studs; Holger's screenshot, 3 Dec 2026): each slot gets the frame the
-# game's own slot button has behind it, texture or atlas, part, size and place, the main hand's cap on its frame
-for frames_ in (True, "outside"):
-    wsf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames=frames_)])
-    click_minimap(wsf, SOLO)
-    dsf = wsf.details(SOLO)["doll"]
-    FF = "Interface\\FakeForever\\SlotFrame"
-    own = (FF, 45, 45, "CENTER", 0, 0, 0.25, 0, 1)
-    if frames_ is True:
-        check(all(dsf[s]["frame"] == [own] for s in range(1, 20) if s != 16)
-              and dsf[16]["frame"] == [own, ("FakeForever-WeaponCap", 45, 6, "TOP", 0, 1, 0, 1, 2)],
-              "details: every slot in the frame the game's character window draws around it, the main hand's cap on "
-              "its frame: %r" % {s: dsf[s]["frame"] for s in (1, 10, 16)})
-    else:
-        check(dsf[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and dsf[2]["frame"] == [own],
-              "details: a game frame placed on something else (the window): that slot keeps the character window's "
-              "frame from CharacterFrame.xml, the others take the game's: %r" % [dsf[1]["frame"], dsf[2]["frame"]])
-# Forever's own slot buttons (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026) draw nothing behind
-# the button itself: the frame is the atlas UI-Character-Info-GearSlot on the button's child BorderFrame, 1 x 1 and
-# centred on it. 0.75 to 0.90-alpha looked only on the button and drew the grey retail frames in game (Holger's
-# screenshot, 4 Dec 2026)
-# The doll is as wide as the column lets the slot frames' art run from the keys' left edge to the bars' right edge,
-# whatever the art's size: the game's BorderFrame atlas (47 here, about 55 in the game: 233-alpha's fixed 4 px sat 5 px
-# outside on both sides there, found in the game on 9 Dec 2026), Forever's atlas drawn by AllSet, the retail parts
-DOLL_AT = ("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') and l.doll:IsShown() then "
-           "local _, _, _, x = l.doll:GetPoint(1); return x .. ',' .. l.doll:GetWidth() end end end)()")
-
-
-def doll_spans_column(world, doll, what):
-    def reach(frame, side):
-        w, point, x = frame[0][1], frame[0][3], frame[0][4]
-        return (w - 37) / 2 if point == "CENTER" else (-x if side == "left" else x)
-    left, right = reach(doll[1]["frame"], "left"), reach(doll[10]["frame"], "right")
-    x, width = (float(v) for v in world.clients[SOLO].eval(DOLL_AT).split(","))
-    check(abs(x - (10 + left)) < 0.01 and abs(width - (258 - left - right)) < 0.01,
-          "details: %s: the doll starts %.1f in and is %.1f wide, so its slot frames (%.1f and %.1f past the slots) "
-          "run from the key's left edge to the bar's right edge (10 in, 258 wide)" % (what, x, width, left, right))
-
-
-GEAR = ("UI-Character-Info-GearSlot", 47, 47, "CENTER", 0, 0, 0, 0, 1)
-wfv = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="forever")])
-click_minimap(wfv, SOLO)
-dfv = wfv.details(SOLO)["doll"]
-check(all(dfv[s]["frame"] == [GEAR] for s in range(1, 20))
-      and all(wfv.g(SOLO).PR.DollFrameSource(s) == "game" for s in range(1, 20)),
-      "details: on Forever every slot takes the frame on its slot button's BorderFrame (UI-Character-Info-GearSlot), "
-      "centred on the slot: %r" % {s: dfv[s]["frame"] for s in (1, 10, 16)})
-doll_spans_column(wfv, dfv, "the game's slot frames")
-# The same buttons with nothing found behind them (the in-game failure): Forever's atlas itself when the game knows
-# it, centred at the atlas's size; the retail frames only when it doesn't
-for knows in (True, False):
-    wbr = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, slot_frames="bare")])
-    if knows:
-        wbr.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return name == "
-                                  "'UI-Character-Info-GearSlot' and { width = 50, height = 51 } or nil end }")
-    click_minimap(wbr, SOLO)
-    dbr = wbr.details(SOLO)["doll"]
-    doll_spans_column(wbr, dbr, "Forever's atlas" if knows else "the retail frames")
-    src = {wbr.g(SOLO).PR.DollFrameSource(s) for s in range(1, 20)}
-    if knows:
-        check(all(dbr[s]["frame"] == [("UI-Character-Info-GearSlot", 50, 51, "CENTER", 0, 0, 0, 0, 1)] for s in range(1, 20))
-              and src == {"atlas"},
-              "details: no frame read from the slot buttons: Forever's slot atlas drawn itself, at its size: %r %r"
-              % (dbr[1]["frame"], src))
-    else:
-        check(dbr[1]["frame"] == [(PARTS, 49, 44, "TOPLEFT", -4, 0, 0.20703125, 0, 1)] and src == {"retail"},
-              "details: neither the game's frame nor its atlas: the retail frames: %r %r" % (dbr[1]["frame"], src))
-# Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), centred in the two columns, while
-# the game doesn't draw the character (out of sight: the 3D character's tests are below)
+# Between the slots the player's class crest and nothing else (Holger, 3 Dec 2026), while the game doesn't draw the
+# character (out of sight: the 3D character's tests are below); the slots' places: the golden pictures party-*.png
 w47.clients[LEAD].execute("SEEN_UnitIsVisible = PR.GameAPI.UnitIsVisible; PR.GameAPI.UnitIsVisible = function() return false end")
-g47.NOW = w47.now; g47.PR.RefreshDetailsPanel()
-fig = w47.clients[LEAD].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
-                             "then return l.doll.figure end end end)()")
+g47.NOW = w47.now; g47.PR.RefreshPartyPanel()
+fig = w47.clients[LEAD].eval(COL).doll.crest
 check(fig.tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and fig.shown
       and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 0.25, 0.5, 0.75),
       "details: the paladin's class crest between the slots (its place: the golden pictures)")
 w47.clients[LEAD].execute("PR.GameAPI.UnitIsVisible = SEEN_UnitIsVisible")
-g47.PR.RefreshDetailsPanel()
+g47.PR.RefreshPartyPanel()
 # With the game's Class Trial ring atlas (188 px, sharp at 120; Holger picked it 3 Dec 2026) the crest is that ring;
 # the 64 px circle above stays the fallback when C_Texture doesn't know the atlas
 def doll_figure(cls, atlases):
@@ -262,11 +197,10 @@ def doll_figure(cls, atlases):
                              % ("{" + ", ".join("['%s'] = true" % a for a in atlases) + "}"))
     click_minimap(wr, SOLO)
     wr.details(SOLO)
-    return wr.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
-                                 "then return l.doll.figure end end end)()")
+    return wr.clients[SOLO].eval(COL).doll.crest
 fig = doll_figure("WARLOCK", ["ClassTrial-Warlock-Ring"])
 check(fig.atlasName == "ClassTrial-Warlock-Ring" and fig.tex is None and fig.shown
-      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (120, 120),
+      and (fig.tcL, fig.tcR, fig.tcT, fig.tcB) == (0, 1, 0, 1) and (fig.w, fig.h) == (135, 135),
       "details: the warlock's Class Trial ring between the slots when the game has the atlas: %r"
       % ((fig.atlasName, fig.tex, fig.shown, fig.tcL, fig.tcR, fig.w) if fig else None,))
 fig = doll_figure("PALADIN", [])
@@ -283,9 +217,9 @@ check(all(doll[s]["border"] == UNCOMMON and doll[s]["text"] == "" and doll[s]["i
 # chest (requires 12, 20 / 100): age 9 = 71%, red (its durability is Durability's, the hammer's); ring (requires 5, no
 # durability): age 16 = 82.7% (age alone stops at 85%, Fit 15%: Holger's pick A, 8 Dec 2026). The bars show Fit only.
 AW21 = lambda a: a * 50 / 4.34 if a <= 4.34 else 50 + (a - 4.34) * 20 / 4.34 if a <= 8.68 else min(85, 70 + (a - 8.68) * 15 / 8.68)
-check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 2), GREEN)
-      and (doll[5]["bar"], doll[5]["barColor"]) == (round(35 * (1 - AW21(9) / 100), 2), RED)
-      and (doll[11]["bar"], doll[11]["barColor"]) == (round(35 * (1 - AW21(16) / 100), 2), RED),
+check((doll[3]["bar"], doll[3]["barColor"]) == (round(1 - AW21(1) / 100, 4), GREEN)
+      and (doll[5]["bar"], doll[5]["barColor"]) == (round(1 - AW21(9) / 100, 4), RED)
+      and (doll[11]["bar"], doll[11]["barColor"]) == (round(1 - AW21(16) / 100, 4), RED),
       "details: the bar fills with the item's Fit: shoulders 88.5%% green, chest 29%% red, ring 17.3%% red: %r"
       % {s: (doll[s]["bar"], doll[s]["barColor"]) for s in (3, 5, 11)})
 # The repair hammer (Holger, 9 Dec 2026, variant C): only on an item below 50% durability, red below the minimum (the
@@ -293,27 +227,6 @@ check((doll[3]["bar"], doll[3]["barColor"]) == (round(35 * (1 - AW21(1) / 100), 
 check(doll[5]["hammer"] == RED_TEXT and not any(doll[s]["hammer"] for s in range(1, 20) if s != 5),
       "details: the chest at 20%% durability carries a red hammer, no other slot one: %r"
       % {s: doll[s]["hammer"] for s in range(1, 20) if doll[s]["hammer"]})
-# Holger, 3 Dec 2026 (option B): the bar runs up the slot's inner side, outside the icon, as tall as the slot:
-# right of the left column, left of the right column and of the weapons
-# 7 px wide (Holger, 4 Dec 2026: 1 px wider than the 6 before, grown toward the character, so the edge by the icon stays)
-check(doll[3]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37] and doll[5]["barAt"] == ["TOPLEFT", "TOPRIGHT", 1, 7, 37]
-      and doll[11]["barAt"] == ["TOPRIGHT", "TOPLEFT", -1, 7, 37],
-      "details: the wear & tear bar up the inner side of the slot, outside the icon: %r"
-      % {s: doll[s]["barAt"] for s in (3, 5, 11)})
-# ... and on the slot's frame (the retail one AllSet draws without the game's), clear of the icon and of the next slot:
-# the left frame runs from -4 to 45, the right one from -9 to 41 (x from the icon's left edge, 37 px wide), the weapons are 7 px apart
-# (5 in the game; 7 since 4 Dec 2026, Holger: their bar 7 px, as wide as the side slots' bars)
-DB, SF = g47.PR.DOLL_BAR, g47.PR.SLOT_FRAME
-lw, lg = DB["left"][1], DB["left"][2]
-rw, rg = DB["right"][1], DB["right"][2]
-bw, bg = DB["bottom"][1], DB["bottom"][2]
-LF, RF = SF["left"][1], SF["right"][1]
-check(37 + lg >= 37 and 37 + lg + lw <= LF["points"][1][4] + LF["w"]
-      and -rg - rw >= 37 + RF["points"][1][4] - RF["w"] and -rg <= 0
-      and -bg - bw >= -(doll[17]["x"] - doll[16]["x"] - 37) and -bg <= 0 and lw == 7 and rw == 7 and bw == 7
-      and doll[17]["x"] - doll[16]["x"] - 37 == 7 and doll[18]["x"] - doll[17]["x"] - 37 == 7,
-      "details: the side bar sits on the slot frame, outside the icon, inside the gap between the weapons: %r"
-      % (((lw, lg), (rw, rg), (bw, bg)),))
 check(doll[7]["icon"] == "Interface\\PaperDoll\\UI-PaperDoll-Slot-Legs" and doll[7]["text"] == ""
       and doll[7]["border"] is None and not doll[7]["dashed"] and not doll[7]["dimmed"] and doll[7]["bar"] == 0,
       "details: an empty slot he could fill: the game's empty slot picture as the character window shows it, an empty "
@@ -324,14 +237,6 @@ check({s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 1
       == {1: ("25", True, None), 2: ("25", True, None), 13: ("40", True, None), 14: ("40", True, None)},
       "details: an empty head or neck before 25, trinket before 40: dashed with that level, no bar: %r"
       % {s: (doll[s]["text"], doll[s]["dashed"], doll[s]["bar"]) for s in (1, 2, 13, 14)})
-# the empty bar is as wide as a filled one (Holger, 4 Dec 2026: the dark red filled the whole track, 7 px against 5):
-# a 7 px black track with the dark shade inside its 1 px border, the same 5 px as a filled bar's fill
-filled = next(c for c in doll.values() if c["bar"] and c["bar"] > 0 and c["barAt"])
-check(doll[7]["dark"] and doll[7]["barAt"][3] == filled["barAt"][3] == 7
-      and doll[7]["dark"][1] == filled["fillW"] == 5 and doll[7]["dark"][2] == doll[7]["barAt"][4] - 2
-      and doll[7]["dark"][3:] == ["BOTTOMLEFT", 1, 1] and not filled["dark"],
-      "details: an empty bar is as wide as a filled one: dark shade 5 px inside the 1 px border of the 7 px track: %r %r"
-      % (doll[7]["dark"], filled["fillW"]))
 aw = lambda a: g47.PR.AgeWear(a, 20)
 check([aw(a) for a in (0, 1, 5, 6, 9, 10, 11, 16, 20, 40)] == [0, 10, 50, 54, 66, 70, 71.5, 79, 85, 85],
       "details: age as wear & tear at a limit of 20 levels: 10%% a level up to 5, then to the red edge at 10, then to 85%% "
@@ -399,7 +304,7 @@ check(gl("{ itemID = 6473, enchant = 15, suffix = -1203 }") == "item:6473:15:0:0
 def stay(path, idx):
     """Hover a row and leave the mouse there: the tooltip and its overlay stay up"""
     g47.HIDE_TIPS()
-    return g47.DEBUG_HOVER(path, idx, "AllSetDetailsPanel", True)
+    return g47.DEBUG_HOVER(path, idx, None, True)
 
 
 def scale_parts():
@@ -467,7 +372,6 @@ tip = w47.hover(LEAD, "Equipment/", -3)
 check(tip[0][4:7] == ["Durability  100%", "Fit  88%", "    Age  New"] and tip[1][4:7] == [GREEN_TEXT, GREEN_TEXT, GREEN_TEXT],
       "details: a sound item's durability in green (Holger, 4 Dec 2026: always coloured, white until then), no hammer: %r"
       % (tip,))
-check(w47.hover(LEAD, "Player/Location", 0) is None, "details: no tooltip on rows without a bar")
 # The whole character's Fit (Holger, 3 Dec 2026; Condition's until 9 Dec 2026): the weighted average of the items, a row
 # above the paper doll. shoulders 0.75, chest 1, ring 0.55 and 8 empty slots he could fill at level 21, each an item at
 # 0% (Holger's pick B, 4 Dec 2026): legs, main hand 1; hands, waist, feet 0.75; back, wrist, finger 2 0.55 (not the off
@@ -532,72 +436,39 @@ end)()""")
 check(ov == "true|true|false|0" or ov == "true|true|false|nil",
       "Hover.lua: a gap's and the scale's fonts, the overlay and the minimum width put back on hide: %r" % ov)
 g47.HIDE_TIPS()
-# 300 px wide (Holger, 3 Dec 2026): keys 110, values 136, the paper doll 234 wide, the name clear of the portrait. Each
-# column: with AddOns on top (4 Dec 2026) this panel is taller than a 900 px screen has room for, and flows into two
-dpw = w47.clients[LEAD].eval("AllSetDetailsPanel")
-check(dpw.columns == 2 and dpw.w == 2 * 276 + 16 + 24 and dpw.title.w == dpw.w - 90,
-      "details: 300 px a column, the name between the portrait and the close button: %r"
-      % ((dpw.columns, dpw.w, dpw.title.w),))
-check(dpw.scroll.template is False and dpw.h > dpw.content.h,
-      "details: no scroll bar (Holger, 3 Dec 2026), the window as tall as its groups: %r" % ((dpw.h, dpw.content.h),))
-# Side tabs (Holger, 3 Dec 2026): one per member down the right edge, group order, the class crest, the open one lit
-tabs_ = lambda w, n: [t for t in list(w.clients[n].eval("AllSetDetailsPanel.tabs").values()) if t.shown]
-tb = tabs_(w47, LEAD)
-check([t.name for t in tb] == [m["name"] for m in details_party()]
-      and [t["class"] for t in tb] == [m["cls"] for m in details_party()]
-      and [t.open for t in tb] == [True, False, False, False, False],
-      "details: a tab per member in group order, yours open: %r" % [(t.name, t.open) for t in tb])
-tc = g47.CLASS_ICON_TCOORDS["DRUID"]
-check((tb[2].crest.tcL, tb[2].crest.tcR, tb[2].crest.tcT, tb[2].crest.tcB) == tuple(tc.values())
-      and (tb[0].edges[1].r, tb[0].edges[1].g, tb[0].edges[1].b) == (1, 0.82, 0) and (tb[1].edges[1].r, tb[1].edges[1].g, tb[1].edges[1].b) == (0.43, 0.34, 0.2),
-      "details: a tab shows the class crest; the open one has a gold edge, the others bronze")
-check((tb[0].point, tb[0].relPoint, tb[0].x, tb[0].y) == ("TOPLEFT", "TOPRIGHT", -2, -40)
-      and (tb[1].x, tb[1].y) == (-2, -75), "details: the tabs down the right edge: %r" % [(t.x, t.y) for t in tb[:2]])
-x0, y0 = dpw.x, dpw.y
-tb[2].sc.OnClick(tb[2], "LeftButton")
-dc_ = w47.details(LEAD)
-check(dc_["name"] == "Cira Moonwhisper" and [t.open for t in tabs_(w47, LEAD)] == [False, False, True, False, False]
-      and (dpw.x, dpw.y) == (x0, y0), "details: clicking a tab shows that player in the same place: %r" % dc_["name"])
-tb[2].sc.OnEnter(tb[2])
-check(g47.SHOWN_TIP().doubles[1][1] == "Cira Moonwhisper", "details: a tab's tooltip names the player")
-tb[2].sc.OnLeave(tb[2])
-# A hover left of its tab or row where the screen has no room right of it (in game, 15 Dec 2026: Maelwyn's tab hover
-# and the AddOns hover pushed back over what they describe by the game, a panel at the screen's right)
-anchors_ = w47.clients[LEAD].eval("""function(tab)
+# A hover left of its cell where the screen has no room right of it (in game, 15 Dec 2026: the AddOns hover pushed back
+# over what it describes by the game, a panel at the screen's right)
+anchors_ = w47.clients[LEAD].eval("""(function()
     local out, fits = {}, PR.TooltipFitsRight
     local T = PR.HoverTip()
     local keep = T.SetOwner
     T.SetOwner = function(self, o, a) out[#out + 1] = a; return keep(self, o, a) end
     PR.TooltipFitsRight = function() return false end
-    tab.sc.OnEnter(tab); tab.sc.OnLeave(tab)
-    local tabs = table.concat(out, " ")
-    out = {}
-    local f, row = AllSetDetailsPanel, nil
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" and d.obj.key:GetText() == "AddOns" then row = rawget(d.obj, "bar") end
-    end
-    if row then row.sc.OnEnter(row); row.sc.OnLeave(row) end
+    DEBUG_HOVER("System/AddOns", 0)
     PR.TooltipFitsRight, T.SetOwner = fits, keep
-    return tabs, table.concat(out, " "), row ~= nil
-end""")(tb[2])
-check(list(anchors_) == ["ANCHOR_RIGHT ANCHOR_LEFT", "ANCHOR_RIGHT ANCHOR_LEFT", True],
-      "details: a tab's and a row's hover go left of them where the screen has no room on the right: %r" % (list(anchors_),))
-tb[0].sc.OnClick(tb[0], "LeftButton")
-check(w47.details(LEAD)["name"] == LEAD, "details: and back")
-# The tabs follow the game's party frames (Holger, 9 Dec 2026): Edit Mode's Sort By, Role (tanks, healers, damage) or
-# Group (the game's party order, you first); a client that doesn't say the setting keeps the party order
-tab_names = lambda: [t.name for t in tabs_(w47, LEAD)]
+    return table.concat(out, " ")
+end)()""")
+check(anchors_ == "ANCHOR_RIGHT ANCHOR_LEFT",
+      "details: a cell's hover goes left of it where the screen has no room on the right: %r" % anchors_)
+# The columns follow the game's party frames (Holger, 9 Dec 2026): Edit Mode's Sort By, Role (tanks, healers, damage)
+# or Group (the game's party order, you first); a client that doesn't say the setting keeps the party order
+NAME_ = {w47.guid(m["name"]): m["name"] for m in details_party()}
+
+
+def tab_names():
+    w47.details(LEAD)
+    return [NAME_[col.guid] for col in g47.AllSetPartyPanel.columns.values() if col.guid]
+
+
 party_order = [m["name"] for m in details_party()]
 by_role = [LEAD, CIRA, ELI, BORIN, DAX]                  # Arin tank, Cira and Eli healers, Borin and Dax damage
 check(tab_names() == party_order, "details: the setting unsaid: party order")
 g47.SORT_BY = 0
 roster_update(w47); w47.run(1)
 check(tab_names() == by_role, "details: Sort By Role: tanks, healers, then damage in party order: %r" % tab_names())
-check(w47.details(LEAD)["name"] == LEAD and [t.open for t in tabs_(w47, LEAD)][0], "details: your own tab stays the open one")
 w47.members[1]["role"] = "TANK"                          # Borin takes a tank's place: he is second now
 roster_update(w47); w47.run(1)
-check(tab_names() == [LEAD, BORIN, CIRA, ELI, DAX], "details: a role change reorders the tabs: %r" % tab_names())
+check(tab_names() == [LEAD, BORIN, CIRA, ELI, DAX], "details: a role change reorders the columns: %r" % tab_names())
 w47.members[1]["role"] = "DAMAGER"
 g47.SORT_BY = 1
 roster_update(w47); w47.run(1)
@@ -608,8 +479,6 @@ roster_update(w47); w47.run(1)
 check(tab_names() == party_order, "details: no Edit Mode: party order, nothing breaks")
 g47.SORT_BY_MISSING = False
 ws_ = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
-click_minimap(ws_, SOLO)
-check(tabs_(ws_, SOLO) == [], "details: no tabs for a player alone")
 check(ws_.clients[SOLO].eval("#PR.FrameOrder() == 1 and PR.FrameOrder()[1] == UnitGUID('player')"), "frame order: alone, just you")
 g47.SORT_BY = 0
 check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "role", "frame order: Sort By Role read from Edit Mode")
@@ -630,16 +499,6 @@ check(w47.clients[LEAD].eval("PR.FrameSortBy()") == "role",
 w47.clients[LEAD].execute("C_EditMode = nil")
 check(w47.clients[LEAD].eval("PR.FrameSortBy()") is None, "frame order: neither way to ask: says nothing")
 w47.clients[LEAD].execute("EditModeManagerFrame = SAVED_EMMF")
-wr_ = World([dict(name="Raider %02d Longlastname" % i, cls=classes[i % 9], addon=True) for i in range(40)], raid=True)
-wr_.run(4)
-click_minimap(wr_, "Raider 00 Longlastname")
-tr_ = tabs_(wr_, "Raider 00 Longlastname")
-hr_ = wr_.clients["Raider 00 Longlastname"].eval("AllSetDetailsPanel.height")
-cols_ = sorted({t.x for t in tr_})
-check(len(tr_) == 40 and [t.name for t in tr_] == ["Raider %02d Longlastname" % i for i in range(40)]
-      and len(cols_) == -(-40 // ((int(hr_) - 40 + 3) // 35)) and cols_ == [-2 + 35 * i for i in range(len(cols_))],
-      "details: a raid of 40 in as many columns of tabs as the window's height needs, group order: %d tabs, "
-      "columns %r, height %r" % (len(tr_), cols_, hr_))
 check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] and doll[13]["text"] == "40",
       "details: at level 21 an empty ring slot is just not equipped, a trinket slot opens at 40")
 
@@ -647,14 +506,10 @@ check(not doll[12]["dashed"] and doll[12]["text"] == "" and doll[13]["dashed"] a
 # "no emboss"; the modern health bar atlas until then, its gradient and dark inner edge stretched over each fill)
 def bar_texture(atlas):
     wb = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest")])
-    if atlas:
-        wb.clients[SOLO].execute("C_Texture = { GetAtlasInfo = function(name) return name == "
-                                 "'UI-HUD-UnitFrame-Player-PortraitOff-Bar-Health-Status' and {} or nil end }")
     click_minimap(wb, SOLO)
     wb.details(SOLO)
-    return wb.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do "
-                                 "if l.bar then return l.bar.barTexture end end end)()")
-check(bar_texture(True) == bar_texture(False) == "Interface\\Buttons\\WHITE8x8",
+    return {c.bar.barTexture for c in wb.clients[SOLO].eval(COL).src.values() if wb.g(SOLO).rawget(c, "bar")}
+check(bar_texture(True) == bar_texture(False) == {"Interface\\Buttons\\WHITE8x8"},
       "details: every bar's fill flat (WHITE8x8 tinted), whether or not the game has the modern bar atlas")
 
 # A slot no item fits yet at the player's level: a dashed grey frame with the level it opens at (Head and Neck 25,
@@ -671,7 +526,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14
     click_minimap(wl, SOLO)
     dl = wl.details(SOLO)["doll"]
     got = {s: int(c["text"]) for s, c in dl.items() if c["dashed"]}
-    if not (got == dashed and all(dl[s]["textColor"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
+    if not (got == dashed and all(dl[s]["border"] == (0.45, 0.45, 0.45) and dl[s]["dimmed"] for s in got)
             and all(not dl[s]["dashed"] and dl[s]["text"] == "" for s in plain)):
         _not_yet[lvl] = got
     if lvl == 10:
@@ -685,7 +540,7 @@ for lvl, dashed, plain in ((10, {1: 25, 2: 25, 3: 15, 11: 15, 12: 15, 13: 40, 14
         # No wear & tear prints "0%", never "-0%" (Holger in game, 3 Dec 2026: the game's Lua rounds a tiny negative
         # number up to -0)
         wl.g(SOLO).DURABILITY[16][1] = 105
-        wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); wl.run(2)
+        wl.fire(SOLO, "UPDATE_INVENTORY_DURABILITY"); play(wl, SOLO, 2)
         tip = wl.hover(SOLO, "Equipment/", -16)
         check(tip[0][4:7] == ["Durability  100%", "Fit  100%", "    Age  New"],
               "details: an item with no wear & tear shows 0%%, not -0%%: %r" % (tip,))
@@ -751,11 +606,8 @@ check(wp.clients[LEAD].eval("PR.RefreshOwnRows('pawn') and PR.OwnRow('pawn').val
       "pawn: a second ring that replaces nothing named goes to the ring slot with the lower item level, Finger 2 here")
 wp.clients[LEAD].execute("CONTENTS[0][5] = nil; PR.RefreshOwnRows('pawn')")
 dpp = click_minimap(wp, LEAD)
-DOLL_ARROWS = """(function() local t = {} for _, l in ipairs(AllSetDetailsPanel.lines) do
-    if rawget(l, 'doll') then for _, c in ipairs(l.dollCells) do
-        if c.shown and c.arrow.shown then t[#t + 1] = c.slot end end end end return t end)()"""
-arrows = wp.clients[LEAD].eval(DOLL_ARROWS)
-check(sorted(arrows.values()) == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % list(arrows.values()))
+arrows = [s for s, c in dpp["doll"].items() if c["arrow"]]
+check(arrows == [1, 11], "pawn: the arrow on Head and Finger 1 only: %r" % arrows)
 tip = wp.hover(LEAD, "Equipment/", -11)
 # Its one scale finds the ring 10% better: Fit's Pawn row says so, and 10% better is the red limit, Fit 30%
 # (Wear.lua, PR.PawnWear; Holger, 8 Dec 2026); no separate line above it
@@ -772,10 +624,10 @@ wp.run(2)
 check(wp.clients[LEAD].eval("PR.OwnRow('pawn').value") == "1_110ab10ah10a",
       "pawn: a one-handed weapon that replaces nothing named goes to the empty off hand: %r"
       % wp.clients[LEAD].eval("PR.OwnRow('pawn').value"))
-arrows = wp.clients[LEAD].eval(DOLL_ARROWS)
+arrows = [s for s, c in wp.details(LEAD)["doll"].items() if c["arrow"]]
 # Arin is a Paladin without Shield: the off hand isn't usable for him yet, so no arrow and no Pawn line there (Holger,
 # 8 Dec 2026; with Dual Wield or Shield both show: bags_equipment, "off hand upgrade")
-check(sorted(arrows.values()) == [1, 11], "pawn: no arrow on an Off Hand the player can't use yet: %r" % list(arrows.values()))
+check(arrows == [1, 11], "pawn: no arrow on an Off Hand the player can't use yet: %r" % arrows)
 tip = wp.hover(LEAD, "Equipment/", -17)
 check(g47.PR.UPGRADE_TEXT not in tip[0],
       "pawn: the unusable empty slot's tooltip has no Pawn line: %r" % (tip,))
@@ -1084,7 +936,7 @@ check("    Pawn  13% better in the bags" in tip and "Fit  25%" in tip,
 # Another player's details: their rows over the network, no Drinks without mana, a row not here yet says why
 w47.check(LEAD)
 borin47 = w47.guid("Borin Stonehand")
-g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, borin47)
+g47.OPEN_COLUMN(borin47)
 db = w47.details(LEAD)
 check(db["rows"]["Consumables/Buff food"] == "0 left" and db["bars"]["Consumables/Buff food"] == (0, 10, RED)
       and "Consumables/Plain food" not in db["rows"]
@@ -1115,18 +967,12 @@ check(tuple(round(x, 3) for x in db["empties"]["Consumables/Buff food"]) == LIT_
       "details: back at level 20 the empty Buff food is graded again, its track red, lit (62%%, 15 Dec 2026): %r"
       % (db["empties"]["Consumables/Buff food"],))
 dax47 = w47.guid("Dax Ironfoot")
-g47.PR.detailsPanel.ShowFor(g47.PR.detailsPanel, dax47)
+g47.OPEN_COLUMN(dax47)
 dd = w47.details(LEAD)
-check(dd["groups"] == ["System: AddOns = Unknown; Framerate = Unknown; Network = Unknown",
-                       "Talents: Unspent talent points = Unknown; Spells to learn = Unknown; "
-                       "Weapon skills = Unknown",
-                           "Bags: Bags = Unknown",
-                           "Consumables: Buff food = Unknown; Drinks = Unknown; "
-                           "Healing potions = Unknown; Mana potions = Unknown; Pet food = Unknown; Ammo = Unknown",
-                           "Quests: Quest log = Unknown",
-                           "Equipment: Durability = Unknown; Fit = Unknown"],   # their keys, where the values go
-      "details: a player without AllSet (a Hunter: his Pet food and Ammo rows too): every key says Unknown: %r" % dd["groups"])
-check(not dd["textColors"], "details: unknown rows: no colour: %r" % dd["textColors"])
+check(dd["state"] == "No AllSet" and not dd["content"] and dd["rows"] == {} and not dd["textColors"]
+      and dd["doll"] == {} and w47.hover(LEAD, "Bags/Bags") is None,
+      "details: a player without AllSet: No AllSet in the header, no value anywhere, nothing to hover: %r %r"
+      % (dd["state"], dd["rows"]))
 # Unspent talent points: one is already too many
 wt = World([dict(name=SOLO, cls="MAGE", addon=True, role="DAMAGER", level=20, map="Elwynn Forest", unspent=2)])
 click_minimap(wt, SOLO)
@@ -1136,142 +982,40 @@ check(t["rows"]["Talents/Unspent talent points"] == "2 unspent"
       "details: unspent talent points: \"2 unspent\", a red bar of the 11 points level 20 gives: %r"
       % (t["bars"].get("Talents/Unspent talent points"),))
 
-# Where it opens: below and left of the minimap button; dragged, it keeps its place
-o = click_minimap(w47, LEAD)
-dpf = g47.AllSetDetailsPanel
-check(dpf.point == "TOPRIGHT" and w47.clients[LEAD].eval("AllSetDetailsPanel.rel == AllSetMinimapButton")
-      and dpf.relPoint == "BOTTOMLEFT", "details: opens below and left of the minimap button")
-dpf.left, dpf.top = 120.4, 640.6
-dpf.sc.OnDragStart(dpf); dpf.sc.OnDragStop(dpf)
-check(saved(g47, "detailsPos").x == 120 and saved(g47, "detailsPos").y == 641, "details: its place is saved")
-g47.PR.HideDetailsPanel()
-click_minimap(w47, LEAD)
-check((dpf.point, dpf.x, dpf.y) == ("TOPLEFT", 120, 641), "details: opens where it was left")
-# A saved place keeps only the corner, never a width: dragged and opened again, still 300 px (Holger in game, 3 Dec 2026,
-# thought it looked 270; his screenshot measures 300)
-check(dpf.w == 2 * 276 + 16 + 24 and sorted(saved(g47, "detailsPos").keys()) == ["x", "y"],
-      "details: still as wide after a drag and reopening: %r" % ((dpf.w, list(saved(g47, "detailsPos").keys())),))
-# The game's own window (Holger, 3 Dec 2026, like the Reputation window): ButtonFrameTemplate when the game has it, its
-# portrait, close button and inset; the name in the title bar; the panel's own dark frame without it
-ww = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest", window=True)])
-click_minimap(ww, SOLO)
-wd_ = ww.details(SOLO)
-wf = ww.g(SOLO).AllSetDetailsPanel
-check(wf.template == "ButtonFrameTemplate" and wf.window and wf.buttonBarHidden
-      and ww.clients[SOLO].eval("AllSetDetailsPanel.close == AllSetDetailsPanel.CloseButton and AllSetDetailsPanel.portrait "
-                                "== AllSetDetailsPanel.PortraitContainer.portrait")
-      and wf.portrait.portraitUnit == "player"
-      and wf.title.point == "TOPLEFT" and wd_["title"] == SOLO
-      and wf.Inset.point == "BOTTOMRIGHT",
-      "details: in the game's own window, the face in its portrait, the name beside it")
-check(ww.clients[SOLO].eval("AllSetDetailsPanel.title.parent.parent == AllSetDetailsPanel.titleLayer")
-      and wf.titleLayer.level > wf.GetFrameLevel(wf),
-      "details: the name on a layer above the template's title bar art, which covered it in game")
-# The 251-alpha self test (Holger's screenshot, 9 Dec 2026): the template sets its parts' levels itself (border 500,
-# portrait 400, title bar and close button 510); 20 over the window left the name, the level on the portrait and the
-# envelope under them, and only a ring and a tab of them showed
-parts_ = {k: wf[k].GetFrameLevel(wf[k]) for k in ("NineSlice", "PortraitContainer", "TitleContainer", "CloseButton")}
-hl_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.mailLayer:GetFrameLevel()")
-check(all(wf.titleLayer.level > v for v in parts_.values()) and all(hl_ > v for v in parts_.values()),
-      "details: the header (name, envelope) above every part of the template: %r, %r, %r"
-      % (wf.titleLayer.level, hl_, parts_))
-# Holger's pick A (9 Dec 2026): the name centred in the title bar, in the game's title font, right of the portrait and
-# clear of the close button; the class line starts under the title bar
-t_ = wf.title
-check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.titled")
-      and t_.point == "TOPLEFT" and t_.x == 70 and -t_.y >= 12 and -t_.y + 12 <= 32
-      and t_.x + t_.w <= 12 + wf.w - 28 + 1,
-      "details: the name centred in the title bar, clear of the portrait and the close button: %r"
-      % ((t_.x, t_.y, t_.w, wf.w),))
-# the name's letters on the middle of the title bar's dark band, 2 below its box's middle (Holger's screenshot, 10 Dec
-# 2026: the capitals 2 above the band's middle, the band below the bar's top rim)
-th_ = ww.clients[SOLO].eval("math.ceil(AllSetDetailsPanel.head.name:GetStringHeight())")
-check(-t_.y == 12 + (20 - th_) // 2 + 2, "details: the name 2 below the middle of the title bar's box: %r" % ((t_.y, th_),))
-check(ww.clients[SOLO].eval("AllSetDetailsPanel.head.levelRing == nil and AllSetDetailsPanel.head.levelDisc == nil"),
-      "details: no level on the portrait (Holger, 9 Dec 2026: \"remove the (22) from the avatar again\")")
-c_ = wf.sub1
-lv_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head.level")
-check(-c_.y == 12 + 20 + 10 and lv_.y == c_.y and lv_.text.startswith("Level ") and lv_.r == 1 and lv_.g == 0.82
-      and abs((lv_.x + c_.x + c_.w) / 2 - (t_.x + t_.w / 2)) <= 1,
-      "details: \"Level 21 Paladin\" 10 below the title bar, the level gold, the pair centred under the name (Holger, 9 Dec 2026: padding above "
-      "the header's text): %r" % c_.y)
-# The experience bar (Holger's screenshot, 9 Dec 2026): a mark every 10% (it was a bare band), its lowest pixel (its
-# frame's) 1 below the inset's top edge, on its rim (Holger, 10 Dec 2026: 1 too high on it before; 9 Dec 2026, header
-# B: on the edge; 6 clear of it before that), and System 10 below that edge; as wide as the inset inside its rim, 6
-# and 8 in from the window's edges with its frame (Holger, 10 Dec 2026: the inset's outer edge, 4 and 6, too wide)
-hd_ = ww.clients[SOLO].eval("AllSetDetailsPanel.head")
-if hd_.barShown:
-    tr_ = hd_.track
-    marks_ = [hd_.marks[k] for k in range(1, 10)]
-    check(all(m.shown and abs(m.x - round(tr_.w * k / 10)) <= 1 for k, m in zip(range(1, 10), marks_)),
-          "details: the experience bar marked every 10%%: %r" % [(m.x, tr_.w) for m in marks_])
-    bar_bottom = -tr_.y - 12 + tr_.h + 1                   # in the window: the title layer starts 12 above it; its frame
-    head_ = ww.clients[SOLO].eval('PR.Motion.Target(AllSetDetailsPanel, "window", "head")')
-    check(bar_bottom == head_ - 10 + 1,     # TreePanel's ApplyHead: the inset's top at head - 10, System at head
-          "details: the experience bar's lowest pixel 1 below the inset's top, System 10 below that: %r"
-          % ((bar_bottom, head_),))
-    win_w_ = ww.clients[SOLO].eval("AllSetDetailsPanel:GetWidth()")
-    check(tr_.w == win_w_ - 16, "details: the experience bar 16 narrower than the window (its frame 6 and 8 in): %r"
-          % ((tr_.w, win_w_),))
-else:
-    check(False, "details: the own panel draws the experience bar")
-dpf0_ = g47.AllSetDetailsPanel
-bt_ = [d.obj.bar.text for d in list(dpf0_.drawn.values())[:dpf0_.drawnCount] if d.kind == "row" and d.obj.bar and d.obj.bar.shown]
-check(bt_ and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
-check(not g47.AllSetDetailsPanel.window and g47.AllSetDetailsPanel.template == "BackdropTemplate",
-      "details: the panel's own dark frame when the game has no ButtonFrameTemplate")
-# The groups are the character window's header plates (Holger, 3 Dec 2026): always open, nothing to click; gold keys
-# (GameFontNormalSmall), every other row on a faint stripe, none behind the paper doll
-dpf_ = g47.AllSetDetailsPanel
-plates = [d.obj for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "cat"]
-check([p.label.text for p in plates] == DETAILS and all(not p.sc.OnClick and p.kind == "Frame" for p in plates),
-      "details: header plates with the names, nothing to click")
-rows_ = [d for d in list(dpf_.drawn.values())[:dpf_.drawnCount] if d.kind == "row"]
-stripes = [(d.path, d.obj.key.text, d.obj.stripe.shown) for d in rows_]
-check([x[2] for x in stripes if x[0] == "Bags"] == [False, True]
-      and [x[2] for x in stripes if x[0] == "Consumables"] == [False, True, False, True, False]
-      and [x[2] for x in stripes if x[0] == "Equipment"] == [False, True, False],
-      "details: every other row of a group on a stripe, the paper doll on none: %r" % stripes)
-check(all(d.obj.key.x == 10 for d in rows_), "details: keys start just inside the plate (10 px into their row)")
-# No zone from the game: "Location unknown"; no SetPortraitTexture: the class icon as the portrait; no
-# CLASS_ICON_TCOORDS: no class crest between the slots
+# The words on the bars
+bt_ = [c.bar.text for c in w47.clients[LEAD].eval(COL).src.values() if g47.rawget(c, "bar")]
+check(len(bt_) >= 9 and all(t.fontFlags == "OUTLINE" for t in bt_), "details: the text on the bars outlined, readable over the fill")
+# No zone from the game: "Location unknown"; no CLASS_ICON_TCOORDS: no class crest between the slots
 wu = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map=None, new_rules=True)])
-wu.clients[SOLO].execute("PR.GameAPI.SetPortraitTexture = nil")
 click_minimap(wu, SOLO)
-check(wu.details(SOLO)["sub2"] == "Location unknown" and wu.details(SOLO)["sub3"] == "|cffff9933Ready enough, I suppose|r",
-      "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["sub2"], wu.details(SOLO)["sub3"]))
-pu = wu.g(SOLO).AllSetDetailsPanel.portrait
-check(pu.tex == "Interface\\TargetingFrame\\UI-Classes-Circles"
-      and (pu.tcL, pu.tcR, pu.tcT, pu.tcB) == (0, 0.25, 0.5, 0.75),
-      "details: without SetPortraitTexture the portrait is the paladin's class icon: %r" % ((pu.tex, pu.tcL, pu.tcR, pu.tcT, pu.tcB),))
+check(wu.details(SOLO)["zone"] == "Location unknown" and wu.details(SOLO)["phrase"] == "|cffff9933Ready enough, I suppose|r",
+      "details: no zone: Location unknown, the phrase below it: %r %r" % (wu.details(SOLO)["zone"], wu.details(SOLO)["phrase"]))
 wv = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest")])
-wv.clients[SOLO].execute("CLASS_ICON_TCOORDS = nil")
+wv.clients[SOLO].execute("CLASS_ICON_TCOORDS = nil; PR.GameAPI.UnitIsVisible = nil")
 click_minimap(wv, SOLO)
-figv = wv.clients[SOLO].eval("(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') "
-                             "then return l.doll.figure end end end)()")
-check(figv is not None and not figv.shown, "details: no class crest without CLASS_ICON_TCOORDS")
+dv_ = wv.clients[SOLO].eval(COL).doll
+check(dv_.shown and not dv_.crest.shown and not dv_.figure.shown, "details: no class crest without CLASS_ICON_TCOORDS")
 
-# The character in 3D between the slots (Holger, 3 Dec 2026), like the game's Character window: the whole body,
-# 170 px wide and as tall as the doll, below the slots, while the game draws the player; the crest otherwise
-DOLL_LUA = "(function() for _, l in ipairs(AllSetDetailsPanel.lines) do if rawget(l, 'doll') then return l.doll end end end)()"
+# The character in 3D between the slots (Holger, 3 Dec 2026), like the game's Character window: the whole body, as wide
+# as the slots leave and as tall as the slots beside it, while the game draws the player; the crest otherwise
 wm = World([dict(name=SOLO, cls="PALADIN", addon=True, role="TANK", level=20, map="Elwynn Forest")])
 gm = wm.g(SOLO)
 click_minimap(wm, SOLO)
 for _ in range(6):
-    gm.PR.RefreshDetailsPanel()
-dm = wm.clients[SOLO].eval(DOLL_LUA)
-ch = dm.character
-check(ch.kind == "PlayerModel" and ch.shown and ch.modelUnit == "player" and not dm.figure.shown
-      and (ch.w, ch.h) == (170, 381) and (ch.point, ch.relPoint, ch.x, ch.y) == ("TOP", "TOP", 0, 0),
-      "details: your own character in 3D between the slots, 170 x 381 (as tall as the paper doll), no crest: %r"
-      % ((ch.kind, ch.shown, ch.modelUnit, dm.figure.shown, ch.w, ch.h),))
+    gm.PR.RefreshPartyPanel()
+dm = wm.clients[SOLO].eval(COL).doll
+ch = dm.figure
+check(ch.kind == "PlayerModel" and ch.shown and ch.modelUnit == "player" and not dm.crest.shown
+      and ch.h == 8 * (dm.slots[1].h + 3) and (ch.point, ch.relPoint, ch.x, ch.y) == ("TOP", "TOP", 0, 0),
+      "details: your own character in 3D between the slots, as tall as the eight beside it, no crest: %r"
+      % ((ch.kind, ch.shown, ch.modelUnit, dm.crest.shown, ch.w, ch.h, dm.slots[1].h),))
 check(ch.setUnits == 1, "details: the game is given the character once, not on every redraw: %r" % ch.setUnits)
 # Redraws never hide the character or its paper doll, not even for a moment: the game would reload the model, a black
 # frame on every redraw (Holger in game, 3 Dec 2026)
 def hides_of(*objs): return tuple(gm.rawget(o, "hides") or 0 for o in objs)
 hides0 = hides_of(dm, ch)
 for _ in range(10):
-    gm.PR.RefreshDetailsPanel()
+    gm.PR.RefreshPartyPanel()
 check(hides_of(dm, ch) == hides0 and dm.shown and ch.shown and ch.setUnits == 1,
       "details: redraws never hide the character or the paper doll: %r -> %r"
       % (hides0, hides_of(dm, ch)))
@@ -1279,12 +1023,12 @@ check(hides_of(dm, ch) == hides0 and dm.shown and ch.shown and ch.setUnits == 1,
 wm.clients[SOLO].execute("EQUIPPED[10] = 25")
 wm.fire(SOLO, "PLAYER_EQUIPMENT_CHANGED", 10, False)
 wm.run(2)
-gm.NOW = wm.now; gm.PR.RefreshDetailsPanel()
+gm.NOW = wm.now; gm.PR.RefreshPartyPanel()
 check(ch.setUnits == 2, "details: an equipment change draws the character again: %r" % ch.setUnits)
 # Closed, nothing is drawn or loaded
-gm.PR.HideDetailsPanel()
+gm.PR.HidePartyPanel()
 wm.run(5)
-check(ch.setUnits == 2 and not gm.AllSetDetailsPanel.shown, "details: no character loaded while the panel is closed")
+check(ch.setUnits == 2 and not gm.AllSetPartyPanel.shown, "details: no character loaded while the panel is closed")
 
 # A party member: in 3D while near, the crest while out of sight (too far, another zone) or offline, and back
 wp = World(details_party())
@@ -1292,76 +1036,65 @@ gp = wp.g(LEAD)
 borin = wp.guid("Borin Stonehand")
 wp.check(LEAD)
 gp.NOW = wp.now
-gp.PR.detailsPanel.ShowFor(gp.PR.detailsPanel, borin)
+gp.OPEN_COLUMN(borin)
 wp.details(LEAD)
-dp = wp.clients[LEAD].eval(DOLL_LUA)
+def figure_of(guid):
+    """Whether the player's column draws them in 3D, the unit it draws, how often the game was asked for it, the crest"""
+    d_ = next(c_ for c_ in gp.AllSetPartyPanel.columns.values() if c_.guid == guid).doll
+    return d_.figure.shown, d_.figure.modelUnit, d_.figure.setUnits, d_.crest.shown
+
+
+fg_ = figure_of(borin)
 unit = gp.PR.Get(borin, "game.unit")
-check(dp.character.shown and dp.character.modelUnit == unit and unit.startswith("party") and not dp.figure.shown,
-      "details: a party member nearby in 3D: %r" % ((dp.character.shown, dp.character.modelUnit, unit),))
+check(fg_[0] and fg_[1] == unit and unit.startswith("party") and not fg_[3],
+      "details: a party member nearby in 3D: %r" % ((fg_, unit),))
 def set_member(field, value):
     wp.clients[LEAD].execute("for _, m in ipairs(ROSTER) do if m.guid == '%s' then m.%s = %s end end"
                              % (borin, field, value))
-    gp.PR.RefreshDetailsPanel()
+    gp.PR.RefreshPartyPanel()
 set_member("unseen", "true")
-check(not dp.character.shown and dp.figure.shown and gp.PR.Get(borin, "game.visible") is False,
+fg_ = figure_of(borin)
+check(not fg_[0] and fg_[3] and gp.PR.Get(borin, "game.visible") is False,
       "details: out of sight, the crest instead of the character")
 set_member("unseen", "false")
-check(dp.character.shown and not dp.figure.shown and dp.character.setUnits == 2,
-      "details: back in sight, the character is drawn again: %r" % dp.character.setUnits)
-# the Bags row's hover, kept to show it once Borin is offline (his party column still shows his last values)
-wp.clients[LEAD].execute("for _, grp in ipairs(PR.detailsPanel.model.groups) do for _, e in ipairs(grp.rows or {}) do "
-                         "if type(e[9]) == 'table' and e[9].item == 'bagList' then BAGS_TIP = e[9] end end end")
+fg_ = figure_of(borin)
+check(fg_[0] and not fg_[3] and fg_[2] == 2,
+      "details: back in sight, the character is drawn again: %r" % (fg_,))
 set_member("online", "false")
-play(wp, LEAD, 1.5)                 # the categories fade out (0.4 s, Motion.KINDS.leave), then are released
-check(not dp.shown, "details: offline, no paper doll and no character in 3D")
-# Offline (Holger's pick A1, 6 Dec 2026): no categories and no location, one picture in their place, the class
-# medallion greyed over how long they have been offline, the face and their side tab's crest greyed; the minutes count
-# up with nothing else changing; back online, the categories return
+play(wp, LEAD, 1.5)                 # his values fade out, the skeleton takes their place
 d = wp.details(LEAD)
-n = d["notice"]
-check(d["groups"] == [] and not d["rows"] and not d["doll"],
-      "details: offline, no categories in place of the rows: %r" % (d["groups"],))
-check(n is not None and n["text"] == "Offline for less than 1 min" and n["crestShown"] and n["desaturated"]
-      and "ui-classes-circles" in str(n["crest"]).lower() and tuple(n["color"].values()) == (0.5, 0.5, 0.5),
-      "details: offline, the class medallion greyed over the time offline: %r" % (n,))
-check(d["level"].isdigit() and "Warrior" in d["sub1"] and d["sub2"] == "" and d["sub3"] == "",
-      "details: offline, the level and class stay, no location: %r" % ((d["sub1"], d["sub2"]),))
-pf = gp.AllSetDetailsPanel
-check(pf.portrait.desaturated is True, "details: offline, the face greyed")
-tabs_lua = ("local r = {} for _, b in ipairs(AllSetDetailsPanel.tabs) do if b.shown then r[#r + 1] = "
-            "{ guid = b.guid, grey = b.crest.desaturated and true or false } end end return r")
-tabs = {t.guid: t.grey for t in wp.clients[LEAD].eval("(function() " + tabs_lua + " end)()").values()}
-check(tabs.get(borin) is True and all(v == (gp.PR.State(k) == "offline") for k, v in tabs.items()),
-      "details: offline, their side tab's crest greyed, and only the offline players': %r" % (tabs,))
+fg_ = figure_of(borin)
+check(not fg_[0] and fg_[3] and d["doll"] == {} and d["rows"] == {} and not d["content"],
+      "details: offline, no value and no character in 3D, the class medallion in its place: %r %r" % (fg_, d["rows"]))
+# Offline (Holger, 20 Dec 2026): the skeleton, how long in the phrase's place; the minutes count up with nothing else
+# changing; back online, the values return
+check(d["state"] == d["phrase"] == "Offline for less than 1 min" and d["level"].isdigit() and "Warrior" in d["classLine"]
+      and d["zone"] == "",
+      "details: offline, the level and class stay, no location, the time offline in the phrase's place: %r"
+      % ((d["classLine"], d["zone"], d["phrase"]),))
 wp.run(125)
 d = wp.details(LEAD)
-check(d["notice"] and d["notice"]["text"] == "Offline for 2 min",
-      "details: offline, the minutes count up: %r" % (d["notice"],))
-# an offline player's hover (the one hover, 13 Dec 2026): its footer starts with how long and what the values are
-wp.clients[LEAD].execute("PR.HoverTip():SetOwner(UIParent, 'ANCHOR_NONE'); PR.DetailsTooltip(BAGS_TIP, %r)" % borin)
-off_ = list(gp.AllSetTooltip.lines.values())
-check(gp.BAGS_TIP is not None and off_[-1].startswith("Offline for 2 min: the last values AllSet heard."),
-      "details: offline, a hover's footer says so first: %r" % off_)
-gp.HIDE_TIPS()
+check(d["state"] == "Offline for 2 min", "details: offline, the minutes count up: %r" % (d["state"],))
+check(wp.hover(LEAD, "Header")[0] == ["Borin Stonehand", " ", "Offline for 2 min"]
+      and wp.hover(LEAD, "Bags/Bags") is None,
+      "details: offline, the header's hover says so and no more, no value takes the mouse: %r" % (wp.hover(LEAD, "Header"),))
 check(gp.PR.BadgeTooltipLines(borin)[1][1] == "Offline for 2 min",
       "details: the badge tooltip says the same as the panel")
 set_member("online", "true")
+play(wp, LEAD, 1.5)
 d = wp.details(LEAD)
-tabs = {t.guid: t.grey for t in wp.clients[LEAD].eval("(function() " + tabs_lua + " end)()").values()}
-check(d["notice"] is None and len(d["groups"]) == 6 and d["sub2"] and pf.portrait.desaturated is False
-      and tabs.get(borin) is False and dp.shown,
-      "details: back online, the categories, the location and the colours return: %r"
-      % ((d["notice"], d["sub2"], pf.portrait.desaturated, tabs.get(borin)),))
+check(d["state"] is None and d["content"] and len(d["groups"]) == 6 and d["zone"] and figure_of(borin)[0],
+      "details: back online, the values, the location and the character return: %r" % ((d["state"], d["zone"], figure_of(borin)),))
 # Garbage: a redraw makes almost none (it redraws twice a second)
 click_minimap(w47, LEAD)
 g47.collectgarbage("collect"); g47.collectgarbage("stop")
 k0 = g47.collectgarbage("count")
 for _ in range(120):
-    g47.PR.RefreshDetailsPanel()
+    g47.PR.RefreshPartyPanel()
 kb = g47.collectgarbage("count") - k0
 g47.collectgarbage("restart")
-check(kb / 120 < 1, "details: a redraw makes less than 1 KB of garbage (%.2f KB)" % (kb / 120))
-g47.PR.HideDetailsPanel()
+check(kb / 120 < 3, "details: a redraw of all five columns makes less than 3 KB of garbage (%.2f KB)" % (kb / 120))
+g47.PR.HidePartyPanel()
 
 # 47b. The bars' tooltips (Holger, 3 Dec 2026): each bar lists what it counts, item by item, and what doesn't count,
 # then its colour scale. The lists are rows of their own (bagList, foodList), fetched only while the mouse is on a bar:
@@ -1382,7 +1115,7 @@ def tips_party():
 
 def tip_lines(w, viewer, row):
     """The tooltip of a bar in the open details panel, with the mouse staying on it"""
-    t = w.g(viewer).DEBUG_HOVER(row, "bar", "AllSetDetailsPanel", True)
+    t = w.g(viewer).DEBUG_HOVER(row, "bar", None, True)
     return None if t is None else list(t.lines.values())
 
 
@@ -1412,7 +1145,7 @@ B = w47b.guid("Borin Stonehand")
 check(g47b.PR.RowStatus(B, "foodList") == "pending" and g47b.PR.RowStatus(B, "food") == "here",
       "tooltips: the list's fingerprint is heard, its row isn't fetched")
 g47b.TICK()
-g47b.PR.ShowDetailsPanel(B)
+g47b.OPEN_COLUMN(B)
 w47b.details(LEAD)
 w47b.run(3)         # let the first fingerprints settle
 # The Bags rows' list comes as the panel opens (223-alpha self test: fetched only on a hover, it was an hour old when the
@@ -1535,7 +1268,7 @@ check(g_pot2.PR.OwnRow("food").value == _raw_pot,
       "potions: a game that never says the player's maximum sends the same row: %r" % g_pot2.PR.OwnRow("food").value)
 w_pot.check(LEAD)
 gl_pot = w_pot.g(LEAD)
-gl_pot.PR.ShowDetailsPanel(w_pot.guid("Borin Stonehand")); w_pot.run(1)
+gl_pot.OPEN_COLUMN(w_pot.guid("Borin Stonehand")); w_pot.run(1)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
 w_pot.run(2)
 t = tip_lines(w_pot, LEAD, "Consumables/Healing potions")
@@ -1565,7 +1298,7 @@ own_level(w_mana, _cira, 20)
 w_mana.g(_cira).PR.RefreshOwnRows("food")
 w_mana.check(LEAD)
 gm = w_mana.g(LEAD)
-gm.PR.ShowDetailsPanel(w_mana.guid(_cira)); w_mana.run(1)
+gm.OPEN_COLUMN(w_mana.guid(_cira)); w_mana.run(1)
 tip_lines(w_mana, LEAD, "Consumables/Mana potions"); w_mana.run(2)
 t = tip_lines(w_mana, LEAD, "Consumables/Mana potions")
 check(t[0].startswith("Mana potions  ") and t[-1] == "Each must restore at least 10% of full mana and be usable at level 19."
@@ -1597,18 +1330,15 @@ start = len(w47b.sent)
 t = tip_lines(w47b, LEAD, "Bags/Bags")
 w47b.run(2)
 t = tip_now(w47b, LEAD)
-check(t == ["Bags  12/36 free", " ", "Backpack  2/16 free", "Bag 1  10/20 free", " ", " ", " ", "Click: what is in them."],
-      "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag; the click in the "
-      "footer: %r" % t)
+check(t == ["Bags  12/36 free", " ", "Backpack  2/16 free", "Bag 1  10/20 free", " ", "Reagent Bag", "Item ID 35000  4/6 free",
+            " ", " ", " ", "Click: what is in them."],
+      "tooltips: Bags lists each normal bag, by name or its slot when the game doesn't say which bag, then the special "
+      "ones under their type; the click in the footer: %r" % t)
 check(tip_scale(g47b) == ("bags", 12, ["0", "1", "8", "12 or more"]),
       "tooltips: the bag scale runs over the free slots a run needs at level 20, marked at the 12 free (Holger, 22 Dec 2026: "
       "not a percentage): %r" % (tip_scale(g47b),))
 check(kinds_sent(w47b, start) == [], "tooltips: the bag list, here since the panel opened, isn't asked for on a hover",
       kinds_sent(w47b, start))
-g47b.HIDE_TIPS()
-t = tip_lines(w47b, LEAD, "Bags/Reagent Bag")
-check(t == ["Reagent Bag  4/6 free", " ", "Item ID 35000  4/6 free", " ", "Click: what is in them."],
-      "tooltips: a special bag lists its bags only, no colour scale (it has no grade, Holger, 7 Dec 2026): %r" % t)
 g47b.HIDE_TIPS()
 
 # A change while nobody looks costs one F message, no row; the next look asks for the new one
@@ -1631,7 +1361,7 @@ check(t[3] == "|cffffffffItem 3220|r ×2  level 15", "tooltips: the new list rep
 g47b.HIDE_TIPS()
 # Your own panel: your own lists, nothing sent
 start = len(w47b.sent)
-g47b.PR.ShowDetailsPanel(g47b.PR.myGUID)
+g47b.OPEN_COLUMN(g47b.PR.myGUID)
 w47b.details(LEAD)
 t = tip_lines(w47b, LEAD, "Consumables/Healing potions")
 w47b.run(2)
@@ -1639,7 +1369,7 @@ check(t[0].startswith("Healing potions") and "Checking..." not in t and not kind
       "tooltips: your own list is at hand, nothing asked: %r" % t)
 g47b.HIDE_TIPS()
 # The sync report: lists never fetched don't make a player out of sync
-g47b.PR.HideDetailsPanel()
+g47b.PR.HidePartyPanel()
 cache = w47b.sync(LEAD)
 check("Players in sync = 3 of 5" in cache, "tooltips: lists not fetched don't count against sync: " + cache[:200])
 # An AllSet without the lists: Unknown, older AllSet
@@ -1650,7 +1380,7 @@ w47c.clients["Borin Stonehand"].execute(
 w47c.check(LEAD)
 g47c = w47c.g(LEAD)
 g47c.TICK()
-g47c.PR.ShowDetailsPanel(w47c.guid("Borin Stonehand"))
+g47c.OPEN_COLUMN(w47c.guid("Borin Stonehand"))
 w47c.details(LEAD)
 t = tip_lines(w47c, LEAD, "Consumables/Buff food")
 check(t == ["Buff food  3 left", " ", "Unknown, older AllSet", " ", " "], "tooltips: an AllSet without the lists: %r" % t)
@@ -1671,13 +1401,13 @@ g47d = w47d.g(LEAD)
 B = w47d.guid("Borin Stonehand")
 check(g47d.PR.RowStatus(B, "bagContents") == "pending", "bag window: its fingerprint is heard, its row isn't fetched")
 g47d.TICK()
-g47d.PR.ShowDetailsPanel(B)
+g47d.OPEN_COLUMN(B)
 w47d.details(LEAD)
 check(not g47d.DEBUG_BAGS().shown, "bag window: closed until a row is clicked")
 t = tip_lines(w47d, LEAD, "Bags/Bags")
 check(t[-1] == "Click: what is in them.", "bag window: the Bags bar's tooltip says a click shows what is in them, in the "
       "footer: %r" % t)
-t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True)
+t_ = g47d.DEBUG_HOVER("Bags/Bags", "bar", None, True)
 cols_ = [tuple(round(x, 2) for x in c.values()) for c in t_.colors.values()]
 check(list(t_.lines.values())[-1] == "Click: what is in them." and cols_[-1] == (0.66, 0.66, 0.66),
       "bag window: the click hint is the footer's grey, not the green that means good: %r" % (cols_,))
@@ -1686,23 +1416,20 @@ check(g47d.DEBUG_CLICK("Bags/Bags", "bar"), "bag window: the Bags bar takes a cl
 d = g47d.DEBUG_BAGS()
 check(d.shown and d.title == "Borin Stonehand: Bags" and d.status == "Checking..." and not list(d.bags.values()),
       "bag window: opens at once, Checking... until the bags are here: %r" % [d.shown, d.title, d.status])
-check(g47d.DEBUG_ROW_SELECTED("Bags/Bags") and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
-      "bag window: the row clicked shows a gold outline, the other doesn't")
-check(g47d.DEBUG_ROW_SELECTED_END("Bags/Bags") == "stripe",
-      "bag window: the open row's outline starts and ends at its stripe's edges, not 6 px in and 4 px short (8 Dec 2026)")
+check(g47d.DEBUG_ROW_SELECTED("Bags/Bags"), "bag window: the bar clicked shows a gold outline")
 check(list(g47d.SHOWN_TIP().lines.values())[-1] == "Click: close the bag window.",
       "bag window: the tooltip under the mouse says what a click does now: %r" % list(g47d.SHOWN_TIP().lines.values()))
 g47d.HIDE_TIPS()
-w47d.run(3)
+play(w47d, LEAD, 3)
 w47d.details(LEAD)
 sent = kinds_sent(w47d, start, "bagContents")
 check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
       "bag window: the click asks for that player's bags alone, and they come: %r" % sent)
 d = g47d.DEBUG_BAGS()
-check(d.status is False and list(d.bags.values()) == ["Backpack  7/16 free", "Bag 1  19/20 free"],
-      "bag window: Bags shows the normal bags only, each with its name and free slots: %r" % list(d.bags.values()))
+check(d.status is False and list(d.bags.values()) == ["Backpack  7/16 free", "Bag 1  19/20 free", "Reagent bag  6/6 free"],
+      "bag window: every bag, each with its name and free slots: %r" % list(d.bags.values()))
 slots = list(d.slots.values())
-check(len(slots) == 36 and slots[:10] == ["3220 x3", "4542 x10", "1205 x5", "4540 x20", "118 x5", "1251 x10",
+check(len(slots) == 42 and slots[:10] == ["3220 x3", "4542 x10", "1205 x5", "4540 x20", "118 x5", "1251 x10",
                                           "929 x2", "5512", "1710", ""] and slots[16] == "4542 x4" and slots[17] == "",
       "bag window: every slot in order, a stack's count, empty slots empty: %r" % slots[:18])
 # An empty slot is drawn by AllSet itself (Holger's pick A, 8 Dec 2026): the game's UI-Backpack-EmptySlot drew
@@ -1717,19 +1444,11 @@ item.sc.OnEnter(item)
 check(g47d.GameTooltip.item == "id:5512", "bag window: hovering a slot shows the game's tooltip of its item: %r"
       % g47d.GameTooltip.item)
 g47d.HIDE_TIPS()
-# The other row switches, the same row closes
-check(g47d.DEBUG_CLICK("Bags/Reagent Bag", 0), "bag window: the Reagent Bag key takes a click")
+# A click again closes it
+g47d.DEBUG_CLICK("Bags/Bags", 0)
 w47d.details(LEAD)
-d = g47d.DEBUG_BAGS()
-check(d.shown and d.title == "Borin Stonehand: Reagent Bag" and len(list(d.bags.values())) == 1
-      and list(d.bags.values())[0].endswith("6/6 free") and list(d.slots.values()) == [""] * 6,
-      "bag window: a special bag's row shows its bags only: %r" % [d.title, list(d.bags.values())])
-check(g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag") and not g47d.DEBUG_ROW_SELECTED("Bags/Bags"),
-      "bag window: the outline moves to the row clicked")
-g47d.DEBUG_CLICK("Bags/Reagent Bag", "bar")
-w47d.details(LEAD)
-check(not g47d.DEBUG_BAGS().shown and not g47d.DEBUG_ROW_SELECTED("Bags/Reagent Bag"),
-      "bag window: clicking the same row again closes it, and its outline goes")
+check(not g47d.DEBUG_BAGS().shown and not g47d.DEBUG_ROW_SELECTED("Bags/Bags"),
+      "bag window: clicking the same bar again closes it, and its outline goes")
 # A change while the window shows it is fetched again; while it is closed, it isn't
 g47d.DEBUG_CLICK("Bags/Bags", "bar")
 gb47d.CONTENTS[1][2] = gb47d.CONTENTS[1][1]
@@ -1738,7 +1457,7 @@ w47d.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
 start = len(w47d.sent)
 seen47d = set()                     # what the window showed while the new bags were on their way
 for _ in range(80):
-    w47d.run(0.5); w47d.details(LEAD)
+    play(w47d, LEAD, 0.5); w47d.details(LEAD)
     d = g47d.DEBUG_BAGS()
     seen47d.add((d.status, len(list(d.bags.values()))))
 d = g47d.DEBUG_BAGS()
@@ -1747,27 +1466,28 @@ check(slots[16] == "" and slots[17] == "4542 x4" and kinds_sent(w47d, start, "ba
       "bag window: a change while it shows is fetched and drawn: %r" % slots[16:18])
 # Holger, 8 Dec 2026: the open window gave way to "Checking..." while the changed bags were on their way. It keeps the
 # bags it showed until the new ones are here
-check(seen47d == {(False, 2)}, "bag window: keeps showing the last bags while the new ones are on their way, never "
+check(seen47d == {(False, 3)}, "bag window: keeps showing the last bags while the new ones are on their way, never "
       "Checking...: %r" % sorted(seen47d, key=str))
-# No room right of the panel (and its side tabs): the bag window goes left of it, not over its tabs; with room, right
+# No room right of the window (and its side tabs): the bag window goes left of it, not over its tabs; with room, right
 c47d = w47d.clients[LEAD]
-c47d.execute("AllSetDetailsPanel.GetRect = function() return 1200, 100, 300, 500 end; AllSetDetailsPanel.tabsW = 40")
+c47d.execute("AllSetPartyPanel.GetRect = function() return 1200, 100, 300, 500 end; SAVED_TABS_W = AllSetPartyPanel.tabsW; "
+             "AllSetPartyPanel.tabsW = 40")
 g47d.PR.RefreshBagWindow()
-check(c47d.eval("AllSetBagWindow.point == 'TOPRIGHT' and AllSetBagWindow.rel == AllSetDetailsPanel")
+check(c47d.eval("AllSetBagWindow.point == 'TOPRIGHT' and AllSetBagWindow.rel == AllSetPartyPanel")
       and c47d.eval("AllSetBagWindow.relPoint == 'TOPLEFT'") and c47d.eval("AllSetBagWindow.x == -4"),
-      "bag window: no room right of the panel and its side tabs: opens left of the panel")
-c47d.execute("AllSetDetailsPanel.GetRect = function() return 100, 100, 300, 500 end")
+      "bag window: no room right of the window and its side tabs: opens left of it")
+c47d.execute("AllSetPartyPanel.GetRect = function() return 100, 100, 300, 500 end")
 g47d.PR.RefreshBagWindow()
 check(c47d.eval("AllSetBagWindow.point == 'TOPLEFT' and AllSetBagWindow.relPoint == 'TOPRIGHT' and AllSetBagWindow.x == 44"),
-      "bag window: with room, right of the panel's side tabs")
-c47d.execute("AllSetDetailsPanel.GetRect = nil")
+      "bag window: with room, right of the window's side tabs")
+c47d.execute("AllSetPartyPanel.GetRect = nil; AllSetPartyPanel.tabsW = SAVED_TABS_W")
 g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
 gb47d.CONTENTS[1][1] = gb47d.CONTENTS[1][2]
 gb47d.CONTENTS[1][2] = None
 w47d.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
 start = len(w47d.sent)
 for _ in range(80):
-    w47d.run(0.5); w47d.details(LEAD)
+    play(w47d, LEAD, 0.5); w47d.details(LEAD)
 check(not [m for m in kinds_sent(w47d, start, "bagContents") if m.startswith("K") or m.startswith("I")],
       "bag window: a change while it is closed isn't fetched: %r" % kinds_sent(w47d, start, "bagContents"))
 # Opened again after that change: the bags held show at once, the new ones follow
@@ -1781,7 +1501,7 @@ check(d.shown and d.status is False and slots[16] == "" and slots[17] == "4542 x
       % [d.status, slots[16:18]])
 start = len(w47d.sent)
 for _ in range(80):
-    w47d.run(0.5); w47d.details(LEAD)
+    play(w47d, LEAD, 0.5); w47d.details(LEAD)
 slots = list(g47d.DEBUG_BAGS().slots.values())
 # Holger, 8 Dec 2026: the bags went back to a fingerprint they had before (the stack moved back); that row was dropped
 # as an older one, asked for again and again and never taken, so the window kept the bags before
@@ -1790,19 +1510,20 @@ check(g47d.PR.RowStatus(B, "bagContents") == "here" and slots[16] == "4542 x4" a
 check(len([m for m in kinds_sent(w47d, start, "bagContents") if m.startswith("I")]) == 1,
       "bag window: those bags come once, not again and again: %r" % kinds_sent(w47d, start, "bagContents"))
 g47d.PR.bagWindow.Hide(g47d.PR.bagWindow)
-# Another player's side tab: their bags of the same type; your own come at once, nothing asked
+# A click on your own Bags while another player's are open: your own at once, nothing asked
 g47d.DEBUG_CLICK("Bags/Bags", "bar")
 start = len(w47d.sent)
-g47d.PR.ShowDetailsPanel(g47d.PR.myGUID)
+g47d.OPEN_COLUMN(g47d.PR.myGUID)
+g47d.DEBUG_CLICK("Bags/Bags", 0)
 w47d.details(LEAD)
 d = g47d.DEBUG_BAGS()
 check(d.shown and d.title == LEAD + ": Bags" and d.status is False and list(d.bags.values())
       and not kinds_sent(w47d, start, "bagContents"),
-      "bag window: it follows the panel to another player, your own bags at once with nothing sent: %r"
+      "bag window: it goes over to the column clicked, your own bags at once with nothing sent: %r"
       % [d.title, d.status, list(d.bags.values())])
 # Closing the panel closes it
-g47d.PR.HideDetailsPanel()
-check(not g47d.DEBUG_BAGS().shown, "bag window: closing the details panel closes it")
+g47d.PR.HidePartyPanel()
+check(not g47d.DEBUG_BAGS().shown, "bag window: closing the AllSet window closes it")
 # An AllSet without the row: Unknown, older AllSet
 w47e = World(tips_party())
 w47e.clients["Borin Stonehand"].execute(
@@ -1811,7 +1532,7 @@ w47e.clients["Borin Stonehand"].execute(
 w47e.check(LEAD)
 g47e = w47e.g(LEAD)
 g47e.TICK()
-g47e.PR.ShowDetailsPanel(w47e.guid("Borin Stonehand"))
+g47e.OPEN_COLUMN(w47e.guid("Borin Stonehand"))
 w47e.details(LEAD)
 g47e.DEBUG_CLICK("Bags/Bags", "bar")
 w47e.details(LEAD)
@@ -1869,13 +1590,13 @@ B = w47g.guid("Borin Stonehand")
 check(g47g.PR.RowStatus(B, "talents") == "pending", "talent window: its fingerprint is heard, its row isn't fetched")
 g47g.TICK()
 start = len(w47g.sent)
-g47g.PR.ShowDetailsPanel(B)
+g47g.OPEN_COLUMN(B)
 d = w47g.details(LEAD)
 check("Talents/Talent trees" not in d["rows"] and list(d["groups"])[1].startswith(
       "Talents: Unspent talent points = None; Spells to learn = "),
       "talent window: no Talent trees row: %r" % d["groups"][1])
 check(not kinds_sent(w47g, start, "talents"), "talent window: showing the details panel asks for nothing")
-t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
+t = g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, None, True)
 check(t is not None and list(t.lines.values()) == ["Unspent talent points  None", " ", "Click: show the talent trees."],
       "talent window: the Unspent talent points row's tooltip says a click shows the trees: %r" % (t and list(t.lines.values())))
 g47g.HIDE_TIPS()
@@ -1883,7 +1604,7 @@ check(not g47g.DEBUG_TALENTS().shown, "talent window: closed until a row is clic
 check(g47g.DEBUG_CLICK("Talents/Unspent talent points", 0), "talent window: the Unspent talent points row takes a click")
 w47g.details(LEAD)
 check(g47g.DEBUG_TALENTS().shown, "talent window: the click opens it")
-w47g.run(3)
+play(w47g, LEAD, 3)
 w47g.details(LEAD)
 sent = kinds_sent(w47g, start, "talents")
 check([kind_letter(m) for m in sent] == ["K", "I"] and B[-8:] in sent[0],
@@ -1892,7 +1613,7 @@ g47g.DEBUG_CLICK("Talents/Spells to learn", 0)
 w47g.details(LEAD)
 check(g47g.DEBUG_TALENTS().shown, "talent window: a click on the Spells to learn row does nothing (Holger, 6 Dec 2026): it stays open")
 check(not g47g.DEBUG_ROW_SELECTED("Talents/Spells to learn"), "talent window: the Spells to learn row has no gold outline")
-t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+t = g47g.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
 check(t is None or "Click: close the talent trees" not in list(t.lines.values()),
       "talent window: the Spells to learn row has no click tooltip: %r" % (t and list(t.lines.values())))
 g47g.HIDE_TIPS()
@@ -1903,9 +1624,7 @@ check(d.shown and d.title == "Borin Stonehand: Talents" and d.status is False
       and list(d.trees.values()) == ["Arms 5", "Fury 3", "Protection 0"],
       "talent window: the three trees side by side, each with its name and points: %r" % [d.title, list(d.trees.values())])
 check(g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"), "talent window: the row clicked shows a gold outline")
-check(g47g.DEBUG_ROW_SELECTED_END("Talents/Unspent talent points") == "stripe",
-      "talent window: the gold outline spans the whole row, the stripe's edges, not only the key to the value")
-g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, "AllSetDetailsPanel", True)
+g47g.DEBUG_HOVER("Talents/Unspent talent points", 0, None, True)
 check(list(g47g.SHOWN_TIP().lines.values())[-1] == "Click: close the talent trees.",
       "talent window: the tooltip under the mouse says what a click does now: %r" % list(g47g.SHOWN_TIP().lines.values()))
 g47g.HIDE_TIPS()
@@ -1934,7 +1653,7 @@ gb47g.TALENT_NODES[2].rank = 1
 w47g.fire("Borin Stonehand", "TRAIT_CONFIG_UPDATED")
 start = len(w47g.sent)
 for _ in range(10):
-    w47g.run(0.5); w47g.details(LEAD)
+    play(w47g, LEAD, 0.5); w47g.details(LEAD)
 d = g47g.DEBUG_TALENTS()
 check(list(d.talents.values())[1] == "73,-74 16462 1/5 taken 1" and list(d.trees.values())[0] == "Arms 6"
       
@@ -1952,20 +1671,21 @@ w47g.details(LEAD)
 check(g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_BAGS().shown, "talent window: and gives it back")
 # Your own trees at once, nothing asked
 start = len(w47g.sent)
-g47g.PR.ShowDetailsPanel(g47g.PR.myGUID)
+g47g.OPEN_COLUMN(g47g.PR.myGUID)
+g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
 d = w47g.details(LEAD)
 t = g47g.DEBUG_TALENTS()
 check(t.shown and t.title == LEAD + ": Talents"
       and list(t.trees.values()) == ["Holy 0", "Protection 0", "Retribution 13"] and not kinds_sent(w47g, start, "talents"),
-      "talent window: it follows the panel to another player, your own trees at once with nothing sent: %r"
+      "talent window: it goes over to the column clicked, your own trees at once with nothing sent: %r"
       % [list(t.trees.values())])
 g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47g.details(LEAD)
 check(not g47g.DEBUG_TALENTS().shown and not g47g.DEBUG_ROW_SELECTED("Talents/Unspent talent points"),
       "talent window: clicking the row again closes it, and its outline goes")
 g47g.DEBUG_CLICK("Talents/Unspent talent points", 0)
-g47g.PR.HideDetailsPanel()
-check(not g47g.DEBUG_TALENTS().shown, "talent window: closing the details panel closes it")
+g47g.PR.HidePartyPanel()
+check(not g47g.DEBUG_TALENTS().shown, "talent window: closing the AllSet window closes it")
 
 # No points spent: None; a game without the API: Unknown, the game didn't say; an AllSet without the row: Unknown,
 # older AllSet; an icon the game hasn't loaded: a question mark, asked to load, then drawn
@@ -1976,19 +1696,20 @@ w47h = World(p)
 w47h.check(LEAD)
 g47h = w47h.g(LEAD)
 g47h.TICK()
-g47h.PR.ShowDetailsPanel(w47h.guid("Cira Moonwhisper"))
+g47h.OPEN_COLUMN(w47h.guid("Cira Moonwhisper"))
 g47h.DEBUG_CLICK("Talents/Unspent talent points", 0)
-w47h.details(LEAD); w47h.run(3)
+w47h.details(LEAD); play(w47h, LEAD, 3)
 check(w47h.g("Cira Moonwhisper").PR.OwnRow("talents").value == "unknown-api", "talent window: without the API: unknown-api")
 w47h.details(LEAD)
 d = g47h.DEBUG_TALENTS()
 check(d.shown and d.status == "Unknown, the game didn't say" and not list(d.trees.values()),
       "talent window: without the trees, the window says so: %r" % [d.status])
-g47h.PR.ShowDetailsPanel(w47h.guid("Borin Stonehand"))
-w47h.details(LEAD); w47h.run(3)
+g47h.OPEN_COLUMN(w47h.guid("Borin Stonehand"))
+g47h.DEBUG_CLICK("Talents/Unspent talent points", 0)
+w47h.details(LEAD); play(w47h, LEAD, 3)
 w47h.details(LEAD)
 check(list(g47h.DEBUG_TALENTS().trees.values()) == ["Arms 0", "Fury 0", "Protection 0"],
-      "talent window: it follows the panel: %r" % list(g47h.DEBUG_TALENTS().trees.values()))
+      "talent window: no points spent: 0 in every tree: %r" % list(g47h.DEBUG_TALENTS().trees.values()))
 # A player below the talent level (Holger, 6 Dec 2026: the window said "Checking..." for ever): the final state at once,
 # nothing asked for
 p = talents_party()
@@ -1998,9 +1719,9 @@ w47l.check(LEAD)
 g47l = w47l.g(LEAD)
 g47l.TICK()
 start = len(w47l.sent)
-g47l.PR.ShowDetailsPanel(w47l.guid("Borin Stonehand"))
+g47l.OPEN_COLUMN(w47l.guid("Borin Stonehand"))
 g47l.DEBUG_CLICK("Talents/Unspent talent points", 0)
-w47l.details(LEAD); w47l.run(30)
+w47l.details(LEAD); play(w47l, LEAD, 30)
 w47l.details(LEAD)
 d = g47l.DEBUG_TALENTS()
 check(d.shown and d.status == "No talents before level 10" and not list(d.trees.values()),
@@ -2012,7 +1733,7 @@ w47m.check(LEAD)
 g47m = w47m.g(LEAD)
 Bm = w47m.guid("Borin Stonehand")
 g47m.TICK()
-g47m.PR.ShowDetailsPanel(Bm)
+g47m.OPEN_COLUMN(Bm)
 g47m.PR.SetHeard(Bm, "talents", "zzzzzz")
 g47m.PR.SetAskGaveUp(Bm, "talents", "zzzzzz")         # what the row sync writes after its last try
 g47m.DEBUG_CLICK("Talents/Unspent talent points", 0)
@@ -2024,7 +1745,7 @@ w47j.clients["Arin Lightbringer"].globals().SPELL_ICONS[12282] = False
 w47j.check(LEAD)
 g47j = w47j.g(LEAD)
 g47j.TICK()
-g47j.PR.ShowDetailsPanel(w47j.guid("Borin Stonehand"))
+g47j.OPEN_COLUMN(w47j.guid("Borin Stonehand"))
 w47j.details(LEAD); w47j.run(3)
 g47j.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47j.details(LEAD); w47j.run(3)
@@ -2045,7 +1766,7 @@ w47k.clients["Borin Stonehand"].execute(
 w47k.check(LEAD)
 g47k = w47k.g(LEAD)
 g47k.TICK()
-g47k.PR.ShowDetailsPanel(w47k.guid("Borin Stonehand"))
+g47k.OPEN_COLUMN(w47k.guid("Borin Stonehand"))
 g47k.DEBUG_CLICK("Talents/Unspent talent points", 0)
 w47k.details(LEAD); w47k.run(3)
 w47k.details(LEAD)
@@ -2074,15 +1795,15 @@ wtd = logged_in(World(pde))
 gtd, gtl = wtd.g("Cira Moonwhisper"), wtd.g(LEAD)
 check("Heilig" in gtd.PR.OwnRow("talents").value, "talent tabs, mixed languages: the German client's row has its own "
       "name as a fallback: %s" % gtd.PR.OwnRow("talents").value[:40])
-gtl.PR.ShowDetailsPanel(wtd.guid("Cira Moonwhisper"))
+gtl.OPEN_COLUMN(wtd.guid("Cira Moonwhisper"))
 wtd.details(LEAD)
 gtl.DEBUG_CLICK("Talents/Unspent talent points", 0)
-wtd.run(3)
+play(wtd, LEAD, 6)          # after the quest and bag lists the open tab asks for first
 wtd.details(LEAD)
 check(list(gtl.DEBUG_TALENTS().trees.values()) == ["Holy 0", "Protection 0", "Retribution 13"],
       "talent tabs, mixed languages: the English leader reads the German player's tabs in English: %r"
       % list(gtl.DEBUG_TALENTS().trees.values()))
-gtd.PR.ShowDetailsPanel(gtd.PR.myGUID)
+gtd.OPEN_COLUMN(gtd.PR.myGUID)
 wtd.details("Cira Moonwhisper")
 gtd.DEBUG_CLICK("Talents/Unspent talent points", 0)
 wtd.details("Cira Moonwhisper")
@@ -2094,16 +1815,16 @@ gtd.TALENT_TABS = wtd.clients["Cira Moonwhisper"].table_from(
     [wtd.clients["Cira Moonwhisper"].table_from(dict(id=i_, name=n_, de=n_, icon=1)) for i_, n_ in
      ((11950, "Heilig"), (11957, "Schutz"), (11970, "Vergeltung"))])
 wtd.fire("Cira Moonwhisper", "TRAIT_CONFIG_UPDATED"); wtd.run(5)
-gtl.PR.ShowDetailsPanel(wtd.guid("Cira Moonwhisper"))
-wtd.details(LEAD); wtd.run(8); wtd.details(LEAD)
+gtl.OPEN_COLUMN(wtd.guid("Cira Moonwhisper"))
+wtd.details(LEAD); play(wtd, LEAD, 8); wtd.details(LEAD)
 check("799.11950" in gtd.PR.OwnRow("talents").value
       and list(gtl.DEBUG_TALENTS().trees.values()) == ["Heilig 0", "Schutz 0", "Vergeltung 13"],
       "talent tabs, mixed languages: a tree the leader's game doesn't name keeps the owner's names: %r"
       % list(gtl.DEBUG_TALENTS().trees.values()))
 
 # ---------------------------------------------------------------------------
-# The details panel redraws when what it shows changed, within one tick, and not otherwise (review PR 5, 5 Dec 2026:
-# it rebuilt and drew everything twice a second). Every input of its stamp is walked once.
+# The Details tab draws a column again when what it shows changed, within one tick, and not otherwise (review PR 5,
+# 5 Dec 2026: everything was rebuilt and drawn twice a second). Every input of its stamp is walked once.
 # ---------------------------------------------------------------------------
 pr5 = details_party()
 for m_ in pr5:          # framerate and network stay unknown: their values change every 15 s (tests/areas/performance.py)
@@ -2111,43 +1832,44 @@ for m_ in pr5:          # framerate and network stay unknown: their values chang
 wr5 = World(pr5)
 wr5.slash(LEAD, ""); wr5.run(20)
 gr5 = wr5.g(LEAD)
-fr5 = gr5.AllSetDetailsPanel
+fr5 = gr5.AllSetPartyPanel
 borin5, cira5 = wr5.guid("Borin Stonehand"), wr5.guid("Cira Moonwhisper")
-gr5.PR.ShowDetailsPanel(borin5); wr5.run(1)
-
-
+gr5.OPEN_COLUMN(borin5)
+play(wr5, LEAD, 40)          # the lists the open tab asks for, the changes the others send while they are shown
 
 
 def redraws5():
-    return fr5.redraws or 0
+    """How many columns were drawn since the tab opened"""
+    return fr5.columnDraws or 0
 
 
-def tabs5():
-    return sorted(b.name for b in fr5.tabs.values() if b.shown)
+def shown5():
+    return [col.guid for col in fr5.columns.values() if col.guid]
 
 
 n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
 check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5,
       "redraw on change: nothing changed for 5 s (10 ticks), nothing redrawn (%d, %d widget calls)"
       % (redraws5() - n5, gr5.WIDGET_CALLS - wc5))
-# Another player's state that no tab shows: no redraw
+# Another player's state: their column alone
 wr5.members[2]["map"] = "Elwynn Forest"; wr5.sync_roster(frames=False)
 n5 = redraws5(); wr5.fire(LEAD, "GROUP_ROSTER_UPDATE"); play(wr5, LEAD, 3)
-check(gr5.PR.Get(cira5, "game.zone") == "Elwynn Forest" and redraws5() == n5,
-      "redraw on change: Cira moving to another zone doesn't redraw Borin's panel (%d, %r)"
+check(gr5.PR.Get(cira5, "game.zone") == "Elwynn Forest" and redraws5() == n5 + 1,
+      "redraw on change: Cira moving to another zone draws her column alone, once (%d, %r)"
       % (redraws5() - n5, gr5.PR.Get(cira5, "game.zone")))
 # A level-up: read from the game on the next tick, shown
 wr5.members[1]["level"] = 21; wr5.sync_roster(frames=False)
 n5 = redraws5(); play(wr5, LEAD, 0.6)
-check(redraws5() > n5 and fr5.head.level.text == "Level 21",
-      "redraw on change: Borin's level-up shows within one tick: %r" % fr5.head.level.text)
+check(redraws5() > n5 and wr5.details(LEAD)["level"] == "21",
+      "redraw on change: Borin's level-up shows within one tick: %r" % wr5.details(LEAD)["level"])
 # A row arriving: Borin's gear breaks, his AllSet sends the new equipment row
 before5 = wr5.details(LEAD)["rows"].get("Equipment/Durability")
 wr5.g("Borin Stonehand").DURABILITY[1] = wr5.clients["Borin Stonehand"].table_from([0, 100])
 wr5.fire("Borin Stonehand", "UPDATE_INVENTORY_DURABILITY")
 n5 = redraws5(); play(wr5, LEAD, 31)
+drawn5 = redraws5() - n5
 after5 = wr5.details(LEAD)["rows"].get("Equipment/Durability")
-check(redraws5() > n5 and after5 != before5 and after5 == "Broken",
+check(drawn5 > 0 and after5 != before5 and after5 == "Broken",
       "redraw on change: a new durability row shows on Durability: %r then %r" % (before5, after5))
 n5, wc5 = redraws5(), gr5.WIDGET_CALLS; play(wr5, LEAD, 5)
 check(redraws5() == n5 and gr5.WIDGET_CALLS == wc5, "redraw on change: and then rests (%d)" % (redraws5() - n5))
@@ -2161,26 +1883,20 @@ check(redraws5() > n5 and wr5.details(LEAD)["bars"]["System/AddOns"][1] == req5 
 n5 = redraws5()
 wr5.rule(LEAD, "durability", True, min_=20); play(wr5, LEAD, 0.6)
 check(redraws5() > n5, "redraw on change: the durability minimum redraws the panel")
-# The side tabs: a player leaving takes their tab away
-tabs_before5 = tabs5()
+# A player leaving takes their column away
+before5 = shown5()
+dax5 = wr5.guid("Dax Ironfoot")
 gone5 = wr5.members.pop(3)
 wr5.known[key_of(gone5)] = gone5
 wr5.sync_roster(); wr5.fire(LEAD, "GROUP_ROSTER_UPDATE"); play(wr5, LEAD, 1)
-check("Dax Ironfoot" in tabs_before5 and tabs5() == [t for t in tabs_before5 if t != "Dax Ironfoot"],
-      "redraw on change: Dax leaving takes his side tab away: %r %r" % (tabs_before5, tabs5()))
-# A click (the bag window's outline) and a switch to another player always redraw
-n5 = redraws5()
+check(dax5 in before5 and shown5() == [x_ for x_ in before5 if x_ != dax5],
+      "redraw on change: Dax leaving takes his column away: %r %r" % (before5, shown5()))
+# A click (the bag window's outline) draws at once
 gr5.DEBUG_CLICK("Bags/Bags", 0)
-check(redraws5() > n5 and gr5.DEBUG_ROW_SELECTED("Bags/Bags"), "redraw on change: a click redraws at once (its outline)")
+check(gr5.DEBUG_ROW_SELECTED("Bags/Bags"), "redraw on change: a click draws at once (its outline)")
 gr5.DEBUG_CLICK("Bags/Bags", 0)
-gr5.PR.ShowDetailsPanel(cira5)
-check(fr5.title.text == "Cira Moonwhisper", "redraw on change: another player's panel draws at once: %r" % fr5.title.text)
-# Borin's own state while Cira's panel shows: no redraw (once the rows her panel asked for are here)
-play(wr5, LEAD, 5)
+gr5.PR.HidePartyPanel()
 wr5.members[1]["level"] = 22; wr5.sync_roster(frames=False)
-n5 = redraws5(); play(wr5, LEAD, 3)
-check(redraws5() == n5, "redraw on change: Borin's level-up doesn't redraw Cira's panel (%d)" % (redraws5() - n5))
-gr5.PR.HideDetailsPanel()
 n5 = redraws5(); play(wr5, LEAD, 3)
 check(redraws5() == n5, "redraw on change: a closed panel draws nothing")
 
@@ -2245,14 +1961,15 @@ check(not any("free" in x for x in t[1:]) and sum(1 for x in t if x.endswith("  
       "stale bags: while the new list is on its way, each bag of the list held waits (Checking..., the waiting rule, "
       "13 Dec 2026), never its old free slots", t)
 gbg.HIDE_TIPS()
-# a special bag's row the same (Gus's Mining Bag said 4 / 4 free under a row that said 3 / 4 free)
+# a special bag the same, on Gus's (his Mining Bag said 4 / 4 free under a bar that said 3 / 4 free)
 wbg.open(LEAD, GUS)
+t0 = tip_lines(wbg, LEAD, "Bags/Bags")
+gbg.HIDE_TIPS()
 gbg.PR.SetHeard(gus, "bagList", "newer-fp")
-rows = wbg.details(LEAD)["rows"]
-mining = next((k for k in rows if k.startswith("Bags/") and "Mining" in k), None)
-t = tip_lines(wbg, LEAD, mining) if mining else None
-check(t and not any("free" in x for x in t[1:]) and any(x.endswith("Checking...") for x in t),
-      "stale bags: a special bag's tooltip waits too while the new list is on its way", [mining, t])
+t = tip_lines(wbg, LEAD, "Bags/Bags")
+check("Mining Bag" in t0 and "Mining Bag" in t and t0[t0.index("Mining Bag") + 1].endswith(" free")
+      and t[t.index("Mining Bag") + 1].endswith("Checking...") and not any("free" in x for x in t[1:]),
+      "stale bags: a special bag waits too while the new list is on its way", [t0, t])
 
 # Nothing equipped below level 10 (test coverage audit, 9 Dec 2026: never drawn before): no item and no empty slot counts,
 # so Fit has nothing to say: "Unknown", no bar and no tooltip, and Durability has no item to judge: "None"; an empty slot's tooltip says from which level it
@@ -2263,360 +1980,9 @@ w_bare = World(p_bare); w_bare.check(LEAD)
 g_bare = w_bare.g(LEAD)
 o = w_bare.open(LEAD, BORIN)
 check(V(o, "Equipment/Fit") == "Unknown" and V(o, "Equipment/Durability") == "None"
-      and g_bare.DEBUG_HOVER("Equipment/Fit", 0, "AllSetDetailsPanel", True) is None,
+      and g_bare.DEBUG_HOVER("Equipment/Fit", 0, None, True) is None,
       "details: nothing equipped at level 5: Fit Unknown, no tooltip, Durability None: %r" % G(o, "Equipment"))
-t = g_bare.DEBUG_HOVER("Equipment/", -9, "AllSetDetailsPanel", True)
+t = g_bare.DEBUG_HOVER("Equipment/", -9, None, True)
 check(t is not None and list(t.lines.values()) == ["Wrist", " ", "Not equipped, counts from level 10"],
       "details: an empty slot below level 10 says from which level it counts: %r" % (t and list(t.lines.values())))
 g_bare.HIDE_TIPS()
-
-# ---------------------------------------------------------------------------------------------------------------------
-# Keys (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, groups F and G of pull request 2): every plate
-# and row is keyed by what it shows (a plate by its category, a row by its key in its category), so another player or
-# a row coming or going above never hands one row's widgets to another; and motion on draws what motion off draws
-# ---------------------------------------------------------------------------------------------------------------------
-ROW_KEYS = """function()
-    local f = AllSetDetailsPanel
-    local out, seen = {}, {}
-    for i, d in ipairs(f.drawn) do
-        if i <= f.drawnCount then
-            local name = d.kind == "cat" and ("cat " .. d.path) or (d.path .. "/" .. (d.obj.key:GetText() or ""))
-            local id = tostring(d.obj)
-            if seen[id] then out.twice = (out.twice or "") .. " " .. name end
-            seen[id] = true
-            out[name] = id
-        end
-    end
-    return out
-end"""
-
-
-def row_keys(w):
-    k = w.clients[LEAD].eval(ROW_KEYS)()
-    return dict(k.items())
-
-
-wk = World(details_party())
-wk.check(LEAD)
-wk.open(LEAD, BORIN)
-kb1 = row_keys(wk)
-wk.open(LEAD, CIRA)
-kc = row_keys(wk)
-wk.open(LEAD, BORIN)
-kb2 = row_keys(wk)
-both = [k for k in kb1 if k in kc and k != "twice"]
-check(not kb1.get("twice") and not kc.get("twice") and len(kb1) > 12,
-      "keys: one widget per plate and row on the details panel (%d drawn)" % len(kb1))
-check(kb1 == kb2 and len(both) > 10 and all(kb1[k] == kc[k] for k in both),
-      "keys: another player's panel draws each row on the widget of its key, and back again on the same ones: %r"
-      % [k for k in both if kb1[k] != kc[k]][:5])
-
-PANEL_PICTURE = """function()
-    local f = AllSetDetailsPanel
-    local out = {}
-    local function P(o) return o and table.concat({ tostring(o.shown), tostring(o.point), tostring(o.x), tostring(o.y),
-                                                    tostring(o.w), tostring(o.h) }, ",") or "-" end
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" then
-            local l = d.obj
-            out[#out + 1] = table.concat({ d.path, l.key:GetText() or "", P(l.key), l.value:GetText() or "", P(l.value),
-                                           l.bar and l.bar.shown and (tostring(l.bar.text:GetText()) .. P(l.bar)) or "",
-                                           P(l.stripe), P(l.frame), tostring(l.frame:GetAlpha()) }, ";")
-        else
-            out[#out + 1] = d.kind .. ";" .. tostring(d.path) .. ";" .. P(d.obj) .. ";" .. tostring(d.obj:GetAlpha())
-        end
-    end
-    out[#out + 1] = "size " .. tostring(f.w) .. " " .. tostring(f.h) .. " " .. P(f.scroll)
-    for _, b in ipairs(f.tabs) do out[#out + 1] = "tab " .. tostring(b.name) .. P(b) .. tostring(b:GetAlpha()) end
-    return table.concat(out, "\\n")
-end"""
-
-
-def details_session(motion):
-    sw = World(details_party())
-    sg = sw.g(LEAD)
-    sg.PR.SetSetting("motion", motion)
-    sw.check(LEAD)
-    sw.open(LEAD, BORIN)
-    # Borin's bags fill while his panel shows, then Cira's panel, then his again
-    gb_ = sw.g(BORIN)
-    gb_.BAGS[0].free = gb_.BAGS[0].free - 3; sw.fire(BORIN, "BAG_UPDATE_DELAYED")
-    sw.run(5)
-    sw.details(LEAD)
-    sw.open(LEAD, CIRA)
-    sw.run(3)
-    sw.open(LEAD, BORIN)
-    sw.run(3)
-    sw.details(LEAD)
-    # (since the details panel moves, PR 4) he walks into another zone, goes offline and comes back; your own panel
-    # loses its reagent bag (a row that goes) and gets it back (a row that comes)
-    sw.members[1]["map"] = "Elwynn Forest"; sw.sync_roster(frames=False)
-    play(sw, LEAD, 3)
-    sw.members[1]["online"] = False; roster_update(sw)
-    play(sw, LEAD, 3)
-    sw.members[1]["online"] = True; roster_update(sw)
-    play(sw, LEAD, 3)
-    sw.open(LEAD, LEAD)
-    ga_ = sw.g(LEAD)
-    bag5_ = ga_.BAGS[5]
-    ga_.BAGS[5] = None; sw.fire(LEAD, "BAG_UPDATE_DELAYED")
-    play(sw, LEAD, 3)
-    ga_.BAGS[5] = bag5_; sw.fire(LEAD, "BAG_UPDATE_DELAYED")
-    play(sw, LEAD, 3)
-    sw.details(LEAD)
-    return sw.clients[LEAD].eval(PANEL_PICTURE)()
-
-
-dpic_on, dpic_off = details_session(True), details_session(False)
-check(dpic_on == dpic_off and dpic_on.count("\n") > 12,
-      "motion on equals motion off: the same session draws the same details panel, widget by widget (%d drawn)"
-      % (dpic_on.count("\n") + 1),
-      "\n".join(a + "  |  " + b for a, b in zip(dpic_on.split("\n"), dpic_off.split("\n")) if a != b)[:600])
-
-# ---------------------------------------------------------------------------------------------------------------------
-# The details panel moves (value change animations, PR 4 of 4; architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp,
-# groups D, F, H, J and K): opening and another player draw in place; a bar glides and its words count, frame by frame
-# never past its target; the header flips; a row that goes keeps its place while it fades out, takes no mouse, is
-# released and the rest closes up; a row that comes fades in; whatever reads the panel reads the target; motion off snaps
-# ---------------------------------------------------------------------------------------------------------------------
-dw = World(details_party())
-for n_ in dw.clients:
-    dw.fire(n_, "PLAYER_ENTERING_WORLD", True, False)
-dw.check(LEAD); dw.settle(); dw.run(70)
-dg = dw.g(LEAD)
-DP, DF, DM = dg.PR, dg.AllSetDetailsPanel, dg.PR.Motion
-DB, DC = dw.guid(BORIN), dw.guid(CIRA)
-starts_ = DM.starts
-DP.ShowDetailsPanel(DB)
-check(DP.MotionIdle() and DM.starts == starts_ and DF.shown,
-      "details motion: opening the panel draws what it knows in place, nothing moves (%d started)" % (DM.starts - starts_))
-play(dw, LEAD, 3)
-
-
-def dframes(seconds, read, until=None):
-    """The details panel frame by frame (1/60 s): read() after each frame; stops early once until() holds"""
-    out = []
-    for _ in range(int(seconds * 60)):
-        play(dw, LEAD, 1 / 60, step=1 / 60)
-        out.append(read())
-        if until and until():
-            break
-    return out
-
-
-def dline(cat, key):
-    return DF.lineLists[cat].Get(DF.lineLists[cat], key)
-
-
-def dtoward(vals, target, tol=1e-9):
-    """Never moving away from the target, never past it (by more than tol: a place or size is drawn on whole screen
-    pixels, Motion.Pixel, so it may round half a pixel either way), landing on it"""
-    if not vals:
-        return False
-    first, up = vals[0], target >= vals[0]
-    ok = all((b >= a - 1e-9) if up else (b <= a + 1e-9) for a, b in zip(vals, vals[1:]))
-    within = all((first - tol <= v <= target + tol) if up else (target - tol <= v <= first + tol) for v in vals)
-    return ok and within and abs(vals[-1] - target) < 1e-6
-
-
-def drawn_rows():
-    return [(r.key, r.text) for r in DF.DrawnRows(DF).values()]
-
-
-# Borin's bags fill: the Bags bar glides, its words already say the new numbers and count to them (Counter)
-bl = dline("Bags", "Bags")
-dbar, dkey = bl.bar, bl.kBar
-dtext0 = dbar.text.GetText(dbar.text)
-gbd = dw.g(BORIN)
-gbd.BAGS[0].free = gbd.BAGS[0].free - 6; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
-dframes(3, lambda: None, lambda: DM.Channel(DF, dkey, "fill") is not None)
-dch = DM.Channel(DF, dkey, "fill")
-check(dch is not None and dbar.text.GetText(dbar.text) != dtext0
-      and dbar.text.GetText(dbar.text) == DM.Target(DF, dkey, "text"),
-      "details motion: Borin's Bags bar glides to its new fill; its words already say the target (%r -> %r)"
-      % (dtext0, dbar.text.GetText(dbar.text)))
-check(DM.Channel(DF, dkey, "text") is not None and DM.Channel(DF, dkey, "text").mode == "count",
-      "details motion: the Bags bar's words count to the new numbers (Counter)")
-mid_rows = drawn_rows()
-_, dtotal = dbar.GetMinMaxValues(dbar)
-dfills = dframes(1.2, lambda: dbar.value, lambda: DM.Channel(DF, dkey, "fill") is None)
-check(len(dfills) <= 0.75 * 60 and DM.Channel(DF, dkey, "fill") is None,
-      "details motion: the bar lands within 0.65 s and a frame (%d frames)" % len(dfills))
-check(dtoward(dfills, DM.Target(DF, dkey, "fill") * dtotal),
-      "details motion: frame by frame the bar's fill only moves toward its target, never past it, and lands on it: %r"
-      % [round(v, 2) for v in dfills[:6]])
-dframes(1.5, lambda: None, lambda: DP.MotionIdle())
-check(mid_rows == drawn_rows() and DP.MotionIdle(),
-      "details readers: mid-glide the rows the tooltip checks read are the ones it lands on (the target)")
-
-# Borin gets two talent points to spend (15 Dec 2026, calm-party-rows: Unspent talent points a bar): the bar glides to
-# its unspent share and lands, its colour glides from green to red and its track lights up (24% to 62%), and so back
-DP.ShowDetailsPanel(DB); play(dw, LEAD, 3)
-ul = dline("Talents", "Unspent talent points")
-ubar, ukey = ul.bar, ul.kBar
-light0 = ubar.drawnLight
-gbd.UNSPENT = 2; dw.fire(BORIN, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
-dframes(5, lambda: None, lambda: DM.Channel(DF, ukey, "fill") is not None)
-_, utotal = ubar.GetMinMaxValues(ubar)
-ulights = []
-ufills = dframes(1.2, lambda: (ulights.append(ubar.drawnLight), ubar.value)[1],
-                 lambda: DM.Channel(DF, ukey, "fill") is None and DM.Channel(DF, ukey, "light") is None)
-check(ubar.text.GetText(ubar.text) == "2 unspent" and abs(light0 - 0.24) < 1e-6 and abs(ubar.drawnLight - 0.62) < 1e-6
-      and dtoward(ufills, DM.Target(DF, ukey, "fill") * utotal) and dtoward(ulights, 0.62)
-      and abs(ubar.r - 0.6) < 1e-6,
-      "details motion: Unspent talent points glides to 2 of %d and lands red, its track lighting up from 24%% to 62%%: %r"
-      % (utotal, [round(v, 2) for v in ulights[:6]]))
-gbd.UNSPENT = 0; dw.fire(BORIN, "TRAIT_TREE_CURRENCY_INFO_UPDATED")
-dframes(5, lambda: None, lambda: DM.Channel(DF, ukey, "fill") is not None)
-dframes(1.5, lambda: None, lambda: DP.MotionIdle())
-check(ubar.value == 0 and abs(ubar.drawnLight - 0.24) < 1e-6 and ubar.text.GetText(ubar.text) == "None",
-      "details motion: spent again, the bar glides back to None, green and unlit")
-
-# The header: Borin walks into another zone, his location flips (Flip-through), the font string holds the target
-dw.members[1]["map"] = "Elwynn Forest"; dw.sync_roster(frames=False)
-dframes(3, lambda: None, lambda: DM.Channel(DF, "head zone", "text") is not None)
-zch = DM.Channel(DF, "head zone", "text")
-check(zch is not None and zch.mode == "flip" and DF.sub2.GetText(DF.sub2) == "Elwynn Forest",
-      "details motion: the location flips to the new zone, the line already holding it (%r)" % DF.sub2.GetText(DF.sub2))
-dframes(2, lambda: None, lambda: DP.MotionIdle())
-
-# Another player (a side tab): drawn in place, nothing starts; and back
-starts_ = DM.starts
-ctab = next(t for t in DF.tabs.values() if t.shown and t.guid == DC)
-ctab.sc.OnClick(ctab, "LeftButton")
-check(DF.guid == DC and DP.MotionIdle() and DM.starts == starts_,
-      "details motion: another player's panel (a side tab) is drawn in place, nothing moves (%d started)"
-      % (DM.starts - starts_))
-btab = next(t for t in DF.tabs.values() if t.shown and t.guid == DB)
-btab.sc.OnClick(btab, "LeftButton")
-check(DF.guid == DB and DM.starts == starts_, "details motion: and back, in place")
-
-# The whisper invite (Holger, 16 Dec 2026, project files whisper-invite/decision.md): without AllSet, the header's third
-# line reads "No AllSet" in the muted grey, placed like the lines above (empty until then); it is a click, lit like a
-# quest line, that opens your chat box with a whisper asking that player to install AllSet. Its hover: the name, "No
-# AllSet" and the click hint. When they install AllSet, the line flips to their readiness phrase (Motion).
-DD = dw.guid(DAX)
-DP.ShowDetailsPanel(DD); play(dw, LEAD, 1)
-dinv = DF.head.invite
-dtext = DF.sub3.GetText(DF.sub3)
-check(DF.guid == DD and dtext == "No AllSet" and DF.sub3.shown and dinv.shown and not DF.sub3Hover.shown
-      and dinv.point == ("TOP" if DF.sub3.justifyH == "CENTER" else "TOPLEFT")
-      and 10 < dinv.w <= DF.sub3.GetStringWidth(DF.sub3) + 1,
-      "whisper invite: Dax's details panel reads No AllSet on its third line, a click over its words %r"
-      % ((dtext, DF.sub3.shown, DF.sub3.justifyH, dinv.shown, DF.sub3Hover.shown, dinv.point),))
-check(DP.TextColor(dtext, DF.sub3.GetTextColor(DF.sub3)) is not None
-      and tuple(round(x, 2) for x in DF.sub3.GetTextColor(DF.sub3)[:3]) == (0.62, 0.62, 0.62),
-      "whisper invite: No AllSet in the header's muted grey %r" % (DF.sub3.GetTextColor(DF.sub3),))
-dg.HIDE_TIPS()
-dinv.sc.OnEnter(dinv)
-dlines = list(dg.SHOWN_TIP().lines.values())
-check(dlines == [DAX, " ", "No AllSet", " ", 'Click "No AllSet": your chat box opens with a whisper asking Dax to install AllSet.']
-      and DP.MouseLight(dinv) == "line",
-      "whisper invite: its hover the name, No AllSet and the click hint; lit like a quest line %r" % (dlines,))
-dinv.sc.OnLeave(dinv)
-nbox = len(list(dg.CHAT_BOX.values()))
-nsent = (len(dw.outbox), len(dw.chat), len(dw.prints(LEAD)))
-dinv.sc.OnMouseDown(dinv, "LeftButton"); dinv.sc.OnMouseUp(dinv, "LeftButton")
-dbox = list(dg.CHAT_BOX.values())[nbox:]
-check(dbox == ["/w %s %s" % (DP.Get(DD, "game.name"), DP.WHISPER_INVITE)]
-      and (len(dw.outbox), len(dw.chat), len(dw.prints(LEAD))) == nsent,
-      "whisper invite: a click on the details panel's No AllSet opens your chat box with the whisper, sends nothing %r"
-      % (dbox,))
-# Dax installs AllSet: the third line flips (Motion) to his readiness phrase, the click goes
-dw.members[3]["addon"] = True
-add_client(dw, DAX)
-dw.fire(DAX, "PLAYER_ENTERING_WORLD", True, False)
-dframes(6, lambda: None, lambda: DM.Channel(DF, "head phrase", "text") is not None)
-pch = DM.Channel(DF, "head phrase", "text")
-check(pch is not None and pch.mode == "flip",
-      "details motion: No AllSet flips to the readiness phrase once Dax has AllSet (%r)" % (pch and pch.mode,))
-dframes(4, lambda: None, lambda: DP.MotionIdle())
-check(DP.State(DD) == "installed" and DF.sub3.GetText(DF.sub3) != "No AllSet" and not dinv.shown,
-      "whisper invite: gone once Dax has AllSet, the phrase in its place (%r)" % DF.sub3.GetText(DF.sub3))
-DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
-
-# A row that goes and comes: your own reagent bag taken off. Its row keeps its place while it fades out, takes no
-# mouse and is no longer one of the rows read; then it is released and the window closes up; put back, it fades in
-# (a screen tall enough for one column: in two, the Equipment column is the taller one and sets the window's height)
-dg.UIParent.h = 2000
-DP.ShowDetailsPanel(dw.guid(LEAD)); play(dw, LEAD, 2)
-rl = dline("Bags", "Reagent Bag")
-check(rl is not None and rl.frame.shown, "details motion: your Reagent Bag row is drawn")
-h0 = DF.h
-ga = dw.g(LEAD)
-bag5 = ga.BAGS[5]
-ga.BAGS[5] = None; dw.fire(LEAD, "BAG_UPDATE_DELAYED")
-dframes(3, lambda: None, lambda: DF.lineLists["Bags"].State(DF.lineLists["Bags"], "Reagent Bag") == "leaving")
-ghost_ok = (DF.lineLists["Bags"].State(DF.lineLists["Bags"], "Reagent Bag") == "leaving" and rl.frame.shown
-            and (rl.bar.tip is None) and not (rl.keyHover and rl.keyHover.shown)
-            and all(k != "Reagent Bag" for k, _ in drawn_rows()))
-check(ghost_ok, "details motion: a row that goes keeps its place, takes no mouse, and is no longer one of the rows read")
-ralpha = dframes(1, lambda: dg.rawget(rl.frame, "alpha") if dg.rawget(rl.frame, "alpha") is not None else 1,
-                 lambda: not rl.frame.shown)
-check(ralpha and min(ralpha) < 0.5 and dtoward([a for a in ralpha if a is not None and a > 0] or [0], 0) is not None
-      and all(b <= a + 1e-9 for a, b in zip(ralpha, ralpha[1:])),
-      "details motion: it fades out (%r)" % [round(a, 2) for a in ralpha[:5]])
-dframes(2, lambda: None, lambda: not rl.frame.shown)
-hs = dframes(2, lambda: DF.h, lambda: DP.MotionIdle() and DM.Channel(DF, "window", "h") is None)
-check(not rl.frame.shown and DF.h < h0 and dtoward([h0] + hs, DF.h),
-      "details motion: then it is released and the window glides shorter (%.0f -> %.0f)" % (h0, DF.h))
-ga.BAGS[5] = bag5; dw.fire(LEAD, "BAG_UPDATE_DELAYED")
-dframes(3, lambda: None, lambda: dline("Bags", "Reagent Bag") is not None)
-rn = dline("Bags", "Reagent Bag")
-fin = dframes(1, lambda: dg.rawget(rn.frame, "alpha") if dg.rawget(rn.frame, "alpha") is not None else 1,
-              lambda: DP.MotionIdle())
-check(rn is not None and fin and fin[0] < 0.5 and fin[-1] == 1 and dtoward(fin, 1),
-      "details motion: put back, the row fades in from nothing (%r)" % [round(a, 2) for a in fin[:4]])
-dframes(2, lambda: None, lambda: DP.MotionIdle())
-check(abs(DF.h - h0) < 1e-6, "details motion: and the window is as tall as before (%.0f, %.0f)" % (DF.h, h0))
-dg.UIParent.h = 900
-
-# The repair hammer (Holger, 9 Dec 2026): Borin's chest worn to 40% while his panel is open: its hammer fades in and
-# lands; repaired, it fades out
-HAM = """function()
-    local out = {}
-    for _, l in pairs(AllSetDetailsPanel.lineLists["Equipment"].items) do
-        for i, c in ipairs(l.dollCells or {}) do
-            if c.shown and c.hammer then out[#out + 1] = rawget(c.hammer, "alpha") or 1 end
-        end
-    end
-    return out
-end"""
-ham = dw.clients[LEAD].eval(HAM)
-DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
-h_before = list(ham().values())
-gbd.DURABILITY[5] = dw.clients[BORIN].table_from([40, 100]); dw.fire(BORIN, "UPDATE_INVENTORY_DURABILITY")
-dframes(5, lambda: None, lambda: max(list(ham().values()) or [0]) > 0)
-hin = dframes(2, lambda: max(list(ham().values()) or [0]), lambda: DP.MotionIdle())
-check(max(h_before or [0]) == 0 and hin and hin[0] < 1 and hin[-1] == 1 and dtoward(hin, 1),
-      "details motion: a worn chest's hammer fades in and lands (%r)" % [round(a, 2) for a in hin[:4]])
-gbd.DURABILITY[5] = dw.clients[BORIN].table_from([100, 100]); dw.fire(BORIN, "UPDATE_INVENTORY_DURABILITY")
-dframes(5, lambda: None, lambda: max(list(ham().values()) or [0]) < 1)
-hout = dframes(2, lambda: max(list(ham().values()) or [0]), lambda: DP.MotionIdle())
-check(hout and hout[-1] == 0 and dtoward(hout, 0), "details motion: repaired, it fades out (%r)" % [round(a, 2) for a in hout[:4]])
-
-# Closed mid-way: everything lands at once
-DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
-bl = dline("Bags", "Bags")
-dbar, dkey = bl.bar, bl.kBar
-gbd.BAGS[0].free = gbd.BAGS[0].free + 3; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
-dframes(3, lambda: None, lambda: DM.Channel(DF, dkey, "fill") is not None)
-dmoving = DM.Channel(DF, dkey, "fill") is not None
-DP.HideDetailsPanel()
-_, dtotal = dbar.GetMinMaxValues(dbar)
-check(dmoving and DM.Channel(DF, dkey, "fill") is None and abs(dbar.value - DM.Target(DF, dkey, "fill") * dtotal) < 1e-6,
-      "details motion: closing the panel mid-glide lands everything on its target")
-
-# Motion off: the same change snaps, through the same code
-DP.SetSetting("motion", False)
-DP.ShowDetailsPanel(DB); play(dw, LEAD, 2)
-starts_ = DM.starts
-dwas = dbar.text.GetText(dbar.text)
-gbd.BAGS[0].free = gbd.BAGS[0].free - 2; dw.fire(BORIN, "BAG_UPDATE_DELAYED")
-play(dw, LEAD, 4, step=1 / 30)
-_, dtotal = dbar.GetMinMaxValues(dbar)
-check(dbar.text.GetText(dbar.text) != dwas and DM.starts == starts_ and DP.MotionIdle()
-      and abs(dbar.value - DM.Target(DF, dkey, "fill") * dtotal) < 1e-6,
-      "details motion off: a change snaps, nothing starts (%d started)" % (DM.starts - starts_))
-DP.SetSetting("motion", True)

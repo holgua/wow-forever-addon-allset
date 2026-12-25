@@ -1,4 +1,4 @@
-"""The minimap button, the character sheet button and AllSet's side tab
+"""The minimap button and AllSet's side tab on the character window
 
 Run alone: python tests/run_tests.py buttons_tabs   (the harness: tests/harness.py)
 """
@@ -6,7 +6,6 @@ from harness import *  # noqa: F401,F403
 
 # 42. The minimap button: shows AllSet is loaded, a click opens your own panel, drag moves it, /allset minimap off hides it
 p37b = party()[:3]
-p37b[0]["character_button"] = True      # the character sheet button is off by default
 w37 = World(p37b)
 g37 = w37.g(LEAD)
 mb = g37.PR.MinimapButton()
@@ -26,12 +25,11 @@ check([(d[1], d[2]) for d in am] == [("AllSet", g37.PR.VERSION), ("Left-click", 
       "minimap: the add-on menu's tooltip: AllSet and the version, the two clicks: %r" % (am,))
 check((am[1][3], am[1][4], am[1][5]) == (0.25, 0.75, 0.94) and not any("check" in l.lower() for l in g37.SHOWN_TIP().lines.values()),
       "minimap: the add-on menu's click keys in light blue, no check the group line")
-# The minimap button's clicks (Holger, 22 Dec 2026): left the Party tab, right the Dungeons tab; it no longer opens
-# your details panel and checks nothing
+# The minimap button's clicks (Holger, 22 Dec 2026): left the Details tab, right the Dungeons tab; it checks nothing
 sent37 = len(w37.sent)
 mb.sc.OnClick(mb, "LeftButton")
 w37.deliver(); w37.run(4)
-check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel) and not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel)
+check(g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel)
       and len(w37.sent) == sent37 and w37.last(LEAD) is None, "minimap: left-click opens the party panel and checks nothing")
 mb.sc.OnClick(mb, "LeftButton")
 check(not g37.AllSetPartyPanel.IsShown(g37.AllSetPartyPanel), "minimap: left-click again closes it")
@@ -69,58 +67,11 @@ g37.PR.SetMinimapButton(True)
 check(mb.IsShown(mb) and saved(g37, "minimapHidden") is None and saved(g37, "minimapAngle") == 90,
       "minimap shown: again where it was")
 
-# 42b. The character sheet: an AllSet button at the bottom left of the paper doll (across from Pawn's at the bottom
-# right); a click opens your own details panel next to the character window, and checks nothing
-wdf = World([dict(name=SOLO, cls="MAGE", addon=True, level=20)])
-check(wdf.g(SOLO).PR.CharacterButton() is None and wdf.g(SOLO).AllSetCharacterButton is None
-      and True,
-      "character sheet: no AllSet button by default (the side tab opens the panel), no error")
-wdf.g(SOLO).PR.SetSetting("characterButton", True)
-wdf.g(SOLO).PR.UpdateCharacterButton()
-check(wdf.g(SOLO).PR.CharacterButton() is not None, "character sheet: the button is made when characterButton is saved as true")
-cb = g37.PR.CharacterButton()
-check(cb is not None and w37.clients[LEAD].eval("AllSetCharacterButton.parent == PaperDollItemsFrame"),
-      "character sheet: the button is on the frame of the item slots, above Forever's character model, after login")
-check(cb.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetCharacterButton.rel == CharacterWristSlot")
-      and cb.relPoint == "BOTTOMLEFT" and cb.x == -6 and cb.y == -18 and cb.h == 24,
-      "character sheet: bottom left, below the left slot column, where Pawn's goes on the left, as tall as Pawn's")
-wpd = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_items_frame=True)])
-check(wpd.clients[SOLO].eval("AllSetCharacterButton.parent == PaperDollFrame"),
-      "character sheet: on the paper doll itself when the game has no frame for the item slots")
-check(cb.icon.tex == "Interface\\AddOns\\AllSet\\Media\\AllSet" and cb.label.text == "AllSet" and cb.w >= 48,
-      "character sheet: AllSet's icon and its name, wide enough for both")
-cb.sc.OnEnter(cb)
-check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet", " ", "Click  Your details panel"],
-      "character sheet: tooltip: %r" % list(g37.SHOWN_TIP().lines.values()))
-g37.PR.HideDetailsPanel()
-g37.PR.SetSetting("detailsPos", None)
-sent37 = len(w37.sent)
-g37.NOW = w37.now
-cb.sc.OnClick(cb, "LeftButton")
-w37.deliver(); w37.run(4)
-dp37 = g37.AllSetDetailsPanel
-check(w37.details(LEAD)["name"] == LEAD and len(w37.sent) == sent37,
-      "character sheet: a click opens your own details panel only and checks nothing")
-check(dp37.point == "TOPLEFT" and w37.clients[LEAD].eval("AllSetDetailsPanel.rel == CharacterFrame.ModeTabs")
-      and dp37.relPoint == "TOPRIGHT", "character sheet: the details panel opens right of the character window's side tabs")
-w37.clients[LEAD].execute("CB_BEFORE = PR.CharacterButton()")
-w37.fire(LEAD, "PLAYER_LOGIN")
-check(w37.clients[LEAD].eval("PR.CharacterButton() == CB_BEFORE"), "character sheet: one button, not a new one per login")
-wcs = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, no_character_sheet=True)])
-check(wcs.g(SOLO).PR.CharacterButton() is None and wcs.g(SOLO).AllSetCharacterButton is None,
-      "character sheet: a client without it gets no button and no error")
-wnt = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, side_tabs=0)])
-bnt = wnt.g(SOLO).PR.CharacterButton()
-bnt.sc.OnClick(bnt, "LeftButton")
-check(wnt.clients[SOLO].eval("AllSetDetailsPanel.rel == CharacterFrame"),
-      "character sheet: without side tabs, the details panel opens right of the character window")
-
 # 42c. AllSet's side tab on the character window, below Forever's side tabs (it showed there in 0.78-alpha; 0.79-alpha
 # removed it on a self-test that looked for Buttons and found none of Forever's tabs, which are plain Frames; back on
-# Holger's word, 4 Dec 2026: "BRING IT BACK"). A click opens your own details panel and lights the tab
+# Holger's word, 4 Dec 2026: "BRING IT BACK"). A click opens the AllSet window and lights the tab
 _toc = open(os.path.join(ADDON_DIR, "AllSet.toc")).read().split("\n")
-check("CharacterTab.lua" in _toc and _toc.index("CharacterTab.lua") > _toc.index("CharacterButton.lua"),
-      "character tab: CharacterTab.lua is loaded, after CharacterButton.lua")
+check("CharacterTab.lua" in _toc, "character tab: CharacterTab.lua is loaded")
 c37 = w37.clients[LEAD]
 check(len(list(g37.PR.CharacterSideTabs(g37.CharacterFrame).values())) == 6
       and c37.eval("PR.CharacterSideTabs(CharacterFrame)[1] == CharacterFrame.ModeTabs.Tabs[1]")
@@ -155,18 +106,15 @@ check(list(g37.SHOWN_TIP().lines.values()) == ["AllSet"], "character tab: toolti
 _ln = g37.PR.TooltipLines(g37.SHOWN_TIP())[1]
 check(_ln and _ln.lc and abs(_ln.lc[1] - 1) < 0.01 and abs(_ln.lc[2] - 0.82) < 0.01, "character tab: the tooltip's name is gold, like the game's side tabs'")
 g37.PR.HidePartyPanel()
-g37.PR.HideDetailsPanel()
 sent37 = len(w37.sent)
 ct.sc.OnClick(ct, "LeftButton")
 pp37 = g37.AllSetPartyPanel
 check(pp37.IsShown(pp37) and ct.checked and ct.selected.shown and len(w37.sent) == sent37,
       "character tab: a click opens the AllSet window on its Details tab (the party's), lights the tab and sends nothing")
-check(not g37.PR.detailsPanel.IsShown(g37.PR.detailsPanel),
-      "character tab: a click no longer opens your own details panel (Holger, 23 Dec 2026)")
 _sc0, _w0, _r0 = c37.eval("UIParent:GetWidth()"), pp37.GetWidth(pp37), g37.PR.WindowTabsReach(pp37)
 _x0 = 764 - max(0, 764 + _w0 + _r0 - _sc0)       # the side tabs' top right, as far left as the window's own tabs need
 check((pp37.point, pp37.relPoint, pp37.x, pp37.y) == ("TOPLEFT", "BOTTOMLEFT", _x0, 770) and c37.eval("AllSetPartyPanel.rel == UIParent"),
-      "character tab: the window opens at the side tabs' top right (764, 770), where the details panel opened before: %r"
+      "character tab: the window opens at the side tabs' top right (764, 770): %r"
       % ((pp37.point, pp37.relPoint, pp37.x, pp37.y, _x0),))
 # a place near the screen's right edge: the window moves left as far as its side tabs need, its top stays
 ct.sc.OnClick(ct, "LeftButton")
@@ -215,7 +163,7 @@ check(c37.eval("AllSetCharacterTab.rel == CharacterFrame.ModeTabs.Tabs[6]"), "ch
 check(len(list(g37.GAME_WINDOW_CALLS.values())) == 0 and c37.eval("rawget(CharacterFrame, 'hides') or 0") == 0,
       "character tab: never opens or closes the character window")
 # No side tabs: it waits a frame for them to be laid out, then sits low on the window's right edge
-w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, character_button=True, side_tabs=0)])
+w0t = World([dict(name=SOLO, cls="MAGE", addon=True, level=20, side_tabs=0)])
 c0t = w0t.clients[SOLO]
 c0t.execute("CharacterFrame.sc.OnShow(CharacterFrame)")
 check(w0t.g(SOLO).PR.CharacterTab() is None, "character tab: no side tabs yet: it waits a frame for them")

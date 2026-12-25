@@ -12,7 +12,7 @@ Run alone: python tests/run_tests.py motion_guard   (the harness: tests/harness.
 2. A kind for every row (PR.ROW_MOTION, DetailsPanel.lua): every row key the details panel's model draws, in every
    party these worlds make (each class with a reagent, a pet, special bags), has a kind of motion, and every kind is
    one Motion knows; no entry is left that no model draws.
-3. Motion on equals motion off: party_panel.py and details_panel.py run one session twice and compare the panel
+3. Motion on equals motion off: party_panel.py and details_window.py run one session twice and compare the panel
    widget by widget.
 4. Every window that moves is looked at frame by frame: movements_party.py and movements_windows.py cover its file.
 """

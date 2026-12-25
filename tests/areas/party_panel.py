@@ -156,6 +156,12 @@ def watches(w, start, sender=LEAD):
     return [wire(m)[1] for s_, m, _ in w.sent[start:] if s_ == sender and m.startswith("W;")]
 
 
+def model_rows(w, guid, viewer=LEAD):
+    """The rows' texts as the model the columns are drawn from has them (PR.DetailsPanelModel): {"Fit": "98%", ...}"""
+    m = w.g(viewer).PR.DetailsPanelModel(guid)
+    return {r[1]: r[2] for g_ in m.groups.values() for r in g_.rows.values() if isinstance(r[1], str)}
+
+
 def quest_world():
     p = party()
     p[0]["quests"] = [(135, 18, False), (153, 18, True), (103, 19, False), (9, 14, False)]
@@ -594,14 +600,6 @@ check(all(x["ids"] == B[-8:] + C[-8:] for x in ws) and gb.PR.Watched() and gc.PR
       "watch: the W names every player shown with AllSet, run together, not the leader himself: %r" % ws[:1])
 check(all("Q" in x["items"] and "D" in x["items"] and "b" in x["items"] for x in ws),
       "watch: the quests' lists (the quest list and the done quests) and bags' lists named: %r" % ws[:1])
-# The details panel open too: one W still, both panels' players in it
-P.ShowDetailsPanel(B); play(w, LEAD, 2)
-start = len(w.sent)
-play(w, LEAD, 31, step=1)
-ws = watches(w, start)
-# 31 s can hold a renewal and the next (30 s apart): each is one W naming both panels' players, never one per panel
-check(1 <= len(ws) <= 2 and all(x["ids"] == B[-8:] + C[-8:] for x in ws), "watch: both panels open, one W for both: %r" % ws)
-P.HideDetailsPanel(); play(w, LEAD, 1)
 # Borin's bags change: on the party panel within 3 s, no K
 start = len(w.sent)
 before = snap(w, LEAD)[1]["bagsText"]
@@ -652,12 +650,6 @@ bags.sc.OnMouseUp(bags, "LeftButton"); play(w, LEAD, 1)
 bw = P.bagWindow
 check(bw is not None and bw.shown and w.clients[LEAD].eval("PR.bagWindow.host == AllSetPartyPanel") and P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
       "windows: the Bags bar of Borin's column opens his bag window, beside the party panel, every bag of his in it")
-P.ShowDetailsPanel(C); play(w, LEAD, 1)
-P.ToggleBagWindow("", P.detailsPanel); play(w, LEAD, 1)
-check(w.clients[LEAD].eval("PR.bagWindow.host == PR.detailsPanel") and P.BagWindowShows("", P.detailsPanel) and not P.BagWindowShows(P.BAG_WINDOW_ALL, pf, B),
-      "windows: the details panel's Bags row takes the bag window beside the details panel")
-P.HideDetailsPanel(); play(w, LEAD, 1)
-check(not bw.shown, "windows: closing the details panel closes its bag window")
 unspent = pf.columns[3].unspent
 unspent.sc.OnMouseUp(unspent, "LeftButton"); play(w, LEAD, 1)
 check(P.TalentWindowShows(pf, C), "windows: Unspent talent points of Cira's column opens her talent window")
@@ -699,13 +691,12 @@ mb = sw.g(SOLO).PR.MinimapButton()
 mb.sc.OnClick(mb, "LeftButton")
 check(not sw.g(SOLO).AllSetPartyPanel.shown, "minimap: left-click closes the open party panel")
 mb.sc.OnClick(mb, "LeftButton")
-check(sw.g(SOLO).AllSetPartyPanel.shown and not sw.g(SOLO).AllSetDetailsPanel.shown,
+check(sw.g(SOLO).AllSetPartyPanel.shown,
       "minimap: left-click opens the party panel")
 mb.sc.OnClick(mb, "RightButton")
-check(not sw.g(SOLO).AllSetPartyPanel.shown and sw.g(SOLO).PR.WindowTab() == "dungeons"
-      and not sw.g(SOLO).AllSetDetailsPanel.shown, "minimap: right-click opens the dungeons tab, not your details panel")
+check(not sw.g(SOLO).AllSetPartyPanel.shown and sw.g(SOLO).PR.WindowTab() == "dungeons",
+      "minimap: right-click opens the dungeons tab")
 mb.sc.OnClick(mb, "RightButton")
-sw.g(SOLO).PR.ShowOwnDetailsPanel(mb, True)
 sw.g(SOLO).HIDE_TIPS()
 mb.sc.OnEnter(mb)
 lines = tip(sw, SOLO)
@@ -1066,7 +1057,7 @@ check(ground(pf)[:1] == ["Pass Party panel: every header on the bright ground, a
 # ---------------------------------------------------------------------------------------------------------------------
 # Durability & Fit (Holger, 9 Dec 2026, refine/condition-and-fit): one band of two cells, Durability at x 0 and Fit at
 # x 84, 76 wide, each with its 10 px icon in its bar's words (the repair hammer, a chest; 15 Dec 2026, calm-party-rows
-# I2: 14 and 98, 62 wide after a 12 px icon until then), saying what the details panel's rows say; on
+# I2: 14 and 98, 62 wide after a 12 px icon until then), saying what the model's rows say; on
 # the doll the repair hammer marks a worn item (orange below 50%, red below the durability minimum), fades in and out
 # ---------------------------------------------------------------------------------------------------------------------
 EQ = """function(guid)
@@ -1089,15 +1080,13 @@ end"""
 eq = w.clients[LEAD].eval(EQ)
 for who in (A, B, C):
     e = eq(who)
-    P.detailsPanel.ShowFor(P.detailsPanel, who)
-    d = w.details(LEAD)
+    d = model_rows(w, who)
     check(e[1].shown and e[2].shown and (e[1].x, e[2].x) == (0, 84) and e[1].w == e[2].w == 76
           and e[1].iconW == e[2].iconW == 10 and e[1].icon == P.REPAIR_ICON and "Chest" in str(e[2].icon)
-          and e[1].text == d["rows"]["Equipment/Durability"] and e[2].text == d["rows"]["Equipment/Fit"],
-          "party panel: Durability & Fit cells at 0 and 84, 76 wide, a 10 px hammer and chest in the bars, saying what the details "
-          "panel says: %r %r" % ((e[1].x, e[2].x, e[1].w, e[1].text, e[2].text),
-                                 (d["rows"].get("Equipment/Durability"), d["rows"].get("Equipment/Fit"))))
-P.HideDetailsPanel()
+          and e[1].text == d["Durability"] and e[2].text == d["Fit"],
+          "party panel: Durability & Fit cells at 0 and 84, 76 wide, a 10 px hammer and chest in the bars, saying what the "
+          "model's rows say: %r %r" % ((e[1].x, e[2].x, e[1].w, e[1].text, e[2].text),
+                                 (d.get("Durability"), d.get("Fit"))))
 gbw = w.g(BORIN)
 def borin_chest(cur):
     gbw.DURABILITY[5] = w.clients[BORIN].table_from([cur, 100])
@@ -1640,66 +1629,33 @@ sp_.sc.OnEnter(sp_)
 check(not sg.TIP_SHOWN(), "short words: Spells to learn with no trainer visit: no hover, "
       "as in the details panel: %r" % tip(sw, LEAD))
 sp_.sc.OnLeave(sp_)
-# the details panel keeps its words
-sw.open(LEAD, BORIN)
-d_ = sw.details(LEAD)
-check(d_["rows"].get("Talents/Unspent talent points") == "None before level 10"
-      and d_["rows"].get("Talents/Spells to learn") == "No trainer visit seen",
-      "short words: the details panel keeps the full words: %r" % d_["rows"].get("Talents/Spells to learn"))
+# the full words are the model's
+d_ = model_rows(sw, bguid)
+check(d_.get("Unspent talent points") == "None before level 10" and d_.get("Spells to learn") == "No trainer visit seen",
+      "short words: the model keeps the full words: %r" % ((d_.get("Unspent talent points"), d_.get("Spells to learn")),))
 
-# Both panels open over each other (Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): one whole panel in
-# front (DIALOG, every layer of it), the other behind (HIGH); opening one or a press anywhere on it brings it to the
-# front; a window opened from a panel goes with it (Mouse.lua, PR.ToFront)
+# ---------------------------------------------------------------------------------------------------------------------
+# A window opened from the panel is on its strata, DIALOG, every layer of both (Mouse.lua, PR.ToFront; Holger, 9 Dec 2026:
+# "the z-axis is entirely unclear and a mess"); a press on either, or beside both, changes nothing
 # ---------------------------------------------------------------------------------------------------------------------
 zw = settled_party(World(quest_world()), wait=10)
 zg = zw.g(LEAD)
-ZP, ZD = zg.AllSetPartyPanel, zg.AllSetDetailsPanel
+ZP = zg.AllSetPartyPanel
+zg.PR.ShowPartyPanel()
+zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
+BW = zg.AllSetBagWindow
 
 
 def strata():
-    # each panel's own and its deepest layers' (the title layer, the party panel's cells), as the game takes them
-    return (ZD.GetFrameStrata(ZD), ZD.titleLayer.GetFrameStrata(ZD.titleLayer),
-            ZP.GetFrameStrata(ZP), ZP.cellLayer.GetFrameStrata(ZP.cellLayer))
+    return [f_.GetFrameStrata(f_) for f_ in (ZP, ZP.cellLayer, BW)]
 
 
-check(strata() == ("DIALOG",) * 4, "panels: a panel alone is on DIALOG, as before: %r" % (strata(),))
-zg.PR.ShowOwnDetailsPanel()
-zg.PR.ShowPartyPanel()
-check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
-      "panels: the party panel opened last is in front, every layer of it; the details panel behind: %r" % (strata(),))
-zg.PR.ShowOwnDetailsPanel()
-check(strata() == ("DIALOG", "DIALOG", "HIGH", "HIGH"),
-      "panels: the details panel opened again comes to the front: %r" % (strata(),))
-# a press on the party panel's close button (a child that takes the press itself) brings the party panel forward
-zg.MOUSE_OVER = ZP.close
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"),
-      "panels: a press anywhere on the panel behind brings it to the front: %r" % (strata(),))
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press on the panel in front changes nothing")
-zg.MOUSE_OVER = None
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(strata() == ("HIGH", "HIGH", "DIALOG", "DIALOG"), "panels: a press beside both changes nothing")
-# a hidden panel under the pointer doesn't come forward
-zg.PR.HideDetailsPanel()
-zg.MOUSE_OVER = ZD.titleLayer
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(ZP.GetFrameStrata(ZP) == "DIALOG", "panels: a closed panel under the pointer stays behind")
-# the bag window goes with the panel it was opened from
-zg.PR.ShowOwnDetailsPanel()
-BW = zg.AllSetBagWindow
-zg.PR.ToggleBagWindow("", ZP, zw.guid(LEAD))
-check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
-      "panels: opening the party panel's bag window brings the party panel and it to the front: %r"
-      % ((BW.GetFrameStrata(BW), ZP.GetFrameStrata(ZP), ZD.GetFrameStrata(ZD)),))
-zg.MOUSE_OVER = ZD.titleLayer
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(BW.GetFrameStrata(BW) == "HIGH" and ZD.GetFrameStrata(ZD) == "DIALOG",
-      "panels: a press on the details panel sends the party panel's bag window behind with it")
-zg.MOUSE_OVER = BW
-zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
-check(BW.GetFrameStrata(BW) == "DIALOG" and ZP.GetFrameStrata(ZP) == "DIALOG" and ZD.GetFrameStrata(ZD) == "HIGH",
-      "panels: a press on the bag window brings it and the panel it was opened from to the front")
+check(strata() == ["DIALOG"] * 3, "panels: the panel and the bag window opened from it on DIALOG: %r" % strata())
+for over_ in (BW, ZP, None):
+    zg.MOUSE_OVER = over_
+    zw.fire(LEAD, "GLOBAL_MOUSE_DOWN", "LeftButton")
+    check(strata() == ["DIALOG"] * 3 and BW.shown and ZP.shown,
+          "panels: a press %s changes nothing: %r" % ("on a window" if over_ else "beside both", strata()))
 zg.MOUSE_OVER = None
 
 # ---------------------------------------------------------------------------------------------------------------------

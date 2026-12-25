@@ -54,7 +54,7 @@ w48.check(LEAD)
 check(fps_of([m for s_, m, _ in w48.sent if is_answer(m) and s_ == C48][-1]).get("trainer") == "x",
       "trainer: travels inline in the answer")
 C = w48.guid(C48)
-g48.PR.ShowDetailsPanel(C)
+g48.OPEN_COLUMN(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = No trainer visit seen; "
       "Weapon skills = 0/4"
@@ -182,17 +182,17 @@ check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn
 check(not any(is_kind(m, "K", "spells") for _, m, _ in w48.sent), "trainer: a check never asks for the spell list")
 # An AllSet from before 6 Dec 2026 sends no count of the new spells: the words still say it
 g48.PR.PutRow(C, "trainer", "3_18_20", g48.PR.DecodeTrainer("3_18_20"), None, "network")
-g48.PR.ShowDetailsPanel(C)
+g48.OPEN_COLUMN(C)
 dp = w48.details(LEAD)
 check(dp["groups"][1] == "Talents: Unspent talent points = None; Spells to learn = 3, new spells; Weapon skills = 0/4"
       and dp["bars"].get("Talents/Spells to learn") == (3, 10, (0.353, 0.333, 0.306)),
       "trainer: from an older AllSet without the count: \"3, new spells\" on a grey bar: %r" % dp["groups"][1])
 g48.PR.PutRow(C, "trainer", "3_18_20_2", g48.PR.DecodeTrainer("3_18_20_2"), None, "network")
-g48.PR.ShowDetailsPanel(C)
+g48.OPEN_COLUMN(C)
 
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
 start = len(w48.sent)
-t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
 check(list(t.lines.values()) == ["Spells to learn", " ", "Last class trainer visit  Level 18", "Checking..."], "trainer: the tooltip until the list is here: %r"
       % list(t.lines.values()))
 w48.run(2)
@@ -319,10 +319,10 @@ check(gde.PR.OwnRow("spells").value == "8:200:2:6760,8:200:0:5277",
 CDE = wde.guid(C48)
 gle.SPELL_UNLOADED[5277] = True              # the English client hasn't loaded Evasion yet
 loads = gle.SPELL_LOADS or 0
-gle.PR.ShowDetailsPanel(CDE)
+gle.OPEN_COLUMN(CDE)
 wde.details(LEAD)
-gle.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
-wde.run(2)
+gle.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+wde.run(5)                                   # after the party's quest and bag lists the open tab asks for first
 SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 lines = tip_now(wde, LEAD)
 check(lines[4:7] == ["Level 8", "|T132292:16:16|t Eviscerate          2" + SILVER, "|TInterface\\Icons\\INV_Misc_QuestionMark:16:16|t Loading...  2" + SILVER]
@@ -335,9 +335,13 @@ wde.fire(LEAD, "SPELL_DATA_LOAD_RESULT", 5277, True); wde.run(1)
 lines = tip_now(wde, LEAD)
 check(lines[6] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden" in l or "Entrinnen" in l for l in lines),
       "spells, mixed languages: once loaded, Evasion by its English name; no German word anywhere: %r" % lines)
-gde.PR.ShowDetailsPanel(gde.PR.myGUID)
+gde.OPEN_COLUMN(gde.PR.myGUID)
 wde.details(C48)
-gde.DEBUG_HOVER("Talents/Spells to learn", 0, "AllSetDetailsPanel", True)
+gde.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+gde.HIDE_TIPS()
+# Twice: the first hover of a row that is already here fills its lines before it reads the spells' names, and stays at
+# Loading... until the next one (PartyPanel.lua, TipEnter; found when this test moved to the Details tab, 25 Dec 2026)
+gde.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
 wde.run(1)
 lines = tip_now(wde, C48)
 check("|T132292:16:16|t Ausweiden          2" + SILVER in lines and "|T136205:16:16|t Entrinnen  2" + SILVER in lines

@@ -88,7 +88,7 @@ tick(30)
 check(game_writes() == after, "cache: and no more while she stays AFK")
 w32.members[2]["afk"] = False
 w32.sync_roster(frames=False)
-g32.PR.HideDetailsPanel()
+g32.PR.HidePartyPanel()
 
 
 # The cache: every value the UI shows is read from it, with where it came from and when
@@ -145,7 +145,7 @@ g33.PR.players[cira]["test.key"] = None; g33.PR.players[me]["test.key"] = None
 g33.NOW = w33.now
 # The rule: the panel, the rules and the summary read nothing but the cache
 w33.open(LEAD, "Cira Moonwhisper")
-g33.PR.HideDetailsPanel()
+g33.PR.HidePartyPanel()
 ok, err = w33.clients[LEAD].execute("""
     local names = { "C_Map", "C_AddOns", "C_ChatInfo", "C_ClassTalents", "C_Traits", "UnitExists", "UnitGUID",
                     "UnitIsConnected", "UnitClass", "UnitLevel", "UnitName", "UnitGroupRolesAssigned",

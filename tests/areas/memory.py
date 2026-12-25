@@ -1,7 +1,7 @@
 """Performance: memory over a long evening (200 joins in a raid of 10)
 
 Run alone: python tests/run_tests.py memory   (the harness: tests/harness.py)
-The raid of 40's garbage and details panel work are in memory_raid.py (split on 8 Dec 2026 so the parallel runner and
+The old details panel's garbage and work in a raid of 40 are in memory_raid.py (split on 8 Dec 2026 so the parallel runner and
 GitHub's two test jobs balance: 27 s alone before, the longest file of the suite, 21 s now)
 """
 from harness import *  # noqa: F401,F403
@@ -69,8 +69,8 @@ check(sorted(db.keys()) == ["format", "memory", "settings", "window"]
       "saved variables: the format and the leader's change to the required list, nothing else", lua_plain(db))
 
 # The party panel (PartyPanel.lua, 9 Dec 2026): its tick, with every player of a party of 5 read from the game into the
-# cache, makes less than 3 KB of garbage, as the details panel's; a player's change redraws that column for about what
-# the details panel's redraw of the same change costs (the model is the same, DetailsPanelModel), plus 3 KB
+# cache, makes less than 3 KB of garbage; a player's change redraws that column alone, for 28.5 KB (measured 25 Dec 2026; the
+# old details panel's redraw of the same change made 47.9 KB, and until then the budget was that plus 3)
 wpm = World(details_party())
 for n in wpm.clients:
     wpm.fire(n, "PLAYER_ENTERING_WORLD", True, False)
@@ -108,10 +108,7 @@ for i in range(3):
     level_up(50 + i); fpm.Tick(); gpm.PR.Motion.Settle()
 party_kb = garbage(lambda i: (level_up(10 + i), fpm.Tick(), gpm.PR.Motion.Settle()), 10) - base
 gpm.PR.HidePartyPanel()
-gpm.PR.ShowDetailsPanel(wpm.guid(BORIN)); play(wpm, LEAD, 2)
-details_kb = garbage(lambda i: (level_up(20 + i), gpm.PR.RefreshDetailsPanel()), 10) - base
-check(party_kb < details_kb + 3, "garbage: a level-up on the party panel at most 3 KB above the details panel's redraw "
-      "of it", (party_kb, details_kb))
+check(party_kb < 31, "garbage: a level-up on the party panel makes less than 31 KB", party_kb)
 
 # The bosses' texts (23 Dec 2026, Holger: "we can't keep all of the in memory all the time"): an add-on of their own that the
 # first boss clicked loads. 125 KB of stand-in texts, what about 265 bosses need, against a folder with none: the same

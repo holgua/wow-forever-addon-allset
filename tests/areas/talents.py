@@ -22,7 +22,9 @@ check(V(o, "Talents/Unspent talent points") == "2 unspent",
 o = w30.open(LEAD, "Borin Stonehand")
 check(V(o, "Talents/Unspent talent points") == "None", "panel: none unspent: %r" % V(o, "Talents/Unspent talent points"))
 o = w30.open(LEAD, "Dax Ironfoot")
-check(V(o, "Talents/Unspent talent points") == "Unknown", "no AllSet: Unknown: %r" % V(o, "Talents/Unspent talent points"))
+check(o["state"] == "No AllSet" and V(o, "Talents/Unspent talent points") is None,
+      "no AllSet: said once in the header, no unspent talent points: %r" % (o["state"],))
+w30.close(LEAD)     # nobody watches Borin and Cira in the traffic checks below
 v30 = w30.g(LEAD).PR.Violation(w30.guid("Cira Moonwhisper"), "unspent-talent-points")
 check(w30.last(LEAD)["broken"] == ["Cira Moonwhisper"] and v30 is not None and v30.points == 2,
       "Cira named for her 2 unspent talent points")

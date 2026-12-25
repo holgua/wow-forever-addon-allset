@@ -420,6 +420,29 @@ check_all("motion E: Counter: every frame shows digits only, counts one way, kee
           "column without a jump", digits=digits_only, unit=unit_still, oneway=monotone([v for v in values if v], True),
           nojump=all(abs(b - a) <= 1.5 for a, b in zip(unit_x, unit_x[1:])), lands=fs.text == "12 left" and fs.alpha == 1)
 check(g.LOOSE() == 0, "motion E: a landed text hands its glyphs back to their pool (none left shown)", g.LOOSE())
+# A number that changes again while it counts goes on from its columns as they are drawn: the new column of 9 to 10 is
+# half as wide when the next number comes, and the unit behind it stays where it is
+fs = g.TEXTFS("again")
+M.Text(g.OWNER, "again", fs, "9 left", "text")
+at(205)
+M.Text(g.OWNER, "again", fs, "12 left", "text")
+unit_x = lambda: next(c["x"] for c in glyphs("again") if c["cb"] == "l")
+rest_x, t = unit_x(), 205
+while unit_x() < rest_x + 2 and t < 206:
+    t += 1 / 60
+    tick(t)
+mid_x = unit_x()
+M.Text(g.OWNER, "again", fs, "15 left", "text")
+again = [unit_x()]
+while glyphs("again") and t < 207:
+    t += 1 / 60
+    tick(t)
+    if glyphs("again"):
+        again.append(unit_x())
+check(rest_x + 2 <= mid_x < again[-1] - 0.5 and abs(again[0] - mid_x) < 0.01
+      and all(abs(b - a) <= 1.5 for a, b in zip(again, again[1:])) and fs.text == "15 left",
+      "motion E: Counter: a number that changes again mid-count keeps its columns as wide as drawn, the unit doesn't jump",
+      (rest_x, mid_x, again[0], again[-1]))
 # Flip-through: the letter order
 fs, seen = run_text("abc", "Cat", "Cbd", 210)
 third = []

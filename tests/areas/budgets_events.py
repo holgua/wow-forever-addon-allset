@@ -56,27 +56,37 @@ check(wp5b.g("Borin Stonehand").PR.QueueSize(False) == 0,
 # P6. Event storm: 100 roster updates and 39 answers in one frame cost one roster scan and one redraw
 wp6 = World(big_raid(addons=False), raid=True)
 wp6.slash(RL, ""); wp6.run(4)
-wp6.open(RL, "Raider 05 Longlastname")
+wp6.g(RL).PR.ShowPartyPanel(); play(wp6, RL, 10)
+fp6 = wp6.g(RL).AllSetPartyPanel
+
+
+def redraws6():
+    """Runs what is due now and the open party panel's next tick; how often it was drawn in it"""
+    r = fp6.redraws or 0
+    wp6.run(0); play(wp6, RL, 0.5)
+    return (fp6.redraws or 0) - r
+
+
 reset_counts(wp6, RL)
 for _ in range(100):
     wp6.g(RL).FIRE("GROUP_ROSTER_UPDATE")
-wp6.run(0)
+r = redraws6()
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 3 and c.get("RefreshDetailsPanel", 0) <= 1,
-      "storm: 100 roster updates in one frame: %r" % c)
+check(c.get("Roster", 0) <= 3 and c.get("UpdateBadges", 0) <= 1 and r <= 1,
+      "storm: 100 roster updates in one frame: the badges and the window drawn at most once: %r, %d" % (c, r))
 reset_counts(wp6, RL)
 wp6.g(RL).SlashCmdList.ALLSET("")
-wp6.deliver(); wp6.run(0)
+wp6.deliver()
+r = redraws6()
 c = counts(wp6, RL)
-check(c.get("Roster", 0) <= 4 and c.get("RefreshDetailsPanel", 0) <= 2,
-      "storm: 39 answers in one frame: %r" % c)
+check(c.get("Roster", 0) <= 4 and c.get("UpdateBadges", 0) <= 2 and r <= 2,
+      "storm: 39 answers in one frame: the badges and the window drawn at most twice: %r, %d" % (c, r))
 other = "Raider 07 Longlastname"
 reset_counts(wp6, other)
 wp6.run(4)
 check(counts(wp6, other).get("Roster", 0) <= 2, "storm: a player who didn't check does almost no work (%r)" % counts(wp6, other))
 
 # P6b. Status flags (AFK, dead) fire for every unit many times a second in a fight: 100 in one frame, one redraw
-wp6.open(RL, "Raider 05 Longlastname")
 for m in wp6.members[1:11]:
     m["afk"] = True
 wp6.sync_roster(frames=False)
@@ -84,11 +94,11 @@ reset_counts(wp6, RL)
 for i in range(100):
     wp6.g(RL).FIRE("UNIT_FLAGS", "raid%d" % (i % 40 + 1))
     wp6.g(RL).FIRE("UNIT_FLAGS", "target")
-wp6.run(0)
+r = redraws6()
 c = counts(wp6, RL)
 afk = [wp6.g(RL).PR.Get(m["guid"], "game.status") for m in wp6.members[1:11]]
-check(c.get("RefreshDetailsPanel", 0) == 1 and afk == ["afk"] * 10,
-      "storm: 200 status flag events in one frame, 10 players AFK: one redraw: %r, %r" % (c, afk))
+check(c.get("UpdateBadges", 0) == 1 and r == 1 and afk == ["afk"] * 10,
+      "storm: 200 status flag events in one frame, 10 players AFK: one redraw: %r, %d, %r" % (c, r, afk))
 
 # P6c. A join when the leader has no AllSet, on a network that takes 0.2 to 0.8 s: one query to the whole group, from
 # the AllSet with the lowest GUID (before: every AllSet's timer that fired before it heard another's query sent one)

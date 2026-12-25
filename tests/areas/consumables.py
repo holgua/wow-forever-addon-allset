@@ -50,8 +50,8 @@ o = w41.open(LEAD, LEAD)
 check(w41.g(LEAD).PR.OwnRow("food").value == "1_" and G(o, "Consumables") == "Consumables: Buff food = 0 left; Drinks = 0 "
       "left; Healing potions = 0 left; Mana potions = 0 left; Others = No class reagent", "food: yourself, nothing in your bags: %r" % G(o, "Consumables"))
 _g = G(w41.open(LEAD, "Dax Ironfoot"), "Consumables")
-check(_g == "Consumables: Buff food = Unknown; Drinks = Unknown; Healing potions = Unknown; Mana potions = Unknown; "
-      "Pet food = Unknown; Ammo = Unknown", "no AllSet, a hunter: Unknown: %r" % _g)
+check(_g == "Consumables", "no AllSet, a hunter: no value, his ammo and pet food neither: %r" % _g)
+w41.close(LEAD)     # nobody watches Borin while he eats
 
 # Eating: one F message and the row right after it, nobody asks (Holger, 6 Dec 2026); no chat line
 gb41 = w41.g("Borin Stonehand")
@@ -83,7 +83,7 @@ gc41 = w41.g("Cira Moonwhisper")
 gc41.ITEM_DB[1205].late = True
 gc41.CONTENTS[1][8] = w41.clients["Cira Moonwhisper"].table_from([1205, 6])
 w41.now += 40; w41.run(0)
-w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
+w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(31)     # (her framerate may have gone out just before)
 check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,14,0,0" and 1205 in list(gc41.LOAD_REQUESTS.values()),
       "an item not loaded yet is left out and asked for: %r" % food_row(w41, "Cira Moonwhisper"))
 gc41.ITEM_DB[1205].late = None
@@ -156,7 +156,7 @@ w41.now += 40; w41.run(0)
 w41.fire("Cira Moonwhisper", "BAG_UPDATE_DELAYED"); w41.run(2)
 check(food_counts(w41, LEAD, "Cira Moonwhisper") == "0,20,9,3", "potions: in the food row: %r" % food_row(w41, "Cira Moonwhisper"))
 gl41 = w41.g(LEAD)
-gl41.PR.detailsPanel.ShowFor(gl41.PR.detailsPanel, w41.guid("Cira Moonwhisper"))
+gl41.OPEN_COLUMN(w41.guid("Cira Moonwhisper"))
 dc = w41.details(LEAD)
 check(dc["rows"]["Consumables/Healing potions"] == "9 left" and dc["rows"]["Consumables/Mana potions"] == "3 left"
       and dc["bars"]["Consumables/Healing potions"][:2] == (5, 5) and dc["bars"]["Consumables/Mana potions"][:2] == (3, 5),
@@ -307,6 +307,7 @@ check("Consumables/Pet food" not in w44.open(LEAD, "Borin Stonehand")["rows"] an
 
 # The pet goes away: no pet out. One F message and the row right after it, no chat line
 gd44 = w44.g("Dax Ironfoot")
+w44.close(LEAD)     # nobody watches Dax
 w44.run(3)          # let the first fingerprints settle
 w44.now += 200; w44.run(0)
 prints = len(w44.prints(LEAD))
@@ -345,6 +346,7 @@ check(_v is not None and _v.count == 0 and _v.min == 5 and _v.label == "Pet food
 w44.rule(LEAD, "pet-food", False)
 check(w44.g(LEAD).PR.Violation(_dax, "pet-food") is None, "pet food: the rule off, no violation")
 # Other units' pets and levels change nothing
+w44.close(LEAD)
 start = len(w44.sent)
 w44.now += 40; w44.run(0)
 w44.fire("Dax Ironfoot", "UNIT_PET", "party1"); w44.fire("Dax Ironfoot", "UNIT_LEVEL", "party2"); w44.run(2)
@@ -375,7 +377,7 @@ def food_bars(buff, plain):
     # 5 s: the watched Borin's framerate and network may have gone out 2 s before, and the next F waits those 2 s
     wpf.fire("Borin Stonehand", "BAG_UPDATE_DELAYED"); wpf.run(5)
     gpf.TICK()
-    gpf.PR.ShowDetailsPanel(wpf.guid("Borin Stonehand"))
+    gpf.OPEN_COLUMN(wpf.guid("Borin Stonehand"))
     d = wpf.details(LEAD)
     return d["rows"].get("Consumables/Plain food"), d["bars"].get("Consumables/Buff food")
 

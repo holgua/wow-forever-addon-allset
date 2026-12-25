@@ -1,5 +1,5 @@
-"""The quest log: who has a quest ready to turn in and who turned it in (the quests and questList rows, the details
-panel's Quests category and its tooltip)
+"""The quest log: who has a quest ready to turn in and who turned it in (the quests and questList rows, the Details
+tab's Quests and their log's hover)
 
 Run alone: python tests/run_tests.py quests   (the harness: tests/harness.py)
 """
@@ -8,8 +8,6 @@ from harness import *  # noqa: F401,F403
 # Holger, 7 Dec 2026: at a quest giver the leader sees who has turned in a quest and who still has one to turn in. Each
 # player's AllSet sends quest IDs and levels only (the same in every language); the leader's game names them.
 C = "Cira Moonwhisper"
-GREEN = (0.38, 0.56, 0.22)
-NEUTRAL = (0.4, 0.45, 0.5)      # blue-tinted gun metal #66737f (Holger, 8 Dec 2026; light gun metal #8a99a4 before)
 
 
 def quest_party():
@@ -76,71 +74,60 @@ check(fps_of(ans).get("quests") == "3-8-35" and len(fps_of(ans).get("questList",
 cira = w.guid(C)
 check(g.PR.Row(cira, "questList") is None, "quests: the leader doesn't fetch the list in a check (on demand only)")
 
-# The details panel: Quests after Consumables, one Quest log bar
-g.PR.ShowDetailsPanel(cira)
-w.run(1)
+# The Details tab: Quests after Consumables; folded, a lamp shows the quest log's shares: 3 of the 35 ready, green, the 5
+# open after them, the rest free (Holger, 20 Dec 2026)
+w.fold(LEAD, "quests")
+g.OPEN_COLUMN(cira)
 dp = w.details(LEAD)
-check([x.split(":")[0] for x in dp["groups"]][-2:] == ["Quests", "Equipment"]
-      and dp["rows"]["Quests/Quest log"] == "8/35",
+check([x.split(":")[0] for x in dp["groups"]][-2:] == ["Quests", "Equipment"],
       "quests: the Quests category after Consumables, before Equipment: %r" % dp["groups"])
-check(dp["bars"]["Quests/Quest log"] == (3, 35, GREEN) and dp["tails"].get("Quests/Quest log") == 5,
-      "quests: the bar filled green by the 3 ready of 35, the 5 open after them: %r %r"
-      % (dp["bars"]["Quests/Quest log"], dp["tails"]))
-# Nothing ready to turn in is nothing good to say: no grade, so the empty track is neutral, not green (Holger, 8 Dec 2026)
+check(dp["log"] == (round(3 / 35, 4), round(5 / 35, 4)) and dp["logWord"] is None,
+      "quests: folded, the lamp's green part the 3 ready of 35, the 5 open after them: %r" % (dp["log"],))
+# Nothing ready to turn in is nothing good to say: no grade (Holger, 8 Dec 2026)
 check(g.PR.Grade("questsReady", 0) is None and g.PR.Grade("questsReady", 1) == "good",
       "quests: the ready part is graded good only while a quest is ready: %r %r"
       % (g.PR.Grade("questsReady", 0), g.PR.Grade("questsReady", 1)))
-tail = w.clients[LEAD].eval("""(function()
-    local f = AllSetDetailsPanel
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" and d.obj.bar and d.obj.bar.shown and d.obj.key:GetText() == "Quest log" then
-            local t = d.obj.bar.tail
-            return { shown = t.shown, r = t.r, g = t.g, b = t.b, texture = t.tex, atlas = t.atlasName }
+lamp = w.clients[LEAD].eval("""(function()
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid == COLUMN then
+            local l, out = col.qlamp, {}
+            for _, k in ipairs({ "ready", "open", "fill" }) do
+                local t = l[k]
+                out[k] = { shown = t.shown, r = t.r, g = t.g, b = t.b, texture = t.tex, atlas = t.atlasName, w = t:GetWidth() }
+            end
+            out.w = l:GetWidth()
+            return out
         end
     end
 end)()""")
-check(tail is not None and tail.shown and (round(tail.r, 3), round(tail.g, 3), round(tail.b, 3)) == NEUTRAL
-      and tail.texture is None and tail.atlas is None,
-      "quests: the open quests a flat light gun metal tail (a colour, no texture), like the fill: %r" % (dict(tail.items()) if tail else None,))
-
-# Bug fix (Holger's screenshot, 8 Dec 2026): a row's key sat at the row's top, 1 px above the centre of the 14 px bar beside
-# it; every bar row's key is centred on its bar now (within half a pixel: the key's whole pixels)
-off = w.clients[LEAD].eval("""(function()
-    local f = AllSetDetailsPanel
-    local worst, n = 0, 0
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" and d.obj.bar and d.obj.bar.shown then
-            local _, _, _, _, ky = d.obj.key:GetPoint()
-            local _, _, _, _, by = d.obj.bar:GetPoint()
-            local kh = math.ceil(d.obj.key:GetStringHeight() or 12)
-            local diff = math.abs((ky - kh / 2) - (by - d.obj.bar:GetHeight() / 2))
-            n = n + 1
-            if diff > worst then worst = diff end
-        end
-    end
-    return { worst = worst, n = n }
-end)()""")
-check(off.n >= 5 and off.worst <= 0.5,
-      "quests: every bar row's key is centred on its bar, Quest log too: %r bars, off by %r px" % (off.n, off.worst))
-
+rgb_ = lambda t: (round(t.r, 3), round(t.g, 3), round(t.b, 3))
+check(lamp.ready.shown and lamp.open.shown and lamp.ready.g > lamp.ready.r and lamp.ready.g > lamp.ready.b
+      and rgb_(lamp.open) == (0.29, 0.27, 0.25) and rgb_(lamp.fill) == (0.11, 0.1, 0.09)
+      and all(t.texture is None and t.atlas is None for t in (lamp.ready, lamp.open, lamp.fill))
+      and abs(lamp.ready.w - lamp.w * 3 / 35) < 0.1 and abs(lamp.open.w - lamp.w * 5 / 35) < 0.1,
+      "quests: the lamp's ready part green, the open quests grey, the free places dark, plain colours, as wide as their "
+      "shares: %r" % ({k: rgb_(lamp[k]) for k in ("ready", "open", "fill")},))
 
 
 def hover(world):
-    """The lines of the Quest log bar's hover on the leader's panel"""
-    return list(world.g(LEAD).DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True).lines.values())
+    """The lines of the Quest log hover in the column on the leader's Details tab, without the party's part (what the
+    quest filter leaves out and who else is on the quests: party_panel.py)"""
+    t = world.g(LEAD).DEBUG_HOVER("Quests/Quest log", 0, None, True)
+    lines_ = list(t.lines.values())
+    for i, l in enumerate(lines_):
+        if l == "With the party" or l.startswith("Not counted"):
+            return lines_[:i - 1]
+    return lines_
 
 
 def tip(world, seconds=2):
-    """The hover once the quest list it asked for has had time to come"""
-    hover(world)
-    world.run(seconds)
+    """The hover once the quest list the open tab asked for has had time to come"""
+    play(world, LEAD, seconds)
     return hover(world)
 
 
 lines = tip(w)
-check(g.PR.Row(cira, "questList") is not None, "quests: the list fetched once the mouse is on the bar")
+check(g.PR.Row(cira, "questList") is not None, "quests: the list fetched while the Details tab shows her")
 # one hover (13 Dec 2026): the count on the badge, gold headings, an empty section goes
 check(lines == ["Quest log  8/35", " ", "Ready to turn in", "[15] Patrolling Westfall",
                 "[17] The Defias Brotherhood", "[18] Red Leather Bandanas", " ", "Open", "[14] The Killing Fields",
@@ -167,8 +154,8 @@ check([(k.id, k.level, k.at) for k in kept] == [(65, 17, gc.GetServerTime())],
       "quests: a turn-in kept by character, with its level and the realm's time")
 w.run(3)
 dp = w.details(LEAD)
-check(dp["rows"]["Quests/Quest log"] == "7/35",
-      "quests: the leader's panel follows the turn-in within 3 s (quick): %s" % dp["rows"]["Quests/Quest log"])
+check(dp["log"] == (round(2 / 35, 4), round(5 / 35, 4)),
+      "quests: the leader's panel follows the turn-in within 3 s (quick): %r" % (dp["log"],))
 w.run(125)
 lines = tip(w)
 check(lines[:5] == ["Quest log  7/35", " ", "Turned in", "[17] The Defias Brotherhood  2 min ago", " "]
@@ -240,14 +227,19 @@ pde[0]["quest_loadable"] = {102: "Westfall patrouillieren", 176: "Gesucht: \"Hog
 wd = logged_in(World(pde))
 wd.check(LEAD)
 gd = wd.g(LEAD)
-gd.PR.ShowDetailsPanel(wd.guid(C))
-wd.run(1)
-first = tip(wd, 1)
+wd.fold(LEAD, "quests")
+gd.OPEN_COLUMN(wd.guid(C))
+# up to the moment her list is here: the game takes a little longer for the titles it has to load
+for _ in range(20):
+    if gd.PR.Row(wd.guid(C), "questList"):
+        break
+    play(wd, LEAD, 0.25)
+first = hover(wd)
 check("[15] Loading..." in first and "[18] Rote Lederkopftücher" in first,
       "quests: the leader's game names each quest in its own language; one it doesn't know yet is Loading...: %r" % first)
 check(102 in list(gd.QUEST_LOADS.values()) and 176 in list(gd.QUEST_LOADS.values()),
       "quests: the leader's game is asked to load the quests it doesn't know")
-wd.run(3)
+play(wd, LEAD, 3)
 later = hover(wd)
 check("[15] Westfall patrouillieren" in later and "[24] Gesucht: \"Hogger\"" in later,
       "quests: the titles appear once the game has loaded them: %r" % later)
@@ -259,10 +251,12 @@ wn = logged_in(World(pn))
 check(wn.g(C).PR.OwnRow("quests").value == "unknown-api" and wn.g(C).PR.OwnRow("questList").value == "unknown-api",
       "quests: without the game's quest log API both rows are unknown-api")
 wn.check(LEAD)
-wn.g(LEAD).PR.ShowDetailsPanel(wn.guid(C))
+wn.fold(LEAD, "quests")
+wn.g(LEAD).OPEN_COLUMN(wn.guid(C))
 wn.run(1)
-check(wn.details(LEAD)["rows"]["Quests/Quest log"] == "Unknown, the game didn't say",
-      "quests: the leader's panel says the game didn't say")
+dn = wn.details(LEAD)
+check(dn["logWord"] == "Unknown, the game didn't say" and dn["log"] is None,
+      "quests: the leader's panel says the game didn't say, no lamp: %r %r" % (dn["logWord"], dn["log"]))
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The quest log's headers (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): each quest goes out with the place

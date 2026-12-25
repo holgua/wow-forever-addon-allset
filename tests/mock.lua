@@ -1008,8 +1008,8 @@ date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or
 -- its window open till then);
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
 SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
-local SHOWN_AT_SHOT = { "AllSetDetailsPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
-                        "AllSetPartyPanel", "CharacterFrame", "GameTooltip", "AllSetTooltip" }
+local SHOWN_AT_SHOT = { "AllSetPartyPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
+                        "AllSetDetailsPanel", "CharacterFrame", "GameTooltip", "AllSetTooltip" }
 function Screenshot()
     SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()
@@ -2139,12 +2139,129 @@ function HOVER_FRAME(guid, onBadge)
     end
     return false
 end
-function TICK() PR.UpdateBadges(); PR.RefreshDetailsPanel() end
--- The details panel as drawn: { name, groups = { "Player: Location = ...; ...",
+function TICK() PR.UpdateBadges(); PR.RefreshPartyPanel() end
+-- A player's column of the Details tab (PartyPanel.lua) as drawn, in the shape DEBUG_PANEL gives a panel's rows: each
+-- value under the group its row has in the add-on's model ("Talents/Spells to learn"), in its full words where a narrow
+-- cell shows short ones (short: what it shows), a quest section's lines joined by "; ". COLUMN: the player World.open,
+-- click_minimap or OPEN_COLUMN opened last, whom the DEBUG_ functions below read when they name no other window. nil while the tab
+-- is closed or has no column for the player
+COLUMN = nil
+function OPEN_COLUMN(guid)
+    COLUMN = guid
+    if not AllSetPartyPanel:IsShown() then PR.ShowPartyPanel() end
+end
+local COLUMN_ROWS = { { "System", "AddOns", "Framerate", "Network" },
+                      { "Talents", "Unspent talent points", "Spells to learn", "Weapon skills" }, { "Bags", "Bags" },
+                      { "Consumables", "Buff food", "Drinks", "Healing potions", "Mana potions" }, { "Quests" },
+                      { "Equipment", "Durability", "Fit" } }
+local function ColumnOf(guid)
+    local f = AllSetPartyPanel
+    if not f:IsShown() then return nil end
+    for _, col in ipairs(f.columns) do if col.guid == (guid or COLUMN) then return col end end
+end
+local function Rgb(t) return { t.r, t.g, t.b } end
+function DEBUG_COLUMN(guid)
+    local col = ColumnOf(guid)
+    if not col then return nil end
+    local out = { guid = col.guid, name = col.hd.name:GetText(), content = col.content and true or false, groups = {},
+                  rows = {}, short = {}, bars = {}, textColors = {}, doll = nil }
+    local function Colored(path, fs)
+        if fs.r and not (fs.r == 1 and fs.g == 1 and fs.b == 1) then out.textColors[path] = Rgb(fs) end
+    end
+    local function Row(group, parts, key, c)
+        if not c.shown then return end
+        local path, text = group .. "/" .. key, nil
+        local bar = rawget(c, "bar")
+        if bar and bar.shown then
+            text = bar.text:GetText()
+            out.bars[path] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
+                               tail = rawget(bar, "tailPart"),
+                               empty = bar.track and bar.track.shown and (rawget(bar, "drawnFill") or 0) <= 0
+                                   and Rgb(bar.track) or false,
+                               track = bar.track and Rgb(bar.track) or false }
+        elseif c.text and c.text.shown then
+            text = c.text:GetText()
+            Colored(path, c.text)
+        else return end                                    -- a skeleton's outline: no value
+        local full = rawget(c, "full") or rawget(c, "otherText")     -- (a class reagent's or pet food's words)
+        if full and full ~= text then out.short[path] = text; text = full end
+        out.rows[path] = text
+        parts[#parts + 1] = key .. " = " .. text
+    end
+    for _, g in ipairs(COLUMN_ROWS) do
+        local group, parts = g[1], {}
+        for i = 2, #g do Row(group, parts, g[i], col.src[g[i]]) end
+        if group == "Consumables" then
+            for _, c in ipairs(col.others) do Row(group, parts, c.key, c) end
+            if col.otherNone.shown then Row(group, parts, "Others", col.otherNone) end
+        elseif group == "Quests" then
+            for _, b in ipairs(AllSetPartyPanel.bands) do
+                if b.quests then
+                    local st, lines = col.status[b.id], {}
+                    for _, q in ipairs(col.lines[b.id]) do if q.shown then lines[#lines + 1] = q.text:GetText() end end
+                    if st.shown then Row(group, parts, b.key, st)
+                    elseif #lines > 0 then
+                        local text = table.concat(lines, "; ")
+                        out.rows[group .. "/" .. b.key] = text
+                        parts[#parts + 1] = b.key .. " = " .. text
+                    end
+                end
+            end
+        elseif group == "Equipment" and col.doll.shown and col.content then
+            -- the paper doll: { [slot] = { icon, border = { r, g, b } (the quality frame's or the dashes' colour) or
+            -- false, text, textColor, dashed, dimmed, bar: how full it is, 0 to 1 (0: the dark shade of an empty one),
+            -- or false, barColor, hammer: its ring's colour while it shows, or false, arrow } }
+            out.doll = {}
+            for slot, c in pairs(col.doll.slots) do
+                if c.shown then
+                    local q, dashed = c.quality, c.dashes[1].shown
+                    local share = c.track.shown and (c.fill.shown and c.fill.h / c.track.h or 0) or false
+                    if share and c.barFill == 0 then share = 0 end
+                    out.doll[slot] = { icon = c.icon.tex, text = c.corner:GetText() or "",
+                                       border = dashed and Rgb(c.dashes[1]) or q.shown and { q.vr, q.vg, q.vb } or false,
+                                       dimmed = c.icon.alpha ~= nil and c.icon.alpha < 1, dashed = dashed,
+                                       textColor = c.corner.r and Rgb(c.corner) or false,
+                                       bar = share, barColor = c.fill.shown and Rgb(c.fill) or false,
+                                       hammer = c.hammer:GetAlpha() > 0.5
+                                           and { c.hammer.border.vr, c.hammer.border.vg, c.hammer.border.vb } or false,
+                                       arrow = c.arrow.shown and true or false }
+                end
+            end
+            out.rows["Equipment/"] = "doll"
+            parts[#parts + 1] = " = doll"
+        end
+        out.groups[#out.groups + 1] = #parts > 0 and (group .. ": " .. table.concat(parts, "; ")) or group
+    end
+    -- the folded Quests' lamp: its ready part and the rest of the log, of its width; its word until the counts are here
+    if col.qlamp.shown then out.log = { col.qlamp.readyShare, col.qlamp.openShare } end
+    if col.numWord.shown then out.logWord = col.numWord.text:GetText() end
+    return out
+end
+-- What takes the mouse for a value of the column: its cell ("Talents/Spells to learn"), a paper doll slot
+-- ("Equipment/", -slot), the folded Quests' lamp ("Quests/Quest log"), a folded section's count ("Quests/Open") or the
+-- header ("Header"); nil for none shown
+local function ColumnTarget(path, index)
+    local col = ColumnOf()
+    if not col then return nil end
+    if path == "Header" then return col.hd.hover end
+    local group, key = path:match("^(.-)/(.*)$")
+    local c
+    if key == "" then c = col.doll.shown and col.doll.slots[-index] or nil
+    elseif path == "Quests/Quest log" then c = col.qlamp
+    elseif group == "Quests" then
+        for _, b in ipairs(AllSetPartyPanel.bands) do if b.key == key then c = col.status[b.id] end end
+    else
+        c = col.src[key]
+        for _, o in ipairs(col.others) do if o.key == key then c = o end end
+    end
+    return c and c.shown and c or nil
+end
+-- A panel of TreePanel.lua as drawn, by its frame's name (the details panel's window, until it goes): { name, groups = { "Player: Location = ...; ...",
 -- "AddOns (closed)", ... }, colors = { ["Talents/Unspent talent points"] = "fail", ... }, rows = { ["Player/Status"] = "Online", ... } },
 -- or nil when it's closed. A subcategory is "[name]" before its rows.
 function DEBUG_PANEL(frameName)
-    local f = _G[frameName or "AllSetDetailsPanel"]
+    if not frameName then return DEBUG_COLUMN() end
+    local f = _G[frameName]
     if not f:IsShown() or not rawget(f, "model") then return nil end
     local groups, colors, rows, bars, tcolors, doll = {}, {}, {}, {}, {}, nil
     local cur, parts, path
@@ -2243,7 +2360,8 @@ function DEBUG_PANEL(frameName)
     return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars,
              textColors = tcolors, doll = doll, notice = notice }
 end
--- Put the mouse on a row's key (index 0), its bar ("bar") or a paper doll slot (-n) in the panel named; returns
+-- Put the mouse on a value's cell or a paper doll slot (-slot) in the column (ColumnTarget), or on a row's key (index
+-- 0), its bar ("bar") or a slot in the panel named; returns
 -- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
 -- What the pointer stays on (DEBUG_HOVER with stay): it leaves when the pointer goes to another place (its light goes
 -- out, Mouse.lua), as in the game
@@ -2252,31 +2370,47 @@ local function POINT(target)
     if POINTED and POINTED ~= target and POINTED.sc.OnLeave then POINTED.sc.OnLeave(POINTED) end
     POINTED = target
 end
+local function HoverOf(target, stay)
+    if not (target and target.shown and target.sc.OnEnter) then return nil end
+    HIDE_TIPS()
+    CLEAR_TIPS()
+    POINT(target)
+    target.sc.OnEnter(target)
+    local T = SHOWN_TIP()
+    if not T.shown then return nil end                     -- nothing more to say there
+    local out = { lines = T.lines, colors = T.colors, doubles = T.doubles, tip = T }
+    if not stay then
+        if target.sc.OnLeave then target.sc.OnLeave(target) end
+        POINTED = nil
+    end
+    return out
+end
 function DEBUG_HOVER(rowPath, index, frameName, stay)
-    local f = _G[frameName or "AllSetDetailsPanel"]
+    if not frameName then
+        local c = ColumnTarget(rowPath, index)
+        return c and c.guid and HoverOf(c, stay) or nil
+    end
+    local f = _G[frameName]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
             local l = d.obj
             local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
                            or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
-            if not (target and target.shown and target.sc.OnEnter) then return nil end
-            CLEAR_TIPS()
-            POINT(target)
-            target.sc.OnEnter(target)
-            local T = SHOWN_TIP()
-            local out = { lines = T.lines, colors = T.colors, doubles = T.doubles, tip = T }
-            if not stay then
-                if target.sc.OnLeave then target.sc.OnLeave(target) end
-                POINTED = nil
-            end
-            return out
+            return HoverOf(target, stay)
         end
     end
 end
--- A left click on a row's bar ("bar") or key (0) in the details panel (or the panel named), by its path: "Bags/Bags"
+-- A left click on a value's cell in the column, or on a row's bar ("bar") or key (0) in the panel named: "Bags/Bags"
 function DEBUG_CLICK(rowPath, index, frameName)
-    local f = _G[frameName or "AllSetDetailsPanel"]
+    if not frameName then
+        local c = ColumnTarget(rowPath, index)
+        if not (c and c.guid and c.click) then return false end
+        if POINTED ~= c then POINT(nil) end
+        c.sc.OnMouseUp(c, "LeftButton")
+        return true
+    end
+    local f = _G[frameName]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
@@ -2290,9 +2424,15 @@ function DEBUG_CLICK(rowPath, index, frameName)
     end
     return false
 end
--- Whether a row of the details panel shows the gold outline of what a click opened
+-- Whether a value of the column (or a row of the panel named) shows the gold outline of what a click opened
 function DEBUG_ROW_SELECTED(rowPath, frameName)
-    local f = _G[frameName or "AllSetDetailsPanel"]
+    if not frameName then
+        local c = ColumnTarget(rowPath)
+        if not c then return nil end
+        local sel = rawget(c, "sel")
+        return sel ~= nil and sel.shown
+    end
+    local f = _G[frameName]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
@@ -2304,7 +2444,7 @@ function DEBUG_ROW_SELECTED(rowPath, frameName)
 end
 -- What the gold outline of a row is anchored to at its right end: "stripe" (the row's whole width, since 8 Dec 2026), "keyHover", "bar" or "key"
 function DEBUG_ROW_SELECTED_END(rowPath, frameName)
-    local f = _G[frameName or "AllSetDetailsPanel"]
+    local f = _G[frameName]
     for i = 1, f.drawnCount do
         local d = f.drawn[i]
         if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
@@ -2362,13 +2502,4 @@ function DEBUG_TALENTS()
         end
     end
     return out
-end
--- Click a category bar or subcategory in the details panel (or the panel named) by its path: "AddOns", "Older versions/150-alpha"
-function DEBUG_TOGGLE(path, frameName)
-    local f = _G[frameName or "AllSetDetailsPanel"]
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind ~= "row" and d.path == path then d.obj.sc.OnClick(d.obj, "LeftButton"); return true end
-    end
-    return false
 end
