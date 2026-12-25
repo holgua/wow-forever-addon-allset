@@ -1,6 +1,9 @@
 {
 "values": {
- "readings": {"name": "What AllSet reads", "range": "each its own", "unit": "as the game counts it", "from": "the game", "is": "levels, items, bags, framerate and network of a player"},
+ "readings": {"name": "What AllSet reads", "range": "each its own", "unit": "as the game counts it", "from": "the game", "is": "levels, items, durability, bags, experience and every single reading of framerate and latency"},
+ "min-avg-max": {"name": "Min, Avg and Max", "range": "0 or more, whole", "unit": "fps or ms", "from": "measured", "is": "of the framerate and of latency, from the readings that count"},
+ "durability-judged": {"name": "Durability, as it is judged", "range": "0 to 100", "unit": "percent of an item’s points", "from": "measured", "is": "the nearest step, 0 only for a broken item"},
+ "experience-sent": {"name": "Experience, as it is sent", "range": "0 to 99% done", "unit": "percent, and experience in steps", "from": "measured", "is": "how much of the level is done, what is left and how much rest there is"},
  "facts": {"name": "What is known about a dungeon", "range": "each its own", "unit": "levels, and times an ordinary elite’s", "from": "docs/dungeons/", "is": "its bosses, hardest pull and enemies"},
  "waits": {"name": "Signals not counting", "range": "none to all signals", "unit": "signals", "from": "power", "is": "not known yet, or the player’s level is too low for them"},
  "counts": {"name": "Potions, drinks and pet food that count", "range": "0 or more", "unit": "pieces", "from": "power", "is": "those of a fitting level, strong enough"},
@@ -38,10 +41,11 @@
 },
 "chain": {
  "readiness": {"takes": ["power", "pace", "waits"]},
- "power": {"takes": ["readings", "gear-loses", "broken-loses"]},
- "gear": {"takes": ["readings"]},
+ "measured": {"takes": ["readings"]},
+ "power": {"takes": ["readings", "min-avg-max", "gear-loses", "broken-loses"]},
+ "gear": {"takes": ["readings", "durability-judged"]},
  "pace": {"takes": ["readings", "repair", "counts", "waits"]},
- "colors": {"takes": ["readings", "waits", "counts", "latency", "fit", "bags-share", "conjures"]},
+ "colors": {"takes": ["readings", "min-avg-max", "durability-judged", "waits", "counts", "latency", "fit", "bags-share", "conjures"]},
  "impact": {"takes": ["readings", "power", "boss-power"]},
  "boss-power": {"takes": ["facts"], "shows": ["fight-impact", "needs"]},
  "score": {"takes": ["facts", "readings", "party-impact", "fight-impact", "phrase", "score-color", "pays"]},
@@ -95,6 +99,14 @@
  {"chapter": "experience", "title": "100 kills, 12 of them at level 36, 88 at 40", "in": {"kills": [[36, 12], [40, 88]]}, "steps": ["At level 45 enemies up to 45 − 1 − 9 = 35 are gray: every kill still gives experience", "At level 46 enemies up to 46 − 1 − 9 = 36 are gray: 88 ÷ 100 = 0.88, too few"], "out": {"last": 45}},
  {"chapter": "experience", "title": "Enemies that never turn gray: 10 kills at level 52, 10 at 56", "in": {"kills": [[52, 10], [56, 10]]}, "steps": ["At level 59 enemies up to 59 − 1 − 11 = 47 are gray, so every kill gives experience", "At level 60, the highest level, nobody gets any"], "out": {"last": 59}},
  {"chapter": "experience", "title": "One at level 30 with four at 21 and 22", "in": {"levels": [30, 22, 22, 21, 21], "kills": [[17, 20], [19, 50], [24, 30]]}, "steps": ["The highest player: 30 − 12 = 18, so enemies below level 18 give nobody anything", "The lowest player: 21 − 5 − 2 = 14, so nothing here is gray to them", "(50 + 30) ÷ 100 = 0.8"], "out": {"pays": 0.8}},
+ {"chapter": "measured", "title": "Latency read five times, one of them a spike", "in": {"latency": [[150, [62, 85, 90, 85, 310]]]}, "steps": ["Sorted: 62, 85, 85, 90, 310", "Min: 5 × 5 ÷ 100 = 0.25, so the first one: 62", "Avg: 50 × 5 ÷ 100 = 2.5, so the third: 85", "Max: 95 × 5 ÷ 100 = 4.75, so the fifth: 310", "The first was read 120 seconds before the last: 120 ÷ 60 = 2 minutes"], "out": {"min": 62, "avg": 85, "max": 310, "minutes": 2, "readings": 5}},
+ {"chapter": "measured", "title": "A loading screen, then 10 slow seconds and 14 good ones", "in": {"framerate": [[10, 5, "loading"], [10, 12], [14, 60]]}, "steps": ["The loading screen doesn’t count, and neither do the 4 readings before 5 seconds have gone by", "10 − 4 = 6 readings at 12 fps count, and 14 at 60: 6 + 14 = 20", "Min: 5 × 20 ÷ 100 = 1, the first one: 12", "Avg: 50 × 20 ÷ 100 = 10, the tenth: 60", "Max: 95 × 20 ÷ 100 = 19: 60"], "out": {"min": 12, "avg": 60, "max": 60, "minutes": 1, "readings": 20}},
+ {"chapter": "measured", "title": "20 seconds at 60 fps, then the player changes to another window", "in": {"cap": 30, "framerate": [[20, 60], [30, 30, "still"]]}, "steps": ["The background cap is 30, and the framerate is not above it", "For 9 seconds nobody could tell, from the 10th on they don’t count: 20 + 9 = 29 readings", "Min: 5 × 29 ÷ 100 = 1.45, the second: 30", "Avg: 50 × 29 ÷ 100 = 14.5, the 15th. The first 9 are 30, so it is 60", "Max: 95 × 29 ÷ 100 = 27.55, the 28th: 60"], "out": {"min": 30, "avg": 60, "max": 60, "minutes": 1, "readings": 29}},
+ {"chapter": "measured", "title": "30 fps in a fight, with the same cap", "in": {"cap": 30, "framerate": [[20, 60], [30, 30]]}, "steps": ["The player does something, so all 20 + 30 = 50 readings count", "Avg: 50 × 50 ÷ 100 = 25, the 25th. The first 30 are 30, so it is 30"], "out": {"min": 30, "avg": 30, "max": 60, "minutes": 1, "readings": 50}},
+ {"chapter": "measured", "title": "An item with 11 of 40 points", "in": {"durability": [11, 40]}, "steps": ["100 × 11 ÷ 40 = 27.5%", "27.5 ÷ 5 = 5.5 steps, halfway goes up: 6 steps", "6 × 5 = 30%, for the player themselves too"], "out": {"judged": 30}},
+ {"chapter": "measured", "title": "An item with 1 of 60 points", "in": {"durability": [1, 60]}, "steps": ["100 × 1 ÷ 60 = 1.67%", "The nearest step is 0, but only a broken item is 0, so it counts as 1%"], "out": {"judged": 1}},
+ {"chapter": "measured", "title": "A level that takes 25,200, with 21,950 of it done and 1,690 rest", "in": {"experience": [21950, 25200, 1690]}, "steps": ["1% of 25,200 is 252, and the largest step that isn’t above it is 200", "Left: 25,200 − 21,950 = 3,250, that is 3,250 ÷ 200 = 16.25 steps, always up: 17 × 200 = 3,400", "Rest: 1,690 ÷ 200 = 8.45 steps, the nearest: 8 × 200 = 1,600", "Done: 100 × (25,200 − 3,400) ÷ 25,200 = 86.5, always down: 86%"], "out": {"step": 200, "all": 25200, "left": 3400, "rest": 1600, "done": 86}},
+ {"chapter": "measured", "title": "150 of the 400 that level 1 takes", "in": {"experience": [150, 400, 0]}, "steps": ["1% of 400 is 4, less than the smallest step, so that one is used: 100", "Left: 400 − 150 = 250, always up: 300", "Done: 100 × (400 − 300) ÷ 400 = 25%, although it is 100 × 150 ÷ 400 = 37.5"], "out": {"step": 100, "all": 400, "left": 300, "done": 25}},
  {"chapter": "runs", "title": "A level 30 player and an enemy 3 levels above", "in": {"level": 30, "enemy": 33}, "steps": ["At their own level a kill gives 45 + 5 × 30 = 195", "3 levels above it is 5% more each: 195 × (1 + 3 × 0.05) = 224.25", "An elite gives double, five players share it with 1.4 on top, and a dungeon gives 60%: 2 × 1.4 ÷ 5 × 0.6 = 0.336", "224.25 × 0.336 = 75.348"], "out": {"each": 75.348}},
  {"chapter": "runs", "title": "A level 30 player and an enemy 4 levels below", "in": {"level": 30, "enemy": 26}, "steps": ["Gray would be 30 − 5 − 3 = 22 and lower, so 26 still gives something", "From level 30 to 39 every level below takes a twelfth: 195 × (1 − 4 ÷ 12) = 130", "130 × 0.336 = 43.68"], "out": {"each": 43.68}},
  {"chapter": "runs", "title": "A level 50 player and an enemy 8 levels above", "in": {"level": 50, "enemy": 58}, "steps": ["At their own level 45 + 5 × 50 = 295", "More than 4 levels above counts as 4: 295 × (1 + 4 × 0.05) = 354", "354 × 0.336 = 118.944"], "out": {"each": 118.944}},
@@ -118,6 +130,8 @@
  {"id": "worse-color", "part": "player", "says": "A value that gets worse never gets a better color."},
  {"id": "edges", "part": "player", "says": "A value turns at exactly its number, not one before and not one after."},
  {"id": "red-costs", "part": "player", "says": "A red value costs something.", "exceptions": [{"id": "pet-food", "when": "a Hunter has 1 to 4 pieces of pet food", "why": "One left costs nothing for this run. The color warns earlier."}]},
+ {"id": "three-in-order", "part": "player", "says": "Min is never above Avg and Avg never above Max, and each of them was really read. One higher reading never makes any of them lower."},
+ {"id": "round-near", "part": "player", "says": "Rounding never moves a durability by more than half a step, and only a broken item is 0. Experience always has something left before the next level, and more of it never shows less of the level done."},
  {"id": "phrases", "part": "player", "says": "A higher score never gets a lower phrase, and every phrase has one color."},
  {"id": "level-up", "part": "party", "says": "One more level for one player never makes a dungeon’s score lower."},
  {"id": "power-up", "part": "party", "says": "More Power for one player never makes a dungeon’s score lower."},
@@ -139,6 +153,22 @@
  {"id": "shared-once", "part": "party", "says": "The dungeons that fit a level share its experience between them, all of it and none of it twice. Rest never does more than double what a run gives."},
  {"id": "steps", "part": "party", "says": "The steps a boss is taken apart into add up to the Impact the math uses, however his fight is known."}
 ],
+"measured": {
+ "sessions": {
+  "A quiet evening": {"framerate": [[900, [60, 59, 61]]], "latency": [[900, [40, 42, 41, 45]]]},
+  "In and out of the background": {"cap": 30, "framerate": [[60, [60, 58]], [13, [30, 30.5, 30.52], "still"], [40, [30.5, 30.52], "still"], [8, 30], [20, [24.5, 45]]], "latency": [[120, [0, 85]], [60, 310]]},
+  "A loading screen, then slow seconds": {"cap": 30, "framerate": [[12, 8, "loading"], [6, 14], [9, 52]], "latency": [[60, 400, "loading"], [90, [90, 140, 60]]]},
+  "AFK for a while": {"framerate": [[45, [33, 47.5, 51]], [600, 60, "afk"]], "latency": [[45, 70], [600, [70, 95, 310], "afk"]]},
+  "Nothing counted for longer than the readings are kept": {"framerate": [[200, 20], [130, [22, 44, 61]], [1000, 60, "afk"]], "latency": [[1330, [55, 60, 65, 280]]]},
+  "The oldest reading that still counts": {"framerate": [[1, 200], [20, 90], [880, 40], [20, 70]]},
+  "Read for the first time": {"cap": 30, "framerate": [[1, 60], [61, 48]], "latency": [[60, [1, 123]]]},
+  "Every framerate from 31 to 120": {"framerate": [[900, [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120]]]},
+  "No background cap": {"framerate": [[40, 25, "still"], [30, 60]], "latency": [[300, [180, 190, 175, 260, 700, 185, 0, 200, 178, 199]]]},
+  "Only a loading screen": {"framerate": [[20, 60, "loading"]], "latency": [[90, 0]]}
+ },
+ "durability": [[0, 35], [1, 60], [1, 100], [5, 200], [52, 60], [11, 40], [55, 200], [54, 200], [30, 100], [95, 200], [94, 200], [50, 100], [99, 100], [100, 100], [117, 120]],
+ "experience": [[0, 400, 0], [150, 400, 600], [399, 400, 50], [2100, 10100, 149], [5150, 20000, 150], [19950, 23200, 1690], [24999, 25200, 100], [100, 50800, 25400], [47000, 98000, 700], [100, 106300, 0], [104900, 209800, 300000], [209799, 209800, 2999], [0, 195000, 1000]]
+},
 "players": {
  "Aldric, Paladin tank 21": {"cls": "PALADIN", "level": 21, "role": "TANK", "tree": 2, "net": [80, 170], "points": 1, "drinks": 6, "free": 9, "slots": {"all": [4, 2, 80], "main hand": [2, 3, 60], "off hand": [6, 1, 35], "ring 1": null, "trinket 1": null, "trinket 2": null, "head": null, "neck": null, "ranged": [12, 2, 100]}, "relic": true},
  "Maelwyn, Druid healer 20": {"cls": "DRUID", "level": 20, "role": "HEALER", "tree": 3, "fps": 28, "reagent": 1, "drinks": 4, "health": 0, "slots": {"all": [3, 2, 70], "main hand": [7, 2, 90], "legs": [9, 0, 55], "trinket 1": null, "trinket 2": null, "head": null, "neck": null, "ranged": null}},

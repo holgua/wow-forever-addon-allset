@@ -12,7 +12,7 @@ const LEAVES=leaves(EDITION);
 const makePlayer=(M,was)=>{
 @PLAYER@
 if(was){was.V.forEach((v,i)=>V[i]=v);was.WAITS.forEach(i=>WAITS.add(i));sel=was.sel}
-return{get sel(){return sel},set sel(i){sel=i},get K(){return K},set K(k){K=k},V,WAITS,S,M,PH,FI,DU,BA,TWO,SL,GR,ROLE,RUN,FC,HELD,DM,POWER,PACE,READ,TIP,f1,n0,gr,line,limit,itemWear,share100,foodCounts,potionCounts,slotFrom,slotCounts,grp,avg,share,gear,broken,lost,brk,kk,pz,off,wt,cost,all,both,part,mix,band,colorOf,
+return{get sel(){return sel},set sel(i){sel=i},get K(){return K},set K(k){K=k},V,WAITS,S,M,PH,FI,DU,BA,TWO,SL,GR,ROLE,RUN,FC,HELD,DM,POWER,PACE,READ,TIP,ME,readingCounts,inBackground,readingsNear,minAvgMax,durabilityStep,experienceStep,experienceSent,f1,n0,gr,line,limit,itemWear,share100,foodCounts,potionCounts,slotFrom,slotCounts,grp,avg,share,gear,broken,lost,brk,kk,pz,off,wt,cost,all,both,part,mix,band,colorOf,
 rows,every,axis,plot,plotAt,setReading,signalBox,fillBox,boxInput,powerCost,powerMost,costAt,grade,pick,text,now,gname,gmax,gnow,shut,gw,slotWear,slotGroups}};
 // Part 2's reads every number when it needs it, so it starts once
 const makeParty=(M,PYR,D)=>{

@@ -3,7 +3,7 @@
 // runs player.js and party.js as they are and works nothing of the math out itself. Not part of the page.
 const askTome=(N,playerText,partyText,D)=>{
 const T=new Function('M',playerText+`
-return{S,M,SL,PH,FI,DU,BA,RUN,TWO,READ,ROLE,WAITS,best,mix,cost,both,all,brk,colorOf,band,avg,lost,gear,limit,itemWear,potionCounts,foodCounts,petEats,slotCounts,slotFrom,say,gr,most,wt,off,part,share,broken,
+return{S,M,SL,PH,FI,DU,BA,RUN,TWO,READ,ROLE,WAITS,best,mix,cost,both,all,brk,colorOf,band,avg,lost,gear,limit,itemWear,potionCounts,foodCounts,petEats,minAvgMax,readingCounts,durabilityStep,experienceStep,experienceSent,slotCounts,slotFrom,say,gr,most,wt,off,part,share,broken,
 get v(){return V},set v(x){V=x},get own(){return OWN},set own(x){OWN=x}}`)(N.player);
 const Q=new Function('M','PYR','D',partyText+`
 return{value,impact,fightImpact,impactIn,partyImpact,hold,ratio,score,standIns,typical,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,grayTo,killXp,eachGets,runXp,restXp,countRuns,runsFor,sum,PAIR}`)(N.party,{colors:N.player.readinessColors,phrases:N.player.phrases},D);
@@ -30,6 +30,12 @@ for(const s of known)if(!p.v||!(s in p.v)||p.v[s])color[s]=T.colorOf(at[s]);
 return{...m,phrase:Q.phrase(m.shown),grade:T.gr(m.shown),fit:100-(T.avg(k,T.own.wear)??0),gearLoses:T.WAITS.has(at.Fit)?0:T.cost(T.FI),brokenLoses:T.both(T.DU),repair:T.cost(T.DU),color,counts:count||{},reads:{latency:T.READ.Network(T.v[at.Network]),'bags-share':T.READ.Bags(T.v[T.BA]),conjures:!!T.v[at.Drinks][1],waits:T.S.map(q=>q[0]).filter(s=>T.WAITS.has(at[s])).join(', ')||'none'},
 waits:T.S.map(q=>q[0]).filter(s=>T.WAITS.has(at[s])),power1:T.S.map((q,i)=>q[3]?T.both(i):T.cost(i)),minutes1:T.S.map((q,i)=>q[3]?T.cost(i):0),all1:T.S.map((q,i)=>T.all(i))}};
 
+// Part 4. What is measured: a list of stretches, [seconds, value or the values in turn, "loading", "afk" or "still"], read every
+// so many seconds; cap: the game's framerate cap in the background. A reading as the formulas take it, and what they give
+const stretches=(l,every,cap)=>{const out=[];let end=0,loaded=null,was=0;l=l.map(([s,v,is])=>{const a=end;return{a,end:end+=s,v:[v].flat(),is}});
+for(let t=every;t<=end;t+=every){const i=l.findIndex(x=>t<=x.end),x=l[i];if(x.is=='loading')loaded=x.end;out.push({at:t,value:x.v[was++%x.v.length],loaded:loaded==null?null:Math.max(0,t-loaded),afk:x.is=='afk',still:x.is=='still'?t-x.a:0,...(cap!=null?{cap}:{})})}return out};
+const measured=p=>Object.fromEntries(['framerate','latency'].filter(k=>p[k]).map(k=>{const l=stretches(p[k],N.player.measured.every[k],p.cap),now=l.length?l[l.length-1].at:0;return[k,T.minAvgMax(l.filter(r=>T.readingCounts(r,k=='latency')),now)]}));
+
 // Part 2. A party's members: { role, level, power }; a fight: a list of [level, Power]
 const typical=m=>({...m,power:m.power??N.party.typical.power}),near=x=>x===Infinity?'endless':x;
 const dungeon=d=>typeof d=='string'?D.find(x=>x.id==d||x.name==d):d;
@@ -45,6 +51,7 @@ impact:p=>{const o={},ms=(p.members||[]).map(typical);if(p.member)o.own=Q.impact
 score:p=>{const d=p.dungeon?dungeon(p.dungeon):{fights:[{byHand:p.pull},{byHand:p.boss||p.pull}],pull:0,boss:1,kills:p.kills},r=Q.rate(d,p.members.map(typical));
 return{enemies:near(r[r.worse]),worse:r.worse,score:r.ready,pays:r.xpShare,greyed:r.noXp,seats:r.all.map(m=>`${m.role} ${m.level}`)}},
 experience:p=>{const o={},d=p.dungeon?dungeon(p.dungeon):{kills:p.kills};if(p.level)o.gray=Q.grayTo(p.level);if(p.levels)o.pays=Q.paying(d,p.levels.map(level=>({level})));else if(!p.level)o.last=Q.lastLevel(d);return o},
+measured:p=>p.durability?{judged:T.durabilityStep(...p.durability)}:p.experience?T.experienceSent(...p.experience):Object.values(measured(p))[0]||{min:null},
 runs:p=>{if(p.enemy)return{each:Q.killXp(p.level,p.enemy)*Q.eachGets()};const r=p.dungeon?Q.runsFor(p.side).find(r=>r.d.name==p.dungeon):Q.countRuns(p,p.levels,p.quests||0,p.others||[]);return{fewest:r.rested.runs,most:r.tired.runs}},
 'start-level':p=>{const d=p.dungeon?dungeon(p.dungeon):{fights:[{byHand:p.pull},{byHand:p.boss||p.pull}],pull:0,boss:1};return{start:Q.start(d,p.last),green:Math.max(Q.needs(Q.pullOf(d),GREEN),Q.needs(Q.bossOf(d),GREEN))}}};
 
@@ -56,6 +63,11 @@ for(const n in P){const m=P[n];for(const s in m.counts)if(set.players[n].v[s])pu
 put('colors',n,Object.entries(m.color).map(([s,c])=>`${s} ${COLORS[c]}`).join(', '))}
 // one signal alone, on and beside the numbers it turns at: Fit's reading is how far every item is behind, Durability's the most worn item
 for(const s in set.readings)for(const r of set.readings[s]){const m=player(s=='Fit'?{items:{all:{behind:r[0]}}}:s=='Durability'?{low:r[0]}:{v:{[s]:r}}),c=`${s} ${r.join(', ')}`;put('colors',c,COLORS[m.color[s]]);put('readiness',c,m.readiness);put('shown',c,m.shown);put('score-color',c,m.grade)}
+// what is measured, and what it does to the player it was measured on
+const three=m=>m?`${m.min}, ${m.avg}, ${m.max} from ${m.readings} readings over ${m.minutes} min`:'none';
+for(const[n,p]of Object.entries(set.measured?.sessions||{})){const m=measured(p),v={};for(const k in m)put('min-avg-max',`${n}, ${k}`,three(m[k]));if(m.framerate)v.Framerate=[m.framerate.avg];if(m.latency)v.Network=[m.latency.avg,m.latency.max];const q=player({v});put('latency',n,q.reads.latency);put('power',n,q.power);put('colors',n,Object.keys(v).map(s=>`${s} ${COLORS[q.color[s]]}`).join(', ')||'none')}
+for(const[a,b]of set.measured?.durability||[]){const s=T.durabilityStep(a,b),m=player({low:s}),c=`${a} of ${b} points`;put('durability-judged',c,s);put('repair',c,m.repair);put('minutes',c,m.minutes);put('pace',c,m.pace);put('colors',c,COLORS[m.color.Durability])}
+for(const[h,f,r]of set.measured?.experience||[]){const x=T.experienceSent(h,f,r);put('experience-sent',`${h} of ${f}, rested ${r}`,`${x.done}% done, ${x.left} of ${x.all} left, rested ${x.rest}`)}
 for(let l=1;l<=N.party.experience.maxLevel;l++)put('gray','level '+l,Q.grayTo(l));
 // a kill at every player level: the lowest enemy that isn't gray, one of their own level, one far above; and the runs
 for(let l=1;l<=N.party.experience.maxLevel;l++){for(const e of new Set([Q.grayTo(l)+1,l,l+9]))put('kill-xp',`level ${l}, enemy ${e}`,Q.killXp(l,e)*Q.eachGets());if(l<N.party.experience.maxLevel)put('rest-xp','level '+l,Q.restXp(l))}
@@ -83,6 +95,8 @@ a[j]=up?z.int(a[j],Math.max(a[j],x.max)):z.int(Math.min(a[j],x.min),a[j]);if(n==
 if(k==PLAIN.length){q.low=z.int(0,q.low);return{q,what:'Durability'}}
 const i=z.int(0,16),x=q.items[i];if(x.empty)return null;if(k==PLAIN.length+1){x.behind=Math.min(q.level-1,x.behind+z.int(1,6));return{q,what:'older '+T.SL[i][0]}}
 if(z.is(.5)&&CAN[i]){x.broken=true;q.low=0;return{q,what:'broken '+T.SL[i][0]}}q.items[i]={empty:true,can:true,up:x.up};return{q,what:'no '+T.SL[i][0],slot:i}};
+// readings of a few minutes, with everything in them that doesn't count; true when it is latency
+const lately=z=>{const lat=z.is(.3),cap=z.is(.7)?z.one([8,30,60]):null,s=[];for(let k=z.int(1,5);k--;)s.push([lat?30*z.int(1,8):z.int(3,25),[...Array(z.int(1,6))].map(()=>lat?(z.is(.1)?0:z.int(15,z.is(.2)?900:120)):+(cap!=null&&z.is(.4)?cap+z.one([-.2,0,.3,.5,.6]):z.int(40,1300)/10).toFixed(1)),z.one(['','','loading','afk','still'])]);return[stretches(s,lat?30:1,cap),lat]};
 const party=(z,l,n)=>{const all=['Tank','Healer','Damage','Damage','Damage'],o=z.is(.6)?all:all.map(()=>z.one(all));return o.slice(0,n||5).map(role=>({role,level:Math.max(1,Math.min(60,l+z.int(-4,4))),power:z.int(1,100)}))};
 const starts=new Map,bouts=z=>{const d=z.one(D);if(!starts.has(d))starts.set(d,Q.start(d));return{d,l:Math.max(6,Math.min(60,starts.get(d)+z.int(-6,6)))}};
 const EPS=1e-9,rate=(d,ms)=>Q.rate(d,ms),SAY=x=>JSON.stringify(x);
@@ -114,6 +128,11 @@ if(Math.abs(a-1)>1e-9||[0,1,2,3,4].some(k=>T.share(v[1],k)<0))o(`${T.ROLE[v[1]]}
 const k=z.int(0,4),one=v.map((x,i)=>i>1&&i!=k+2?0:x),w=T.lost(one),p=T.lost(one,null,k);if(Math.abs(w-p)>1e-9)o(`${one}, only group ${k+1}: ${p} of ${w}`)}},
 'items':(z,n,o)=>{for(;n--;){const l=z.int(1,60),x={behind:z.int(0,24),rarity:z.int(0,4),better:z.is(.5)?z.int(0,30):null,up:z.is(.5),relic:z.is(.2)},w=T.itemWear(x,l),older=T.itemWear({...x,behind:x.behind+1},l),rarer=T.itemWear({...x,rarity:x.rarity+1},l),pawn=T.itemWear({...x,better:(x.better||0)+1},l),up=T.itemWear(x,l+1);
 if(!(w>=0&&w<100))o(`worn ${w}: ${SAY(x)}`);if(older<w-EPS)o('older fits better: '+SAY(x));if(rarer>w+EPS)o('rarer fits worse: '+SAY(x));if(pawn<w-EPS)o('a better one in the bags, and it fits better: '+SAY(x));if(up<w-EPS)o('a higher player level, and it fits better: '+SAY(x))}},
+'three-in-order':(z,n,o)=>{for(;n-->0;){const[l,lat]=lately(z),is=l.filter(r=>T.readingCounts(r,lat)),now=l[l.length-1].at+z.int(0,1200),m=T.minAvgMax(is,now);if(!is.length!=!m)o(`${is.length} readings count: ${SAY(m)}`);if(!m)continue;
+if(!(m.min<=m.avg&&m.avg<=m.max)||![m.min,m.avg,m.max].every(x=>is.some(r=>Math.abs(r.value-x)<=.5))||m.minutes<1||m.minutes>N.player.measured.minutes||m.readings>is.length)o(`${SAY(m)}: ${SAY(is)}`);
+const i=z.int(0,is.length-1),up=T.minAvgMax(is.map((r,k)=>k==i?{...r,value:r.value+z.int(1,50)}:r),now);if(['min','avg','max'].some(k=>up[k]<m[k]))o(`one reading higher: ${SAY(m)} to ${SAY(up)}`)}},
+'round-near':(z,n,o)=>{const D=N.player.measured.durability;for(;n-->0;){const f=z.int(18,165),a=z.int(0,f),s=T.durabilityStep(a,f),x=100*a/f;if(Math.abs(s-x)>D.step/2+EPS||(s==0)!=(a==0)||T.durabilityStep(Math.min(f,a+1),f)<s)o(`${a} of ${f} is judged as ${s}%`);
+const all=z.one(N.party.runs.levelUp),h=z.int(0,all-1),r=z.int(0,Math.round(1.5*all)),q=T.experienceSent(h,all,r);if(q.left<=0||q.left-(all-h)>1.5*q.step+EPS||(all-h)-q.left>q.step/2+EPS||q.done<0||q.done>99||Math.abs(q.rest-r)>q.step/2+EPS||T.experienceSent(Math.min(all-1,h+1),all,r).done<q.done)o(`${h} of ${all}, rested ${r}: ${SAY(q)}`)}},
 'broken-empty':(z,n,o)=>{for(;n--;){const p=somebody(z),i=z.int(0,16),b=clone(p),e=clone(p);if(!CAN[i]||!T.slotCounts(T.SL[i][2],p.level,false))continue;b.items[i]={behind:3,rarity:2,broken:true};e.items[i]={empty:true,can:true};const x=player(b).power,y=player(e).power;if(Math.abs(x-y)>1e-7)o(`${T.SL[i][0]}: broken ${x}, empty ${y}, ${SAY(p)}`)}},
 'worse-color':(z,n,o)=>{for(;n--;){const p=somebody(z),w=worse(z,p);if(!w||!T.S[at[w.what]])continue;const a=player(p).color[w.what],b=player(w.q).color[w.what];if(b<a)o(`${w.what}: ${COLORS[a]} to ${COLORS[b]}, ${SAY(p.v[w.what])} to ${SAY(w.q.v[w.what])}`)}},
 'edges':(z,n,o)=>{for(const s in N.player.scales){const c=N.player.scales[s];for(const k in c){const x=c[k],d=1e-6,red=/^red/.test(k),f=y=>T.band(s,y),up=/From$/.test(k),inside=up?x:x-d,out=up?x-d:x;if(red?f(inside)!=2||f(out)==2:f(inside)<1||f(out)>0)o(`${s}, ${k} ${x}`)}}
@@ -170,9 +189,13 @@ score:z=>{const{d,l}=bouts(z),ms=party(z,l,z.int(1,5)),e={fights:d.fights,pack:d
 experience:z=>{const k=z.int(0,2),l=z.int(1,60);if(k==0)return[{playerLevel:l},{highestGrayEnemy:Q.grayTo(l)}];
 const a=z.int(5,52),kills=z.is(.4)?z.one(D).kills||null:[...Array(z.int(1,7)).keys()].map(k=>[a+k,z.int(1,60)]);
 if(k==1)return[{kills},{lastLevel:Q.lastLevel({kills})}];const m=kills?kills[0][0]+z.int(2,10):l,ms=[0,1,2,3,4].slice(0,z.int(1,5)).map(()=>Math.max(1,Math.min(60,m+z.int(-3,3)+(z.is(.1)?z.int(4,12):0))));return[{kills,partyLevels:ms},{killsWithExperience:Q.paying({kills},ms.map(level=>({level})))}]},
+measured:z=>{const k=z.int(0,4),R=N.party.runs.levelUp;if(k==0){const f=z.int(18,165),a=z.is(.1)?0:z.int(1,z.is(.3)?Math.ceil(f/10):f);return[{item:{points:a,full:f}},{judgedAs:T.durabilityStep(a,f)}]}
+if(k==1){const full=z.one(R),has=z.is(.3)?z.int(0,300):z.int(0,full-1),rest=z.is(.3)?0:z.int(0,Math.round(1.5*full)),x=T.experienceSent(has,full,rest);return[{experience:{has,levelTakes:full,rested:rest}},{sent:x.all,left:x.left,rested:x.rest,percentDone:x.done}]}
+const[l,lat]=lately(z),gap=z.is(.3)?z.int(600,1500):0,half=l.length>>1,now=l[l.length-1].at+gap+(z.is(.2)?z.int(1,1200):0);l.forEach((r,i)=>{if(i>=half)r.at+=gap});const m=T.minAvgMax(l.filter(r=>T.readingCounts(r,lat)),now);
+return[{what:lat?'latency':'framerate',...(lat?{}:{backgroundCap:l[0].cap??null}),readings:l.map(r=>({secondsAgo:now-r.at,value:r.value,secondsSinceLoadingScreen:r.loaded,...(lat?{}:{afk:r.afk,secondsUntouched:r.still})}))},m?{min:m.min,avg:m.avg,max:m.max,minutes:m.minutes}:{min:null}]},
 runs:z=>{const l=z.int(5,59);if(z.is(.4)){const e=Math.max(1,l+z.int(-14,8));return[{playerLevel:l,enemyLevel:e},{experienceForEachOfFive:Q.killXp(l,e)*Q.eachGets()}]}
 const a=z.int(8,52),kills=[0,1,2,3,4,5].slice(0,z.int(1,6)).map(k=>[a+k,z.int(1,60)]),last=Q.lastLevel({kills}),s=Math.min(last,59,a+z.int(0,3)),r=[s,Math.min(last,s+z.int(0,5))],d={perRun:z.int(10,300),kills},q=z.is(.2)?0:z.int(0,50000),x=[...Array(z.int(0,4))].map(()=>{const s=r[0]+z.int(-5,4);return[s,Math.min(60,s+z.int(0,8))]});
 const c=Q.countRuns(d,r,q,x);return[{killsPerRun:d.perRun,enemies:kills,startLevel:r[0],lastLevel:r[1],questExperience:q,otherDungeons:x},{fewestRuns:c.rested.runs,mostRuns:c.tired.runs}]},
 'start-level':z=>{const d=z.is(.5)?z.one(D):{fights:[{byHand:[[z.int(8,60),z.int(100,900)]]},{byHand:[[z.int(8,60),z.int(100,900)]]}],pull:0,boss:1},last=d.id?Q.lastLevel(d):z.int(20,60);return[{hardestPull:Q.pullOf(d),highestBoss:Q.bossOf(d),lastLevel:last},{start:Q.start(d,last)}]}};
 const cases=(c,n,seed=77)=>{const z=dice(seed);return[...Array(n)].map(()=>{const[i,o]=CASES[c](z);return{in:clone(i),out:clone(o)}})};
-return{N,T,Q,D,ask,player,typical,results,laws,LAWS,cases,GIVEN,dice,at,COLORS,RARITY}};
+return{N,T,Q,D,ask,player,measured,typical,results,laws,LAWS,cases,GIVEN,dice,at,COLORS,RARITY}};
