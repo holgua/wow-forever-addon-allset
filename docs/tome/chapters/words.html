@@ -1,4 +1,77 @@
+<!-- Chapter: what every word means, its range, its unit and its chapter. The values' words are those of checks.json -->
+<style>
+.wr{display:grid;grid-template-columns:270px minmax(0,1fr);gap:4px;margin-bottom:4px}.wr>*{background:var(--plane);padding:16px 18px 18px}.wr h2{font-size:28px;line-height:1.1;margin:0 0 6px}.wr p{margin:0}
+.ax{position:relative;margin:0 0 14px}.ax .up,.ax .dn{position:relative;height:30px}.ax .bar{height:16px;display:flex;background:color-mix(in srgb,var(--ink) 14%,transparent)}.ax .bar{position:relative}.ax .bar i{height:100%}.ax .bar u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--mute)}
+.fl{position:absolute;white-space:nowrap;font-weight:700;font-size:15px;line-height:24px;padding:0 8px;color:#111}.fl b{font-size:18px;font-variant-numeric:tabular-nums}.up .fl{top:0;background:var(--pb)}.dn .fl{bottom:0;background:var(--db)}
+.fl::after{content:'';position:absolute;left:var(--at);width:4px;margin-left:-2px;height:22px;background:var(--ink)}.up .fl::after{top:24px}.dn .fl::after{bottom:24px}
+.tx{position:relative;height:20px;font-size:13px;color:var(--mute);margin-top:4px}.tx span{position:absolute;white-space:nowrap}
+.sd{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}.sd>div{border-top:4px solid var(--pb);padding-top:8px}.sd>div+div{border-color:var(--db)}.sd h3{margin:0 0 2px;font-size:17px}.sd dl{display:grid;grid-template-columns:62px minmax(0,1fr);gap:2px 10px;margin:6px 0 0}.sd dt{color:var(--mute)}.sd dd{margin:0}
+#who{gap:8px 28px}#who label{display:grid;grid-template-columns:auto 170px;gap:0 12px;align-items:center}
+.pt{font-size:26px;line-height:1.1;margin:34px 0 12px}.tb{display:grid;grid-template-columns:270px minmax(0,1fr);gap:4px;margin-bottom:4px}.tb>*{background:var(--plane);padding:12px 18px}.tb h3{margin:0;font-size:17px;line-height:1.3}
+.tb div>p{margin:0;padding:8px 0;border-top:1px solid color-mix(in srgb,var(--ink) 18%,transparent);display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);gap:0 20px}.tb div>p:first-child{border:0;padding-top:0}.tb div>p:last-child{padding-bottom:0}.tb b{display:block}.tb .d{grid-template-columns:minmax(0,1fr)}
+.hdr{display:grid;grid-template-columns:270px minmax(0,1fr);gap:4px;color:var(--mute);font-size:14px;margin-bottom:4px}.hdr p{margin:0;padding:0 18px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);gap:0 20px}.hdr p:first-child{display:block}
+@media(max-width:900px){.wr,.tb{grid-template-columns:1fr;gap:0;margin-bottom:12px}.wr>:first-child,.tb>:first-child{padding-bottom:0}.hdr{display:none}.tb div>p{grid-template-columns:1fr 1fr}.tb div>p>span:first-child{grid-column:1/-1}.tb div>p>span+span::before{content:'Range';display:block;font-size:13px;color:var(--mute)}.tb div>p>span+span+span::before{content:'Unit'}}
+@media(max-width:600px){.sd{grid-template-columns:1fr;gap:14px}.fl{font-size:13px;padding:0 6px}.fl b{font-size:15px}#who label{grid-template-columns:auto minmax(0,1fr);width:100%}}
+</style>
+<div class="row" id="who"><label for="lv"><span>The example player’s level</span><input type="range" id="lv" min="1" max="60"></label><select id="dg" aria-label="Dungeon"></select><div class="seg" id="fk"></div></div>
+<div id="five"></div>
+<h2 class="pt">Words the chapters share</h2><div id="more"></div>
+<h2 class="pt">Every other value of the math</h2><div class="hdr"><p>Chapter</p><p><span>Value</span><span>Range</span><span>Unit</span></p></div><div id="all"></div>
 <script>
-chapter({title:'Words and units',
-todo:'Say once what level, Power, Pace, Impact and Readiness mean, each with its range, its unit and its chapter. Players and enemies use the same words. “Size” and “weight” are never used for an enemy.'})
+const VALUES=J('json-values');
+chapter({title:'Words and units',question:'What does each word mean, and what is it counted in?',
+formula:()=>'One word, one meaning, for players and enemies',
+words:()=>'Level, Power and Impact mean the same on both sides. Only a player has Pace. A dungeon’s score is read like a player’s Readiness.',
+open(){const {S,M,D,G,PAIR,value,impact,fightImpact,top,fightOf,powerOf,sum,ni,pw,cap,two,isOne,cur,sendTo,shownFight,rated,dungeonOptions,phrase}=party;
+const by=id=>LIST.find(x=>x.id==id),to=id=>link(by(id),'',label(by(id))),n1=M.impact.unit.toLocaleString('en'),most=M.experience.maxLevel;
+// a side of a word: from checks.json, or a word that no chapter works out
+const from=v=>[VALUES[v].is,VALUES[v].range,VALUES[v].unit,to(VALUES[v].from)];
+// the highest level an enemy has, and the words the page has at the top: [word, what sets it apart, the player's side, the other side]
+const high=Math.max(...B.fights.filter(f=>f.level!=null).map(f=>top(f.level)));
+const TOP=['power','boss-power','impact','fight-impact','pace','shown','score'];
+const FIVE=[
+['level','Level','How far a player or an enemy has come. It says nothing about gear or health.',['A player',['the game’s own number',`1 to ${most}`,'levels']],['An enemy',['the game’s own number',`1 or more, ${high} at most so far`,'levels']]],
+['power','Power','How strong someone is for their level. The level itself is not in it. 100 is a player at their best, or one ordinary elite enemy.',['A player',from('power')],['A boss',from('boss-power')]],
+['impact','Impact',`Power with the level in it, so both sides can be compared. ${n1} is one ordinary elite of level ${M.impact.unitLevel}.`,['A player',from('impact')],['A fight',from('fight-impact')]],
+['pace','Pace','How well the run flows. It wins no fight, so a dungeon’s score leaves it out. At 100 the group never waits.',['A player',from('pace')],['An enemy',null]],
+['readiness','Readiness','One number for one decision: go now, or fix something first.',['A player',from('shown')],['A dungeon’s score',from('score')]]];
+const MORE=[
+['readiness','Signal',()=>`One thing AllSet reads about a player and turns into a cost, such as drinks or framerate. There are ${B.player.S.length}.`],
+['pace','Run',()=>`One time through a dungeon. Pace is worked out for one of ${B.get('player.runMinutes')} minutes.`],
+['impact','Role',()=>`What a player does in a fight. Impact counts ${Object.entries(M.roles).map(([r,x])=>`${r=='Tank'?'a tank':r=='Healer'?'a healer':'damage'} × ${x}`).join(', ')}.`],
+['boss-power','Ordinary elite',()=>'The common enemy of a dungeon. At its level it has Power 100, and every other enemy is compared with it.'],
+['boss-power','Helper',()=>'Whoever fights beside a boss. Their Power counts with his.'],
+['boss-power','Control',()=>'Stuns, fears and curses that keep players from acting. It is counted as the share of its Impact the party loses.'],
+['score','Highest boss and hardest pull',()=>`The two fights that stand for a whole dungeon: the boss with the highest level, and the fight picked as the hardest. In ${D.filter(isOne).length} of ${D.length} dungeons one boss is both.`],
+['score','Stand-in',()=>`Fills an empty seat with Power ${M.typical.power}, at the party’s average level, rounded down.`],
+['start-level','Typical party',()=>`A tank, a healer and three damage of one level, each with Power ${M.typical.power}.`]];
+const spec=([is,range,unit,at])=>`<p>${cap(is)}.</p><dl><dt>Range</dt><dd>${range}</dd><dt>Unit</dt><dd>${unit}</dd>${at?`<dt>Chapter</dt><dd>${at}</dd>`:''}</dl>`;
+$('five').innerHTML=FIVE.map(([id,word,what,a,b])=>`<section class="wr" data-w="${word}"><div><h2>${word}</h2><p>${what}</p></div><div><div class="ax" id="x-${id}"></div><div class="sd">${[a,b].map(([who,s])=>`<div><h3>${who}</h3>${s?spec(s):'<p>Has none.</p>'}</div>`).join('')}</div></div></section>`).join('');
+// the rest by chapter, in the book's order
+const group=(rows,line)=>{const o=[];for(const r of rows){const g=o[o.length-1];g&&g[0]==r[0]?g[1].push(r):o.push([r[0],[r]])}return o.map(([c,l])=>`<section class="tb"><h3>${by(c)?to(c):c=='the game'?'From the game':'From the dungeon file'}</h3><div>${l.map(line).join('')}</div></section>`).join('')};
+$('more').innerHTML=group(MORE,([,w,t])=>`<p class="d" data-w="${w}"><span><b>${w}</b>${t()}</span></p>`);
+const at=c=>LIST.findIndex(x=>x.id==c);
+$('all').innerHTML=group(Object.entries(VALUES).filter(([v])=>!TOP.includes(v)).map(([v,x])=>[x.from,v,x]).sort((a,b)=>at(a[0])-at(b[0])),([,v,x])=>`<p data-w="${v}"><span><b>${x.name}</b>${cap(x.is)}</span><span>${x.range}</span><span>${x.unit}</span></p>`);
+// the scales: the player's flag above, the other side's below, the marks that say what the numbers mean under both
+const scale=(id,max,marks,up,dn,bar)=>{const e=$('x-'+id),X=v=>100*Math.min(1,v/max);
+e.innerHTML=`<div class="up"></div><div class="bar">${bar||marks.filter(([v])=>v>0&&v<max).map(([v])=>`<u style="left:${X(v)}%"></u>`).join('')}</div><div class="dn"></div><div class="tx">${marks.map(([v,t])=>`<span data-v="${v}">${t}</span>`).join('')}</div>`;
+const put=(row,f,k)=>{if(!f)return;const t=document.createElement('div');t.className='fl';t.dataset.t=`${k}:${id}`;t.innerHTML=`${f[1]} <b>${f[2]}</b>`;row.append(t);const w=e.clientWidth,x=X(f[0])/100*w,l=Math.max(0,Math.min(w-t.offsetWidth,x-t.offsetWidth/2));t.style.left=l+'px';t.style.setProperty('--at',Math.max(2,Math.min(t.offsetWidth-2,x-l))+'px')};
+put(e.children[0],up,'up');put(e.children[2],dn,'dn');
+// a mark's words stay inside the scale, and one that would touch the last is left out
+let end=-9;for(const s of e.querySelectorAll('.tx span')){const w=e.clientWidth,x=X(+s.dataset.v)/100*w,l=Math.max(0,Math.min(w-s.offsetWidth,x-s.offsetWidth/2));if(l<end+8)s.remove();else{s.style.left=l+'px';end=l+s.offsetWidth}}};
+let tips={};
+const draw=()=>{const P=B.player,m=P.mix(),lv=P.V[P.FI][0],tank=P.V[P.FI][1]==1,role=tank?'Tank':'Damage',own=impact({role,level:lv,power:m.power}),d=cur(),[w,,f,q]=shownFight(),bl=q[0][0],bp=sum(q.map(x=>x[1])),bi=fightImpact(q),r=rated(),me='Example player',him=cap(f.name);
+$('lv').value=lv;$('dg').innerHTML=dungeonOptions();$('fk').innerHTML=two(d).map(([k,t])=>`<button data-s="${k}" aria-pressed="${k==w}">${t}</button>`).join('');
+scale('level',high,[[1,'1'],[most,most]],[lv,me,lv],[bl,him,bl]);
+const pm=Math.max(...B.fights.map(fightOf).filter(Boolean).map(q=>sum(q.map(x=>x[1]))));
+scale('power',pm,[[0,'0'],[100,'100']],[m.power,me,Math.round(m.power)],[bp,him,pw(bp)]);
+const im=Math.max(1.1*M.impact.unit,own,bi);
+scale('impact',im,[[0,'0'],[M.impact.unit,n1]],[own,me,ni(own)],[bi,him,ni(bi)]);
+scale('pace',100,[[0,'0'],[100,'100']],[m.pace,me,Math.round(m.pace)],null);
+scale('readiness',100,[[0,'0'],[G.orange,`${G.orange}, orange`],[G.green,`${G.green}, green`],[100,'100']],[m.shown,me,m.shown],[r.ready,d.name,r.ready],`<i class="bad" style="width:${G.orange}%"></i><i class="warn" style="width:${G.green-G.orange}%"></i><i class="good" style="width:${100-G.green}%"></i>`);
+tips={up:{level:['The example player’s level','Set with the slider at the top. Fit and Bags follow it.'],power:['The example player’s Power',`${Math.round(m.power)}% of what this player could bring at level ${lv}.`],impact:['The example player’s Impact',`${M.roles[role]} as ${tank?'a tank':'damage'} × Power ${Math.round(m.power)}% × ${ni(value(lv))} for level ${lv}.`],pace:['The example player’s Pace',`${Math.round(m.pace)}% of the run is spent playing.`],readiness:['The example player’s Readiness',phrase(m.shown)]},
+dn:{level:[him,`The boss’s level, or his group’s.`],power:[him,q.length>1?`All ${q.length} sides of the fight together: ${q.map(([l,p])=>`Power ${pw(p)} at level ${l}`).join(', ')}.`:`${(bp/100).toFixed(1)} times an ordinary elite of level ${bl}.`],impact:[him,q.map(([l,p])=>`Power ${pw(p)} × ${ni(value(l))} for level ${l}`).join('\n')],readiness:[`The example party in ${d.name}`,phrase(r.ready)]}};B.save()};
+$('lv').oninput=e=>{B.player.setReading(B.player.FI,0,+e.target.value);draw()};
+$('dg').onchange=e=>{S.sel='';sendTo(e.target.value);draw()};$('fk').onclick=e=>{const b=e.target.closest('button');if(b){S.sel=b.dataset.s;draw()}};
+draw();return{tip:(t,a)=>tips[t]?.[a],resize:draw}}})
 </script>

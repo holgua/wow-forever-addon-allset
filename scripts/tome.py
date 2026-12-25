@@ -128,6 +128,11 @@ def entries():
     return [{k: e.get(k) for k in ("edition", "date", "why", "decision", "moved")} for e in json.loads(source("results.json"))["entries"]]
 
 
+def values():
+    """Every value the chapters hand on, as checks.json says it: name, range, unit, from (its chapter), is (its meaning)"""
+    return json.loads(source("checks.json"))["values"]
+
+
 def page_html(facts=None, names=None, draft=None, editions=None):
     """The book: every chapter with the formulas, the numbers and the dungeons in it. draft: the page of a draft, put first
     (scripts/tome_draft.py); editions: the entries, with the draft's own"""
@@ -143,7 +148,8 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         style, markup, _ = read(c)
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
-    pages.append('<script type="application/json" id="json-editions">%s</script>' % _json(entries() if editions is None else editions))
+    for name, given in (("editions", entries() if editions is None else editions), ("values", values())):
+        pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {
         "CSS": source("book.css"), "CONTENTS": _json(contents),
         "NUMBERS": _json(numbers()),

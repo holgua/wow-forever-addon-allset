@@ -11,7 +11,7 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 | `contents.json` | the parts and the order of the chapters |
 | `chapters/<name>.html` | one chapter: its style, its markup, its script |
 | `book.html`, `book.css`, `book.js`, `open.js`, `tips.js` | the shell: the bar, the contents, which chapter is open, what is kept between visits, the one tooltip |
-| `checks.json` | what is written by hand for the checks and approved by Holger: the examples, the laws with their exceptions, the chain (what each chapter takes and gives), the fixed set of players and parties |
+| `checks.json` | what is written by hand for the checks and approved by Holger: the examples, the laws with their exceptions, the chain (what each chapter takes and gives), the fixed set of players and parties. `values` is the home of the words: each value's name, range, unit, chapter (`from`) and meaning (`is`), which the chapter Words and units shows |
 | `checks.js` | asks the formulas for the checks: it isn't in the page, and it works nothing of the math out itself |
 | `results.json` | what the edition gives for the fixed set and every dungeon, with an entry for each edition and each time a result moved: the chapter Editions shows them. `decision` is Holger's yes in his words, only on what starts an edition. Written by `python scripts/tome_draft.py keep`, never by hand |
 | `draft.html` | the first page of a draft, put before the book by `python scripts/tome_draft.py page` |

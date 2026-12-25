@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "words", "example", "experience", "runs", "measured", "certainty", "open-questions"]
+EMPTY = ["map", "example", "experience", "runs", "measured", "certainty", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -27,7 +27,7 @@ PAGE, TESTER = tome.page_html(), tome.tester_html()
 check(PAGE == tome.page_html() and TESTER == tome.tester_html(), "tome: built twice, the same bytes: the checksum can be compared")
 check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfilled")
 check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\n};" in TESTER
-      and not re.search(r"standIns|fightImpact|greyTo|json-editions", TESTER),
+      and not re.search(r"standIns|fightImpact|greyTo|json-editions|json-values", TESTER),
       "tome: the testers' page is public, so nothing about dungeons is in it, not even the names of their formulas")
 
 
@@ -73,7 +73,7 @@ def texts(code):
     return out
 
 
-def sentences(name):
+def prose(name):
     """What a reader sees of a file, piece by piece"""
     source = tome.source(name)
     if name.endswith(".html"):
@@ -85,9 +85,13 @@ def sentences(name):
     for text in found:
         for piece in re.split(r"<[^>]*>", text.replace("\u00a4\"", "\"")):
             piece = " ".join(piece.split())
-            if re.search(r"[A-Za-z\u2019]{3,}", piece) and re.search(r"(?<![\w.#-])\d+([.,]\d+)?(?![\w-])", piece) \
-                    and " " in piece and not re.search(r"[={}]|--|\bvar\(|^[MmLH\d .]+$|px", piece):
+            if re.search(r"[A-Za-z\u2019]{3,}", piece) and " " in piece and not re.search(r"[={}]|--|\bvar\(|^[MmLH\d .]+$|px", piece):
                 yield piece
+
+
+def sentences(name):
+    """The pieces with a number typed"""
+    return (x for x in prose(name) if re.search(r"(?<![\w.#-])\d+([.,]\d+)?(?![\w-])", x))
 
 
 # The start of a sentence that has a number typed, and why that is no number of the math
@@ -113,6 +117,8 @@ TYPED = {
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
     "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
     "A kill gives a player no experience": "the game's own rule, as party.js has it (greyTo)",
+    "1 or more, \u00a4 at most so far": "the lowest level there is", "How strong someone is for their level": "Power at its best, and the unit itself",
+    "How well the run flows": "Pace at its best", "The common enemy of a dungeon": "the unit itself",
     "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",
     "2. Worn items lose worth": "a heading", "3. Worn out items break": "a heading",
 }
@@ -126,12 +132,20 @@ for name in FILES:
 check(loose == [], "tome: a number typed into a sentence is on the list with its reason", loose[:12])
 check_eq(sorted(set(TYPED) - seen), [], "tome: every sentence on that list is still in the book")
 
+# Both sides of a fight have Level, Power and Impact: an enemy never has a size, a weight or strength (Holger, 25 Dec 2026)
+ENEMIES = ["party.js", "party-view.js"] + ["chapters/%s.html" % c for part in json.loads(tome.source("contents.json"))
+                                           if part["title"].startswith("Part 2") for c in part["chapters"]]
+OTHER = re.compile(r"\b(siz(e|es|ed)|weigh\w*|strengths?)\b", re.I)
+found = ["%s: %s" % (name, text) for name in ENEMIES for text in prose(name) if OTHER.search(text)]
+found += ["checks.json, %s: %s" % (v, x) for v, x in tome.values().items() if OTHER.search(x["name"] + " " + x["is"] + " " + x["unit"])]
+check(len(ENEMIES) == 6 and found == [], "tome: an enemy has Power and Impact, never a size, a weight or strength", found)
+
 # ------------------------------------------------------------------------------------------------------------------
 # 3. In a browser: every chapter opens, with the numbers as they are and with all of them moved
 LOOK = """
 const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>REPORT.errors.push((open?.id||'contents')+': '+e.message));
 try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
-const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',page:x.id=='editions'?p:'',leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
+const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
 REPORT.chapters=visit();
 const rows=B.sets().flatMap(g=>g.rows),fixed=FIXED(NUM).map(r=>r[0]);
 REPORT.numbers={rows:rows.map(r=>r.path),fixed,out:rows.filter(r=>{const v=B.get(r.path);return typeof v!='number'||v<r.lo||v>r.hi}).map(r=>r.path)};
@@ -152,7 +166,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("numbers", "editions")))] == [],
+                                   and (first[i]["sources"] or i in ("words", "numbers", "editions")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -172,6 +186,22 @@ if BROWSER and not said["errors"]:
              "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
     WORDS = ("readiness", "pace", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
+
+    # Words and units: every value of checks.json once, with its range, its unit and its chapter
+    said_, values = first["words"]["said"], tome.values()
+    SIDES = {"Power": ["power", "boss-power"], "Impact": ["impact", "fight-impact"], "Pace": ["pace"], "Readiness": ["shown", "score"]}
+    where = dict({v: v for v in values}, **{v: w for w, vs in SIDES.items() for v in vs})
+    at_top = {v for vs in SIDES.values() for v in vs}
+    lost = [v for v, x in values.items() if where[v] not in said_ or said_[where[v]][0] != 1
+            or not all(x[k].lower() in said_[where[v]][1].lower() for k in ("is", "range", "unit"))
+            or v not in at_top and x["name"] not in said_[where[v]][1]
+            or x["from"] in IDS and x["from"] not in said_[where[v]][2]]
+    check_eq(lost, [], "tome: Words and units shows every value once, with its range, its unit and a link to its chapter")
+    twice = [v for v in at_top if v in said_]
+    check(twice == [] and set(SIDES) | {"Level"} <= set(said_), "tome: the five words stand at the top, and not again in the list", twice)
+    check(said_["Level"][1].count("Range") == 2 and "Has none." in said_["Pace"][1], "tome: level has its range on both sides, and an enemy has no Pace")
+    check_eq([w for w in ("Run", "Role", "Stand-in", "Typical party") if said_[w][1] == after["words"]["said"][w][1]], [],
+             "tome: a word that says a number follows it")
 
     # Editions: every entry of results.json, newest first, as text and never as markup
     kept = tome.entries()

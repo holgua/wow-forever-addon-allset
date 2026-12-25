@@ -110,8 +110,8 @@ USES = {c: re.findall(r"'(\w+)'", re.search(r"uses:\[(.*?)\]", tome.chapter(c)[2
 GIVES = {c: [v for v in VALUES if VALUES[v]["from"] == c] for c in MATH}
 OUTSIDE = [v for v in VALUES if VALUES[v]["from"] in ("the game", "docs/dungeons/")]
 check_eq(sorted(CHAIN), sorted(MATH), "chain: every chapter with math says what it takes")
-check_eq([v for v in VALUES if v not in OUTSIDE and VALUES[v]["from"] not in MATH or not all(VALUES[v].get(k) for k in ("name", "unit", "is"))], [],
-         "chain: every value has its name, its unit and the one chapter it comes from")
+check_eq([v for v in VALUES if v not in OUTSIDE and VALUES[v]["from"] not in MATH or not all(VALUES[v].get(k) for k in ("name", "range", "unit", "is"))], [],
+         "chain: every value has its name, its range, its unit and the one chapter it comes from")
 check_eq([c for c in MATH if not GIVES[c] or not CHAIN[c]["takes"]], [], "chain: every chapter takes something and gives something")
 check_eq([(c, v) for c in CHAIN for v in CHAIN[c]["takes"] + CHAIN[c].get("shows", []) if v not in VALUES or v in GIVES[c]], [],
          "chain: a chapter takes values the chain knows, from other chapters")
