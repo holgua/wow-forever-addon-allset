@@ -22,7 +22,7 @@ Its private folder is `/mnt/project-files/security-janitor/` (`$S` below): `priv
 
 ## 1. The eyes
 
-On a branch from `origin/main` (the one your session names, or `claude/janitor-<date>-checks`), with a new empty folder for the night:
+On a branch from `origin/main` (the one your session names, or `claude/janitor-<date>-checks`):
 
 ```
 S=/mnt/project-files/security-janitor; N=$(mktemp -d); export PATH=$PATH:~/go/bin
