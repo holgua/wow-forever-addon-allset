@@ -51,7 +51,7 @@ What **Still open** lists waits on Holger or on a merge: check it is on his list
 
 ## 3. Tonight's subject
 
-One subject a night in turn, only when something in it changed; `scan` names it. Read what changed since its last look (its first look: all of it). Leave it out when seven-day use is over 75% (`CLAUDE.md`, "Working within budget"), and don't mark it.
+One subject a night in turn, only when something in it changed; `scan` names it. Read what changed since its last look (its first look: all of it). Leave it out when seven-day use is over 75% (`CLAUDE.md`, "Working within budget").
 
 - **messages from other players**: follow every value from `Comm.lua` through the decoders to the screen as if a changed AllSet had sent it. Text only as plain words (`PR.SafeText`), numbers and lengths that stay sane, no received text as code, in a link, a chat line or a saved setting, no way to make others send without end.
 - **workflows and downloads**: what an outsider's pull request, issue or tag can reach, permissions, pins, secrets in a step that runs strangers' code, what the zips and install scripts hold and fetch.
