@@ -10,15 +10,15 @@
 --   the details of the dungeon selected in its side panel (DungeonDetails.lua) on the right, each scrolling on its own.
 --   The list: the faction's dungeons in level bands (PR.DUNGEON_BANDS, "Level 10 to 19"), each by its start level, 4 tiles
 --   to a row. A band folds like the party panel's categories (a click on its name, an arrow before it; saved,
---   dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when nobody gets experience
---   there), and the bands below glide up.
+--   dungeonFolded): folded, a lamp per dungeon on its header row in its grade's colour (grey when the
+--   dungeon is dimmed), and the bands below glide up.
 --   A dungeon's tile (167 x 56): its painting scaled up to cover it, Forever's "Rich" (a second copy multiplied over
 --   it), a dark classic one lifted (a copy added to it), darker at the top behind the texts; the name white in
 --   Morpheus 14, a split part on its second line smaller; its levels in gold at the top right; the party's readiness
 --   for it as a bar along the bottom edge (6 high), as long as the score, in its grade's colour (DungeonRating.lua
 --   judges, this only draws); a red one always whole, as most red dungeons score 0. Dimmed (.42, texts and bar grey)
---   when nobody in the party gets experience there any more, and only then (Holger, 22 Dec 2026,
---   dungeon-chart-scale/decisions.md in the project files). A click on it, or on its lamp, selects it (a gold rim). One is
+--   when nobody in the party gets experience from at least half of its kills, and only then (Holger, 22 and
+--   25 Dec 2026). A click on it, or on its lamp, selects it (a gold rim). One is
 --   always selected: until a click this session, the highest one the party is ready for (green, else orange) with
 --   experience for somebody. No hover (until 23 Dec 2026 a tile and a lamp had one): the side panel says it all.
 -- It moves (Motion.lua): a party change glides the bars and fades the tiles between dimmed and not, the header's count
@@ -62,8 +62,8 @@ local FRAME_C = { 0.29, 0.23, 0.16 }      -- a tile's bronze edge
 local GROUND = { 0.14, 0.11, 0.08 }       -- a tile's ground under the painting
 local SEP_C = { 0.23, 0.16, 0.09 }        -- the header's line
 local RULE_C = { 0.62, 0.52, 0.30, 0.95 } -- a band's rule (the party panel's categories')
-local LAMP_NONE = { 0.25, 0.24, 0.22 }    -- a lamp of a dungeon nobody gets experience in
-local BAR_NONE = { 0.54, 0.52, 0.49 }     -- the bar of a dungeon nobody gets experience in (dimmed with its tile)
+local LAMP_NONE = { 0.25, 0.24, 0.22 }    -- a lamp of a dungeon nobody gets enough experience in
+local BAR_NONE = { 0.54, 0.52, 0.49 }     -- the bar of a dungeon nobody gets enough experience in (dimmed with its tile)
 local FLAT = "Interface\\Buttons\\WHITE8x8"
 
 -- The fonts: Morpheus, the game's own, for the names (it swaps it by locale itself), 14 and its part 11
@@ -565,7 +565,7 @@ local function PointArrow(a, open)
 end
 
 
--- A tile's rating as drawn: its grade and whether nobody gets experience there (read from outside)
+-- A tile's rating as drawn: its grade and whether nobody gets enough experience there (read from outside)
 function PR.DungeonTileRating(tile)
     local r = PR.DungeonRating(tile.d, guids)
     return r and { grade = r.grade, nobodyXp = r.nobodyXp } or nil

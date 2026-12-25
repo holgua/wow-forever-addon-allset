@@ -10,6 +10,7 @@ tests/areas/climb.py builds it and checks the words against the facts; the code 
 
   python scripts/climb.py            builds _climb/index.html
   python scripts/climb.py check      fails when a sentence, a name or a tooltip is missing, unused or doesn't fit
+  python scripts/climb.py runs       writes how many runs each dungeon takes into docs/dungeons/dungeons.json, from its levels
   python scripts/climb.py sha256     the checksum of the page these files give, to compare with the published one
 
 Needs lupa (pip install lupa), as the tests do.
@@ -29,6 +30,14 @@ LANGS = ("en", "de")
 SIDES = dungeons.SIDES
 TOP = 60                                        # the highest level: no experience any more
 KILLS = (0.8, 1.25)                             # how far the kills of a run may be off, down and up
+REST = 0.66                                     # how the guessed kills of a run count, rested experience and a group's share in it
+# Classic's experience from each level to the next, 1 to 59
+LEVEL_UP = (400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 10100, 11400, 12900, 14400, 16000, 17700,
+            19400, 21300, 23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400, 50800, 54500,
+            58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700, 95800, 101000, 106300, 111800, 117500, 123200,
+            129100, 135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800)
+# From which level the experience for a lower enemy falls to nothing over so many levels
+FADE = ((7, 5), (9, 6), (11, 7), (15, 8), (19, 9), (29, 11), (39, 12), (44, 13), (49, 14), (54, 15), (59, 16))
 PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
 SPLIT_AT = '"@CLIMB@"'
 BOSS_FIELDS = ("title", "pronoun") + dungeons.TEXT_FIELDS       # what the page takes of a boss's texts
@@ -72,6 +81,53 @@ def ratings(facts, names):
                          "boss": percent(r.bossParts, r.start)} for r in pr.DUNGEON_RANGES.values()}
     order = {side: [ids[r.name] for r in pr.DungeonsFor(side).values()] for side in SIDES}
     return out, order, int(100 * pr.DUNGEON_MODEL.REF_RATIO.green + 0.5)
+
+
+def _kill(level, enemy):
+    """Classic's experience for one ordinary enemy: more for a higher one, less for a lower one, none for a grey one"""
+    if enemy <= (0 if level <= 5 else level - 5 - level // 10 if level < 40 else level - 1 - level // 5):
+        return 0
+    full = level * 5 + 45
+    if enemy >= level:
+        return full * (1 + 0.05 * min(enemy - level, 4))
+    return full * (1 - (level - enemy) / next(z for top, z in FADE if level <= top))
+
+
+def runs(facts, rating):
+    """How many runs take a group from each dungeon's start through its last level, [fewest, most] per dungeon id and
+    faction: the experience those levels need, shared evenly with every other dungeon that fits them, less what its quests
+    give, over the experience of its kills. A guess, as the kills of a run are one."""
+    out = {d["id"]: {} for d in facts["dungeons"]}
+    for side in SIDES:
+        here = [d for d in facts["dungeons"] if d["faction"] in ("both", side)]
+        levels = {d["id"]: range(rating[d["id"]]["start"], min(d["lastLevel"], TOP - 1) + 1) for d in here}
+        for d in here:
+            e = d["enemies"]
+            by = e.get("byLevel") or [[lv, 1] for lv in range(e["levels"][0], e["levels"][1] + 1)]
+            quests = sum(q["xp"] or 0 for q in dungeons.quests_of(d, side))
+            row = []
+            for k in reversed(KILLS):
+                each = [REST * round(e["kills"] * k) * sum(n * _kill(lv, m) for m, n in by) / sum(n for _, n in by)
+                        for lv in levels[d["id"]]]
+                need = sum(LEVEL_UP[lv - 1] / sum(lv in o for o in levels.values()) / xp for lv, xp in zip(levels[d["id"]], each) if xp)
+                row.append(max(1, round(need - quests * len(each) / sum(each))))
+            out[d["id"]][side] = row
+    return out
+
+
+def write_runs():
+    """The runs into the central file, only their own places in it; the names of the dungeons that changed"""
+    path = os.path.join(REPO, dungeons.FACTS)
+    text, (facts, names), changed = open(path, encoding="utf-8").read(), dungeons.load(), []
+    for i, row in runs(facts, ratings(facts, names)[0]).items():
+        at = text.index('"runs": ', text.index('"id": "%s"' % i))
+        old = text[at:text.index("}", at) + 1]
+        new = '"runs": ' + json.dumps(row)
+        text = text[:at] + new + text[at + len(old):]
+        changed += ["%s: %s, was %s" % (names["dungeon"][i], new[8:], old[8:])] if new != old else []
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    return changed
 
 
 # ----- The words -----
@@ -253,6 +309,11 @@ def faults(facts=None, names=None, own=None):
             if re.search(r"(Drop Chance|Dropchance): \d", text):
                 out.append("tooltips.%s: item %s has its drop chance typed" % (lang, i))
 
+    # The runs follow from the levels: a start or a last level that moves takes them along
+    followed = runs(facts, ratings(facts, names)[0])
+    out += ["%s: %s: runs %s, but its levels give %s (python scripts/climb.py runs)" % (dungeons.FACTS, d["id"], d["runs"], row)
+            for d, row in ((d, followed[d["id"]]) for d in facts["dungeons"]) if d["runs"] != row]
+
     # Where a quest or the enemies were found
     listed = [i for ids in own["sources"]["quests"].values() for i in ids]
     out += ["sources: quest %d isn't in the central file once" % i
@@ -264,9 +325,12 @@ def faults(facts=None, names=None, own=None):
 
 
 def main(args):
-    if args not in ([], ["check"], ["sha256"]):
+    if args not in ([], ["check"], ["sha256"], ["runs"]):
         print(__doc__)
         return 2
+    if args == ["runs"]:
+        print("\n".join(write_runs() or ["No dungeon's runs changed"]))
+        return 0
     wrong = faults()
     if wrong:
         print("\n".join(wrong))

@@ -136,7 +136,7 @@ EXPECTED_STARTS = {"Hall of Thanes": 14, "Ragefire Chasm": 13, "Ruins of Lordaer
     "Gnomeregan (back)": 29, "Scarlet Monastery (Graveyard)": 31, "Razorfen Kraul": 30,
     "Scarlet Monastery (Library)": 34, "Scarlet Monastery (Armory)": 37, "Uldaman (front)": 37, "Razorfen Downs": 39,
     "The Drowned City": 37, "Scarlet Monastery (Cathedral)": 39, "Krol'Dok Stronghold": 41, "Uldaman (back)": 44,
-    "Zul'Farrak": 47, "Maraudon": 48, "Alcaz Island Prison": 52, "Sunken Temple": 51, "Blackrock Depths (front)": 53,
+    "Zul'Farrak": 47, "Maraudon": 48, "Alcaz Island Prison": 51, "Sunken Temple": 51, "Blackrock Depths (front)": 53,
     "Dire Maul (East)": 53, "Blackrock Depths (back)": 55, "Blackrock Spire (Lower)": 56, "Dire Maul (West)": 56,
     "Blackmaw Hold": 57, "Scholomance": 57, "Stratholme": 57, "Dire Maul (North)": 58, "Shaper's Terrace": 59}
 starts = {d.name: (EXPECTED_STARTS.get(d.name), d.start) for d in g.PR.DUNGEON_RANGES.values()}
@@ -146,7 +146,7 @@ check_eq({d.name: d.start for d in g.PR.DUNGEON_RANGES.values() if d.start != PR
          "dungeon data: each start is PR.DungeonStart, the function that scores a party")
 check_eq(len(starts), 37, "dungeon data: 37 dungeons, both factions (Blackrock Depths in two)")
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if not (d.start <= d.last and d.faction in ("both", "Alliance", "Horde"))],
-         [], "dungeon data: every start at most its last level with experience, every faction Alliance, Horde or both")
+         [], "dungeon data: every start at most its last level, every faction Alliance, Horde or both")
 check_eq([d.name for d in PR.DUNGEON_RANGES.values() if PR.DungeonArt(d.name) is None], [],
          "dungeon data: every dungeon has its painting (by its name, or the name without its part)")
 check(PR.DungeonArt("Shaper's Terrace")[1][1] == 0.1, "dungeon data: Shaper's Terrace's loading screen is cut out of its frame")
@@ -235,7 +235,43 @@ rs = PR.DungeonRating(vc, None, solo21)
 check(abs(rs.ratio - PR.DungeonRatio(vc.pullParts, members((21, "DAMAGER"), (21, "TANK"), (21, "HEALER"), (21, "DAMAGER"),
                                                              (21, "DAMAGER")))) < 1e-9,
       "stand-ins: alone at 21, the fights as a tank, a healer and two damage dealers at 21 beside you")
-check(rs.noXp[1] is None and not rs.nobodyXp, "stand-ins: no-experience reads only the real players")
+check(rs.xpShare == 1 and not rs.nobodyXp, "stand-ins: the experience reads only the real players", rs.xpShare)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Unit: whether a dungeon gives the party enough experience (Holger, 25 Dec 2026: "dim under half"): a kill pays a player
+# when the enemy isn't grey to them and nobody in the group is more than 12 levels above it
+# ---------------------------------------------------------------------------------------------------------------------
+paying = lambda d_, *levels: PR.DungeonRating(d_, None, members(*[(n_, "DAMAGER") for n_ in levels]))
+# ten kills at 20, thirty at 24, sixty at 28
+ladder = g.PR.DungeonRating and w.clients[LEAD].eval("""function(d) local o = {} for k, v in pairs(d) do o[k] = v end
+    o.kills = { { 20, 10 }, { 24, 30 }, { 28, 60 } } return o end""")(vc)
+for levels, share, why in [
+        ((20,) * 5, 1, "nothing is grey at 20"),
+        ((27,) * 5, 0.9, "20 is grey from 27"),
+        ((32,) * 5, 0.6, "24 is grey from 32: over half still pays"),
+        ((35,) * 5, 0.6, "28 is still green at 35"),
+        ((36,) * 5, 0, "28 is grey from 36"),
+        ((36, 36, 36, 36, 35), 0.6, "the one who gets the most counts"),
+        ((32, 20, 20, 20, 20), 1, "12 above the lowest enemy stops nothing"),
+        ((33, 20, 20, 20, 20), 0.9, "13 above the enemies of 20 stops their experience for everyone"),
+        ((37, 20, 20, 20, 20), 0.6, "13 above the enemies of 24 stops theirs too"),
+        ((41, 20, 20, 20, 20), 0, "13 above every enemy: nobody gets anything"),
+        ((35,), 0.6, "alone: the stand-ins count for nothing"),
+        ((60,) * 5, 0, "nobody gets experience at the highest level"),
+        ((37, 37, None), 0.6, "a level not known: only who is too far above counts"),
+        ((41, None), 0, "a level not known: one player too far above still stops it all")]:
+    got_ = paying(ladder, *levels)
+    check(abs(got_.xpShare - share) < 1e-9 and got_.nobodyXp == (share < 0.5), "experience: %s: %s" % (levels, why), got_.xpShare)
+check(paying(find(g, "Stratholme"), *(60,) * 5).nobodyXp is False, "experience: a dungeon up to 60 never dims")
+half_ = [(d_.name, d_.start, d_.last) for d_ in PR.DUNGEON_RANGES.values()
+         if any(paying(d_, *(n_,) * 5).nobodyXp for n_ in range(1, d_.last + 1))]
+check_eq(half_, [], "experience: five of one level are never dimmed out of a dungeon inside its range")
+check_eq([paying(vc, *(n_,) * 5).nobodyXp for n_ in (24, 25, 26)], [False, False, True],
+         "experience: the Deadmines, up to 24, still give half their kills at 25, too few at 26")
+check_eq([paying(vc, n_, 21, 21, 21, 20).nobodyXp for n_ in (31, 32, 36)], [False, True, True],
+         "experience: a player from level 32 on in a group for the Deadmines dims them, though the others are inside its range")
+check_eq((find(g, "Scarlet Monastery (Library)").last, paying(find(g, "Scarlet Monastery (Library)"), *(41,) * 5).xpShare), (41, 1),
+         "experience: every kill in the Library still gives some at 41")
 
 # The chart's levels (title-tabs/decisions.md): a fight's green level is where a standard party's ratio is 100%, its
 # orange 120%; the party's level is the standard party that does as well on the worse fight
@@ -343,8 +379,8 @@ check_eq([g.AllSetDungeonName.fontSize, g.AllSetDungeonPart.fontSize, g.AllSetDu
 grades = {PR.DungeonRating(tile(g, n).d, g.PR.DungeonPanelPlayers()).grade for n in shown}
 check("warn" in grades or "good" in grades, "dungeon tile: a party around 20 is not red everywhere", grades)
 hall = PR.DungeonRating(find(g, "Hall of Thanes"), g.PR.DungeonPanelPlayers())
-check(hall.noXp[1] is not None and not hall.nobodyXp,
-      "dungeon tile: Hall of Thanes (13-18): the players above 18 get no experience, the others still do")
+check(0.5 <= hall.xpShare and not hall.nobodyXp, "dungeon tile: Hall of Thanes (13-18): lit while one of the party gets experience",
+      hall.xpShare)
 check_eq(PR.DungeonRating(find(g, "Stratholme"), g.PR.DungeonPanelPlayers()).grade, "bad",
          "dungeon tile: Stratholme is red for a party around 20")
 r = PR.DungeonRating(vc, g.PR.DungeonPanelPlayers())
@@ -917,7 +953,7 @@ check_eq([d.name for d in PR.DUNGEON_RANGES.values() if d.estimate], [],
          "dungeon data: no dungeon is an estimate any more, the five Horde-only ones researched too")
 brd = find(g, "Blackrock Depths (front)")
 check_eq(list(PR.DungeonFacts(brd, "Horde")), ["3-4", 12], "dungeon facts: the Horde's runs and quests where they differ")
-check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["3-5", 10], "dungeon facts: the Alliance's runs and quests")
+check_eq(list(PR.DungeonFacts(brd, "Alliance")), ["3-4", 10], "dungeon facts: the Alliance's runs and quests")
 # Ruins of Lordaeron for both factions (Holger, 20 Dec 2026): in both grids, each faction's own runs and quests
 ruins = find(g, "Ruins of Lordaeron")
 check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values()]
@@ -925,7 +961,7 @@ check("Ruins of Lordaeron" in [d.name for d in PR.DungeonsFor("Alliance").values
       "dungeon grid: Ruins of Lordaeron in the Alliance's grid and the Horde's")
 check_eq([list(PR.DungeonFacts(ruins, "Alliance")), list(PR.DungeonFacts(ruins, "Horde"))], [["1-2", 4], ["1", 6]],
          "dungeon facts: Ruins of Lordaeron's runs and quests for each faction")
-check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["5-8", 5],
+check_eq(list(PR.DungeonFacts(find(g, "Ragefire Chasm"), "Horde")), ["7-11", 5],
          "dungeon facts: a Horde-only dungeon's own runs and quests")
 check_eq(list(PR.DungeonFacts(find(g, "Stratholme"), "Horde")), ["1", 8],
          "dungeon facts: a Horde quest count without Horde runs keeps the runs")

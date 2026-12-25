@@ -602,13 +602,13 @@
    {"name": "Deadly Poison", "again": 14, "timer": "middle timer", "damage": 5},
    {"name": "Grievous Garrote", "again": 15.4, "timer": "middle timer", "damage": 42}
   ]},
- "zarla-blazeroar": {"recorded": false, "hits": 28, "levels": [49.2, 53.5], "helpers": [],
+ "zarla-blazeroar": {"recorded": false, "hits": 30, "levels": [48.8, 51.2], "helpers": [],
   "spells": [
-   {"name": "Fear", "again": 28, "timer": "middle timer", "control": 14.4, "how": "fear"},
-   {"name": "Fireball", "again": 14, "timer": "middle timer", "damage": 9},
-   {"name": "Flame Breath", "again": 19.6, "timer": "middle timer", "damage": 7},
-   {"name": "Flamestrike", "again": 19.6, "timer": "middle timer", "damage": 15},
-   {"name": "Searing Scales", "again": 19.6, "timer": "middle timer", "damage": 38},
-   {"name": "Thrash", "again": 22.4, "timer": "middle timer", "damage": 3}
+   {"name": "Fear", "again": 28, "timer": "middle timer", "control": 3.6, "how": "fear"},
+   {"name": "Fireball", "again": 14, "timer": "middle timer", "damage": 13},
+   {"name": "Flame Breath", "again": 19.6, "timer": "middle timer", "damage": 5},
+   {"name": "Flamestrike", "again": 19.6, "timer": "middle timer", "damage": 22},
+   {"name": "Searing Scales", "again": 19.6, "timer": "middle timer", "damage": 28},
+   {"name": "Thrash", "again": 22.4, "timer": "middle timer", "damage": 2}
   ]}
 }

@@ -30,11 +30,11 @@ After a change run `python scripts/dungeons.py`, which writes `DungeonData.lua` 
 | `id`, `instance` | its own key, and the game's dungeon it is (part of) |
 | `faction` | `Alliance`, `Horde` or `both` |
 | `zone` | the zone its entrance is in, a zone ID |
-| `lastLevel` | the last level that still gives experience |
+| `lastLevel` | the last level of its range: about 9 of 10 kills still give experience there |
 | `minutes`, `minutesFrom` | how long a run usually takes, and where that comes from: `recorded` (the median of recorded Forever runs, MetaBot), `videos` (the median of recorded videos), `half` (a split dungeon: half of the whole one's time, a guess); 22 Dec 2026. The Thunder Dome shows them, the add-on doesn't |
-| `runs` | per faction, how many runs its quests take: `[fewest, most]` |
+| `runs` | per faction, how many runs take a group from its start through its last level, `[fewest, most]`, a guess. Never typed: `python scripts/climb.py runs` works them out from the levels, the enemies and the quests, and `python scripts/climb.py check` fails while they don't follow |
 | `new` | new in WoW Forever |
-| `enemies` | what a run kills: `levels` `[lowest, highest]`, how many `kinds`, about how many `kills` a run (a guess from the kinds), and `xpShare`, the percent of the kills that give experience at `lastLevel` and one level above (`null` not known; left out at 60) |
+| `enemies` | what a run kills: `levels` `[lowest, highest]`, how many `kinds`, about how many `kills` a run (a guess from the kinds), and `xpShare`, the percent of the kills that give experience at `lastLevel` and one level above (`null` not known; left out at 60), each kind of enemy counted once; and `byLevel`, how the kills spread over the enemies' levels, `[level, how many]`, counted from where each enemy stands (25 Dec 2026; by kinds for the Hall of Thanes, the Ruins of Lordaeron, the Excavation Site, the City of Dalaran, the Drowned City, Krol'Dok Stronghold and Alcaz, whose enemies nobody has counted; a split dungeon's split by level, not by place). The add-on dims a tile by it. Left out at 60, where every kill gives experience until the highest level |
 | `pull` | the hardest pull: `npc`, one of the bosses below (its fight is that boss's, the same wherever he stands), or for a pack `npc`, `count`, their `level` and the `power` of each |
 | `bosses` | below |
 | `quests` | below |
@@ -68,7 +68,7 @@ The page a party and a dungeon go into and one number comes out of; its copy to 
 
 | Block | What it is |
 | --- | --- |
-| `spec` | every number the add-on uses, its only home: what each role counts (`roles`), a party's `seats`, what is left without a tank or a healer (`missing`), the `typical` player's Power, Impact (`impact`: `unit` for a damage player with Power 100 at `unitLevel`, `perLevel` more with each level, the same for players and enemies; from more than `cliffAt` levels above a player on, their Impact against that enemy is divided by `cliff` for each further level), the score's corners (`score`), the Power of a boss nobody has counted and of each of his adds (`byHand`). `python scripts/dungeons.py` writes it into `DungeonData.lua` as `PR.DUNGEON_SPEC` |
+| `spec` | every number the add-on uses, its only home: what each role counts (`roles`), a party's `seats`, what is left without a tank or a healer (`missing`), the `typical` player's Power, Impact (`impact`: `unit` for a damage player with Power 100 at `unitLevel`, `perLevel` more with each level, the same for players and enemies; from more than `cliffAt` levels above a player on, their Impact against that enemy is divided by `cliff` for each further level), the score's corners (`score`), when a dungeon is greyed out (`experience`: under which `share` of the kills that give somebody experience; the levels a player may be `above` an enemy before its experience stops for the whole group, the game's own rule since 14 Nov 2026; the `maxLevel`, where nobody gets any), the Power of a boss nobody has counted and of each of his adds (`byHand`). `python scripts/dungeons.py` writes it into `DungeonData.lua` as `PR.DUNGEON_SPEC` |
 | `ready` | what the page can switch on and the add-on doesn't use: Pace |
 | `pyramid`, `facts`, `spells` | filled in when the page is built: the double pyramid's shares, colors and phrases, the dungeons above with everything known about each boss and the words of `fights.json`, and the bosses' spells |
 

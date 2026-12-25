@@ -25,7 +25,7 @@ The public page https://claude.ai/artifact/MW2pCG9gwPRowtgmJQu5po: every dungeon
 
 ## After a change
 
-1. A fact changes in `docs/dungeons/`, never here. A new drop needs its tooltip in both languages: `https://nether.wowhead.com/forever/tooltip/item/<ID>`, German with `?locale=3`, without its comments, links and sell price, the chance as `{chance}`. A boss's text changed or added in `docs/dungeons/bosses.json` needs the same in `bosses.de.json`: a missing one is found, one that no longer says the same is not. Then `python scripts/climb.py check` names every sentence, name or tooltip that is missing or left over. `tests/areas/climb.py` runs it too.
+1. A fact changes in `docs/dungeons/`, never here. When a start or a last level moves, `python scripts/climb.py runs` writes the runs that follow. A new drop needs its tooltip in both languages: `https://nether.wowhead.com/forever/tooltip/item/<ID>`, German with `?locale=3`, without its comments, links and sell price, the chance as `{chance}`. A boss's text changed or added in `docs/dungeons/bosses.json` needs the same in `bosses.de.json`: a missing one is found, one that no longer says the same is not. Then `python scripts/climb.py check` names every sentence, name or tooltip that is missing or left over. `tests/areas/climb.py` runs it too.
 2. After the merge, compare `python scripts/climb.py sha256` with the public page's checksum (`list_files` of the claude-artifacts server, artifact `a60475d3-6e4b-4733-b438-646b6b689f14`). When they differ, the thread that merged builds the page and updates the artifact with `_climb/index.html`.
 3. Corrected numbers and facts go out with the merge. A change to how the page looks or what it says waits for Holger's OK, on a private preview.
 
