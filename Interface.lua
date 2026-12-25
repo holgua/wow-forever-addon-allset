@@ -49,8 +49,7 @@ local groups = {
     -- of them or the game's own put back (SetGameAPI(name, nil)), an event raised to AllSet as the game would
     Game = Group({ "GAME_API", "SetGameAPI", "GameEvent" }),
     -- AllSet's windows and buttons: open, close, refresh, the frame (made on first use)
-    Windows = Group({ "ShowOwnDetailsPanel", "ShowDetailsPanel", "HideDetailsPanel", "RefreshDetailsPanel",
-                      "detailsPanel", "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
+    Windows = Group({ "ToggleBagWindow", "bagWindow", "ToggleTalentWindow", "talentWindow",
                       "ShowPartyPanel", "HidePartyPanel", "TogglePartyPanel", "RefreshPartyPanel", "partyPanel",
                       "ToggleQuestPanel", "QuestPanelShows", "QuestPanelModel", "RefreshQuestPanel", "questPanel",
                       "ToggleBossPanel", "BossPanelShows", "BossPanelModel", "bossPanel",
@@ -61,7 +60,6 @@ local groups = {
                       "WindowTab", "WindowTabButtons", "WINDOW_TABS",
                       "ShowChangelog", "HideChangelog", "RefreshChangelog", "changelogWindow", "CharacterTab",
                       "CharacterSideTabs", "ForeverTabMetrics", "MinimapButton", "ShowTooltip", "BadgeFor",
-                      "DollFrameSource",
                       "RefreshSpellIcons", "RefreshTalentNames", "MotionIdle", "HeaderArt", "BAR_H" }),
     -- Everything that takes the mouse (the list, each place's hover and click), where a frame sits on screen, the
     -- tooltips as drawn (the game's and AllSet's own, the hovers' overlay and measurements)
@@ -69,10 +67,9 @@ local groups = {
                      "ShownTip", "HideTips", "TipOwnedBy", "HoverTip", "HoverOverlay", "HoverFonts", "HOVER" }),
     -- This client's framerate and latency
     Performance = Group({ "PerfReport" }),
-    -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, who sends a fight row, the game's
-    -- slot frames; the bosses' texts handed over (AllSet_Bosses, loaded on demand)
-    Data = Group({ "SetBossTexts", "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "FIGHT_CLASSES", "GAME_SLOT",
-                   "GEAR_SLOT_ATLAS" }),
+    -- Static data: the shared items, why a value is unknown, the equipment slots, class reagents, who sends a fight row;
+    -- the bosses' texts handed over (AllSet_Bosses, loaded on demand)
+    Data = Group({ "SetBossTexts", "ITEMS", "UNKNOWN_WHY", "EQUIPMENT_SLOTS", "REAGENTS", "FIGHT_CLASSES" }),
 }
 
 local groupNames = { "Version" }

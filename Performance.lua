@@ -13,7 +13,7 @@
 -- a 30 cap still counts, a player who tabbed out doesn't.
 --
 -- The two values are inline items with the heartbeat flag (Items.lua): they travel in every hello and answer, and while
--- a group member's details panel shows this player (the watch) a change goes out within 2 s like every other row; when
+-- a group member's Details tab shows this player (the watch) a change goes out within 2 s like every other row; when
 -- nobody watches, a change waits for the next hello (no F message: exact values change at almost every 15-s update,
 -- and an F message every 30 s from every player would be about 80 messages a minute in a raid of 40).
 --
@@ -25,11 +25,12 @@ local PR = ns.PR
 
 local WINDOW = 900                       -- seconds kept: 15 minutes
 local SAMPLE_EVERY, NET_EVERY, STATS_EVERY = 1, 30, 15
--- While a window of this client shows this player (their own details panel or the party panel), Min, Avg and Max are
+-- While a window of this client shows this player (the Details tab), Min, Avg and Max are
 -- worked out every LIVE_STATS seconds and the network read every LIVE_NET
 -- (Holger, 9 Dec 2026: "values like fps and latency don't update more than every 30 s when looking at the details
--- panel"): the lease only decides when a change is sent to others, and the own panel never asked for a faster update. A latency read that
--- differs from the last one kept is a new sample at once; an unchanged one is kept every NET_EVERY, as before.
+-- panel"): the lease only decides when a change is sent to others, and the own column never asked for a faster update.
+-- A latency read that differs from the last one kept is a new sample at once; an unchanged one is kept every NET_EVERY,
+-- as before.
 local LIVE_STATS, LIVE_NET = 2, 5
 local IDLE = 10                          -- seconds without input before a capped framerate counts as background
 local AFTER_LOADING = 5                  -- seconds after a loading screen whose samples don't count
@@ -178,7 +179,7 @@ local function Sample()
     Push(fps, now, math.floor(v + 0.5))
 end
 
--- Every STATS_EVERY seconds: Min, Avg and Max again; a change goes into this client's own rows (its own panel shows it)
+-- Every STATS_EVERY seconds: Min, Avg and Max again; a change goes into this client's own rows (its own column shows it)
 -- and, while a group member's panel shows this player, out within 2 s (PR.OwnRowsChanged); otherwise with the next hello
 local function Update()
     local now = GetTime()

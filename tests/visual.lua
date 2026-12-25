@@ -459,7 +459,7 @@ function DUMP(root)
                 if fillDrawn then return end
                 fillDrawn = true
                 Node(o, { t = "fill", value = rawget(o, "value"), min = rawget(o, "min"), max = rawget(o, "max"),
-                          color = Color(o), tex = rawget(o, "barTexture"), tail = rawget(o, "tailPart") })
+                          color = Color(o), tex = rawget(o, "barTexture") })
             end
             for _, rg in ipairs(RegionsDrawn(o, kids)) do
                 local c = rg.c
@@ -546,12 +546,10 @@ local CLASS_COLORS = { WARRIOR = { 0.78, 0.61, 0.43 }, PALADIN = { 0.96, 0.55, 0
 function VISUAL_SETUP()
     if CharacterFrame then
         PaperDollFrame:SetAllPoints(CharacterFrame)
-        if PaperDollItemsFrame then PaperDollItemsFrame:SetAllPoints(PaperDollFrame) end
-        CharacterWristSlot:SetSize(37, 37)
-        CharacterWristSlot:SetPoint("TOPLEFT", CharacterFrame, "TOPLEFT", 21, -340)
-        -- the other slot buttons where the client has them (GAME_SLOT_FRAMES), 6 px apart as in Forever's
+        PaperDollItemsFrame:SetAllPoints(PaperDollFrame)
+        -- the slot buttons where the client has them (GAME_SLOT_FRAMES), 6 px apart as in Forever's
         -- PaperDollFrame.xml: Head to Wrist down the left, Hands to Trinket 2 down the right, the weapons at the bottom
-        local left = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard" }
+        local left = { "Head", "Neck", "Shoulder", "Back", "Chest", "Shirt", "Tabard", "Wrist" }
         local right = { "Hands", "Waist", "Legs", "Feet", "Finger0", "Finger1", "Trinket0", "Trinket1" }
         local bottom = { "MainHand", "SecondaryHand", "Ranged" }
         for i, n in ipairs(left) do
@@ -711,23 +709,6 @@ function TOOLTIP_JSON()
     return out
 end
 function RAW(o, k) return rawget(o, k) end
--- Every row of a panel with a tooltip: its path and key, and where its hover frame, key, value and bar are, as
--- { left, bottom, right, top } (nil for one not shown)
-function ROW_HOVERS(frameName)
-    local f, out = _G[frameName], {}
-    local function R(o) if o and rawget(o, "shown") then rects, busy = {}, {}; return RECT(o) end end
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        local l = d.kind == "row" and d.obj
-        local h = l and rawget(l, "keyHover")
-        if h and h.shown then
-            out[#out + 1] = { path = d.path, key = l.key:GetText(), hover = R(h), keyRect = R(l.key), value = R(l.value),
-                              bar = R(rawget(l, "bar")) }
-        end
-    end
-    return out
-end
-
 -- Where the game put an object, as GetRect hands it back: left, bottom, width, height
 function VISUAL_RECT(o)
     rects, busy = {}, {}

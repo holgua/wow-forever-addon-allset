@@ -1,6 +1,6 @@
 -- Layer: network
 -- AllSet: the watch (Holger, 6 Dec 2026: "one player looks at the status panel of another player: they want to see
--- changes instantly"). A client whose details panel or party panel shows other players says so in one W message
+-- changes instantly"). A client whose AllSet window shows other players says so in one W message
 -- (Messages.lua), every player either window shows in it (9 Dec 2026); each of those players' AllSet then sends its
 -- changes within 2 s instead of 30 s (Core.lua, PR.SendChangesSoon) and the rows right after them (Comm.lua), the
 -- talent and bag windows' rows too while the W names them.
@@ -154,7 +154,7 @@ local mouseAt = -1000                                          -- when the mouse
 
 -- What each window says it shows (PR.Showing): [window] = { guids = { guid, ... }, keys = "" }
 local shown = {}
-local WINDOWS = { "details", "party", "dungeons" }     -- the order their players go into the W
+local WINDOWS = { "party", "dungeons" }     -- the order their players go into the W
 
 -- Who sends a quest's page to the quest panel (Holger, 11 Dec 2026): among the players shown (guids, in the party
 -- panel's order) who have the quest in their log (their questList row), are online and have an AllSet that knows the
@@ -253,25 +253,19 @@ Loop = function()
     Check()
 end
 
--- A window says what it shows (the details panel, the party panel and the dungeon panel twice a second while open,
--- and when they open, switch player or close): window, "details", "party" or "dungeons"; guids, the players it shows
--- (a GUID, a list of them, or nil: closed); items, { [item name] = true } for the onDemand rows it and the windows
--- opened from it show (nil: none); mouse, true while the mouse is on it; now, true when it was opened or switched by
--- the mouse or a command. It is looked at SETTLE seconds later, so that clicking through the side tabs sends one W, not
--- one per tab. Every window's players go into one W (9 Dec 2026). quest: the quest the quest panel beside the window
--- shows (the party panel's, 11 Dec 2026), nil when none: its page is asked of one player (PR.QuestPageSender). The
--- watch never looks at a window itself.
-local ONE = {}              -- a single GUID as a list of one, reused
+-- A window says what it shows (the party panel and the dungeon panel twice a second while open, and when they open or
+-- close): window, "party" or "dungeons"; guids, the players it shows (a list, or nil: closed); items, { [item name] =
+-- true } for the onDemand rows it and the windows opened from it show (nil: none); mouse, true while the mouse is on
+-- it; now, true when it was opened or switched by the mouse or a command. It is looked at SETTLE seconds later, so that
+-- clicking through the side tabs sends one W, not one per tab. Every window's players go into one W (9 Dec 2026).
+-- quest: the quest the quest panel beside the window shows (the party panel's, 11 Dec 2026), nil when none: its page is
+-- asked of one player (PR.QuestPageSender). The watch never looks at a window itself.
 function PR.Showing(window, guids, items, mouse, now, quest)
     if mouse or now then mouseAt = GetTime() end
     local s = shown[window]
     if not s then s = { guids = {}, keys = "" }; shown[window] = s end
     local questChanged = s.quest ~= quest
     s.quest = quest
-    if type(guids) == "string" then
-        ONE[1] = guids
-        guids = ONE
-    end
     local list = s.guids
     local before = #list
     local n = guids and #guids or 0

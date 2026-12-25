@@ -1,8 +1,7 @@
 -- Layer: rules
 -- AllSet: readiness, the rules layer's one word on a whole player (Holger, 6 Dec 2026). A score from 0 to 100 and the
--- phrase that says it. The phrase is shown in the details panel's header, in the badge's lines in the unit tooltip and
--- in the minimap button's tooltip; the number only in the tooltip of the panel's phrase, with the rows to fix
--- (PR.ReadinessFails).
+-- phrase that says it. The phrase is shown in a player's header on the Details tab and in the badge's lines in the
+-- unit tooltip; the number only in the header's hover, with the rows to fix (PR.ReadinessFails).
 --
 -- The score (Holger, 21 and 22 Dec 2026; the double pyramid, docs/readiness/pyramid.html, is the spec, its math compared
 -- with this on every test run, tests/areas/power_pace.py):
@@ -98,17 +97,4 @@ function PR.ReadinessFails(guid)
         if grade == "warn" or grade == "bad" then list[#list + 1] = { key = c.id, check = c, grade = grade } end
     end
     return list
-end
-
--- What the phrase's tooltip shows changes with this (the details panel's tip stamp): the score, and which checks are
--- orange or red
-function PR.ReadinessStamp(guid)
-    local n = PR.Readiness(guid)
-    if not n then return nil end
-    local mask = 0
-    for i, c in ipairs(PR.CHECKS) do
-        local grade = PR.CheckGrade(guid, c.id)
-        if grade == "warn" or grade == "bad" then mask = mask + (grade == "bad" and 2 or 1) * 3 ^ i end
-    end
-    return mask * 1000 + n
 end

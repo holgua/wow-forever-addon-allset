@@ -1,6 +1,6 @@
 """The party panel's categories that fold (PartyPanel.lua; Holger, 13 Dec 2026, refine/party-collapse/brief.md in the
 project files, mockup round 4): a click on a category's name folds it into one row on its line, lamps for Basics,
-Consumables and Equipment, one lamp for Quests (20 Dec 2026; three numbers until then); every hover the details panel's;
+Consumables and Equipment, one lamp for Quests (20 Dec 2026; three numbers until then); every hover the Details tab's;
 saved for every column; folding and opening move (Motion.lua)
 
 Run alone: python tests/run_tests.py party_fold   (the harness: tests/harness.py)
@@ -115,14 +115,14 @@ check(cats == ["basics", "consumables", "quests", "equipment"] and band("basics"
 check(saved(g, "partyFolded") is None and all(b.height > 0 for b in F.bands.values() if b.key and b.id != "noton"),
       "fold: every category open at first, nothing saved")
 
-# the hovers of the open panel's cells, to compare with the lamps': the details panel's (Holger: "always the bigger
+# the hovers of the open panel's cells, to compare with the lamps': the Details tab's (Holger: "always the bigger
 # hovers"), a narrow cell's too
 bc = col(B)
 open_tips = {k: hover(bc.src[k]) for k in ("AddOns", "Framerate", "Network", "Unspent talent points", "Weapon skills",
                                            "Bags", "Buff food", "Healing potions", "Durability", "Fit")}
 check(open_tips["Framerate"] and open_tips["Framerate"][0].startswith("Framerate")
       and open_tips["Durability"] and open_tips["Durability"][0].startswith("Durability"),
-      "hovers: a narrow cell shows the details panel's hover (Framerate: %r)" % open_tips["Framerate"])
+      "hovers: a narrow cell shows the Details tab's hover (Framerate: %r)" % open_tips["Framerate"])
 
 # The headers (Holger's S6, 15 Dec 2026, section-headers/ in the project files): every header row 8 below the last row of
 # the section above, 24 high, 4 under its rule while open: a block of 36; the rule on the row's foot from the keys' edge
@@ -210,14 +210,14 @@ for l in lamps(bc, "basics"):
         wrong.append((l.lamp, l.grade, l.r, l.g, l.b))
 check(not wrong and any(l.grade == "good" for l in lamps(bc, "basics")),
       "lamps: lit in their bar's colour only when yellow or red, a green one unlit, dark grey with no grade: %r" % wrong)
-# the lamp's hover is the details panel's hover of its value, as the open cell showed it
+# the lamp's hover is the Details tab's hover of its value, as the open cell showed it
 bl = {l.lamp: l for l in lamps(bc, "basics")}
 diff = {k: (hover(bl[k]), open_tips[k]) for k in ("AddOns", "Framerate", "Network", "Unspent talent points",
                                                   "Weapon skills", "Bags") if hover(bl[k]) != open_tips[k]}
-check(not diff, "lamps: a lamp's hover is its value's, the details panel's: %r" % diff)
+check(not diff, "lamps: a lamp's hover is its value's, the Details tab's: %r" % diff)
 # a lamp's click is its cell's: Bags opens the bag window, Unspent talent points the talent window
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
-check(P.BagWindowShows(P.BAG_WINDOW_ALL, F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
+check(P.BagWindowShows(F, B), "lamps: a click on the Bags lamp opens the bag window, as the bar does")
 bl["Bags"].sc.OnMouseUp(bl["Bags"], "LeftButton")
 
 # Nothing dims (15 Dec 2026, calm-party-rows; "Highlight problems" went 20 Dec 2026): a green lamp is unlit, never dimmed
@@ -241,7 +241,7 @@ check(not col(B).doll.shown and not any(s.IsMouseEnabled(s) for s in col(B).doll
       "fold: Equipment folded, the paper doll fades out and its slots take no mouse")
 el = {l.lamp: l for l in lamps(bc, "equipment")}
 check(hover(el["Durability"]) == open_tips["Durability"] and hover(el["Fit"]) == open_tips["Fit"],
-      "lamps: Durability's and Fit's hovers are the details panel's")
+      "lamps: Durability's and Fit's hovers are the Details tab's")
 
 # Quests folds (Holger, 20 Dec 2026, folded Quests A): one lamp per known player across the column, filled like the
 # quest log's bar (the ready quests green, the rest of the log grey, the free places dark), no words; its hover the
@@ -272,7 +272,7 @@ t_ = t_ and [g.PR.PlainText(x) for x in t_]
 check(t_ and t_[0].startswith("Quest log") and "Open" in t_ and "With the party" in t_
       and t_[t_.index("With the party") + 1:t_.index("With the party") + 4] == ["In common  3", "Only theirs  0",
                                                                                   "Missing  2"],
-      "quests lamp hover: the details panel's Quest log hover, then With the party: in common 3, only theirs 0, "
+      "quests lamp hover: the Details tab's Quest log hover, then With the party: in common 3, only theirs 0, "
       "missing 2: %r" % t_)
 check(t_ and "Not counted: Dax (no AllSet), Eli (offline" in t_[-1],
       "quests lamp hover: who isn't counted in its footer: %r" % (t_ and t_[-1]))

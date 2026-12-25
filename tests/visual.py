@@ -79,7 +79,7 @@ def run(ns):
     # A party of five as a leader sees it: Arin (you, paladin), Borin (warrior, food and potions, full bags), Cira
     # (druid, worn gear, unspent points), Dax (no AllSet), Eli (offline)
     p = party()
-    p[0].update(record=True, window=True, slot_frames="forever")   # Forever's slot buttons
+    p[0].update(record=True, window=True, slot_frames=True)   # Forever's slot buttons on the character window
     p[0]["spells"] = [198, 199, 9116]       # a Paladin's maces and Shield: 2 of 7 weapons
     p[1]["spells"] = [201, 198, 202, 1180, 264, 9116]   # Borin: 5 of a Warrior's 14 weapons, and Shield
     # Header A (9 Dec 2026): Arin rested with unread mail; Borin's Hearthstone cooling down and his inbox full; Cira's
@@ -227,7 +227,7 @@ def run(ns):
     def value_tip(w, viewer, row, sid, title):
         """The hover of a value of the column, once what it asks for is here"""
         g = w.g(viewer)
-        if g.DEBUG_HOVER(row, 0, None, True) is None:
+        if g.DEBUG_HOVER(row, 0, True) is None:
             ok(False, "the column has a %s value with a tooltip" % row)
         else:
             w.run(2)
@@ -241,24 +241,9 @@ def run(ns):
         doll = next(c_ for c_ in g.AllSetPartyPanel.columns.values() if c_.guid == g.COLUMN).doll.slots
         for slot in sorted(doll.keys()):
             if doll[slot].shown:
-                t = g.DEBUG_HOVER("Equipment/", -slot, None, True)
+                t = g.DEBUG_HOVER("Equipment/", -slot, True)
                 yield slot, doll[slot], list(t.lines.values()) if t else []
                 g.HIDE_TIPS()
-
-    def old_panel(w, viewer, member, how="panel"):
-        """The old details panel's window, which no player can open any more (22 and 23 Dec 2026): every picture and check
-        that calls this goes with it"""
-        g = w.g(viewer)
-        g.NOW = w.now
-        if how == "minimap":
-            mb = g.PR.MinimapButton()
-            g.PR.ShowOwnDetailsPanel(mb, True)   # the panel as the character sheet's button opens it, by the minimap
-        else:
-            g.PR.ShowDetailsPanel(w.guid(member))
-        w.run(3)                        # what the panel asks for arrives, and it redraws
-        g.NOW = w.now
-        g.PR.RefreshDetailsPanel()
-        return dump(w, viewer, g.AllSetDetailsPanel)
 
     # Tooltips on the Details tab: the values of Borin's column (his lists arrive on the hover), Cira's bags
     column(w, LEAD, "Borin Stonehand")
@@ -270,7 +255,7 @@ def run(ns):
     column(w, LEAD, "Borin Stonehand")
     _borin, _heard = w.guid("Borin Stonehand"), g.PR.Peek(w.guid("Borin Stonehand"), "bagList").heard
     g.PR.SetHeard(_borin, "bagList", "newer-fp")
-    g.DEBUG_HOVER("Bags/Bags", 0, None, True)
+    g.DEBUG_HOVER("Bags/Bags", 0, True)
     w.details(LEAD)
     add("tooltip-bags-on-its-way", "Tooltip: Borin's Bags bar while his newer bag list is on its way (each bag's size)",
         tooltip(w, LEAD))
@@ -411,122 +396,7 @@ def run(ns):
     w.run(2)
     g.PR.HidePartyPanel()
 
-    # The old details panel's own pictures: its window, side tabs, header hovers, rows' keys, one special bag alone
-    def old_panel_pictures():
-        add("party-details-own", "Details panel: your own (Arin, paladin level 21), opened from the minimap button",
-            old_panel(w, LEAD, LEAD, "minimap"))
-        add("party-details-borin", "Details panel: Borin (warrior, no mana: no Drinks or Mana potions; class trainer visited "
-            "at his level, 2 spells left)",
-            old_panel(w, LEAD, "Borin Stonehand"))
-        add("party-details-cira", "Details panel: Cira (druid, worn gear, full bags, 2 unspent talent points, spells came in "
-            "after her last class trainer visit)",
-            old_panel(w, LEAD, "Cira Moonwhisper"))
-        add("party-details-dax", "Details panel: Dax, who has no AllSet", old_panel(w, LEAD, "Dax Ironfoot"))
-        add("party-details-eli", "Details panel: Eli, offline", old_panel(w, LEAD, "Eli Dawnshade"))
-        # The Quest log bar's tooltip (Holger, 7 Dec 2026): Cira's list arrives on hover, the titles from the leader's game
-        old_panel(w, LEAD, "Cira Moonwhisper")
-        if g.DEBUG_HOVER("Quests/Quest log", "bar", "AllSetDetailsPanel", True) is None:
-            ok(False, "the details panel has a Quests/Quest log row to hover")
-        else:
-            w.run(2)
-            w.details(LEAD)
-            add("tooltip-quest-log", "Tooltip: Cira's Quest log bar: recently turned in, ready to turn in, open",
-                tooltip(w, LEAD))
-        g.HIDE_TIPS()
-
-        old_panel(w, LEAD, "Borin Stonehand")
-        g.DEBUG_HOVER("Bags/Reagent Bag", "bar", "AllSetDetailsPanel", True)
-        w.run(2)
-        g.PR.RefreshDetailsPanel()
-        add("tooltip-reagent-bag", "Tooltip: Borin's Reagent Bag bar", tooltip(w, LEAD))
-        g.HIDE_TIPS()
-        old_panel(w, LEAD, "Borin Stonehand")
-        ok(g.DEBUG_CLICK("Bags/Reagent Bag", "bar", "AllSetDetailsPanel"), "the details panel's Bags/Reagent Bag row takes a click")
-        w.run(3)
-        g.NOW = w.now
-        g.PR.RefreshDetailsPanel()
-        bags = g.DEBUG_BAGS()
-        ok(bags.shown and bags.status is False, "the bag window shows Borin's Reagent Bag once they are here")
-        add("party-bag-window-reagent-bag", "Bag window: Borin's Reagent Bag, opened by a click on its row",
-            dump(w, LEAD, g.AllSetDetailsPanel) + dump(w, LEAD, g.AllSetBagWindow))
-        g.PR.bagWindow.Hide(g.PR.bagWindow)
-        old_panel(w, LEAD, "Cira Moonwhisper")
-        # Every row's tooltip on the whole row (Holger, 4 Dec 2026, as Condition's, now Fit's, already was): from the key's left edge
-        # across the gap to the value's or bar's right edge, and as tall as the key and the value
-        hovers = json.loads(g.ENC(g.ROW_HOVERS("AllSetDetailsPanel")))
-        bad = []
-        for r in hovers:
-            h, parts = r.get("hover"), [x for x in (r.get("keyRect"), r.get("value"), r.get("bar")) if x]
-            if not h or not all(_inside(x, h) for x in parts) or not parts or abs(h[0] - r["keyRect"][0]) > 0.5:
-                bad.append("%s/%s: %r over %r" % (r["path"], r["key"], h, parts))
-        paths = {r["path"] + "/" + r["key"] for r in hovers}
-        ok(not bad and {"Talents/Spells to learn", "Talents/Unspent talent points", "Equipment/Durability", "Equipment/Fit"} <= paths,
-           "every row's tooltip is on the whole row, key, gap and value (%d rows) %s" % (len(hovers), bad[:3]))
-        old_panel(w, LEAD, "Cira Moonwhisper")
-        hov = g.AllSetDetailsPanel.sub3Hover
-        hov.sc.OnEnter(hov)
-        add("tooltip-readiness", "Tooltip: Cira's readiness phrase in the header (the phrase, the score, \"Fix these\" over the red "
-            "checks, \"Improve these\" over the orange ones, each as the panel's row shows it, what Readiness is in small grey type)", tooltip(w, LEAD))
-        hov.sc.OnLeave(hov)
-        g.HIDE_TIPS()
-        # Header A's overlays (9 Dec 2026): experience, the Location (the zone, with the Hearthstone) and mail, each on the
-        # panel's header hover
-        def head_tip(sid, title, member, hover):
-            old_panel(w, LEAD, member)
-            hv = g.AllSetDetailsPanel.head[hover]
-            ok(hv.shown, "the header's %s hover is there on %s's panel" % (hover, member))
-            hv.sc.OnEnter(hv)
-            add(sid, title, tooltip(w, LEAD))
-            hv.sc.OnLeave(hv)
-            g.HIDE_TIPS()
-        head_tip("tooltip-experience", "Tooltip: your experience bar (to the next level and rested, rounded to the level's "
-                 "step)", LEAD, "xpHover")
-        head_tip("tooltip-location-ready", "Tooltip: your zone, with your Hearthstone, ready", LEAD, "zoneHover")
-        head_tip("tooltip-location-cooldown", "Tooltip: Borin's zone, with his Hearthstone on cooldown (the minutes left, "
-                 "counting down)", "Borin Stonehand", "zoneHover")
-        head_tip("tooltip-mail-unread", "Tooltip: your envelope (unread mail, the count at the last mailbox visit)", LEAD,
-                 "mailHover")
-        head_tip("tooltip-mail-full", "Tooltip: Borin's envelope (a full inbox, how many more wait)", "Borin Stonehand",
-                 "mailHover")
-        # The whisper invite (Holger, 16 Dec 2026): "No AllSet" on the third line of Dax's header, its hover and light
-        head_tip("tooltip-details-no-allset", "Tooltip: No AllSet on the third line of Dax's details panel: his name, No "
-                 "AllSet, and what a click does (your chat box opens with a whisper asking him to install AllSet)",
-                 "Dax Ironfoot", "invite")
-        ga_ = w.g(LEAD)
-        old_xp = ga_.XP
-        ga_.XP = "max"
-        w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
-        w.run(2)
-        head_tip("tooltip-experience-max", "Tooltip: the experience bar at the maximum level (full and golden)", LEAD,
-                 "xpHover")
-        ga_.XP = old_xp
-        w.fire(LEAD, "PLAYER_XP_UPDATE", "player")
-        w.run(2)
-        # A side tab's hover (Holger's pick A, 8 Dec 2026): Borin's tab while Cira's panel is open, his name, then his
-        # readiness hover as his own phrase shows it
-        bt = [t for t in g.AllSetDetailsPanel.tabs.values() if t.shown and t.name == "Borin Stonehand"][0]
-        bt.sc.OnEnter(bt)
-        add("tooltip-side-tab", "Tooltip: Borin's side tab on Cira's panel, his name, then his readiness hover", tooltip(w, LEAD))
-        # The pointer's light (Holger, 15 Dec 2026, refine/hover-light): what a click acts on lights under the pointer,
-        # the side tab with the game's tab glow, a Bags row whole from its bar, a soft bar fading at both ends
-        add("details-pointer-tab", "Details panel: the pointer on Borin's side tab, lit with the game's tab glow",
-            dump(w, LEAD, g.AllSetDetailsPanel))
-        bt.sc.OnLeave(bt)
-        g.HIDE_TIPS()
-        if g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel", True) is None:
-            ok(False, "the details panel's Bags row has a tooltip")
-        else:
-            ok(g.PR.MouseLight(g.AllSetDetailsPanel.lineLists["Bags"].Get(g.AllSetDetailsPanel.lineLists["Bags"], "Bags").bar)
-               == "list", "the pointer on Cira's Bags bar lights her Bags row")
-            add("details-pointer-row", "Details panel: the pointer on Cira's Bags bar, the whole row lit (a soft warm bar "
-                "fading at both ends)", dump(w, LEAD, g.AllSetDetailsPanel))
-        g.DEBUG_HOVER("Bags/Bags", "bar", "AllSetDetailsPanel")
-        g.HIDE_TIPS()
-        g.PR.RefreshDetailsPanel()
-        g.PR.HideDetailsPanel()
-    old_panel_pictures()
-
-    # The minimap button and the character window with AllSet's tab and button
+    # The minimap button and the character window with AllSet's tab
     # The changelog window (/allset changelog; Holger, 6 Dec 2026: stages, only the newest open, the Statistics tab's
     # headers), on a fixed changelog, so the picture doesn't change with every release (which writes Changelog.lua anew)
     real_changelog = g.PR.CHANGELOG
@@ -688,36 +558,6 @@ def run(ns):
         "click does", tooltip(w, LEAD))
     dh.sc.OnLeave(dh)
     g.HIDE_TIPS()
-    # The old details panel over the party panel (goes with it; Holger, 9 Dec 2026: "the z-axis is entirely unclear and a mess"): the one opened last
-    # on DIALOG, drawn whole over the other on HIGH (the game draws one strata whole before the next)
-    strata_order = {"HIGH": 1, "DIALOG": 2}
-    dp = g.AllSetDetailsPanel
-
-    def overlap_panels():
-        dp.ClearAllPoints(dp)
-        dp.SetPoint(dp, "TOPLEFT", pp, "TOPLEFT", 160, -60)
-        land(w, LEAD)
-        back, front = (dump(w, LEAD, p_) for p_ in sorted((pp, dp), key=lambda p_: strata_order[p_.GetFrameStrata(p_)]))
-        # what the panel in front covers of the one behind is drawn under it: hidden, for the checks on what shows
-        fr = front[0]["rect"]
-        for n in back:
-            if n.get("rect") and _overlap(n["rect"], fr, 0):
-                n["covered"] = True
-        return back + front
-
-    g.PR.ShowOwnDetailsPanel()
-    ok(dp.GetFrameStrata(dp) == "DIALOG" and pp.GetFrameStrata(pp) == "HIGH",
-       "panels overlapping: the details panel opened last in front of the party panel")
-    add("panels-overlap", "Both panels over each other: the details panel, opened last, whole in front of the party panel",
-        overlap_panels())
-    g.PR.ShowPartyPanel()
-    w.run(3)
-    land(w, LEAD)
-    ok(dp.GetFrameStrata(dp) == "HIGH" and pp.GetFrameStrata(pp) == "DIALOG",
-       "panels overlapping: the party panel opened again comes to the front")
-    add("panels-overlap-party-front", "Both panels over each other: the party panel, opened again, whole in front of "
-        "the details panel", overlap_panels())
-    g.PR.HideDetailsPanel()
     # Pointing at a quest (Holger's pick F, 9 Dec 2026): it lights in every column, Borin's Not on line too; no tooltip,
     # no text (each player's stage on the Quests line went 10 Dec 2026)
     qline = None
@@ -815,7 +655,7 @@ def run(ns):
         other.sc.OnLeave(other)
     g.HIDE_TIPS()
     # Every category folded (Holger, 13 Dec 2026, party-collapse): lamps per player, the Quests' three numbers; a lamp's
-    # hover is its value's (the details panel's), a quest number's lists the quests it counts
+    # hover is its value's (the Details tab's), a quest number's lists the quests it counts
     fold_bands = [b_ for b_ in pp.bands.values() if b_.toggle]
     for b_ in fold_bands:
         b_.toggle.sc.OnClick(b_.toggle, "LeftButton")
@@ -825,11 +665,11 @@ def run(ns):
     bcol = next(c_ for c_ in pp.columns.values() if c_.guid == w.guid("Borin Stonehand"))
     lamp_ = bcol.lamps["AddOns"]
     lamp_.sc.OnEnter(lamp_)
-    add("tooltip-party-lamp", "Tooltip: Borin's AddOns lamp, the details panel's AddOns hover", tooltip(w, LEAD))
+    add("tooltip-party-lamp", "Tooltip: Borin's AddOns lamp, the Details tab's AddOns hover", tooltip(w, LEAD))
     lamp_.sc.OnLeave(lamp_)
     num_ = bcol.qlamp
     num_.sc.OnEnter(num_)
-    add("tooltip-party-quest-log", "Tooltip: Borin's folded Quests lamp, the details panel's Quest log hover with "
+    add("tooltip-party-quest-log", "Tooltip: Borin's folded Quests lamp, the Details tab's Quest log hover with "
         "In common, Only theirs and Missing, and who isn't counted", tooltip(w, LEAD))
     num_.sc.OnLeave(num_)
     g.HIDE_TIPS()
@@ -947,9 +787,8 @@ def run(ns):
         w.run(1)
     open_character()
     g.TICK()
-    add("character-window", "Character window: AllSet's side tab below the game's, no button on the character sheet (off by default)",
+    add("character-window", "Character window: AllSet's side tab below the game's, nothing on the character sheet itself",
         dump(w, LEAD, g.CharacterFrame))
-    g.PR.HideDetailsPanel()
     g.PR.HidePartyPanel()
     tab = g.PR.CharacterTab()
     ok(tab is not None and c.eval("AllSetCharacterTab:IsVisible()")
@@ -999,11 +838,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     gp.PR.HidePartyPanel()
     ok(sorted(arrows) == ["Finger 1", "Off Hand"], "Pawn's arrow on Finger 1 and on the empty Off Hand slot %s" % arrows)
 
-    old_panel(wpw, LEAD, LEAD, "minimap")
-    add("pawn-details-own", "Details panel: Pawn upgrades in your bags, a ring for Finger 1 and a one-handed weapon for "
-        "the empty Off Hand", dump(wpw, LEAD, gp.AllSetDetailsPanel))
-    gp.PR.HideDetailsPanel()
-
     # A relic (Holger, 8 Dec 2026): a level 40 Paladin's libram of item level 16 ages three times slower and, with no
     # better one in the bags, stops at Worn
     pr = party()[:2]
@@ -1044,7 +878,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     def fails(out):
         return [l for l in out if l.startswith("Fail ")]
 
-    g.PR.HideDetailsPanel()
     n_chat = len(g.PRINTS)
     # The header names your level and class even when the cache holds nothing of you yet (was "Level ? ?")
     me_row = g.PR.players[g.PR.myGUID]
@@ -1076,7 +909,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: in chat only its start answer (the party, how long, hands off, the results window) and its done "
        "answer (how long, the counts, /reload) (Holger, 9 and 12 Dec 2026); AllSet itself writes nothing %r" % said_)
     # the party panel (test coverage audit, 9 Dec 2026): its columns in the party frames' order, its tooltips compared
-    # with its columns as the details panel's are
+    # with its columns as the Details tab's are
     pp_ = [l for l in lines if l.startswith(("Pass Party panel", "Fail Party panel"))]
     ok("Pass Party panel: its columns in the order of the party frames" in pp_
        and any(re.fullmatch(r"Pass Party panel: (\d+) tooltips say what the window shows", l)
@@ -1409,8 +1242,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     ok(len(list(g.GAME_WINDOW_CALLS.values())) == 0,
        "/allset-tests: never opens or closes the game's windows itself (that taints them) %r"
        % list(g.GAME_WINDOW_CALLS.values()))
-    ok(g.PR.CharacterButton() is None and not any("character sheet" in l for l in lines),
-       "/allset-tests: no character sheet button by default, none checked")
     ok(any(l.startswith("Pass ") and "AllSet's side tab below the last of 6 side tabs" in l for l in lines),
        "/allset-tests: finds Forever's six side tabs (Frames, not Buttons) and AllSet's tab below them %r"
        % [l for l in lines if "side tab" in l])
@@ -1578,17 +1409,17 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     # session, five steps failed): every setting that changes what a window shows set against the run, the run starts
     # from the first state, passes as it does without them, and puts every setting back
     hostile_ = ("partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
-                "characterButton", "minimapHidden", "requiredAdded")
+                "minimapHidden", "requiredAdded")
     c.execute("""
         KNOWN_SETTINGS = {}
         for _, k in ipairs({ "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
-                             "characterButton", "minimapHidden", "requiredAdded" }) do KNOWN_SETTINGS[k] = PR.Setting(k) end
+                             "minimapHidden", "requiredAdded" }) do KNOWN_SETTINGS[k] = PR.Setting(k) end
         HOSTILE = { partyFolded = { basics = true, consumables = true, quests = true, equipment = true },
                     questSections = { turnedIn = false, ready = true, open = true, noton = true },
                     questFilters = { classrace = true, profession = true, other = true, continent = true, zone = true,
                                      red = true, grey = true },
                     dungeonFolded = { ["10-19"] = true, ["20-29"] = true, ["30-39"] = true },
-                    motion = false, durabilityMin = 99, characterButton = true, minimapHidden = true,
+                    motion = false, durabilityMin = 99, minimapHidden = true,
                     requiredAdded = { "SomeAddOn" } }
         SET_FAILED = {}
         for k, v in pairs(HOSTILE) do if not PR.SetSetting(k, v) then SET_FAILED[#SET_FAILED + 1] = k end end
@@ -1603,7 +1434,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             return true
         end
         SETTING_KEYS = { "partyFolded", "questSections", "questFilters", "dungeonFolded", "motion", "durabilityMin",
-                         "characterButton", "minimapHidden", "requiredAdded" }
+                         "minimapHidden", "requiredAdded" }
         SETTING_BEFORE = {}
         for _, k in ipairs(SETTING_KEYS) do SETTING_BEFORE[k] = Copy(PR.Setting(k)) end
         function SettingsOff()
@@ -1926,29 +1757,27 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         local rows = { { key = "AddOns", text = "1/3", color = G.bad }, { key = "Buff food", text = "0 left", color = G.bad },
                        { key = "Bags", text = "24/36 used", color = G.good }, { key = "Network", text = "220 ms", color = T.warn },
                        { key = "Healing potions", text = "2 left", color = G.warn } }
-        local phrase = { key = "", text = "Almost set", color = T.warn }
         AGREE_OUT = {
-            readiness_ok = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+            readiness_ok = AGREE({ kind = "readiness", rows = rows, lines = {
+                L("Cira Moonwhisper", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
                 L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("How set this player is for a dungeon run") } }),
-            readiness_mixed = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+            readiness_mixed = AGREE({ kind = "readiness", rows = rows, lines = {
+                L("Cira Moonwhisper", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1/3", W, T.bad), L("Healing potions", "2 left", W, T.warn), L(" "),
                 L("Improve these"), L("Buff food", "0 left", W, T.bad), L("Network", "220 ms", W, T.warn) } }),
-            readiness_weightless = AGREE({ kind = "readiness", row = phrase, rows = {
+            readiness_weightless = AGREE({ kind = "readiness", rows = {
                     { key = "AddOns", text = "1/3", color = G.bad }, { key = "Framerate", text = "9 fps", color = T.bad } },
-                lines = { L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Fix these"),
+                lines = { L("Cira Moonwhisper", "69%", W, T.warn), L(" "), L("Fix these"),
                 L("Required AddOns", "1/3", W, T.bad) } }),
-            readiness_nohead = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set", nil, T.warn), L("Score", "69%", W, T.warn), L(" "), L("Required AddOns", "1/3", W, T.bad),
+            readiness_nohead = AGREE({ kind = "readiness", rows = rows, lines = {
+                L("Cira Moonwhisper", "69%", W, T.warn), L(" "), L("Required AddOns", "1/3", W, T.bad),
                 L("Buff food", "0 left", W, T.bad), L("Healing potions", "2 left", W, T.warn) } }),
-            readiness_bad = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Readiness"), L("Score", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2/3", W, T.bad),
+            readiness_bad = AGREE({ kind = "readiness", rows = rows, lines = {
+                L("Cira Moonwhisper", "80%", W, T.bad), L(" "), L("Improve these"), L("AddOns", "2/3", W, T.bad),
                 L("Healing potions", "2 left", W, T.bad), L("Drinks", "0 left", W, T.bad) } }),
-            readiness_colour = AGREE({ kind = "readiness", row = { key = "", text = "Almost set", color = T.good },
-                rows = {}, lines = { L("Almost set", nil, T.good), L("Score", "69%", W, T.good) } }),
+            readiness_colour = AGREE({ kind = "readiness", rows = {}, lines = { L("Cira Moonwhisper", "69%", W, T.good) } }),
             counts = AGREE({ kind = "counts", row = { key = "Plain food", text = "14 left", color = G.good }, lines = {
                 L("Plain food", "17 left"), L(" "), L("Counts"), L("Bread ×3", "level 15"), L("Cheese ×12", "level 15"),
                 L(" "), L("Doesn't count"), L("Apple ×20", "level 1, too low") } }),
@@ -1957,15 +1786,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             addons = AGREE({ kind = "addons", row = { key = "AddOns", text = "2/3" }, lines = {
                 L("AddOns", "2/3"), L(" "), L("Required"), L("AllSet", "1", W, T.good), L("Pawn", "Missing", W, T.bad),
                 L("Questie", "Disabled", W, T.bad), L(" "), L("Others"), L("Bagnon", "10.2", W, W) } }),
-            readiness_badge = AGREE({ kind = "readiness", row = phrase, rows = rows, lines = {
-                L("Almost set", "69%", T.warn, T.warn), L(" "), L("Fix these"),
-                L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
-                L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn), L(" "),
-                L("How set this player is for a dungeon run") } }),
-            readiness_tab = AGREE({ kind = "readiness", rows = rows, lines = {
-                L("Cira Moonwhisper", "69%", W, T.warn), L("Almost set", nil, T.bad), L(" "), L("Fix these"),
-                L("Required AddOns", "2 missing", W, T.bad), L("Buff food", "0 left", W, T.bad), L(" "),
-                L("Improve these"), L("Network", "220 ms", W, T.warn), L("Healing potions", "2 left", W, T.warn) } }),
             perf = AGREE({ kind = "perf", row = { key = "Network", text = "85 ms", color = T.good }, lines = {
                 L("Network", "85 ms", W, T.good), L("Min", "90 ms", W, T.good), L("Avg", "80 ms", W, T.warn),
                 L("Max", "310 ms", W, T.warn) } }),
@@ -1997,8 +1817,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: a red row that counts nothing in the score (Framerate) must still be named as a reason "
        "(Holger's pick B, 7 Dec 2026) %r" % r)
     r = A["readiness_bad"]
-    ok('Built tooltip: its title is "Readiness", the phrase "Almost set"' in r,
-       "tooltips agree: a title that isn't the phrase is a fault (Holger, 7 Dec 2026: the full sentence on top) %r" % r)
     ok('Built tooltip: Buff food is red on the panel (0 left) but not in it' in r,
        "tooltips agree: a red row missing from the readiness tooltip is a fault (Buff food, 7 Dec 2026) %r" % r)
     ok('Built tooltip: Healing potions is yellow on the panel (2 left), red in it' in r,
@@ -2007,21 +1825,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "tooltips agree: a check with another value than its row is a fault %r" % r)
     ok('Built tooltip: "Drinks" is in it but not a row on the panel' in r,
        "tooltips agree: a failing check with no such row on the panel is a fault %r" % r)
-    ok('Built tooltip: the score is red, the phrase "Almost set" yellow' in r,
-       "tooltips agree: a score in another colour than the phrase is a fault %r" % r)
-    r = A["readiness_colour"]
-    ok('Built tooltip: the phrase "Almost set" is green at 69%, its score\'s colour is yellow' in r
-       and "Built tooltip: the score 69% is green, its colour is yellow" in r,
-       "tooltips agree: a phrase and score not in the score's colour (orange from 50, Holger's pick C, 11 Dec 2026) "
-       "are a fault %r" % r)
+    ok(A["readiness_colour"] == ["Built tooltip: the score 69% is green, its colour is yellow"],
+       "tooltips agree: a score on the badge not in the score's colour (orange from 50, Holger's pick C, 11 Dec 2026) is a "
+       "fault %r" % A["readiness_colour"])
     ok(A["counts"] == ['Built tooltip: the badge says 17, the items under "Counts" add up to 15',
                        'Built tooltip: the badge says 17, the row says 14 left'],
        "tooltips agree: food and potions: the badge is the row's number and the items under Counts add up to it %r" % A["counts"])
-    ok(A["readiness_badge"] == [],
-       "tooltips agree: the one hover's readiness (the score on the title's badge, 13 Dec 2026) is no fault %r"
-       % A["readiness_badge"])
-    ok(A["readiness_tab"] == ['Built tooltip: the phrase "Almost set" is red at 69%, its score\'s colour is yellow'],
-       "tooltips agree: a side tab's phrase, the header's line under the name, in its score's colour %r" % A["readiness_tab"])
     ok(A["bags"] == ["Built tooltip: the bags add up to 5/36 free, the row says 24/36 used"],
        "tooltips agree: the bags add up to the Bags row %r" % A["bags"])
     ok(A["addons"] == ["Built tooltip: 1 of 3 required add-ons green in it, the row says 2/3"],
@@ -2165,7 +1974,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "dungeons tab: three players, 2 stand-ins said under the count")
     g3_.PR.HideDungeonPanel()
     # ------------------------------------------------------------------------------------------------------------
-    # A raid of 40: the group frames in columns, the details panel with two columns of side tabs
+    # A raid of 40: the group frames in columns
     classes = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
     raid = [dict(name="Raider%02d Testname" % (i + 1), cls=classes[i % 9], addon=i % 7 != 3, role="DAMAGER",
                  level=20 + i % 5, map="Westfall") for i in range(40)]
@@ -2179,19 +1988,12 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wr.g(lead_r).NOW = wr.now
     wr.g(lead_r).TICK()
     add("raid-group-frames", "Group frames: a raid of 40 after a check", unit_frames(wr, lead_r))
-    add("raid-details-own", "Details panel in a raid of 40: two columns of side tabs", old_panel(wr, lead_r, lead_r, "minimap"))
-    gr = wr.g(lead_r)
-    gr.PR.HideDetailsPanel()
-
     # ------------------------------------------------------------------------------------------------------------
-    # Alone, on a client without the game's window template: the panel's own dark frame
+    # Alone, on a client without the game's window template: the window's own dark frame
     solo = [dict(name="Solo Wanderer", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True)]
     ws = World(solo)
     settle(ws, [solo[0]["name"]])
-    add("solo-details-plain", "Details panel alone, without the game's window template (no side tabs)",
-        old_panel(ws, solo[0]["name"], solo[0]["name"], "minimap"))
     gs_ = ws.g(solo[0]["name"])
-    gs_.PR.HideDetailsPanel()
     gs_.PR.ShowPartyPanel()
     ws.run(3)
     land(ws, solo[0]["name"])
@@ -2330,9 +2132,6 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     wh = World(worn)
     settle(wh, [worn[0]["name"]])
     gh = wh.g(worn[0]["name"])
-    add("details-repair-hammers", "Details panel: a worn chest (40%, an orange repair hammer) and worn legs (20%, below "
-        "the minimum: a red one)", old_panel(wh, worn[0]["name"], worn[0]["name"], "minimap"))
-    gh.PR.HideDetailsPanel()
     column(wh, worn[0]["name"], worn[0]["name"])
     add("party-panel-repair-hammers", "Party panel: a worn chest (40%, an orange repair hammer) and worn legs (20%, below "
         "the minimum: a red one)", dump(wh, worn[0]["name"], gh.AllSetPartyPanel))
@@ -2347,10 +2146,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
                   contents={0: {1: [3220, 20], 2: [929, 5]}})]
     wv = World(rogue)
     settle(wv, [rogue[0]["name"]])
-    add("details-weapon-poison", "Details panel: a level 30 Rogue with poison on the main hand only, Weapon poison under "
-        "her consumables", old_panel(wv, rogue[0]["name"], rogue[0]["name"], "minimap"))
     gv = wv.g(rogue[0]["name"])
-    gv.PR.HideDetailsPanel()
     gv.PR.ShowPartyPanel()
     wv.run(5)
     icon = [o_ for col_ in gv.PR.partyPanel.columns.values() for o_ in col_.others.values()
@@ -2366,9 +2162,9 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
         gv.HIDE_TIPS()
     gv.PR.HidePartyPanel()
 
-    # The self test alone, in a client with little: plain slot buttons, no C_Texture
+    # The self test alone, in a client with little: no C_Texture
     bare = [dict(name="Bare Slots", cls="MAGE", addon=True, role="DAMAGER", level=12, map="Elwynn Forest", record=True,
-                 window=True, slot_frames="bare", lua="C_Texture = nil")]
+                 window=True, lua="C_Texture = nil")]
     wb = World(bare)
     settle(wb, [bare[0]["name"]])
     gb = wb.g(bare[0]["name"])
@@ -2398,8 +2194,8 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
        "/allset-tests: alone, chat says so at the start and how many screens it skips (Holger, 9 Dec 2026) %r" % said_alone)
 
     # The simulated party (refine/simulate-group, Holger, 9 Dec 2026): alone, `/allset-tests simulate` fills the
-    # party with the four the tests build (scripts/simulated_party.py); the party panel and Maelwyn's panel as a tester
-    # sees them, 12 s in, before the recording's first change (at 20 s)
+    # party with the four the tests build (scripts/simulated_party.py); the party panel as a tester
+    # sees it, 12 s in, before the recording's first change (at 20 s)
     spec_ = importlib.util.spec_from_file_location("simulated_party", os.path.join(REPO_, "scripts", "simulated_party.py"))
     sp_ = importlib.util.module_from_spec(spec_)
     spec_.loader.exec_module(sp_)
@@ -2417,17 +2213,10 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     add("simulated-party-panel", "Party panel, alone with the simulated party: Aldric all set, Maelwyn red "
         "on most checks, Brakka in between, Tobin without AllSet and dead", dump(wsim, sp_.YOU, gsim.AllSetPartyPanel))
     gsim.PR.HidePartyPanel()
-    gsim.PR.ShowDetailsPanel(sp_.GUIDS[sp_.MAELWYN])
-    wsim.run(3)
-    gsim.NOW = wsim.now
-    gsim.PR.RefreshDetailsPanel()
-    add("simulated-details-maelwyn", "Details panel: Maelwyn of the simulated party, red on most checks",
-        dump(wsim, sp_.YOU, gsim.AllSetDetailsPanel))
-    gsim.PR.HideDetailsPanel()
     wsim.tests(sp_.YOU).SimulationEnd()
     # The self test alone, on the simulated party (Holger's run on 312-alpha, 15 Dec 2026: 50 Fails the test client
     # never saw, Brakka's maximum level among them): every check passes, the group frames skipped
-    wst = World([dict(sp_.world_members()[0], record=True, window=True, slot_frames="forever", spells=[198, 199, 9116])])
+    wst = World([dict(sp_.world_members()[0], record=True, window=True, spells=[198, 199, 9116])])
     settle(wst, [sp_.YOU])
     gst = wst.g(sp_.YOU)
     gst.CharacterFrame.Show(gst.CharacterFrame)           # the character window open, as the run asks a tester
@@ -2469,54 +2258,76 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
 
 
 def kit_layout_numbers():
-    """The mock-up kit's layout of the details panel (docs/mockup-kit/kit.js, WoW.LAYOUT), in game units"""
+    """The mock-up kit's layout of a player's column on the Details tab (docs/mockup-kit/kit.js, WoW.LAYOUT), in game units"""
     js = open(os.path.join(REPO_, "docs", "mockup-kit", "kit.js"), encoding="utf-8").read()
     body = re.search(r"const LAYOUT = \{(.*?)\};", js, re.S).group(1)
     return {k: float(v) for k, v in re.findall(r"(\w+): ([\d.]+)", body)}
 
 
+KIT_COLUMN = {"Basics": {"System": 3, "Talents": 3, "Bags": 1}, "Consumables": {"Food & Drinks": 2, "Potions": 2, "Others": 0}}
+
+
 def kit_layout_faults(nodes, L):
-    """Where the kit's layout (WoW.column) puts the details panel's plates, rows and stripes against where the test
-    client draws them (its left column): the faults, more than 0.5 unit off"""
-    sc = next(n for n in nodes if n["name"].endswith(".scroll.scrollChild"))
-    x0, top = sc["rect"][0], sc["rect"][3]
-    kids = [n for n in nodes if n["parent"] == sc["name"] and n["t"] == "frame" and abs(n["rect"][0] - x0) < 0.5
-            and abs(n["rect"][2] - n["rect"][0] - L["width"]) < 0.5]
-    kids.sort(key=lambda n: -n["rect"][3])
-    faults, y, first, stripe = [], 0.0, True, 0
-    off = lambda a, b: abs(a - b) > 0.5
-    for n in kids:
-        at, h = top - n["rect"][3], n["rect"][3] - n["rect"][1]
-        if any(t["parent"] == n["name"] and t.get("atlas") == "UI-Character-Info-Title" for t in nodes):
-            if not first:
-                y += L["afterCategory"]
-            first, stripe = False, 0
-            if off(at, y) or off(h, L["plate"]):
-                faults.append("plate %s at %.1f, %.1f high: the kit %.1f, %.1f" % (n["name"], at, h, y, L["plate"]))
-            y += L["plate"] + L["afterPlate"]
-            continue
-        kind = h if abs(h - L["bar"]) < 0.5 else L["text"] * max(1, round(h / L["text"]))
-        if off(at, y) or off(h, kind):
-            faults.append("row %s at %.1f, %.1f high: the kit %.1f, %.1f" % (n["name"], at, h, y, kind))
-        st = [t for t in nodes if t["parent"] == n["name"] and t.get("atlas") == "UI-Character-Info-Line-Bounce"]
-        if (stripe % 2 == 1) != bool(st):
-            faults.append("row %s: stripe %s, the kit %s" % (n["name"], bool(st), stripe % 2 == 1))
-        for t in st:
-            if off(top - t["rect"][3], y - L["stripeAbove"]) or off(t["rect"][3] - t["rect"][1], h + L["stripeMore"]):
-                faults.append("stripe of %s at %.1f, %.1f high: the kit %.1f, %.1f" % (
-                    n["name"], top - t["rect"][3], t["rect"][3] - t["rect"][1], y - L["stripeAbove"], h + L["stripeMore"]))
-        stripe += 1
-        y += h + L["gap"]
-    return faults, len(kids)
+    """Where the kit's layout (WoW.head, WoW.column) puts the header's lines, the categories, labels, bars and values of
+    a player alone (KIT_COLUMN: each category's rows with their number of bars) against where the test client draws them:
+    (the faults, more than 0.5 unit off, and how many pieces were compared)"""
+    body = next(n["rect"] for n in nodes if n["name"] == "AllSetPartyPanel.body")
+    faults, n = [], [0]
+
+    def at(what, node, x, y, w, h):
+        """The piece's left, top, width and height; None: not compared (a text as wide as its words)"""
+        n[0] += 1
+        r = node and node["rect"]
+        got = r and [r[0] - body[0], body[3] - r[3], r[2] - r[0], r[3] - r[1]]
+        want = [x, y, w, h]
+        if not got or any(b is not None and abs(a - b) > 0.5 for a, b in zip(got, want)):
+            faults.append("%s at %s, the kit %s" % (what, got and [round(v, 1) for v in got], want))
+
+    def text(words):
+        return next((t for t in nodes if t["t"] == "text" and _plain(t.get("text") or "") == words), None)
+
+    def near(top, kind):
+        """The pieces of the column whose top is within the row that starts at top, the leftmost first"""
+        return sorted((t for t in nodes if t["name"].endswith(kind) and t["rect"][0] - body[0] > L["valueX"] - 2
+                       and 0 <= body[3] - t["rect"][3] - top < L["row"]), key=lambda t: t["rect"][0])
+    at("name", text("Solo Wanderer"), L["valueX"], L["name"], L["valueW"], L["size12"])
+    at("level", text("Level 12"), None, L["level"], None, L["size10"])
+    at("zone", text("Elwynn Forest"), L["valueX"], L["zone"], L["valueW"], L["size10"])
+    at("phrase", text("As ready as it gets"), L["valueX"], L["phrase"], L["valueW"], L["size10"])
+    y = L["head"]
+    for k, (category, rows) in enumerate(KIT_COLUMN.items()):
+        y += L["above"] if k else L["aboveFirst"]
+        at(category, text(category), L["keyX"], y + L["catText"], None, L["size12"])
+        rule = [t for t in nodes if t["name"].endswith((".left", ".right")) and abs(body[3] - t["rect"][3] - (y + L["category"] - 1)) < 1.5]
+        n[0] += 1
+        if not rule or abs(min(t["rect"][0] for t in rule) - body[0] - L["ruleX"]) > 0.5 \
+                or abs(max(t["rect"][2] for t in rule) - body[0] - L["ruleX"] - L["ruleW"]) > 0.5:
+            faults.append("%s's rule isn't on its foot from %d, %d wide" % (category, L["ruleX"], L["ruleW"]))
+        y += L["category"] + L["below"]
+        for key, bars in rows.items():
+            at(key, text(key), L["keyX"], y + L["keyTop"], L["keyW"], L["size12"])
+            drawn = near(y, ".bar.track")
+            if len(drawn) != bars:
+                faults.append("%s: %d bars, the kit %d" % (key, len(drawn), bars))
+            gap = L["gap3"] if bars > 2 else L["gap2"]
+            w = (L["valueW"] + gap) // bars - gap if bars else 0
+            for i, b in enumerate(drawn):
+                at("%s, bar %d" % (key, i + 1), b, L["valueX"] + i * (w + gap), y + L["barTop"], w, L["bar"])
+            if not bars:
+                at("%s's value" % key, next(iter(near(y, ".text")), None), L["valueX"], y + L["textTop"], L["valueW"], L["size10"])
+            y += L["row"]
+    return faults, n[0]
 
 
 def _kit_layout(screens, ok):
     # The mock-up kit (docs/mockup-kit/, Holger, 15 Dec 2026: mock-ups lay out as the game does): its layout numbers
-    # put every plate, row and stripe of your own details panel where the test client draws them
-    nodes = next(s["nodes"] for s in screens if s["id"] == "party-details-own")
+    # put every line, category and bar of a player's column on the Details tab where the test client draws them
+    nodes = next(s["nodes"] for s in screens if s["id"] == "solo-party-panel")
     faults, n = kit_layout_faults(nodes, kit_layout_numbers())
-    ok(not faults and n >= 15, "mock-up kit: WoW.LAYOUT (kit.js) places the details panel's %d plates, rows and stripes "
+    ok(not faults and n >= 20, "mock-up kit: WoW.LAYOUT (kit.js) places %d pieces of a player's column on the Details tab "
        "where the test client draws them, within 0.5 unit: %r" % (n, faults))
+    moved = kit_layout_faults(nodes, dict(kit_layout_numbers(), row=26))[0]
+    ok(len(moved) > 5, "mock-up kit: a row height the game doesn't have is a fault %r" % moved[:2])
 
 
 # --------------------------------------------------------------------------------------------------------------------
@@ -2527,11 +2338,6 @@ def _kit_layout(screens, ok):
 
 def _plain(t):
     return re.sub(r"\|c[0-9a-fA-F]{8}|\|r", "", t)
-
-
-def _slot_art(n):
-    """A paper doll slot's frame: Forever's own (its atlas), or the retail picture"""
-    return n.get("atlas") == "UI-Character-Info-GearSlot" or "paperdoll-parts" in str(n.get("tex")).lower()
 
 
 def _overlap(a, b, slack=0.5):
@@ -2664,7 +2470,7 @@ def _checks(screens, ok, TESTS, names=None):
                 continue
             n_bars += 1
             v, lo, hi = n.get("value") or 0, n.get("min") or 0, n["max"]
-            fault = TESTS.BarFault(label["text"], lo, hi, v, n.get("tail"))
+            fault = TESTS.BarFault(label["text"], lo, hi, v)
             if fault:
                 bad.append("%s: %s" % (s["id"], fault))
     ok(n_bars > 0 and not bad, "every bar is as full as the number on it says (%d bars) %s" % (n_bars, bad[:5]))
@@ -2716,47 +2522,6 @@ def _checks(screens, ok, TESTS, names=None):
     ok(any(n.get("atlas") == "common-sidetab" for s in screens for n in s["nodes"]) and not bad,
        "side tabs' art doesn't run into the next tab's %s" % bad[:5])
 
-    # The paper doll's slot frames (the game's art around each slot) don't run into another slot
-    bad = []
-    for s in screens:
-        arts = [n for n in s["nodes"] if n["t"] == "tex" and n.get("rect") and _slot_art(n)]
-        for a in arts:
-            seen = (_solid(a) or [a["rect"]])[0]        # without the art's empty edge
-            owner = a["name"].rsplit(".", 1)[0]
-            for b in arts:
-                if b is a or b["name"].rsplit(".", 1)[0] == owner:
-                    continue
-                # the art of two slots may touch, but not reach over the other slot's item button
-                cell_b = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == b["name"].rsplit(".", 1)[0]), None)
-                if cell_b and _overlap(seen, cell_b["rect"], 5.5):       # the game's own art overlaps by 3
-                    bad.append("%s: the frame of %s reaches over %s" % (s["id"], owner.rsplit(".", 1)[-1], cell_b["name"].rsplit(".", 1)[-1]))
-    ok(not bad, "no slot's frame art reaches over another slot %s" % sorted(set(bad))[:5])
-
-    # The paper doll's slot frames span the Fit row above them: the left ones' art starts at the key's left edge, the right
-    # ones' ends at the bar's right edge (Holger, 8 Dec 2026, the 229 design review: 7 px in and 9 px short)
-    bad, n_dolls = [], 0
-    for s in screens:
-        nodes = s["nodes"]
-        arts = [n["rect"] for n in nodes if n["t"] == "tex" and n.get("rect") and _slot_art(n)
-                and ".Frame" in n["name"]]
-        keys = [n for n in nodes if n["t"] == "text" and n.get("rect") and _plain(n.get("text") or "") == "Fit"
-                and "scrollChild" in n["name"]]
-        if not arts or not keys:
-            continue
-        for key in keys:
-            bar = next((n["rect"] for n in nodes if n["t"] == "fill" and n.get("rect") and n["rect"][0] > key["rect"][0]
-                        and n["rect"][0] - key["rect"][0] < 160 and abs(n["rect"][3] - key["rect"][3]) <= 2), None)
-            col = [a for a in arts if key["rect"][0] - 20 < a[0] < key["rect"][0] + 40]
-            if not bar or not col:
-                continue
-            n_dolls += 1
-            left, right = min(a[0] for a in col), max(a[2] for a in arts if a[0] < bar[2] and a[2] > bar[0] - 40)
-            if abs(left - key["rect"][0]) > 0.5 or abs(right - bar[2]) > 0.5:
-                bad.append("%s: slot frames %.1f to %.1f, Fit key at %.1f, its bar ends at %.1f"
-                           % (s["id"], left, right, key["rect"][0], bar[2]))
-    ok(n_dolls > 0 and not bad, "the paper doll's slot frames run from the Fit key's left edge to its bar's right edge (%d panels) %s"
-       % (n_dolls, bad[:5]))
-
     # A tooltip's scale lies over its empty lines, not over its text
     bad = []
     for s in screens:
@@ -2798,24 +2563,16 @@ def _checks(screens, ok, TESTS, names=None):
     ok(n_badges > 0 and not bad, "every badge sits inside its group frame, right below the role icon (%d badges) %s"
        % (n_badges, bad[:5]))
 
-    # The panels' rows stay inside the window
-    bad = []
+    # The Details tab's rows stay inside its window
+    bad, n_in = [], 0
     for s in screens:
-        if "details" not in s["id"]:
-            continue
-        root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == "AllSetDetailsPanel"), None)
-        if not root:
-            continue
-        # A panel taller than the screen scrolls: its scroll frame clips
-        # what is below it, so only what shows in it counts
-        scroll = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == root["name"] + ".scroll"), None)
-        for n in s["nodes"]:
-            if n.get("rect") and n["name"].startswith(root["name"] + ".scroll") and n["t"] in ("text", "tex", "fill"):
-                if scroll and scroll.get("rect") and n["rect"][3] <= scroll["rect"][1]:
-                    continue
+        root = next((n for n in s["nodes"] if n["t"] == "frame" and n["name"] == "AllSetPartyPanel"), None)
+        for n in s["nodes"] if root else ():
+            if n.get("rect") and n["name"].startswith("AllSetPartyPanel.body") and n["t"] in ("text", "tex", "fill"):
+                n_in += 1
                 if not _inside(n["rect"], root["rect"], 1):
                     bad.append("%s: %s %s" % (s["id"], n["name"].rsplit(".", 1)[-1], _plain(n.get("text") or "")))
-    ok(not bad, "everything in a panel stays inside its window %s" % bad[:5])
+    ok(n_in > 1000 and not bad, "everything on the Details tab stays inside its window (%d pieces) %s" % (n_in, bad[:5]))
 
     # Everything shown has a place on screen, and AllSet's own textures are files it ships
     bad = sorted({"%s: %s" % (s["id"], n["name"]) for s in screens for n in s["nodes"]

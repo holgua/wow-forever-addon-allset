@@ -1,7 +1,7 @@
 """The one hover component (Hover.lua, Holger, 13 Dec 2026: "Unify all hover overlays", look A): the builder against
 descriptions built by hand (header, badge, gaps, sections, wraps, the scale last, the footer last, empty sections
 dropped), the frame put back when it hides, and the waiting dots (they light up only while motion may move, and stop
-when the hover hides). The details panel's hovers drawn with it: details_panel.py, readiness.py, consumables.py ...
+when the hover hides). The Details tab's hovers drawn with it: details_panel.py, readiness.py, consumables.py ...
 
 Run alone: python tests/run_tests.py hover   (the harness: tests/harness.py)
 """
@@ -114,9 +114,6 @@ check_eq((round(foot["r"], 2), round(foot["g"], 2), round(foot["b"], 2)), (0.66,
          "hover: the footer is secondary grey")
 check_eq(tip_scale(g), ("durability", 62, ["Repair", "Worn", "Fine"]), "hover: the scale drawn with its words and mark")
 check_eq(shape(draw('d:Scale("durability")')), ["Title", "gap6", "scale"], "hover: a scale alone follows the header's gap")
-check_eq(shape(draw('d:Offline("Offline for 28 min"):Foot("Click to open")')),
-         ["Title", "gap8", "small:Offline for 28 min: the last values AllSet heard. Click to open."],
-         "hover: an offline player's footer starts with it")
 
 # Lines: a name wraps, a detail is drawn after it (room kept), a waiting line is muted
 lines = draw('d:Line("Eviscerate", nil, false, "Rank 3"):Waiting("Loading...")')

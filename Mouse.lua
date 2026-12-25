@@ -289,7 +289,7 @@ function PR.MouseDragSaved(f, posKey)
     end, does = "drag", name = function() return "the window" end })
 end
 
--- Windows that overlap (Holger, 9 Dec 2026: the details panel and the party panel open over each other, "the z-axis is
+-- Windows that overlap (Holger, 9 Dec 2026, of two panels open over each other: "the z-axis is
 -- entirely unclear and a mess"). The game draws one strata whole before the next, but within a strata by frame level,
 -- and each window's own layers (its title bar, header, paper doll) sit on levels of their own, so two windows on one
 -- strata cut through each other. The window in front is on DIALOG, every other on HIGH; a window opened from another

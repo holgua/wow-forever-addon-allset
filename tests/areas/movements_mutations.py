@@ -27,12 +27,6 @@ def equipment(moves):
     return w, [lambda: click(band.toggle)] * 2
 
 
-def a_long_zone(moves):
-    w, g, PR = moves.world(details_party()[:2], tall=True)
-    PR.ShowDetailsPanel(w.guid("Borin Stonehand")); play(w, LEAD, 2)
-    return w, [lambda: member(w, 1, map="The Northern Stranglethorn Vale Highlands")]
-
-
 # name: (the file, the code as it is, the code broken, the movements that show it, what they must say)
 MUTATIONS = {
     "a clip taken away: a dungeon band's tiles": (
@@ -44,8 +38,6 @@ MUTATIONS = {
         "PartyPanel.lua", "d:SetClipsChildren(room < full)", "", equipment, "outside its window"),
     "a glide turned into a jump: the party panel's window": (
         "PartyPanel.lua", 'Motion.To(f, "window", "h", h, "layout", ApplyHeight)', "ApplyHeight(f, h)", equipment, " jumps "),
-    "a glide turned into a jump: the details panel's window": (
-        "TreePanel.lua", 'Motion.To(f, "window", "h", f.height, "layout", ApplyHeight)', "ApplyHeight(f, f.height)", a_long_zone, " jumps "),
 }
 HOME = harness.ADDON_DIR
 use_luajit()
@@ -56,7 +48,7 @@ def faults(movements):
     return [f for act in acts for f in film(w, LEAD, act).faults()]
 
 
-for movements in (dungeon_band, equipment, a_long_zone):
+for movements in (dungeon_band, equipment):
     found = faults(movements)
     check(not found, "every frame: AllSet as it is, %s: no fault" % movements.__name__, "\n".join(found[:5]))
 for name, (file, whole, broken, movements, says) in MUTATIONS.items():

@@ -1,15 +1,13 @@
 -- Layer: presentation
--- AllSet: the talent window (Holger, 4 Dec 2026, his pick A of three mockups: the game's talent window). Clicking
--- the Unspent talent points row in the details panel's Talents group opens it
--- beside the panel, right of its side tabs: that
+-- AllSet: the talent window (Holger, 4 Dec 2026, his pick A of three mockups: the game's talent window). A click on a
+-- player's Unspent talent points cell in the Details tab opens it beside the AllSet window, right of its side tabs: that
 -- player's three talent trees side by side as the game's talent window draws them, each tree's icon, name and points
 -- on top, then every talent in its tier and column, an untaken one dark, a taken one in colour in a gold frame with
 -- its rank, the prerequisite arrows (gold from a taken talent, grey otherwise); hovering a talent shows the game's
--- spell tooltip and the player's rank, "Rank 3/5". The trees are the talents row (Items.lua), asked for only while the
--- details panel shows the player: "Checking..." until it is here; your own is read at once. It follows the details
--- panel: another player's side tab shows their trees, closing the panel closes it. A click on the same row, the close
--- button or Esc closes it; it and the bag window take turns. Reads only the cache; draws again only when what it shows
--- changed.
+-- spell tooltip and the player's rank, "Rank 3/5". The trees are the talents row (Items.lua), asked for only while this
+-- window shows the player: "Checking..." until it is here; your own is read at once. It stays on the player clicked;
+-- closing the window it was opened from closes it. A click on the same cell, the close button or Esc closes it; it and
+-- the bag window take turns. Reads only the cache; draws again only when what it shows changed.
 local _, ns = ...
 local PR = ns.PR
 
@@ -70,7 +68,7 @@ end
 local f = CreateFrame("Frame", "AllSetTalentWindow", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 PR.talentWindow = f
 f:SetSize(300, 120)
-PR.Stacked(f, function(w) return w.host or PR.detailsPanel end)   -- with the window it was opened from
+PR.Stacked(f, function(w) return w.host end)   -- with the window it was opened from
 f:SetClampedToScreen(true)
 f:EnableMouse(true)
 f:Hide()
@@ -249,11 +247,11 @@ local function Draw(m, icon)
     f:SetHeight(n > 0 and (TITLE_H + treeH + PAD) or (TITLE_H + 44 + PAD))
 end
 
--- Beside the details panel, right of its side tabs; left of the panel when the screen has room for it there only (it
+-- Beside the window it was opened from, right of its side tabs; left of it when the screen has room for it there only (it
 -- is wider than the bag window: three trees side by side); with room on neither side, on the side with more room, its
 -- talents smaller to fit there (FitIcon)
 local function Room()
-    local panel = f.host or PR.detailsPanel
+    local panel = f.host
     local left, _, width = panel:GetRect()
     local screen = UIParent:GetWidth()
     if not (left and width and screen) then return nil end
@@ -268,7 +266,7 @@ local function FitIcon(m)
     return MIN_ICON
 end
 local function Place()
-    local panel = f.host or PR.detailsPanel
+    local panel = f.host
     f:ClearAllPoints()
     local right, left = Room()
     local need = f:GetWidth()
@@ -286,13 +284,11 @@ local function Stamp(guid)
            PR.UpdatedAt(guid, "game.talentNames")
 end
 
--- Drawn again with the window it was opened from (the details panel or the party panel, 9 Dec 2026), twice a second,
--- only when what it shows changed; from the party panel, the player whose column was clicked
+-- Drawn again twice a second with the window it was opened from, and when something changed (Core.lua), only when what
+-- it shows changed. It stays on the player whose talents were clicked.
 function PR.RefreshTalentWindow()
     if not f:IsShown() then return end
-    local panel = f.host or PR.detailsPanel
-    local guid = panel and panel:IsShown() and (f.fixed or panel.guid)
-    if guid and not PR.HasPlayer(guid) then guid = nil end
+    local guid = f.host:IsShown() and PR.HasPlayer(f.wanted) and f.wanted
     if not guid then f:Hide(); return end
     if not PR.BelowTalentLevel(guid) then PR.AskOnDemand(guid, "talents") end
     PR.RefreshSpellIcons(guid)
@@ -309,27 +305,23 @@ function PR.RefreshTalentWindow()
     Place()
 end
 
--- A click on one of those rows: the trees, or closed when they already show. host: the window clicked (the details
--- panel when not given); guid: whose trees (the party panel's column; nil: the player the details panel shows)
+-- A click on a player's Unspent talent points cell: their trees, or closed when they already show. host: the window
+-- clicked; guid: the player
 function PR.ToggleTalentWindow(host, guid)
-    host = host or PR.detailsPanel
-    if f:IsShown() and f.host == host and f.fixed == guid then f:Hide(); return end
+    if f:IsShown() and f.host == host and f.wanted == guid then f:Hide(); return end
     if PR.bagWindow then PR.bagWindow:Hide() end
-    local before = f:IsShown() and f.host
-    f.host, f.fixed = host, guid
+    f.host, f.wanted = host, guid
     f.s1 = nil
     f:Show()
     PR.ToFront(f)
     PR.RefreshTalentWindow()
-    if before and before ~= host and before.Refresh and before:IsShown() then before.Refresh() end
-    if host and host.Refresh then host.Refresh() end     -- the row's outline
+    host.Refresh()                                        -- the cell's outline
 end
--- Whether it shows, opened from that window (the details panel when not given), for that player (any when not given)
+-- Whether it shows, opened from that window, for that player (any when not given)
 function PR.TalentWindowShows(host, guid)
-    return f:IsShown() and f.host == (host or PR.detailsPanel) and (guid == nil or f.guid == guid)
+    return f:IsShown() and f.host == host and (guid == nil or f.guid == guid)
 end
 f:SetScript("OnHide", function()
     f.s1 = nil
-    local host = f.host
-    if host and host:IsShown() and host.Refresh then host.Refresh() end
+    if f.host and f.host:IsShown() then f.host.Refresh() end
 end)

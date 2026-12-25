@@ -53,9 +53,6 @@ check([D(lv, 19) for lv in (24, 23, 22, 21, 17, 16, 14, 13, 5)] == ["impossible"
       and D(1, 5) == "standard" and D(51, 60) == "trivial" and D(52, 60) == "standard" and D(None, 19) is None,
       "quests: difficulty as the game colours it: red from 5 levels above, orange 3 or 4, yellow within 2, green, grey "
       "at the grey level (19: 13 and below; 60: 51 and below)")
-check(g.LOAD_TESTS().BarFault("12/35", 0, 35, 3, 9) is None and g.LOAD_TESTS().BarFault("12/35", 0, 35, 3) is not None
-      and g.LOAD_TESTS().BarFault("12/35", 0, 35, 12) is None,
-      "quests: the self test reads the Quest log bar: the ready quests and the tail after them fill it as far as the log")
 
 # The rows on Cira's client: the log without headers, hidden quests and the quests of the most it holds
 logged_in(w)
@@ -112,7 +109,7 @@ check(lamp.ready.shown and lamp.open.shown and lamp.ready.g > lamp.ready.r and l
 def hover(world):
     """The lines of the Quest log hover in the column on the leader's Details tab, without the party's part (what the
     quest filter leaves out and who else is on the quests: party_panel.py)"""
-    t = world.g(LEAD).DEBUG_HOVER("Quests/Quest log", 0, None, True)
+    t = world.g(LEAD).DEBUG_HOVER("Quests/Quest log", 0, True)
     lines_ = list(t.lines.values())
     for i, l in enumerate(lines_):
         if l == "With the party" or l.startswith("Not counted"):

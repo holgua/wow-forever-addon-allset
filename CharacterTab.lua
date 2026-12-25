@@ -97,11 +97,13 @@ local function DetailsOpen()
     return PR.WindowTab() == "party"
 end
 
--- Where the window opens from this tab, unless the player has moved it: its top left at the game's side tabs' top right
--- (the character window's right edge without them), where your details panel opened before
+-- Where the window opens from this tab, unless the player has moved it: its top left at the top right of the game's side
+-- tabs (CharacterFrame.ModeTabs, Forever's column of them), the character window's right edge without them. Reads where
+-- they are, changes nothing on them
 local function OpenPlace()
     if PR.Setting("partyPanelPos") then return nil end
-    local a = PR.CharacterPanelAnchor()
+    local tabs = CharacterFrame and type(CharacterFrame.ModeTabs) == "table" and CharacterFrame.ModeTabs
+    local a = tabs and tabs.GetRight and tabs or CharacterFrame
     local r, t = a and a.GetRight and a:GetRight(), a and a.GetTop and a:GetTop()
     if not (r and t) or PR.Secret(r) or PR.Secret(t) then return nil end
     local k = Scale(a, UIParent)

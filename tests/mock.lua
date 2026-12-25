@@ -961,7 +961,7 @@ function TT.RefreshData(self)
     if owner and unit then UNIT_TOOLTIP(owner, unit) end
 end
 GameTooltip = NEW_TOOLTIP("GameTooltip")
--- The tooltip shown last and still shown (the details panel's hovers are on AllSet's own, AllSetTooltip): what the
+-- The tooltip shown last and still shown (the Details tab's hovers are on AllSet's own, AllSetTooltip): what the
 -- tests read a hover from
 function SHOWN_TIP()
     local t = rawget(_G, "LAST_TIP")
@@ -1009,7 +1009,7 @@ date = function(fmt, t) return os.date("!" .. (fmt or "%c"):gsub("^!", ""), t or
 -- SHOT_FAILS: how many of the next ones fail (SCREENSHOT_FAILED)
 SHOTS, SHOT_FAILS, SHOT_TIMES = {}, 0, {}      -- SHOT_TIMES: when each Screenshot() was called
 local SHOWN_AT_SHOT = { "AllSetPartyPanel", "AllSetBagWindow", "AllSetTalentWindow", "AllSetChangelog",
-                        "AllSetDetailsPanel", "CharacterFrame", "GameTooltip", "AllSetTooltip" }
+                        "CharacterFrame", "GameTooltip", "AllSetTooltip" }
 function Screenshot()
     SHOT_TIMES[#SHOT_TIMES + 1] = NOW
     C_Timer.After(0.2, function()
@@ -1940,55 +1940,29 @@ PlayerFrame.unit = "player"
 if CHARACTER_SHEET ~= false then
     CharacterFrame = CreateFrame("Frame", "CharacterFrame", UIParent)
     PaperDollFrame = CreateFrame("Frame", "PaperDollFrame", CharacterFrame)
-    -- Forever's frame for the item slots, above the character model (PAPERDOLL_ITEMS_FRAME = false: a client without it)
-    if PAPERDOLL_ITEMS_FRAME ~= false then PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame) end
-    CharacterWristSlot = CreateFrame("Button", "CharacterWristSlot", PaperDollItemsFrame or PaperDollFrame)
-    -- GAME_SLOT_FRAMES: every slot button of the character window with a frame behind it.
-    -- "forever": as Forever's PaperDollItemSlotButtonTemplate draws it (Blizzard_UIPanels_Game/Camelot/
-    -- PaperDollFrame.xml, read 4 Dec 2026): no background texture on the button itself, a 1 x 1 child frame
-    -- BorderFrame centred on it, and on that the atlas UI-Character-Info-GearSlot centred at its own size (47 x 47
-    -- here, a stand-in: the atlas's real size is the game's).
-    -- "bare": the slot buttons with nothing behind them (what 0.75 to 0.90-alpha found on Forever, looking only on the
-    -- button). true: a frame texture on the button itself, a cap below the main hand placed on that frame, the icon
-    -- above them; "outside": the same, the head's frame placed on something AllSet can't follow (the window)
-    if GAME_SLOT_FRAMES == "forever" or GAME_SLOT_FRAMES == "bare" then
+    -- Forever's frame for the item slots, above the character model
+    PaperDollItemsFrame = CreateFrame("Frame", "PaperDollItemsFrame", PaperDollFrame)
+    -- GAME_SLOT_FRAMES: every slot button of the character window, for its picture, as Forever's
+    -- PaperDollItemSlotButtonTemplate draws it (Blizzard_UIPanels_Game/Camelot/PaperDollFrame.xml, read 4 Dec 2026):
+    -- no background texture on the button itself, a 1 x 1 child frame BorderFrame centred on it, and on that the atlas
+    -- UI-Character-Info-GearSlot centred at its own size (47 x 47 here, a stand-in: the atlas's real size is the
+    -- game's)
+    if GAME_SLOT_FRAMES then
         local names = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
                         "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
                         "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
                         "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
                         "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
         for _, name in ipairs(names) do
-            local b = _G[name] or CreateFrame("Button", name, PaperDollItemsFrame or PaperDollFrame)
+            local b = CreateFrame("Button", name, PaperDollItemsFrame)
             _G[name] = b
             local icon = b:CreateTexture(nil, "BORDER"); icon:SetTexture("Interface\\FakeSlot\\Empty"); b.icon = icon
             icon:SetAllPoints()
-            if GAME_SLOT_FRAMES == "forever" then
-                local bf = CreateFrame("Frame", nil, b)
-                bf:SetSize(1, 1); bf:SetPoint("CENTER")
-                b.BorderFrame = bf
-                local t = bf:CreateTexture(nil, "BACKGROUND")
-                t:SetAtlas("UI-Character-Info-GearSlot"); t:SetSize(47, 47); t:SetPoint("CENTER")
-            end
-        end
-    elseif GAME_SLOT_FRAMES then
-        local names = { "CharacterHeadSlot", "CharacterNeckSlot", "CharacterShoulderSlot", "CharacterShirtSlot",
-                        "CharacterChestSlot", "CharacterWaistSlot", "CharacterLegsSlot", "CharacterFeetSlot",
-                        "CharacterWristSlot", "CharacterHandsSlot", "CharacterFinger0Slot", "CharacterFinger1Slot",
-                        "CharacterTrinket0Slot", "CharacterTrinket1Slot", "CharacterBackSlot", "CharacterMainHandSlot",
-                        "CharacterSecondaryHandSlot", "CharacterRangedSlot", "CharacterTabardSlot" }
-        for slot, name in ipairs(names) do
-            local b = _G[name] or CreateFrame("Button", name, PaperDollItemsFrame or PaperDollFrame)
-            _G[name] = b
-            local icon = b:CreateTexture(nil, "BORDER"); icon:SetTexture("Interface\\FakeSlot\\Empty"); b.icon = icon
-            local frame = b:CreateTexture(nil, "BACKGROUND")
-            frame:SetTexture("Interface\\FakeForever\\SlotFrame"); frame:SetSize(45, 45)
-            frame:SetTexCoord(0.25, 0.5, 0, 0.5)
-            if slot == 1 and GAME_SLOT_FRAMES == "outside" then frame:SetPoint("CENTER", CharacterFrame, "TOPLEFT", 20, -20)
-            else frame:SetPoint("CENTER", b, "CENTER", 0, 0) end
-            if slot == 16 then
-                local cap = b:CreateTexture(nil, "BACKGROUND")
-                cap:SetAtlas("FakeForever-WeaponCap"); cap:SetSize(45, 6); cap:SetPoint("TOP", frame, "BOTTOM", 0, 1)
-            end
+            local bf = CreateFrame("Frame", nil, b)
+            bf:SetSize(1, 1); bf:SetPoint("CENTER")
+            b.BorderFrame = bf
+            local t = bf:CreateTexture(nil, "BACKGROUND")
+            t:SetAtlas("UI-Character-Info-GearSlot"); t:SetSize(47, 47); t:SetPoint("CENTER")
         end
     end
     CharacterFrame.left, CharacterFrame.right, CharacterFrame.top, CharacterFrame.bottom = 100, 700, 800, 300
@@ -2050,10 +2024,10 @@ for _, f in ipairs(files) do
     chunk("AllSet", ns)
 end
 PR = ns.PR         -- the tests' handle on AllSet's own table (in the game PR is private; _G.AllSet is its interface)
--- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.RefreshDetailsPanel, COUNT.PaintMark
+-- How often the expensive work runs: COUNT.Roster, COUNT.UpdateBadges, COUNT.PaintMark
 -- (one badge worked out and painted again)
 COUNT = {}
-for _, fn in ipairs({ "Roster", "UpdateBadges", "RefreshDetailsPanel", "PaintMark" }) do
+for _, fn in ipairs({ "Roster", "UpdateBadges", "PaintMark" }) do
     local orig = PR[fn]
     PR[fn] = function(...) COUNT[fn] = (COUNT[fn] or 0) + 1; return orig(...) end
 end
@@ -2140,11 +2114,11 @@ function HOVER_FRAME(guid, onBadge)
     return false
 end
 function TICK() PR.UpdateBadges(); PR.RefreshPartyPanel() end
--- A player's column of the Details tab (PartyPanel.lua) as drawn, in the shape DEBUG_PANEL gives a panel's rows: each
--- value under the group its row has in the add-on's model ("Talents/Spells to learn"), in its full words where a narrow
--- cell shows short ones (short: what it shows), a quest section's lines joined by "; ". COLUMN: the player World.open,
--- click_minimap or OPEN_COLUMN opened last, whom the DEBUG_ functions below read when they name no other window. nil while the tab
--- is closed or has no column for the player
+-- A player's column of the Details tab (PartyPanel.lua) as drawn: { name, groups = { "Bags: Bags = 3 / 16 free", ... },
+-- rows = { ["Talents/Spells to learn"] = "None", ... }, ... }, each value under the group its row has in the add-on's
+-- model, in its full words where a narrow cell shows short ones (short: what it shows), a quest section's lines joined
+-- by "; ". COLUMN: the player World.open, click_minimap or OPEN_COLUMN opened last, whom the DEBUG_ functions below read.
+-- nil while the tab is closed or has no column for the player
 COLUMN = nil
 function OPEN_COLUMN(guid)
     COLUMN = guid
@@ -2175,7 +2149,6 @@ function DEBUG_COLUMN(guid)
         if bar and bar.shown then
             text = bar.text:GetText()
             out.bars[path] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
-                               tail = rawget(bar, "tailPart"),
                                empty = bar.track and bar.track.shown and (rawget(bar, "drawnFill") or 0) <= 0
                                    and Rgb(bar.track) or false,
                                track = bar.track and Rgb(bar.track) or false }
@@ -2256,113 +2229,8 @@ local function ColumnTarget(path, index)
     end
     return c and c.shown and c or nil
 end
--- A panel of TreePanel.lua as drawn, by its frame's name (the details panel's window, until it goes): { name, groups = { "Player: Location = ...; ...",
--- "AddOns (closed)", ... }, colors = { ["Talents/Unspent talent points"] = "fail", ... }, rows = { ["Player/Status"] = "Online", ... } },
--- or nil when it's closed. A subcategory is "[name]" before its rows.
-function DEBUG_PANEL(frameName)
-    if not frameName then return DEBUG_COLUMN() end
-    local f = _G[frameName]
-    if not f:IsShown() or not rawget(f, "model") then return nil end
-    local groups, colors, rows, bars, tcolors, doll = {}, {}, {}, {}, {}, nil
-    local cur, parts, path
-    local notice = false
-    local function Flush()
-        if cur then groups[#groups + 1] = #parts > 0 and (cur .. ": " .. table.concat(parts, "; ")) or cur end
-    end
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "cat" then
-            Flush()
-            cur, parts, path = d.obj.label:GetText(), {}, d.path
-            assert(d.obj:IsShown(), "header plate drawn")
-        elseif d.kind == "notice" then
-            -- the notice in place of the categories (an offline player): its text, the crest's texture or atlas,
-            -- whether the crest is greyed, the text's colour
-            local n = d.obj
-            assert(n:IsShown(), "notice drawn")
-            notice = { text = n.text:GetText(), crest = rawget(n.crest, "atlasName") or rawget(n.crest, "tex"),
-                       crestShown = n.crest.shown and true or false, desaturated = rawget(n.crest, "desaturated") or false,
-                       color = { n.text.r, n.text.g, n.text.b } }
-        else
-            local l = d.obj
-            assert(rawget(l.key, "nonSpaceWrap") == false and rawget(l.value, "nonSpaceWrap") == false,
-                "keys and values wrap between words, never inside one")
-            local bar = rawget(l, "bar")
-            local text = l.value:GetText()
-            local key = l.key:GetText()
-            if bar and bar.shown then
-                assert(not l.value.shown, "a bar's row shows no text value beside it")
-                text = bar.text:GetText()
-                bars[d.path .. "/" .. key] = { value = bar.value, max = bar.max, r = bar.r, g = bar.g, b = bar.b,
-                                                  tail = rawget(bar, "tailPart"),
-                                                  empty = bar.track and bar.track.shown and (rawget(bar, "drawnFill") or 0) <= 0
-                                                      and { bar.track.r, bar.track.g, bar.track.b } or false,
-                                                  track = bar.track and { bar.track.r, bar.track.g, bar.track.b } or false }
-            end
-            local dl = rawget(l, "doll")
-            if dl and dl.shown then
-                -- the paper doll: { [slot] = { icon, border = { r, g, b } (the quality frame's or the dashes' colour)
-                -- or false, text, textColor, dashed, dimmed, x, y } }
-                doll = {}
-                for _, c in ipairs(l.dollCells) do
-                    if c.shown then
-                        local q = c.quality
-                        local dashed = c.dashes[1].shown
-                        local b = dashed and { c.dashes[1].r, c.dashes[1].g, c.dashes[1].b }
-                                  or q.shown and { q.vr, q.vg, q.vb } or false
-                        doll[#doll + 1] = { icon = c.icon.tex, border = b, text = c.text.text or "",
-                                            dimmed = c.icon.alpha ~= nil and c.icon.alpha < 1,
-                                            -- the slot's frame: each part's texture, size, point, place, part, and
-                                            -- what it sits on (0 the slot, n the n-th part)
-                                            frame = (function()
-                                                local parts = {}
-                                                for i, t in ipairs(c.parts) do
-                                                    if t.shown then
-                                                        local on = 0
-                                                        for j, u in ipairs(c.parts) do if rawget(t, "rel") == u then on = j end end
-                                                        parts[#parts + 1] = { rawget(t, "atlasName") or rawget(t, "tex"), t.w, t.h, t.point,
-                                                                              t.x, t.y, t.tcL, on, i }
-                                                    end
-                                                end
-                                                return parts
-                                            end)(),
-                                            textColor = c.text.r and { c.text.r, c.text.g, c.text.b } or false,
-                                            dashed = dashed, slot = c.slot, x = c.x, y = c.y,
-                                            -- the bar up the inner side: its height (0 when empty) and colour, or false;
-                                            -- where its track is: point, the cell's point, x, width, height
-                                            bar = c.track.shown and (c.fill.shown and c.fill.h or 0),
-                                            barAt = c.track.shown and { c.track.point, c.track.relPoint, c.track.x,
-                                                                        c.track.w, c.track.h } or false,
-                                            barColor = c.fill.shown and { c.fill.r, c.fill.g, c.fill.b } or false,
-                                            -- an empty bar's dark shade: colour, width, height, point, x (inside the border)
-                                            dark = c.dark.shown and { { c.dark.r, c.dark.g, c.dark.b }, c.dark.w, c.dark.h,
-                                                                      c.dark.point, c.dark.x, c.dark.y } or false,
-                                            fillW = rawget(c.fill, "w") or false,
-                                            -- the repair hammer: its ring's colour while it shows, or false
-                                            hammer = c.hammer and c.hammer:GetAlpha() > 0.5
-                                                and { c.hammer.border.vr, c.hammer.border.vg, c.hammer.border.vb } or false }
-                    end
-                end
-                text = "doll"
-            end
-            local v = l.value
-            if v.shown and v.r and not (v.r == 1 and v.g == 1 and v.b == 1) then
-                tcolors[d.path .. "/" .. key] = { v.r, v.g, v.b }
-            end
-            parts[#parts + 1] = key .. " = " .. text
-            rows[d.path .. "/" .. key] = text
-            local v = l.value
-            local c = (v.r == 1 and v.g == 0.6) and "fail" or (v.g == 0.88 and "pass") or nil
-            if c then colors[d.path .. "/" .. key] = c end
-        end
-    end
-    Flush()
-    return { title = f.title:GetText(), name = f.model.name, groups = groups, colors = colors, rows = rows, bars = bars,
-             textColors = tcolors, doll = doll, notice = notice }
-end
--- Put the mouse on a value's cell or a paper doll slot (-slot) in the column (ColumnTarget), or on a row's key (index
--- 0), its bar ("bar") or a slot in the panel named; returns
--- GameTooltip's lines and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
+-- Put the mouse on a value's cell or a paper doll slot (-slot) in the column (ColumnTarget); returns GameTooltip's lines
+-- and colours, or nil when nothing there has a tooltip. stay: the mouse stays there (no OnLeave)
 -- What the pointer stays on (DEBUG_HOVER with stay): it leaves when the pointer goes to another place (its light goes
 -- out, Mouse.lua), as in the game
 local POINTED
@@ -2385,44 +2253,17 @@ local function HoverOf(target, stay)
     end
     return out
 end
-function DEBUG_HOVER(rowPath, index, frameName, stay)
-    if not frameName then
-        local c = ColumnTarget(rowPath, index)
-        return c and c.guid and HoverOf(c, stay) or nil
-    end
-    local f = _G[frameName]
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
-            local l = d.obj
-            local target = index == "bar" and rawget(l, "bar") or index == 0 and rawget(l, "keyHover")
-                           or (rawget(l, "dollCells") and l.dollCells[-index])     -- -n: the doll's nth slot
-            return HoverOf(target, stay)
-        end
-    end
+function DEBUG_HOVER(rowPath, index, stay)
+    local c = ColumnTarget(rowPath, index)
+    return c and c.guid and HoverOf(c, stay) or nil
 end
--- A left click on a value's cell in the column, or on a row's bar ("bar") or key (0) in the panel named: "Bags/Bags"
-function DEBUG_CLICK(rowPath, index, frameName)
-    if not frameName then
-        local c = ColumnTarget(rowPath, index)
-        if not (c and c.guid and c.click) then return false end
-        if POINTED ~= c then POINT(nil) end
-        c.sc.OnMouseUp(c, "LeftButton")
-        return true
-    end
-    local f = _G[frameName]
-    for i = 1, f.drawnCount do
-        local d = f.drawn[i]
-        if d.kind == "row" and d.path .. "/" .. d.obj.key:GetText() == rowPath then
-            local l = d.obj
-            local target = index == "bar" and rawget(l, "bar") or rawget(l, "keyHover")
-            if not (target and target.shown and target.sc.OnMouseUp) then return false end
-            if POINTED ~= target then POINT(nil) end     -- the pointer goes to it from elsewhere
-            target.sc.OnMouseUp(target, "LeftButton")
-            return true
-        end
-    end
-    return false
+-- A left click on a value's cell in the column: "Bags/Bags"
+function DEBUG_CLICK(rowPath, index)
+    local c = ColumnTarget(rowPath, index)
+    if not (c and c.guid and c.click) then return false end
+    if POINTED ~= c then POINT(nil) end          -- the pointer goes to it from elsewhere
+    c.sc.OnMouseUp(c, "LeftButton")
+    return true
 end
 -- Whether a value of the column (or a row of the panel named) shows the gold outline of what a click opened
 function DEBUG_ROW_SELECTED(rowPath, frameName)

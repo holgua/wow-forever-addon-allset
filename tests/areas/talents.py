@@ -127,7 +127,7 @@ check(gl.PR.State(cira) == gl.PR.Look(cira) == "installed" and wl.look(LEAD, "Ci
       "state has no judgement: Cira has AllSet; the rule that breaks is on top")
 v = gl.PR.Violation(cira, "required-addons")
 check(v and [(x.name, x.letter) for x in v.problems.values()] == [("BugSack", "O")], "the rule names what fails")
-# One required add-ons check (PR.RequiredStatus) for the rule and the details panel: AllSet first, then the list without
+# One required add-ons check (PR.RequiredStatus) for the rule and the Details tab: AllSet first, then the list without
 # repeats, the letter of each, how many are loaded
 st = gl.PR.RequiredStatus(cira)
 sl = [(st[i].name, st[i].letter) for i in range(1, st.n + 1)]

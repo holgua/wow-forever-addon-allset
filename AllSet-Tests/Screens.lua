@@ -96,39 +96,10 @@ Tests.SCREENS = {
     { name = "Changelog window, every change", step = "Changelog every change", visual = { "changelog-every-change" } },
 }
 
--- The old details panel's own pictures (it goes, its pictures and this list with it, 25 Dec 2026)
-local OLD_PANEL = "the old details panel, which no player can open any more"
 -- The screens of tests/visual.py the self test leaves out, and why
 Tests.SCREENS_LEFT_OUT = {
     ["raid-group-frames"] = "raids are not supported",
     ["selftest-results"] = "the self test's own window, opened once the run is over",
-    ["party-details-own"] = OLD_PANEL,
-    ["party-details-borin"] = OLD_PANEL,
-    ["party-details-cira"] = OLD_PANEL,
-    ["party-details-dax"] = OLD_PANEL,
-    ["party-details-eli"] = OLD_PANEL,
-    ["solo-details-plain"] = OLD_PANEL,
-    ["pawn-details-own"] = OLD_PANEL,
-    ["details-weapon-poison"] = OLD_PANEL,
-    ["details-repair-hammers"] = OLD_PANEL,
-    ["simulated-details-maelwyn"] = OLD_PANEL,
-    ["raid-details-own"] = OLD_PANEL,
-    ["details-pointer-row"] = OLD_PANEL,
-    ["details-pointer-tab"] = OLD_PANEL,
-    ["panels-overlap"] = OLD_PANEL,
-    ["panels-overlap-party-front"] = OLD_PANEL,
-    ["party-bag-window-reagent-bag"] = OLD_PANEL,
-    ["tooltip-reagent-bag"] = OLD_PANEL,
-    ["tooltip-readiness"] = OLD_PANEL,
-    ["tooltip-experience"] = OLD_PANEL,
-    ["tooltip-experience-max"] = OLD_PANEL,
-    ["tooltip-location-ready"] = OLD_PANEL,
-    ["tooltip-location-cooldown"] = OLD_PANEL,
-    ["tooltip-mail-unread"] = OLD_PANEL,
-    ["tooltip-mail-full"] = OLD_PANEL,
-    ["tooltip-quest-log"] = OLD_PANEL,
-    ["tooltip-side-tab"] = OLD_PANEL,
-    ["tooltip-details-no-allset"] = OLD_PANEL,
 }
 
 -- What a screen that wasn't taken needed, in the run's last lines

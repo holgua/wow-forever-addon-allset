@@ -17,41 +17,8 @@
   "character-window-open": {
     "skip": "a way into the AllSet window, which the party's card shows"
   },
-  "details-pointer-row": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "details-pointer-tab": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "details-repair-hammers": {
-    "skip": "the old details panel, which no player can open any more"
-  },
   "minimap-button": {
     "skip": "a way into the AllSet window, which the party's card shows"
-  },
-  "panels-overlap": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "panels-overlap-party-front": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-bag-window-reagent-bag": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-details-borin": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-details-cira": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-details-dax": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-details-eli": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "party-details-own": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "party-group-frames": {
     "card": "images/07-badges.png"
@@ -92,9 +59,6 @@
   "party-talent-window-low-level": {
     "skip": "another state of a screen a card shows"
   },
-  "pawn-details-own": {
-    "skip": "the old details panel, which no player can open any more"
-  },
   "quest-panel-checking": {
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
@@ -104,23 +68,14 @@
   "quest-panel-own": {
     "skip": "the quest panel, opened from a quest on the party quests card; that card shows the party's quests"
   },
-  "raid-details-own": {
-    "skip": "the old details panel, which no player can open any more"
-  },
   "raid-group-frames": {
     "card": "images/07-badges.png"
   },
   "selftest-results": {
     "skip": "AllSet-Tests' window: the self test's add-on, for testers, never on CurseForge"
   },
-  "simulated-details-maelwyn": {
-    "skip": "the old details panel, which no player can open any more"
-  },
   "simulated-party-panel": {
     "skip": "the self test's simulated party (AllSet-Tests), made-up players for testing, not what a player sees in a group"
-  },
-  "solo-details-plain": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "solo-party-panel": {
     "skip": "another state of a screen a card shows"
@@ -140,17 +95,8 @@
   "tooltip-buff-food": {
     "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
   },
-  "tooltip-details-no-allset": {
-    "skip": "the old details panel, which no player can open any more"
-  },
   "tooltip-durability": {
     "card": "images/03-why.png"
-  },
-  "tooltip-experience": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-experience-max": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-fit": {
     "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
@@ -160,18 +106,6 @@
   },
   "tooltip-health-potions": {
     "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
-  },
-  "tooltip-location-cooldown": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-location-ready": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-mail-full": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-mail-unread": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-minimap-button": {
     "skip": "the readiness tooltip the Readiness card shows, on the minimap button"
@@ -196,18 +130,6 @@
   },
   "tooltip-party-quest-log": {
     "card": "images/08-quests.png"
-  },
-  "tooltip-quest-log": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-readiness": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-reagent-bag": {
-    "skip": "the old details panel, which no player can open any more"
-  },
-  "tooltip-side-tab": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-slot-chest": {
     "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"
@@ -274,9 +196,6 @@
   },
   "dungeon-panel-folded": {
     "skip": "another state of a screen a card shows"
-  },
-  "details-weapon-poison": {
-    "skip": "the old details panel, which no player can open any more"
   },
   "tooltip-weapon-poison": {
     "skip": "a tooltip of a row only a Rogue has; too small for a card of its own"

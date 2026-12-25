@@ -1,5 +1,5 @@
 -- Layer: rules
--- AllSet: grades, the rules layer's word on one value: "good", "warn" or "bad" (nil: no word). The details panel turns a
+-- AllSet: grades, the rules layer's word on one value: "good", "warn" or "bad" (nil: no word). The Details tab turns a
 -- grade into a colour and decides nothing itself (the layer rule, CLAUDE.md, decided 2 Dec 2026); without this file it
 -- draws every bar and value neutral, as plain state. Each kind's edges are defined once here, and the tooltips' colour
 -- scales are drawn from the same edges (PR.GradeScale), so a bar's colour and its scale can't disagree.

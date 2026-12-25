@@ -73,7 +73,7 @@ For every value it shows: where it comes from (game API, event, saved data), whe
 
 - New or changed rows: size in bytes, how often they change, whether they follow a change unasked; messages per minute for 5 players (and for 40 while the raid budget tests still run), in and out of combat. Work it out from `Items.lua` and the budget tests; run a quick simulation with `tests/harness.py` when the numbers matter.
 - Protocol and cache changes: ask Holger only for a change an AllSet already out can't read (a new protocol number, a message or item changed or dropped); new items and cache changes need no ask (Holger, 23 Dec 2026). Say whether the protocol number moves.
-- Which budget test (`budgets_check`, `budgets_reload`, `budgets_events`, `memory`, `memory_raid`) should move, and the reason if one does ("a reason, not a higher number").
+- Which budget test (`budgets_check`, `budgets_reload`, `budgets_events`, `memory`) should move, and the reason if one does ("a reason, not a higher number").
 - Memory and work per frame for anything that runs often (OnUpdate, events in combat).
 
 ### 6. Tests and release

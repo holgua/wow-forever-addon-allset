@@ -3,7 +3,7 @@
 -- split into the two, Holger, 9 Dec 2026: "the leader sees at once whether a player needs one click at a repair
 -- vendor or new gear, and for which slots"). Durability: the most worn item's durability, fixed by Repair All Items.
 -- Fit: how well the gear suits the player now, from each item's age and Pawn's upgrades, and the empty slots to fill.
--- Derived state: reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The details panel's
+-- Derived state: reads only the cache (PR.Row, PR.Get), no game API, and decides no colour. The Details tab's
 -- doll, its Durability and Fit bars and tooltips, the item tooltips, the hammers and the party
 -- panel all read PR.SlotWear or PR.WearTotals, so they agree by construction.
 local _, ns = ...
@@ -246,7 +246,7 @@ end
 --   lowDur, lowDurSlot: the lowest durability left of the equipped items that have durability, in percent, and its
 --     slot (the first in the slots' order on a tie); nil while none is known. durNone: the durability is known and no
 --     item equipped has any (rings only, or nothing equipped).
--- detail: with slots (the details panel's one player); without, only the totals (the rule, for every player: the
+-- detail: with slots (a column's one player); without, only the totals (the rule, for every player: the
 -- slots' tables are about 14 KB a player). durKnown: the durability row (or this player's own) is here and known.
 local ITEM_LOSS = SPEC.gear.itemCurve
 -- One average over the slots: the arms' sum a over their parts aw, the rest's b over their weights bw
@@ -318,7 +318,7 @@ end
 -- (a row is decoded anew per fingerprint, the item data is made anew when an item is added or gone), so comparing them
 -- by identity is comparing their fingerprints and updatedAt. The panel redraws twice a second and the rule runs for
 -- every player on every look; this keeps that from being work each time.
--- SlotWear keeps one player's (the details panel shows one at a time); WearTotals one small table per equipment row,
+-- SlotWear keeps one player's (the model of one is built at a time); WearTotals one small table per equipment row,
 -- weakly: when a player leaves and the cache lets go of their row, it goes with it.
 -- (WearTotals' tables are found by the row, and never hold it: in the game's Lua 5.1 a weak key that its own value holds
 -- is never let go)

@@ -56,7 +56,7 @@ PR.MESSAGES = {
       fields = { { "protocol", "3" }, SENDER,
                  { "item", "the row's key in Items.lua" },
                  { "ids", "the players who should send it: the last 8 characters of each GUID, comma-separated" } } },
-    { type = "W", name = "Watch", from = "a client whose details panel or party panel shows other players", to = "group",
+    { type = "W", name = "Watch", from = "a client whose AllSet window shows other players", to = "group",
       when = "a panel opens, switches player or closes, the players or windows it shows change, every 30 s while one "
           .. "stays open, and when a player shown says hello (their AllSet restarted); not while this player is AFK or "
           .. "10 minutes after the mouse was last on a panel. A player shown sends changes quickly while watched: for "

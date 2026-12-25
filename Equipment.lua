@@ -61,7 +61,7 @@ function PR.DurabilityStep(cur, max)
     return math.floor(cur * 100 / (max * STEP) + 0.5) * STEP
 end
 -- This player's own durability, exact: { [slot] = { current, max } or false (not given) }; nil without the API. Only
--- for this player's own panel (Game.lua puts it in the cache): the group gets the steps.
+-- for this player's own column (Game.lua puts it in the cache): the group gets the steps.
 function PR.ReadOwnDurability()
     if not GetInventoryItemDurability then return nil end
     local out = {}

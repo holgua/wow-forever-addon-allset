@@ -5,7 +5,7 @@
 -- Not ready, a state until 22 Dec 2026, from their starting gear):
 --   has AllSet:  the AllSet icon, thumbs-up on green (offline too: their AllSet answered before)
 --   otherwise:   the grey background alone (no AllSet, or not known yet: just joined, the answer on its way)
--- Whether a player is ready is the details panel's (the phrase, the red rows); the badge doesn't judge.
+-- Whether a player is ready is the Details tab's (the phrase, the red rows); the badge doesn't judge.
 -- The badge takes no mouse input at all (Holger, 5 Dec 2026: "we will show the badge, but it will do nothing"): every
 -- click, hover, click-cast and mouseover macro goes to the group frame under it, as without AllSet (the badges were
 -- dropped on 5 Dec 2026 because a clickable one took healers' clicks). What it means is told in the game's own unit
@@ -68,7 +68,7 @@ function PR.MakeMark(parent, size)
 end
 
 -- The repair hammer (Holger, 9 Dec 2026, variant C): a round mark like the badges', the game's repair icon inside, its
--- ring orange or red by the item's durability grade (the details panel's and the party panel's paper dolls, in an
+-- ring orange or red by the item's durability grade (the Details tab's paper dolls, in an
 -- item icon's top right corner). No mouse of its own: the slot's tooltip shows. size: the whole mark, ring included.
 PR.REPAIR_ICON = "Interface\\Icons\\Trade_BlackSmithing"
 function PR.HammerMark(parent, size)
@@ -197,7 +197,7 @@ end
 ---------------------------------------------------------------------------
 -- The tooltip: AllSet's lines under the game's own unit tooltip, while the pointer is on a badge
 ---------------------------------------------------------------------------
--- The colours a grade's text takes, the details panel's too (green, orange, red: Grades.lua's good, warn, bad)
+-- The colours a grade's text takes, the Details tab's too (green, orange, red: Grades.lua's good, warn, bad)
 PR.GRADE_TEXT = { good = { 0.25, 0.9, 0.25 }, warn = { 1, 0.6, 0.2 }, bad = { 1, 0.3, 0.3 } }
 -- text in a { r, g, b } colour, for a line that mixes colours
 function PR.ColorText(text, c)
@@ -207,7 +207,7 @@ end
 
 -- The line for one player (Holger, 6 Dec 2026): { { text, colour } }, one line, no name (the game's lines above have
 -- it). With AllSet: the readiness phrase in its score's colour (Readiness.lua), "As ready as it gets"; what to fix
--- is in the details panel. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
+-- is in the Details tab. Without a phrase: "No AllSet", "Checking...", "Offline for 28 min" (only when
 -- this client saw them go offline; offline since before that, how long is unknown: "Offline"), muted grey (the one
 -- hover's palette, Hover.lua: nothing there, unknown, waiting); "Has AllSet" (without rules) in the grade green.
 function PR.BadgeTooltipLines(guid)

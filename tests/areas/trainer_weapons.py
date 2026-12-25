@@ -192,7 +192,7 @@ g48.OPEN_COLUMN(C)
 
 # The tooltip on Spells to learn: the spells new since the visit in red, the ones left at the visit in grey, the cost
 start = len(w48.sent)
-t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+t = w48.g(LEAD).DEBUG_HOVER("Talents/Spells to learn", 0, True)
 check(list(t.lines.values()) == ["Spells to learn", " ", "Last class trainer visit  Level 18", "Checking..."], "trainer: the tooltip until the list is here: %r"
       % list(t.lines.values()))
 w48.run(2)
@@ -321,7 +321,7 @@ gle.SPELL_UNLOADED[5277] = True              # the English client hasn't loaded 
 loads = gle.SPELL_LOADS or 0
 gle.OPEN_COLUMN(CDE)
 wde.details(LEAD)
-gle.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+gle.DEBUG_HOVER("Talents/Spells to learn", 0, True)
 wde.run(5)                                   # after the party's quest and bag lists the open tab asks for first
 SILVER = "|TInterface\\MoneyFrame\\UI-SilverIcon:12:12:2:0|t"
 lines = tip_now(wde, LEAD)
@@ -337,11 +337,11 @@ check(lines[6] == "|T136205:16:16|t Evasion  2" + SILVER and not any("Ausweiden"
       "spells, mixed languages: once loaded, Evasion by its English name; no German word anywhere: %r" % lines)
 gde.OPEN_COLUMN(gde.PR.myGUID)
 wde.details(C48)
-gde.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+gde.DEBUG_HOVER("Talents/Spells to learn", 0, True)
 gde.HIDE_TIPS()
 # Twice: the first hover of a row that is already here fills its lines before it reads the spells' names, and stays at
 # Loading... until the next one (PartyPanel.lua, TipEnter; found when this test moved to the Details tab, 25 Dec 2026)
-gde.DEBUG_HOVER("Talents/Spells to learn", 0, None, True)
+gde.DEBUG_HOVER("Talents/Spells to learn", 0, True)
 wde.run(1)
 lines = tip_now(wde, C48)
 check("|T132292:16:16|t Ausweiden          2" + SILVER in lines and "|T136205:16:16|t Entrinnen  2" + SILVER in lines
@@ -363,7 +363,7 @@ check(lines[5].endswith("Ausweiden          2" + SILVER) and tip_details(gle) ==
 
 
 # 49. Weapon skills (Holger, 4 Dec 2026, his pick B, never red): which weapon skills each player knows, Shield and Dual
-# Wield too, inline in base 36; the details panel's Talents bar counts the weapons of the class, its tooltip lists the
+# Wield too, inline in base 36; the Details tab's Talents bar counts the weapons of the class, its tooltip lists the
 # missing ones by weapon master of the player's faction.
 WARRIOR_WEAPONS = [201, 198, 202, 1180, 264, 9116]     # 1H Swords, 1H Maces, 2H Swords, Daggers, Bows, Shield
 

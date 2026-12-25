@@ -83,9 +83,8 @@ function Tests.CenterFault(bottom, top, bandBottom, bandTop)
 end
 
 -- How full a bar must be for the text on it, as a share from 0 to 1: "46/54 used" (filled by what it names), "2/7"
--- (filled by the first number; the Quest log's "12/35": the quests ready to turn in and the bar's tail, the rest of the
--- log, together), "3 left" (by what is left, up to the bar's maximum), "76%", "Broken" (Durability at 0: empty), "less
--- than 5%" (Durability's lowest step: "less", any fill under 5%). A full bar behind a plain
+-- (filled by the first number), "3 left" (by what is left, up to the bar's maximum), "76%", "Broken" (Durability at 0:
+-- empty), "less than 5%" (Durability's lowest step: "less", any fill under 5%). A full bar behind a plain
 -- count or "None" (the AddOns Others row: a label on a full bar, Holger, 4 Dec 2026) is "label". Anything else is nil:
 -- a bar the rules can't read, which `/allset-tests` and the visual tests count as a fault, so a new kind of bar comes
 -- with its rule here (6 Dec 2026: five of the details panel's eleven bars matched no rule and passed unread).
@@ -132,7 +131,7 @@ end
 -- component and same design, whether they show a value, or 0 left, or broken"; an empty bar's layer sat 1 unit inside
 -- the rim until then, 12 high in a black frame beside 14-high fills). bar: the bar's screen rect { left, bottom, right,
 -- top }; height: the height every bar has (AllSet's BAR_H, times the scale); parts: { { name, rect, whole } } the
--- parts shown: a whole part (the track) covers the bar edge to edge, the others (fill, tail) its full height.
+-- parts shown: a whole part (the track) covers the bar edge to edge, the others (the fill) its full height.
 Tests.BAR_SLACK = 0.5
 function Tests.BarShapeFault(text, bar, height, parts)
     if not bar then return nil end
@@ -171,12 +170,12 @@ function Tests.LightFault(light, text)
 end
 
 -- What is wrong with a bar, or nil: its fill against its text (lo, hi and value from the StatusBar)
-function Tests.BarFault(text, lo, hi, value, tail)
+function Tests.BarFault(text, lo, hi, value)
     if not (text and lo and hi and value) or hi <= lo then return nil end
     local want = Tests.BarShare(text, hi, value)
     if want == "label" then return nil end
     if want == nil then return ("\"%s\": a bar the self test can't read"):format(Plain(text)) end
-    local share = (value + (tail or 0) - lo) / (hi - lo)       -- a tail is part of the fill (the Quest log)
+    local share = (value - lo) / (hi - lo)
     if want == "less" then
         if share >= 0.05 then return ("\"%s\" on a bar %d%% full"):format(Plain(text), math.floor(share * 100 + 0.5)) end
         return nil

@@ -91,9 +91,13 @@
   border: calc(var(--u) * 1.2) solid var(--wow-inset-rim); border-radius: calc(var(--u) * 3);
   box-shadow: inset 0 calc(var(--u) * 1) calc(var(--u) * 2) #000; }
 
-/* ---- The details panel's header: portrait with the level, name, class, readiness phrase, zone ---- */
-.wow-head { display: grid; grid-template-columns: calc(var(--u) * 52) 1fr; gap: calc(var(--u) * 6); align-items: center;
-  margin: calc(var(--u) * -6) 0 calc(var(--u) * 6); text-align: center; }
+/* ---- A column's header on the Details tab (Header.lua, WoW.head): name, level and class, zone, readiness phrase and the
+   experience bar, each centred on the column ---- */
+.wow-head { position: relative; height: calc(var(--u) * 70); }
+.wow-headline { position: absolute; left: calc(var(--u) * 138); width: calc(var(--u) * 269); text-align: center; white-space: nowrap; line-height: 1; }
+.wow-headline.s12 { font-size: calc(var(--u) * 12 * var(--wow-font-scale)); } .wow-headline.s10 { font-size: calc(var(--u) * 10 * var(--wow-font-scale)); }
+.wow-head > .wow-xp { position: absolute; left: calc(var(--u) * 139); width: calc(var(--u) * 267); height: calc(var(--u) * 8); }
+/* A portrait with the level on its rim (the quest and boss windows, the unit frames) */
 .wow-portrait { position: relative; width: calc(var(--u) * 50); height: calc(var(--u) * 50); border-radius: 50%;
   background: radial-gradient(circle at 42% 36%, #9aa3b4, #4a5160 55%, #1d2026 100%);
   border: calc(var(--u) * 2.5) solid var(--wow-ring); box-shadow: 0 0 0 calc(var(--u) * .8) #000, inset 0 0 calc(var(--u) * 6) #000; }
@@ -114,19 +118,25 @@
 .wow-hs { display: inline-block; width: calc(var(--u) * 14); height: calc(var(--u) * 14); vertical-align: middle; margin-right: calc(var(--u) * 4);
   border-radius: calc(var(--u) * 2); background: radial-gradient(circle at 45% 45%, #eef6ff, #8fb3d6 45%, #3d4c5c 75%); border: calc(var(--u) * 1) solid #000; }
 .wow-hs.grey { filter: grayscale(1) brightness(.6); }
-.wow-xp { position: relative; height: calc(var(--u) * 9); background: #080808; outline: calc(var(--u) * 1) solid #594d33; overflow: hidden;
+.wow-xp { position: relative; isolation: isolate; height: calc(var(--u) * 9); background: #080808; outline: calc(var(--u) * 1) solid #594d33; overflow: hidden;
   background-image: repeating-linear-gradient(90deg, transparent 0 calc(10% - var(--u)), rgba(0,0,0,.7) calc(10% - var(--u)) 10%); }
 .wow-xp > i { position: absolute; left: 0; top: 0; bottom: 0; z-index: -1; transition: width .6s cubic-bezier(.45,0,.55,1); }
 .wow-xp > i.fill { background: #940a8c; } .wow-xp.rested > i.fill { background: #0063e0; } .wow-xp.rested > i.stretch { background: #00316e; }
 .wow-xp.max > i.fill { background: #e6b326; }
 
-/* ---- The details panel's layout (TreePanel.lua; the numbers in kit.js, WoW.LAYOUT): WoW.column places plates and rows
-   at the game's places in a .wow-col (276 wide); in the flow (WoW.row, WoW.plate alone) they keep the same sizes ---- */
-.wow-col { position: relative; width: calc(var(--u) * 276); }
-.wow-col > .at { position: absolute; left: 0; width: calc(var(--u) * 276); margin: 0; }
+/* ---- The Details tab's layout, one player's column (PartyPanel.lua; the numbers in kit.js, WoW.LAYOUT): WoW.column places
+   categories and rows at the game's places in a .wow-col (the window's body, 417 wide); in the flow (WoW.row alone) they
+   keep the same sizes ---- */
+.wow-col { position: relative; width: calc(var(--u) * 417); }
+.wow-col > .at { position: absolute; left: 0; width: calc(var(--u) * 417); margin: 0; }
+.wow-cathead { position: relative; width: calc(var(--u) * 417); height: calc(var(--u) * 24); }
+.wow-cathead > .wow-cat-arrow { position: absolute; top: calc(var(--u) * 8); color: #fff; }
+.wow-cathead::after { content: ""; position: absolute; left: calc(var(--u) * 10); right: calc(var(--u) * 10); bottom: 0; height: round(calc(var(--u) * 1), 1px);
+  background: var(--wow-ring); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18%, #000 82%, transparent 100%); }
 
-/* A category's header plate: a 24 high frame, its brown art 18 high 3 below its top and 4 to 6 in from its sides, the
-   white label (12) centred, 232 wide */
+/* The header plate of a list in the game's statistics look (the changelog window): a 24 high frame, its brown art 18 high
+   3 below its top and 4 to 6 in from its sides, the white label (12) centred, 232 wide */
 .wow-plate { position: relative; height: calc(var(--u) * 24); margin: calc(var(--u) * 4) 0 calc(var(--u) * 6); }
 .wow-plate:first-child { margin-top: 0; }
 .wow-plate > i { position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 6); top: calc(var(--u) * 3); height: calc(var(--u) * 18);
@@ -137,15 +147,12 @@
   margin-top: calc(var(--u) * -3.5); transform: rotate(45deg); border: calc(var(--u) * 1.2) solid var(--wow-plate-rim); background: var(--wow-plate-dark); }
 .wow-plate > i::before { left: calc(var(--u) * 5); } .wow-plate > i::after { right: calc(var(--u) * 5); }
 
-/* A row: as high as the game draws it (a text row 11, a bar row 14), then 8; the gold key (KEY_W 110 from 10) and the
-   value or bar (VALUE_W 136 from 132); every second row of a category on a stripe from 4 above it, 7 taller */
-.wow-row { position: relative; width: calc(var(--u) * 276); margin-bottom: calc(var(--u) * 8); }
-.wow-row.alt::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--u) * -4); bottom: calc(var(--u) * -3);
-  background: var(--wow-stripe); }
-.wow-row.selected::after { content: ""; position: absolute; left: calc(var(--u) * 4); right: calc(var(--u) * 4); top: calc(var(--u) * -4);
-  bottom: calc(var(--u) * -3); outline: calc(var(--u) * 1.3) solid var(--wow-gold); pointer-events: none; }   /* only the click's outline: a row lights under the pointer only when a click does something (the game's HIGHLIGHT layer) */
+/* A row of the column: 24 high, the gold key (110 from 23), the value or the bars (269 from 138, 16 high, 4 down) */
+.wow-row { position: relative; width: calc(var(--u) * 417); }
+.wow-row.selected::after { content: ""; position: absolute; left: calc(var(--u) * 10); right: calc(var(--u) * 10); top: 0;
+  bottom: 0; outline: calc(var(--u) * 1.3) solid var(--wow-gold); pointer-events: none; }   /* only the click's outline: a row lights under the pointer only when a click does something (the game's HIGHLIGHT layer) */
 .wow-row[data-tip] { cursor: default; }
-.wow-rowbar { position: absolute; top: 0; }
+.wow-rowbar { position: absolute; }
 
 /* A FontString (WoW.fs): its box where the game puts it, the letters standing on the game's baseline (--base, from the
    box's top). The lookalike is drawn at the game's cap height and stretched to the game's width. */

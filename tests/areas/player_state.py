@@ -1,4 +1,4 @@
-"""Experience, the Hearthstone and mail: each player's AllSet shares them (rows E, H and M), the details panel's and the
+"""Experience, the Hearthstone and mail: each player's AllSet shares them (rows E, H and M), the Details tab's and the
 party panel's headers show them, information only (Holger, 9 Dec 2026, refine/more-player-state/task.md)
 
 Run alone: python tests/run_tests.py player_state   (the harness: tests/harness.py)
@@ -231,3 +231,31 @@ wr.fire(B, "BAG_UPDATE_COOLDOWN")
 wr.run(40)
 check(wr.row(LEAD, B, "hearthstone")[0].notInBags and judged() == before,
       "readiness: no Hearthstone in the bags leaves them as they were too")
+
+# The three in the header's hover on the Details tab (25 Dec 2026: the old details panel's Location, Experience and Mail
+# hovers, whose tests went with them, said the same)
+
+def header_hover():
+    """Borin's header hover for the leader, his Hearthstone, Experience and Mail sections as "key  value" lines"""
+    wr.clients[LEAD].execute("""
+        local T, row = PR.HoverTip(), PR.Row
+        if HIDE_ROWS then PR.Row = function(guid, item)
+            if item ~= "hearthstone" and item ~= "experience" and item ~= "mail" then return row(guid, item) end
+        end end
+        T:SetOwner(UIParent, "ANCHOR_NONE")
+        PR.HeaderTooltip("%s", T)
+        PR.Row = row
+    """ % bg)
+    said = list(wr.g(LEAD).AllSetTooltip.lines.values())
+    return [x for x in said[said.index("Hearthstone"):-1] if x.strip()]
+
+
+hh = header_hover()
+check(hh == ["Hearthstone", "Set to  Goldshire", "Cooldown  Not in the bags", "Experience", "To level 21  5,000 XP",
+             "Rested  4,000 XP", "Mail", "Unread mail  Yes", "At the last mailbox visit  100 mails",
+             "Waiting  40 more, inbox full"], "header hover: no Hearthstone in the bags, rested, a full inbox: %r" % hh)
+wr.g(LEAD).HIDE_ROWS = True
+hh = header_hover()
+check(hh == ["Hearthstone", "Set to  Unknown", "Cooldown  Unknown", "Experience", "To level 21  Unknown", "Rested  Unknown",
+             "Mail", "Unread mail  Unknown", "At the last mailbox visit  Unknown"],
+      "header hover: an AllSet that sends none of the three, every key in its place, Unknown: %r" % hh)

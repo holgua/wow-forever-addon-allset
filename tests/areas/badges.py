@@ -93,7 +93,7 @@ check(tip(w, LEAD, "Eli Dawnshade") == ["Eli Dawnshade", "Offline"],
       "tooltip: offline since before this client saw them, how long is unknown")
 lines = tip(w, LEAD, "Cira Moonwhisper")
 check(lines == ["Cira Moonwhisper", "Ready enough, I suppose"],
-      "tooltip: something to fix, one line, the phrase (the reasons are in the details panel): %r" % lines)
+      "tooltip: something to fix, one line, the phrase (the reasons are in the Details tab): %r" % lines)
 check(tip_colors(w, LEAD)[1] == (1, 0.6, 0.2), "a phrase from 50 to 79 is orange")
 # A tooltip of anything else (a nameplate, the target frame) gets nothing
 g.MOUSE_OVER = b.mark.icon

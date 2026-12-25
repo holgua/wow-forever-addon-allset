@@ -259,7 +259,7 @@ end
 
 -- "<available>_<visit level>_<lowest level of a spell that came in after the visit, or ->_<how many came in after it>":
 -- "5_16_18_2", "2_24_-_0"; "x" before this character's first class trainer visit AllSet saw (not unknown: the game
--- wasn't asked yet). The count since 6 Dec 2026, for "7, 2 new" in the details panel; a value without it still decodes.
+-- wasn't asked yet). The count since 6 Dec 2026, for "7, 2 new" in the Details tab; a value without it still decodes.
 local function ReadTrainer()
     local list, visit = Unlearned()
     if not list then return visit end

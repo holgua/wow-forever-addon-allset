@@ -1,4 +1,4 @@
-"""Readiness: the score from what the panel's values cost (its math: power_pace.py), the eleven phrases, and where the phrase shows (the details panel's
+"""Readiness: the score from what the panel's values cost (its math: power_pace.py), the eleven phrases, and where the phrase shows (the Details tab's
 header, the badge's line in the unit tooltip, the minimap button's tooltip)
 
 Run alone: python tests/run_tests.py readiness   (the harness: tests/harness.py)
@@ -24,7 +24,7 @@ def phrase_hover(w, viewer):
     (the name with the score, Fix these, Improve these, what the score is), without its Hearthstone, Experience and
     Mail (character_header.py)"""
     g = w.g(viewer)
-    lines = [str(x) for x in g.DEBUG_HOVER("Header", 0, None, True).lines.values()]
+    lines = [str(x) for x in g.DEBUG_HOVER("Header", 0, True).lines.values()]
     yield lines[:lines.index("Hearthstone")] + lines[-1:] if "Hearthstone" in lines else lines
     g.HIDE_TIPS()
 
@@ -339,7 +339,7 @@ check([net_line(*x) for x in ((85, 90), (85, 290), (300, 310), (200, 200))]
       % [net_line(*x) for x in ((85, 90), (85, 290), (300, 310), (200, 200))])
 
 # 10. A red row is something to fix, not a verdict (Holger, 22 Dec 2026: "Not ready" went, the badge and the phrase say
-# only what the score says). With AllSet's own rules, for every player the details panel shows: the rows drawn red are
+# only what the score says). With AllSet's own rules, for every player the Details tab shows: the rows drawn red are
 # the checks that are red, each named under Fix these, the orange ones under Improve these; the phrase's colour is the
 # score's; the badge says "has AllSet" whatever is red. The fixtures carry little, so everyone has red values
 RED_BAR, RED_TEXT = BAR_RGB["bad"], TEXT_RGB["bad"]
@@ -442,7 +442,7 @@ fit_before = cy.eval("PR.WearTotals(%r).wear" % By)
 gby.DURABILITY[5][1] = int(gby.DURABILITY[5][2] * 0.4)
 borin_wear()
 tipv = list(cy.eval("PR.ReadinessTipValue(%r, { key = 'durability', check = PR.Check('durability'), grade = 'warn' }, "
-                    "PR.READINESS_TIP.Model(%r))" % (By, By)).values())
+                    "PR.DetailsPanelModel(%r))" % (By, By)).values())
 check(cy.eval("PR.WearTotals(%r).wear" % By) == fit_before and cy.eval("PR.CheckGrade(%r, 'durability')" % By) == "warn"
       and tipv == ["40%"], "durability: a chest at 40%%: Fit as before, Durability orange, \"40%%\" in the hover: %r" % tipv)
 
@@ -490,7 +490,7 @@ for fixture_, name_, rows_, score_, fails_ in [
      91, [("drinks", "warn")]),
 ]:
     text_, rows, score, phrase, fails, look = rebuilt(fixture_, name_)
-    check_eq({k: rows.get(k) for k in rows_}, rows_, "Holger's %s, rebuilt: the details panel's rows" % name_)
+    check_eq({k: rows.get(k) for k in rows_}, rows_, "Holger's %s, rebuilt: the Details tab's rows" % name_)
     check(score == score_ and phrase == "Properly ready" and fails == fails_ and look == "installed"
           and '"Properly ready" on the panel header' in text_,
           "Holger's %s, rebuilt: %r, %r as in game, for these checks: %r" % (name_, score, phrase, fails))
