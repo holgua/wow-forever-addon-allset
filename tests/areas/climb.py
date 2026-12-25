@@ -144,6 +144,15 @@ check_eq([hovers("deadmines")[1], hovers("shadowfang-back")[1], hovers("scholoma
           "Up to 26: until then at least 90% of the kills give experience (100% at 26, 79% at 27).",
           "Up to 60: kills give experience until then; at 60, the highest level, experience no longer counts."],
          "climb: until which level the kills count: with the shares there and one level above, up to the highest level")
+check_eq([hovers("deadmines")[-1], hovers("thanes")[-1], hovers("thanes", "de")[-1]],
+         ["Enemy levels from Questie's WoW Forever data (%d kinds of enemies, levels %d–%d). " % tuple(
+             [dungeon(FACTS, "deadmines")["enemies"]["kinds"]] + dungeon(FACTS, "deadmines")["enemies"]["levels"])
+          + "A kill gives no experience once the enemy is grey, the same rule as for quests.",
+          "Enemy levels from the Forever wiki (12 kinds of enemies, levels 13–16). "
+          "A kill gives no experience once the enemy is grey, the same rule as for quests.",
+          "Gegnerstufen aus dem Forever-Wiki (12 Gegnerarten, Stufen 13–16). "
+          "Ein Kill gibt keine Erfahrung mehr, sobald der Gegner grau ist, dieselbe Regel wie bei Quests."],
+         "climb: where the enemies' levels come from, not how they were counted (Holger, 25 Dec 2026)")
 check("a pack of four Ghouls" in hovers("lordaeron")[0] and "ein Rudel aus vier Ghulen" in hovers("lordaeron", "de")[0]
       and "Weaver and Dreamscythe" not in hovers("lordaeron")[0], "climb: a pack by name in both languages")
 check("Its adds count at their own level" in hovers("thanes")[0] and "Its adds count" in hovers("ragefire", side="Horde")[0]

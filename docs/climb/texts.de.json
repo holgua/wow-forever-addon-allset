@@ -58,10 +58,8 @@
   "hoverRunsHow": "Angenommen: von 4 Runs pro Spieltag mit zwei freien Tagen dazwischen, ausgeloggt in einem Gasthaus (erholte Erfahrung), bis zu gar keiner Erholung; die {xp} Erfahrung seiner Quests; und 60 % von Classics Erfahrung pro Kill, wie Blizzard sagt. ",
   "hoverRunsKills": {"one": "Etwa {kills} Kills pro Run, aus {n} aufgezeichnetem Run.", "many": "Etwa {kills} Kills pro Run, aus {n} aufgezeichneten Runs."},
   "hoverRunsKillsGuess": "Etwa {kills} Kills pro Run, geschätzt aus seinen Gegnerarten.",
-  "hoverEnemies": "Gegnerstufen aus Questies WoW-Forever-Daten, jede Gegnerart einmal gezählt",
-  "hoverEnemiesSplit": "Gegnerstufen aus Questies WoW-Forever-Daten, nach ihrem Standort auf die beiden Teile verteilt, jede Gegnerart einmal gezählt",
-  "hoverEnemiesSightings": "Gegnerstufen aus dem Forever-Wiki, gezählt nach Wowheads Sichtungen",
-  "hoverEnemiesWiki": "Gegnerstufen aus dem Forever-Wiki (warcraft.wiki.gg), jede Gegnerart einmal gezählt",
+  "hoverEnemies": "Gegnerstufen aus Questies WoW-Forever-Daten",
+  "hoverEnemiesWiki": "Gegnerstufen aus dem Forever-Wiki",
   "hoverEnemiesLevels": " ({kinds} Gegnerarten, Stufen {lowest}–{highest}). Ein Kill gibt keine Erfahrung mehr, sobald der Gegner grau ist, dieselbe Regel wie bei Quests."
  },
  "dungeon": {

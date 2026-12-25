@@ -49,7 +49,6 @@ PARTY = ("TANK", "HEALER", "DAMAGER", "DAMAGER", "DAMAGER")
 SPLIT_AT = '"@CLIMB@"'
 BOSS_FIELDS = ("title", "pronoun") + dungeons.TEXT_FIELDS       # what the page takes of a boss's texts
 WHO = ("ihn", "sie", "es")                      # the German pronouns: "Wo Ihr ihn findet"
-ENEMIES = {"split": "hoverEnemiesSplit", "sightings": "hoverEnemiesSightings", "wiki": "hoverEnemiesWiki"}
 
 
 def load():
@@ -208,7 +207,7 @@ def hover(facts, names, own, rating, limit, dungeon, side, lang):
                + (say(texts, "hoverRunsKills", kills=enemies["kills"], n=enemies["killsRuns"]) if "killsRuns" in enemies
                   else say(texts, "hoverRunsKillsGuess", kills=enemies["kills"])))
 
-    source = next((ENEMIES[k] for k, ids in own["sources"]["enemies"].items() if dungeon["id"] in ids), "hoverEnemies")
+    source = "hoverEnemiesWiki" if dungeon["id"] in own["sources"]["enemies"]["wiki"] else "hoverEnemies"
     out.append(say(texts, source) + say(texts, "hoverEnemiesLevels", kinds=enemies["kinds"], lowest=enemies["levels"][0],
                                         highest=enemies["levels"][1]))
     return out
@@ -342,7 +341,6 @@ def faults(facts=None, names=None, own=None):
     listed = [i for ids in own["sources"]["quests"].values() for i in ids]
     out += ["sources: quest %d isn't in the central file once" % i
             for i in sorted(set(listed)) if listed.count(i) > 1 or str(i) not in wanted["quest"]]
-    out += ["sources: no way of counting enemies: %s" % k for k in own["sources"]["enemies"] if k not in ENEMIES]
     out += ["sources: no dungeon %s" % i for ids in own["sources"]["enemies"].values() for i in ids
             if i not in wanted["dungeon"]]
     return out
