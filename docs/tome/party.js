@@ -55,8 +55,8 @@ const runXp=(d,l)=>{const k=spread(d);return d.perRun*eachGets()*sum(k.map(([e,n
 const restXp=l=>{const r=M.runs.rest;return r.perDay*r.daysOff*r.extra*M.runs.levelUp[l-1]/r.runsPerDay};
 // how many runs take a group through a dungeon's levels: level by level the experience to the next one, shared evenly with every
 // other dungeon that fits it (others: their first and last levels), over what a run gives, less what the quests save. Rest
-// doubles a kill at most. The fewest are with rest, the most without
-const countRuns=(d,[from,to],quests,others)=>{const rows=[];for(let l=from;l<=Math.min(to,M.experience.maxLevel-1);l++){const by=1+others.filter(([a,b])=>a<=l&&l<=b).length,tired=runXp(d,l);rows.push({l,by,need:M.runs.levelUp[l-1]/by,tired,rested:tired+Math.min(tired,restXp(l))})}
+// doubles a kill at most. The fewest are with rest, the most without. The highest level takes nothing more, so it isn't counted
+const countRuns=(d,[from,to],quests,others)=>{const rows=[],end=M.experience.maxLevel-1;for(let l=Math.min(from,end);l<=Math.min(to,end);l++){const by=1+others.filter(([a,b])=>a<=l&&l<=b).length,tired=runXp(d,l);rows.push({l,by,need:M.runs.levelUp[l-1]/by,tired,rested:tired+Math.min(tired,restXp(l))})}
 const count=k=>{const all=sum(rows.map(r=>r.need/r[k])),saved=quests/(sum(rows.map(r=>r[k]))/rows.length);return{all,saved,runs:Math.max(1,Math.round(all-saved))}};
 return{rows,quests,rested:count('rested'),tired:count('tired')}};
 // the same for every dungeon a faction can enter

@@ -295,6 +295,9 @@ NAMES = {
              "`score`: the whole number the page shows.",
     "experience": "`kills`: [enemy level, how many]; null: the page has no count of them for this dungeon. `highestGrayEnemy`: 0 for none. "
                   "`killsWithExperience`: a share from 0 to 1, for a party with players of these levels.",
+    "runs": "`enemies`: [enemy level, how many of them stand in the dungeon]. `killsPerRun`: how many enemies a run kills, spread over the levels as "
+            "`enemies` are. `otherDungeons`: [start level, last level] of every other dungeon of the faction. "
+            "`experienceForEachOfFive`: from one elite enemy in a dungeon, not rounded.",
     "start-level": "A fight: a list of [level, Power]. A player: `{ role: \"Tank\", \"Healer\" or \"Damage\", level, power }`. "
                    "`lastLevel`: worked out in the chapter What still gives experience; `start` is never above it.",
 }
@@ -450,7 +453,8 @@ def draft(name, ref="origin/main", notes="", cases=2000):
         code=[["%s.js" % part] + x for part in ("player", "party") for x in _pieces(old[part.upper()], new[part.upper()])],
         texts=[dict(t, old=t["old"] and {k: t["old"][k] for k in ("formula", "words")}, new={k: t["new"][k] for k in ("formula", "words")}) for t in texts],
         facts=dungeons.changes(ref) or [], moves=in_words(hand["values"], moved), parties=list(hand["parties"]), examples=examples, laws=laws,
-        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), last=pair("last", d["name"]), scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
+        dungeons=[dict(name=d["name"], start=pair("start", d["name"]), last=pair("last", d["name"]),
+                       runs=[pair("runs", c) for c in ("%s, %s" % (d["name"], side) for side in dungeons.SIDES) if c in now["runs"]], scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])
                   for d in new["DUNGEONS"]],
         players=[dict(name=n, moved=any(m[1] == n for m in moved), phrase=pair("phrase", n),
                       **{k: [round(x, 1) if k != "shown" else x for x in pair(v, n)] for k, v in (("shown", "shown"), ("power", "power"), ("pace", "pace"))})
