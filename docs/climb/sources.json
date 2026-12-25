@@ -5,8 +5,6 @@
   "wt": [1050, 1053, 1951, 2768, 2769, 2770, 2846, 2865, 2991, 3042, 3527, 4771, 5343, 5382, 5384, 5466, 5505, 5515, 5529, 94980, 94982, 94983, 94984, 95262, 95646, 95647, 95772, 95787, 95788, 95789, 95791, 95810, 96335, 96381, 96771, 96772, 96800, 97130, 98815]
  },
  "enemies": {
-  "sightings": ["thanes", "excavation", "dalaran", "drowned", "kroldok", "alcaz", "blackmaw", "shapers"],
-  "wiki": ["lordaeron"],
-  "split": ["depths-front", "depths-back"]
+  "wiki": ["lordaeron", "thanes", "excavation", "dalaran", "drowned", "kroldok", "alcaz", "blackmaw", "shapers"]
  }
 }

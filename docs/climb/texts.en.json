@@ -58,10 +58,8 @@
   "hoverRunsHow": "Assumed: from 4 runs per play day with two days off between, logged out in an inn (rested experience), to no rest at all; its quests' {xp} experience; and 60% of Classic's experience for a kill, as Blizzard says. ",
   "hoverRunsKills": {"one": "About {kills} kills a run, from {n} recorded run.", "many": "About {kills} kills a run, from {n} recorded runs."},
   "hoverRunsKillsGuess": "About {kills} kills a run, a guess from its kinds of enemies.",
-  "hoverEnemies": "Enemy levels from Questie's WoW Forever data, each kind of enemy counted once",
-  "hoverEnemiesSplit": "Enemy levels from Questie's WoW Forever data, split between the two parts by where they stand, each kind of enemy counted once",
-  "hoverEnemiesSightings": "Enemy levels from the Forever wiki, counted by Wowhead's sightings",
-  "hoverEnemiesWiki": "Enemy levels from the Forever wiki (warcraft.wiki.gg), each kind of enemy counted once",
+  "hoverEnemies": "Enemy levels from Questie's WoW Forever data",
+  "hoverEnemiesWiki": "Enemy levels from the Forever wiki",
   "hoverEnemiesLevels": " ({kinds} kinds of enemies, levels {lowest}–{highest}). A kill gives no experience once the enemy is grey, the same rule as for quests."
  },
  "dungeon": {
