@@ -1,7 +1,8 @@
-# AllSet 390-alpha
+# AllSet 391-alpha
 
 ## Every change since 380
 
+- **You and your group see the same Durability.** Your own gear's Durability is now judged in the 5% steps the others get, so its color and your readiness are the same on your screen and on theirs. Before, one player could be red on their own screen and orange on the leader's. An item's own hover still shows your exact percent.
 - **Dungeon levels that follow the enemies.** A dungeon's suggested range now ends at the last level where at least 90% of its enemies still give your party experience. Seven moved: Hall of Thanes up to 20, The Deadmines 23, Shadowfang Keep 24 (front) and 26 (back), The Drowned City and Scarlet Monastery (Cathedral) 46, Sunken Temple 57.
 - **The changelog window no longer lies through the AllSet window.** `/allset changelog` opens it in front, and the one you click last stays in front, like AllSet's other windows.
 - **A dungeon dims only when it is really too low for your party.** Its tile on the Dungeons tab goes dim when nobody gets experience from at least half of the kills. That also counts the game's rule that one player more than 12 levels above an enemy stops its experience for the whole group. Until now a dungeon could go dim while most of its enemies still gave experience.
