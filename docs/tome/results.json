@@ -9,7 +9,8 @@
 {"edition": 7, "date": "2026-12-26", "why": "The chapter How sure each number is marks every number of the math as measured, worked out, an estimate or our choice, with its reason, and lists the weakest first. A number that is new or changes needs its mark read again, or a test fails", "decision": "Yes, like the draft", "moved": [], "results": "a63bb78e737854ec"},
 {"edition": 8, "date": "2026-12-26", "why": "The whole math on one page: one map with a box for every chapter with math, the values it works out and a line to every chapter that takes one. No number and no formula changed.", "decision": "Yes, like the draft", "moved": [], "results": "a63bb78e737854ec"},
 {"edition": 9, "date": "2026-12-26", "why": "One party, start to finish: one missing thing followed through every chapter to the dungeon’s score. The example player is one of the five now, the tank, so what they miss moves the party’s score in the whole book.", "decision": "Yes, as the tank", "moved": [], "results": "a63bb78e737854ec"},
-{"edition": 10, "date": "2026-12-26", "why": "All formulas: a new chapter has every formula of the math once, in the order they build on each other. The formula over the other chapters comes from there, and a test compares them with the math.", "decision": "Approve", "moved": [], "results": "a63bb78e737854ec"}
+{"edition": 10, "date": "2026-12-26", "why": "All formulas: a new chapter has every formula of the math once, in the order they build on each other. The formula over the other chapters comes from there, and a test compares them with the math.", "decision": "Approve", "moved": [], "results": "a63bb78e737854ec"},
+{"edition": 11, "date": "2026-12-26", "why": "The last empty chapter, Open questions: every question about the math that is not settled yet, each under the chapter it would change. It is the only list of them.", "decision": "Yes, one list in the book", "moved": [], "results": "a63bb78e737854ec"}
 ],
 "results": {
 "counts": {

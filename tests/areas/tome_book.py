@@ -341,6 +341,7 @@ const out=document.createElement('script');out.type='application/json';out.id='r
     bare = lambda t: re.sub(r"\{.*?\}|\d+", "#", t)  # noqa: E731
     check_eq([[c, [bare(q[0]) for q in qs]] for c, qs in looked["all"]], [[c, [bare(q["asks"]) for q in asked if q["chapter"] == c]] for c in IDS if any(q["chapter"] == c for q in asked)],
              "tome: every open question once, under its chapter, in the book's order")
+    check([q["id"] for q in asked if q.get("notes") and q["notes"][:40] in PAGE] == [], "tome: what is noted for whoever writes the draft isn't in the book")
     check([q for _, qs in looked["all"] for q in qs if re.search(r"[{}]", q[2])] == [], "tome: every number a question names is filled in")
     NEED = {"draft": "Ready for a draft", "facts": "Waits for facts", "later": "Not now"}
     check_eq([b[1:] for b in looked["by"]], [[len(asked), "true"]] + [[sum(q["needs"] == n for q in asked), "true"] for n in NEED], "tome: the questions by what they wait for")

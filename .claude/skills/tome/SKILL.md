@@ -19,7 +19,7 @@ When in doubt take the larger one.
 
 ## 1. The idea
 
-Say back in one or two sentences what is to change and which chapter answers it. With "Copy the changes" (`Tome changes: {...}`) save the text to a file and run `python scripts/tome_draft.py apply <file>`. Look for what the idea touches elsewhere: `docs/tome/checks.json`, `chain`, names what every chapter takes and gives.
+Say back in one or two sentences what is to change and which chapter answers it. `docs/tome/questions.json`, the chapter Open questions, may have it already, with what is known; an idea that waits goes in there, and into no other list. With "Copy the changes" (`Tome changes: {...}`) save the text to a file and run `python scripts/tome_draft.py apply <file>`. Look for what the idea touches elsewhere: `docs/tome/checks.json`, `chain`, names what every chapter takes and gives.
 
 ## 2. The draft
 
@@ -61,7 +61,8 @@ An answer repaired by hand never counts; repairing it only shows which sentences
 1. `python scripts/tome.py` and `python scripts/dungeons.py` write the numbers into the add-on; the add-on's formulas follow by hand (`Costs.lua`, `Grades.lua`, `Checks.lua`, `Wear.lua`, `Readiness.lua`, `DungeonRating.lua`).
 2. `python scripts/tome_draft.py keep --edition "<what changed and why, in a sentence>" "<his yes, in his words or the option he picked>"` keeps the results as the next edition. The chapter Editions shows both sentences. Every line the command prints must be on the page Holger said yes to.
 3. `python tests/run_tests.py tome_checks tome_book power_pace thunder_dome measured climb`: the add-on, the book and the public pages give the same. Moved starts also need `python scripts/climb.py runs`.
-4. One pull request with the tome, the written files, the add-on, the tests and a changelog fragment when players see a difference (CLAUDE.md, "Git and releases", the merge queue).
+4. The question it answers goes from `questions.json`.
+5. One pull request with the tome, the written files, the add-on, the tests and a changelog fragment when players see a difference (CLAUDE.md, "Git and releases", the merge queue).
 
 ## 6. After the merge
 

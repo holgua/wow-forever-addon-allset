@@ -12,7 +12,8 @@ steps do, and the proof that a simpler formula gives the same results.
   python scripts/tome_janitor.py same [ref]                 whether this folder's math gives what the edition at ref
                                                             (origin/main) gives, and whether it is simpler
   python scripts/tome_janitor.py add <folder> <chapter> <kind> "<what>"       a new finding; kind: same (the results stay) or
-                                                            moves (a result moves, so Holger decides)
+                                                            moves (a result moves, so Holger decides): then what is the id of
+                                                            its question in docs/tome/questions.json, the only list of them
   python scripts/tome_janitor.py note <folder> <id> <status> "<why>"          a finding's new state: open, asked, yes, done, dropped
   python scripts/tome_janitor.py seen <folder> <chapter> <model> <file> ...   after the night's work: the chapter as it is now, and
                                                             the add-on's files its sentences were compared with
@@ -102,6 +103,13 @@ def part_of(said):
 
 
 # ----- Tonight's chapter -----
+
+def what_of(finding, questions):
+    """What a finding says: one that moves a result is a question of the book's (docs/tome/questions.json), named by its id"""
+    q = next((q for q in questions if q["id"] == finding["what"]), None)
+    return finding["what"] if finding["kind"] == "same" else " ".join([q["id"] + ":"] + [q[k] for k in ("asks", "now", "then", "notes") if k in q]) if q else (
+        "%s: no longer among the open questions, so it was answered: note it done or dropped" % finding["what"])
+
 
 def print_of(chapter, said):
     """A chapter as it is: its words, its numbers and what it answers. A shorter formula with the same answers is the same print"""
@@ -362,7 +370,7 @@ def main(argv):
         print("%s: %s" % (chapter or "skip", why))
         for f in findings:
             if f["state"] == "asked" or chapter == f["chapter"] and f["state"] != "done":
-                print("- %d, %s, %s, %s: %s%s" % (f["id"], f["chapter"], f["kind"], f["state"], f["what"], " (%s)" % f["why"] if f.get("why") else ""))
+                print("- %d, %s, %s, %s: %s%s" % (f["id"], f["chapter"], f["kind"], f["state"], what_of(f, tome.questions()), " (%s)" % f["why"] if f.get("why") else ""))
         return 0
     if what in ("question", "look") and rest and rest[0] in chapters():
         if what == "look":
@@ -388,6 +396,8 @@ def main(argv):
         return 0 if not out and simpler(before, after) else 1
     today = datetime.date.today().isoformat()
     if what == "add" and len(rest) == 4 and rest[1] in chapters() and rest[2] in KINDS:
+        if rest[2] == "moves" and (rest[3], rest[1]) not in [(q["id"], q["chapter"]) for q in tome.questions()]:
+            sys.exit("no question %s of the chapter %s in docs/tome/questions.json: write it there first" % (rest[3], rest[1]))
         findings = stored(rest[0], "findings.json", [])
         findings.append(dict(id=max([f["id"] for f in findings] or [0]) + 1, chapter=rest[1], kind=rest[2], state="open", since=today, what=rest[3]))
         store(rest[0], "findings.json", findings)
