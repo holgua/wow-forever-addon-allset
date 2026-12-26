@@ -223,7 +223,7 @@
   "why": "Taken over from healing potions. Nobody worked out what a mana potion is worth to a healer.",
   "is": "ce5fd6"},
  {"name": "From which level potions and buff food count",
-  "numbers": ["player.healingPotions.fromLevel", "player.manaPotions.fromLevel", "player.buffFood.fromLevel"],
+  "numbers": ["player.food.fromLevel"],
   "mark": "estimate",
   "decided": "22 Dec 2026",
   "when": true,

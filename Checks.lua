@@ -60,13 +60,13 @@ local function Measured(guid, key)
 end
 -- Buff food or potions as the rules count them (field: PR.FoodCounts'; kind: the grade's and the cost's name): false
 -- when the count doesn't apply (mana potions without mana); not counted yet below the spec's level
-local function Carried(field, kind, spec)
+local function Carried(field, kind)
     return function()
         local food = ctx.food
         if not food then return nil end
         local n = food[field]
         if n == nil then return false end
-        if Below(spec.fromLevel) then return NOT_YET end
+        if Below(SPEC.food.fromLevel) then return NOT_YET end
         return G(kind, n), COST[kind](n)
     end
 end
@@ -142,7 +142,7 @@ PR.CHECKS = {
         return G("bags", space.free, ctx.level), COST.bags(space.free, ctx.level)
     end },
     -- Consumables, as the rules count them
-    { id = "buffFood", key = "Buff food", judge = Carried("buff", "buffFood", SPEC.buffFood) },
+    { id = "buffFood", key = "Buff food", judge = Carried("buff", "buffFood") },
     -- Drinks: a Mage who can conjure water is never red and stops a minute at most
     { id = "drinks", key = "Drinks", judge = function(guid)
         local food = ctx.food
@@ -152,8 +152,8 @@ PR.CHECKS = {
         local conjures = PR.ConjuresWater(guid)
         return G(conjures and "conjuredDrinks" or "drinks", n), COST.drinks(n, conjures)
     end },
-    { id = "healthPotions", key = "Healing potions", judge = Carried("healthPotions", "healthPotions", SPEC.healingPotions) },
-    { id = "manaPotions", key = "Mana potions", judge = Carried("manaPotions", "manaPotions", SPEC.manaPotions) },
+    { id = "healthPotions", key = "Healing potions", judge = Carried("healthPotions", "healthPotions") },
+    { id = "manaPotions", key = "Mana potions", judge = Carried("manaPotions", "manaPotions") },
     -- Pet food, for a hunter with a pet out
     { id = "petFood", key = "Pet food", judge = function(guid)
         if ctx.class ~= "HUNTER" then return false end

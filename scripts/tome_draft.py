@@ -62,8 +62,8 @@ RELIC_CLASSES = ("PALADIN", "DRUID", "SHAMAN")          # their ranged slot hold
 def levels(spec):
     """From which level a signal counts"""
     return {"Unspent talent points": spec["talentPoints"]["fromLevel"], "Weapon poison": spec["weaponPoison"]["fromLevel"],
-            "Healing potions": spec["healingPotions"]["fromLevel"], "Mana potions": spec["manaPotions"]["fromLevel"],
-            "Buff food": spec["buffFood"]["fromLevel"], "Soul Shards": spec["soulShards"]["fromLevel"]}
+            "Healing potions": spec["food"]["fromLevel"], "Mana potions": spec["food"]["fromLevel"],
+            "Buff food": spec["food"]["fromLevel"], "Soul Shards": spec["soulShards"]["fromLevel"]}
 
 
 def best(cls="WARRIOR", level=60, **more):

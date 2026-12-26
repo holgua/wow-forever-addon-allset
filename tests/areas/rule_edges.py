@@ -183,7 +183,7 @@ check(vn_ is not None and abs(vn_.value - (80 + spikes * 500) / (1 + spikes)) < 
 
 # 4. Level gates on both sides: talents, buff food and potions count from the tome's levels (each value's cost there:
 # power_pace.py), Soul Shards and weapon poison from theirs
-GATED = {"talents": "talentPoints", "buffFood": "buffFood", "healthPotions": "healingPotions"}
+GATED = {"talents": "talentPoints", "buffFood": "food", "healthPotions": "food"}
 
 
 def waits(level, id_):

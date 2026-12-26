@@ -231,8 +231,6 @@ SAME = {
     "player": [
         ("if(x[<=", "on its own points a curve gives the same from either side"),
         ("slotFromLevel[s]||[1", "no slot counts before level 10, so 1 or 2 is the same for a slot with no level of its own"),
-        ("n--;h=[1", "1 or 2 both say yes"), ("n--;z=[1", "1 or 2 both say yes"),
-        ("soulstoneMinutes,h,n[>0", "only picks a sentence"), ("soulstoneMinutes,h,n>[0", "only picks a sentence"),
         ("SL.map((s,i)=>i[<2", "slot 3 reads the same slider either way"), ("SL.map((s,i)=>i<[2", "slot 3 reads the same slider either way"),
         ("i-2<d[3]:i[<9", "a trinket can't break either way"), ("i-2<d[3]:i<[9", "a trinket can't break either way"),
         ("['Soul Shards',[0", "a signal with minutes is weighed by them, this number isn't read"),
