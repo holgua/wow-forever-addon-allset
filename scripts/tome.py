@@ -133,6 +133,11 @@ def values():
     return json.loads(source("checks.json"))["values"]
 
 
+def chain():
+    """What each chapter with math takes from the others, by the values' ids, as checks.json says it"""
+    return {c: x["takes"] for c, x in json.loads(source("checks.json"))["chain"].items()}
+
+
 # ----- Where each number comes from (docs/tome/origins.json; the chapter "How sure each number is") -----
 
 MARKS = ("measured", "worked", "estimate", "choice")
@@ -193,7 +198,7 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         style, markup, _ = read(c)
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
-    for name, given in (("editions", entries() if editions is None else editions), ("values", values()),
+    for name, given in (("editions", entries() if editions is None else editions), ("values", values()), ("chain", chain()),
                         ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])):
         pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {

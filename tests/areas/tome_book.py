@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["map", "example", "open-questions"]
+EMPTY = ["example", "open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -27,7 +27,7 @@ PAGE, TESTER = tome.page_html(), tome.tester_html()
 check(PAGE == tome.page_html() and TESTER == tome.tester_html(), "tome: built twice, the same bytes: the checksum can be compared")
 check(not re.search(r"@[A-Z_]{3,}@", PAGE + TESTER), "tome: no mark is left unfilled")
 check("dungeon-data" not in TESTER and "perLevel\":" not in TESTER and "Deadmines" not in TESTER and "makeParty=(M,PYR,D)=>{\n\n};" in TESTER
-      and not re.search(r"standIns|fightImpact|grayTo|json-editions|json-values", TESTER),
+      and not re.search(r"standIns|fightImpact|grayTo|json-editions|json-values|json-chain", TESTER),
       "tome: the testers' page is public, so nothing about dungeons is in it, not even the names of their formulas")
 
 
@@ -190,7 +190,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("words", "numbers", "editions", "certainty")))] == [],
+                                   and (first[i]["sources"] or i in ("map", "words", "numbers", "editions", "certainty")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -228,6 +228,50 @@ if BROWSER and not said["errors"]:
     check_eq([w for w in ("Run", "Role", "Stand-in", "Typical party") if said_[w][1] == after["words"]["said"][w][1]], [],
              "tome: a word that says a number follows it")
 
+    # The whole math on one page: every value of the chain once, every box and every line as the chain says, no line through a
+    # box or against the reading order, each number the one its chapter shows, and what a moved number moves is marked
+    MAP = """const REPORT={at:{}};const all=s=>[...document.querySelectorAll('#map '+s)],said=()=>Object.fromEntries(all('[data-v]').map(e=>[e.dataset.v,(e.querySelector('dd')||e).innerText.trim()]));
+const at=id=>{history.replaceState(null,'','#'+id);show();return $('leaf')};party.sendTo('deadmines');at('map');
+REPORT.boxes=all('.bx').map(e=>[e.dataset.c,e.querySelector('h2 a')?.hash.slice(1)||'',[...e.querySelectorAll('.fr a')].map(a=>a.hash.slice(1)),[...e.querySelectorAll('[data-v]')].map(v=>v.dataset.v)]);
+REPORT.lines=all('.l').map(e=>e.dataset.e);REPORT.words=said();REPORT.through=[];REPORT.wide=[];
+for(const d of D){party.sendTo(d.id);show();if($('map').hit.length||all('.l').length!=REPORT.lines.length)REPORT.through.push(d.name+': '+$('map').hit);for(const e of all('.bx'))if(e.scrollWidth>e.clientWidth)REPORT.wide.push(d.name+' '+e.dataset.c);REPORT.at[d.id]=said().start}
+party.sendTo('deadmines');const text=(id,q)=>at(id).querySelector(q).innerText.trim();
+REPORT.shown={power:text('power','b'),score:String(party.rated().ready),start:text('start-level','.big'),runs:text('runs','.big')};REPORT.power=at('power').innerText;REPORT.pace=at('pace').innerText;REPORT.score=at('score').innerText;
+const first=B.sets().flatMap(g=>g.rows).find(r=>r.path=='player.healingPotions.worth');B.set(first.path,B.get(first.path)*2);at('map');REPORT.moved=all('.mv').map(e=>e.dataset.v);REPORT.now=said();REPORT.tip=view.tip('v','power').join(' ');
+B.reset();B.set('party.roles.Tank',B.get('party.roles.Tank')*2);at('map');REPORT.tank=all('.mv').map(e=>e.dataset.v);REPORT.left=Object.keys(B.changed());B.reset();show();REPORT.none=all('.mv').length;
+const ev=(e,t)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerType:'mouse'}));const lit=e=>{ev(e,'pointerover');return all('.on').filter(x=>x.matches('.bx')).map(x=>x.dataset.c).sort()};
+lit(all('[data-v=fit]')[0]);view.resize();REPORT.line=all('.l.on').map(e=>e.dataset.e);REPORT.lit={score:lit(all('[data-c=score] h2')[0]),fit:lit(all('[data-v=fit]')[0]),facts:lit(all('[data-c=facts] h2')[0])};
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out);"""
+    drawn, takes = tome_draft.opened(PAGE, MAP), tome.chain()
+    home = {v: {"the game": "readings", "docs/dungeons/": "facts"}.get(x["from"], x["from"]) for v, x in values.items()}
+    check(not drawn.get("errors"), "tome: the map opens", drawn.get("errors"))
+if BROWSER and not said["errors"] and not drawn.get("errors"):
+    boxes, order = {b[0]: b for b in drawn["boxes"]}, [b[0] for b in drawn["boxes"]]
+    check_eq(sorted(v for b in drawn["boxes"] for v in b[3]), sorted(values), "tome: every value of the chain is on the map once")
+    check_eq([(v, b[0]) for b in drawn["boxes"] for v in b[3] if home[v] != b[0] or not drawn["words"][v]], [], "tome: in the box of its chapter, with its number")
+    check_eq(sorted(b[1] for b in drawn["boxes"] if b[1]), sorted(takes), "tome: every chapter with math has its box, and the box opens it")
+    want = {(home[v], c) for c, vs in takes.items() for v in vs if home[v] in takes} | {("five", "impact")}
+    check_eq(sorted(drawn["lines"]), sorted("%s %s" % x for x in want), "tome: a line for every chapter that takes a value of another, and no other")
+    check_eq([x for x in want if order.index(x[0]) > order.index(x[1])], [], "tome: no box stands before what it takes")
+    check_eq([(c, a) for a, c in want if a != "five" and a not in boxes[c][2]], [], "tome: a small screen names them in the box")
+    check_eq((drawn["through"], drawn["wide"]), ([], []), "tome: no line runs through a box, and nothing is wider than its box, in every dungeon")
+    kept_now = json.loads(tome.source("results.json"))["results"]["start"]
+    names = {d["id"]: d["name"] for d in tome_draft.book()["DUNGEONS"]}
+    check_eq([d for d, n in drawn["at"].items() if n != str(kept_now[names[d]])], [], "tome: the map's start level is each dungeon's own")
+    words, shown = drawn["words"], drawn["shown"]
+    check_eq({k: words[k] for k in ("score", "start", "runs")}, {k: shown[k] for k in ("score", "start", "runs")}, "tome: the map's numbers are the ones of the chapters")
+    check(words["power"] in drawn["power"].split() and words["pace"] in drawn["pace"].split() and all(words[v] in drawn["score"] for v in ("party-impact", "fight-impact", "score-says")),
+          "tome: Power, Pace, both Impacts and the phrase too", words)
+    MINE = {"power", "readiness", "shown", "phrase", "score-color"}
+    check({"power", "readiness", "shown"} <= set(drawn["moved"]) <= MINE and drawn["now"]["power"] != words["power"] and "own: " + words["power"] in drawn["tip"],
+          "tome: a dearer potion moves Power and Readiness on the map, marked, with AllSet's own number beside it", (drawn["moved"], drawn["tip"]))
+    check({"impact", "party-impact", "score", "party-level"} <= set(drawn["tank"]) and not set(drawn["tank"]) & (MINE | {"fight-impact", "boss-power"})
+          and drawn["left"] == ["party.roles.Tank"] and drawn["none"] == 0, "tome: a tank who counts more moves Part 2 alone; the marking changes no number", (drawn["tank"], drawn["left"], drawn["none"]))
+    check_eq((drawn["lit"]["fit"], drawn["line"]), (["colors", "gear"], ["gear colors"]), "tome: pointing at a value lights who takes it, and the line to them")
+    check(set(order) - set(drawn["lit"]["score"]) == {"colors", "readings", "facts"} and set(drawn["lit"]["facts"]) == {"facts"} | {c for c in takes if "facts" in takes[c]},
+          "tome: pointing at a box lights all it rests on and all that rests on it", drawn["lit"])
+
+if BROWSER and not said["errors"]:
     # How sure each number is: every number of "Every number" counted once, the weakest first, and two of them by hand
     sure = tome_draft.opened(PAGE, """location.hash='certainty';show();for(const b of document.querySelectorAll('[data-a]'))$('ls').querySelector(`[data-a="${b.dataset.a}"]`).click();
 const rows=s=>[...s.querySelectorAll('[data-o]')].map(b=>[b.querySelector('b').textContent,b.querySelector('.ch').textContent,parseFloat(b.querySelector('em')?.textContent??-1)]);
