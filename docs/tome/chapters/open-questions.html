@@ -1,5 +1,25 @@
+<!-- Chapter: what nobody has settled yet, from questions.json, each question under the chapter it would change -->
+<style>
+.oq{display:grid;grid-template-columns:200px minmax(0,1fr);gap:4px;margin-bottom:4px}.oq>h2{margin:0;padding:16px 18px;font-size:20px;line-height:1.2}.oq h2 a{text-decoration:none}.oq h2 a:hover{text-decoration:underline;text-underline-offset:3px}
+.oq>div{display:grid;gap:4px}.qu{background:var(--plane);padding:16px 18px 18px}.qu h3{font-size:20px;line-height:1.3;margin:0 0 10px;max-width:62ch}
+.qu dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 18px;margin:0}.qu dt{color:var(--mute)}.qu dd{margin:0;max-width:78ch;overflow-wrap:anywhere}.qu a{white-space:nowrap}
+.ft{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin:14px 0 0;font-size:14.5px;color:var(--mute)}.ft b{padding:1px 8px;font-size:13px;color:var(--ink);border:1.5px solid var(--ink)}.ft .draft{background:var(--ink);color:var(--bg)}.ft .later{border-style:dashed}
+@media(max-width:759px){.oq{grid-template-columns:1fr;margin-bottom:14px}.oq>h2{padding:10px 16px}.qu{padding:14px 16px 16px}.qu dl{grid-template-columns:1fr;gap:2px}.qu dd{margin-bottom:8px}}
+</style>
+<div class="row"><div class="seg" id="nd" role="group" aria-label="Show"></div></div>
+<div id="ql"></div>
 <script>
-chapter({title:'Open questions',
-todo:()=>`List the ideas waiting for a draft, each with the chapter it would change: levels that count differently by role, spells to learn, bosses above level ${B.known.all}, run time and Pace in dungeons.`,
-need:'Run time and Pace were a switch on the Thunder Dome, always off, and stayed behind when it moved here. The party’s Pace was its slowest player’s, or the average of all five. It counted into the score the way it does for one player, or only into the run time: the dungeon’s usual minutes ÷ Pace. A stand-in had Pace 100.'})
+const QUESTIONS=J('json-questions'),NEEDS={draft:'Ready for a draft',facts:'Waits for facts',later:'Not now'},ASKED={you:'Your question',janitor:'Found by the tome janitor',work:'Came up while the book was written'};
+// a text of questions.json: {player.runMinutes} is that number as it is now, {known.all} what is known about the bosses
+const questionText=t=>t.replace(/\{([\w.]+)\}/g,(m,p)=>p.startsWith('known.')?B.known[p.slice(6)]:numberText(p));
+chapter({title:'Open questions',question:'What is not settled yet, and what would it change?',
+formula:()=>{const n=k=>QUESTIONS.filter(q=>q.needs==k).length;return`${QUESTIONS.length} questions, ${n('draft')} ready for a draft`},
+words:()=>'Each question stands under the chapter it would change. Name one, and it becomes a draft with old and new side by side. With your yes it becomes an edition, and the question goes from here.',
+open(){let F=null;const el=(t,x,...c)=>{const e=document.createElement(t);if(x)e.className=x;e.append(...c);return e};       // a question is text, never markup
+const go=(href,text,out)=>{const a=el('a','',text);a.href=href;if(out){a.target='_blank';a.rel='noopener'}return a},day=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+const one=q=>{const l=el('dl','',el('dt','','Now'),el('dd','',questionText(q.now)),el('dt','','To settle it'),el('dd','',questionText(q.then)));for(const[t,h]of q.links||[])l.append(el('dt','','See'),el('dd','',go(h,t,h[0]!='#')));
+return el('article','qu',el('h3','',questionText(q.asks)),l,el('p','ft',el('b',q.needs,NEEDS[q.needs]),`${ASKED[q.from]}, ${day(q.date)}`))};
+const draw=()=>{$('nd').replaceChildren(...[[null,'All',QUESTIONS.length],...Object.entries(NEEDS).map(([k,t])=>[k,t,QUESTIONS.filter(q=>q.needs==k).length])].map(([k,t,n])=>{const b=el('button','',`${t}: ${n}`);b.setAttribute('aria-pressed',F==k);b.onclick=()=>{F=k;draw();[...$('nd').children].find(b=>b.getAttribute('aria-pressed')=='true').focus()};return b}));
+$('ql').replaceChildren(...LIST.flatMap(x=>{const l=QUESTIONS.filter(q=>q.chapter==x.id&&(!F||q.needs==F));return l.length?[el('section','oq',el('h2','k-'+x.color,go('#'+x.id,label(x))),el('div','',...l.map(one)))]:[]}))};
+draw()}})
 </script>

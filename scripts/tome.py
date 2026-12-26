@@ -144,6 +144,12 @@ def formulas():
     return json.loads(source("formulas.json") or "null")     # an edition before 26 Dec 2026 has none (tome_draft.edition_at)
 
 
+def questions():
+    """What nobody has settled yet (docs/tome/questions.json): id, chapter (the one it would change), needs (draft, facts, later),
+    from (you, janitor, work), date, asks, now, then and links; {player.runMinutes} in a text is that number as it is now"""
+    return json.loads(source("questions.json") or "[]")      # an edition before 26 Dec 2026 has none (tome_draft.edition_at)
+
+
 # ----- Where each number comes from (docs/tome/origins.json; the chapter "How sure each number is") -----
 
 MARKS = ("measured", "worked", "estimate", "choice")
@@ -205,7 +211,7 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
     for name, given in (("editions", entries() if editions is None else editions), ("values", values()), ("chain", chain()),
-                        ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])) + ((("formulas", formulas()),) if formulas() else ()):
+                        ("questions", questions()), ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])) + ((("formulas", formulas()),) if formulas() else ()):
         pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {
         "CSS": source("book.css"), "CONTENTS": _json(contents),

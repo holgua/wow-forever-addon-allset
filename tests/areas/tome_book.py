@@ -1,6 +1,6 @@
 """The Tome of Formulae itself (docs/tome/, scripts/tome.py; Holger, 25 Dec 2026): it builds, always the same; every chapter
-opens in a browser with its words, its picture and no error, at the numbers as they are and with every one of them moved; an
-empty chapter says what is to do; every number of the math has one place on "Every number", within its slider; every tooltip
+opens in a browser with its words, its picture and no error, at the numbers as they are and with every one of them moved;
+every open question stands under the chapter it would change; every number of the math has one place on "Every number", within its slider; every tooltip
 answers; a number typed into a sentence is on a list with its reason. And the testers' page: chapter 1 alone, with nothing
 about dungeons in it. That the formulas are the add-on's: power_pace.py and thunder_dome.py.
 
@@ -19,7 +19,6 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -56,6 +55,26 @@ for what, change, says in (
     check(any(says in x for x in planted(change)), "tome: planted in a copy and found: " + what, planted(change))
 
 
+# 1c. The open questions (questions.json), the only list of them
+def question_faults(entries):
+    """What is wrong with the questions: a chapter, a number or a word nobody knows, a name twice, a part missing"""
+    have, out = tome.leaves(NUMBERS), []
+    for q in entries:
+        text = " ".join(q.get(k, "") for k in ("asks", "now", "then"))
+        for wrong, says in ((q["chapter"] not in IDS, "no chapter " + q["chapter"]), (q["needs"] not in ("draft", "facts", "later"), "needs " + q["needs"]),
+                            (q["from"] not in ("you", "janitor", "work"), "from " + q["from"]), (not all(q.get(k) for k in ("asks", "now", "then")), "a part is missing"),
+                            (any(h[0] == "#" and h[1:] not in IDS for _, h in q.get("links", [])), "a link to no chapter"), (not re.fullmatch(r"20\d\d-\d\d-\d\d", q["date"]), "no day"), ([x["id"] for x in entries].count(q["id"]) != 1, "a name twice")):
+            out += ["%s: %s" % (q["id"], says)] if wrong else []
+        out += ["%s: no number %s" % (q["id"], p) for p in re.findall(r"\{(.*?)\}", text) if p not in have and p not in ("known.all", "known.recorded", "known.some")]
+    return out
+
+
+check_eq(question_faults(tome.questions()), [], "tome: every open question names its chapter, what it waits for and its day, and only numbers there are")
+for what, change in (("a chapter that is gone", dict(chapter="luck")), ("a number that is gone", dict(now="{player.luck}")), ("a wait nobody knows", dict(needs="soon")),
+                     ("no answer to weigh", dict(then=""))):
+    check(len(question_faults([dict(tome.questions()[0], **change)])) == 1, "tome: planted in a question and found: " + what)
+
+
 # ------------------------------------------------------------------------------------------------------------------
 # 2. No number of the math typed into a sentence
 def sentences(name):
@@ -83,7 +102,6 @@ TYPED = {
     "One player further above an enemy": "the date of the game's rule", "Blizzard gave the first in": "a date",
     "The experience its levels take": "the least there is: one run", "[ \u2026 ] is 1 when it holds": "how yes and no are counted", "Age limit at level": "the names of two numbers",
     "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
-    "Run time and Pace were a switch": "what the Thunder Dome had",
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
     "Everyone \u22121 level": "a button's own step", "Everyone +1 level": "a button's own step", "8 above": "how far the chart goes", "0%, broken": "a broken item", "over 200%": "where the text stops counting",
     "1 or more, \u00a4 at most so far": "the lowest level there is", "How strong someone is for their level": "Power at its best, and the unit itself",
@@ -114,7 +132,7 @@ check(len(ENEMIES) == 6 and found == [], "tome: an enemy has Power and Impact, n
 LOOK = """
 const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>REPORT.errors.push((open?.id||'contents')+': '+e.message));
 try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
-const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
+const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
 REPORT.chapters=visit();
 // All formulas: what each says, the numbers in them with those marked as moved, and that a name leads to its formula
 const written=()=>{history.replaceState(null,'','#formulas');show();const all=[...document.querySelectorAll('#al [data-d]')],on=l=>l.map(e=>e.dataset.t.slice(2));return{names:all.flatMap(e=>e.dataset.d.split('|')),numbers:on([...document.querySelectorAll('#al .nb')]),moved:on([...document.querySelectorAll('#al .nb.mv')]),lost:[...document.querySelectorAll('#al a.f')].filter(a=>{a.click();return!document.querySelector('#al .at')?.dataset.d.split('|').includes(a.dataset.f)}).map(a=>a.dataset.f)}};
@@ -134,12 +152,9 @@ if BROWSER:
 if BROWSER and not said["errors"]:
     first, after = said["chapters"], said["after"]
     check_eq(list(first), IDS, "tome: the chapters in the order of the contents")
-    check_eq([i for i, c in first.items() if c["todo"]], EMPTY, "tome: the empty chapters are the ones known as empty")
-    check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
-    full = [i for i in IDS if i not in EMPTY]
-    check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("map", "words", "example", "numbers", "editions", "certainty", "formulas")))] == [],
-          "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
+    check([i for i in IDS if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
+                                   and (first[i]["sources"] or i in ("map", "words", "example", "numbers", "editions", "certainty", "formulas", "open-questions")))] == [],
+          "tome: every chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
         check_eq([(i, c["tips"][:5]) for i, c in chapters.items() if c["tips"]], [], "tome: every tooltip answers, the numbers " + when)
@@ -155,7 +170,7 @@ if BROWSER and not said["errors"]:
     check_eq(said["numbers"]["out"], [], "tome: every number lies within its slider")
     check(said["moved"] >= len(said["numbers"]["rows"]) and said["back"] == 0 and said["again"] == first,
           "tome: every slider moves its number, and going back gives the book as it was", (said["moved"], len(said["numbers"]["rows"]), said["back"], [i for i in IDS if said["again"][i] != first[i]]))
-    check_eq([i for i in full if i != "colors" and first[i]["text"] and first[i]["text"] == after[i]["text"]], [],
+    check_eq([i for i in IDS if i != "colors" and first[i]["text"] and first[i]["text"] == after[i]["text"]], [],
              "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
     WORDS = ("readiness", "pace", "measured", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
@@ -316,6 +331,21 @@ const out=document.createElement('script');out.type='application/json';out.id='r
           "tome: by hand, healing potions a quarter dearer take a quarter more", sure["potions"])
     group5 = {r[0]: r[2] for r in ranked[2]}
     check(group5["A group of five"] == group5["Elite enemies"] > group5["Rest"] and sure["kept"] == 0, "tome: by hand, two factors of one product move the same, and the test leaves no number moved")
+
+    # Open questions: each once, under the chapter it would change, as text and never as markup, its numbers as they are now
+    QUESTIONS_LOOK = """try{const at=()=>{history.replaceState(null,'','#open-questions');show();return[...document.querySelectorAll('.oq')].map(s=>[s.querySelector('h2 a').hash.slice(1),[...s.querySelectorAll('.qu')].map(q=>[q.querySelector('h3').innerText,q.querySelector('.ft b').innerText,q.innerText])])};
+const REPORT={all:at(),marked:$('ql').querySelectorAll('img').length,by:[...$('nd').children].map((b,i)=>{$('nd').children[i].click();return[b.innerText,document.querySelectorAll('.qu').length,$('nd').children[i].getAttribute('aria-pressed')]})};B.set('player.runMinutes',60);REPORT.moved=at();B.reset();
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out)}catch(e){document.title=e.message}"""
+    asked = tome.questions()
+    looked = tome_draft.opened(PAGE, QUESTIONS_LOOK)
+    bare = lambda t: re.sub(r"\{.*?\}|\d+", "#", t)  # noqa: E731
+    check_eq([[c, [bare(q[0]) for q in qs]] for c, qs in looked["all"]], [[c, [bare(q["asks"]) for q in asked if q["chapter"] == c]] for c in IDS if any(q["chapter"] == c for q in asked)],
+             "tome: every open question once, under its chapter, in the book's order")
+    check([q for _, qs in looked["all"] for q in qs if re.search(r"[{}]", q[2])] == [], "tome: every number a question names is filled in")
+    NEED = {"draft": "Ready for a draft", "facts": "Waits for facts", "later": "Not now"}
+    check_eq([b[1:] for b in looked["by"]], [[len(asked), "true"]] + [[sum(q["needs"] == n for q in asked), "true"] for n in NEED], "tome: the questions by what they wait for")
+    check_eq([(a[0], b[0]) for a, b in zip([q for _, qs in looked["all"] for q in qs], [q for _, qs in looked["moved"] for q in qs]) if a != b],
+             [(q["asks"],) * 2 for q in asked if "{player.runMinutes}" in q["now"] + q["then"]], "tome: a moved number is the question's too")
 
     # Editions: every entry of results.json, newest first, as text and never as markup
     kept = tome.entries()

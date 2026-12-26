@@ -40,7 +40,7 @@ const load=x=>{if(!x)return;for(const[k,v]of LEAVES)if(x.C&&typeof x.C[k]==typeo
 if(party&&x.S&&D.some(d=>d.id==x.S.d)&&x.S.ms?.length==party.S.ms.length)Object.assign(party.S,x.S);
 if(x.V?.length==player.V.length){const p=B.player;x.V.forEach((v,i)=>{if(v.length==p.V[i].length)p.V[i]=v});p.WAITS.clear();x.W?.forEach(i=>p.WAITS.add(i));p.sel=x.sel??p.sel}};
 
-// the chapters: each file calls chapter({title, question, formula, words, uses, open}) or chapter({title, todo, need})
+// the chapters: each file calls chapter({title, question, formula, words, uses, open})
 const BOOK={};let adding;const chapter=x=>BOOK[adding]=x;
 @CHAPTER_SCRIPTS@
 @OPEN@

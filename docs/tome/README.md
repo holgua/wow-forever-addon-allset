@@ -11,6 +11,7 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 | `player-view.js`, `party-view.js` | what more than one chapter shows: the example player and party, a signal's box, the Impact bars, the explanations |
 | `sets.js` | for every number its name, its slider and its note: "Every number" and "The numbers behind it" read it; `FIXED` has the few without a slider |
 | `origins.json` | what each number rests on, for the chapter "How sure each number is": entries of numbers that came about together, each with one mark (`measured`; `worked` out, an assumption is in it; `estimate`, a fact could replace it; `choice`, there is nothing to measure), the reason, its sources, the day of Holger's decision, `when` (it decides from when something counts, not how much) and `is`, a short print of the mark and the values. The reasons give the evidence, not the number |
+| `questions.json` | what nobody has settled yet, for the chapter "Open questions", and the only list of it: `chapter` (the one it would change), `needs` (`draft`: enough is known for one; `facts`: somebody has to find something out first; `later`: put aside, or nobody knows how), `from` (`you` is Holger, `janitor` the tome janitor, `work` whoever wrote the book) and `date`, then `asks`, `now` and `then`. Numbers in it are from that day; `{player.runMinutes}` is the number as it is now. A question goes from the file in the pull request that answers it, or when Holger drops it |
 | `contents.json` | the parts and the order of the chapters |
 | `chapters/<name>.html` | one chapter: its style, its markup, its script |
 | `book.html`, `book.css`, `book.js`, `open.js`, `tips.js` | the shell: the bar, the contents, which chapter is open, what is kept between visits, the one tooltip |
@@ -26,7 +27,7 @@ All of AllSet's math in one book (Holger, 25 Dec 2026): the spec the add-on take
 
 `chapter({title, question, formula, words, uses, open})`. `formula()` and `words()` give the two lines beside the title and take every number of the math from `B.get('player.split.power')`; `uses` names the groups of `sets.js` behind the chapter; `open()` draws it and gives back `tip(name, which, element, x)`, the text for every `data-t="name:which"`, and `resize` when it needs one. `B.player` is the example player with Part 1's math, `party` the example party with Part 2's; both stay as they are from chapter to chapter. The example player is one of the five, the tank when the book opens (`party.sit(seat)`, -1 for none): their level and role are the same in both parts and their Power is the one Part 1 works out, so a chapter reads a member through `party.seats()` or `party.seen(m)` and moves a level or role with `party.setSeat(m, key, value)`, never in `S.ms` itself. `begin()` brings both back as the book opens. `B.set(path, value)` moves a number, only on this screen. Only the open chapter is in the page, so its ids and styles can't meet another's.
 
-A chapter not written yet is `chapter({title, todo, need})`: what it is to show, and what is missing for it.
+An idea for a chapter or a change is a question in `questions.json` until its draft is written.
 
 ## A change
 

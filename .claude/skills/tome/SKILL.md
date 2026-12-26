@@ -13,7 +13,7 @@ The tome is the spec of all of AllSet's math (`docs/tome/README.md` has its file
 | --- | --- | --- |
 | **A corrected fact** | a boss's level or health was wrong, a source counted better | The fact in `docs/dungeons/`, then `keep "<why>"`: same edition, one more entry. A draft only when a start level moves by more than one or Holger asked to see it |
 | **A better number or formula** | tanks count more, a new curve, another weight | A draft, Holger's yes, then the next edition |
-| **A new chapter** | a chapter that says todo | The same, with its examples, its laws, its place in the chain and a blind rebuild |
+| **A new chapter** | part of the math that no chapter answers yet | The same, with its examples, its laws, its place in the chain and a blind rebuild |
 
 When in doubt take the larger one.
 
