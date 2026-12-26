@@ -215,6 +215,7 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {
         "CSS": source("book.css"), "CONTENTS": _json(contents),
+        **({"LOOK": source("look.css")} if source("look.css") else {}),       # an edition before 26 Dec 2026 has none
         "NUMBERS": _json(numbers()),
         "DUNGEONS": "[\n%s\n]" % _lines(_json(d) for d in dungeons.page_facts(facts, names)),
         "SPELLS": "{\n%s\n}" % _lines("%s:%s" % (_json(i), _json(dict(name=names["spell"][i], **s)))

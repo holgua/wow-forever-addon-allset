@@ -1,0 +1,51 @@
+/* The Tome's look: a book in the game (Holger, 26 Dec 2026, his pick from a draft with three looks): parchment, the title
+   font of the website and the Dungeon Climb page, and the game's bars, buttons, sliders, hover and slots. Colors and pieces
+   from docs/mockup-kit/kit.css, some darker, so that every text on them can be read (tests/areas/tome_book.py). It comes after
+   book.css and is in the book alone: the testers' page keeps the plain look. ":root" before a piece: it has to win over a
+   chapter's own style. One look, whatever theme the viewer has */
+/* Cinzel's 1 reads as an I: the digits in titles come from the text's font */
+@font-face{font-family:Digits;font-weight:700;src:url(https://fonts.gstatic.com/s/hankengrotesk/v12/ieVq2YZDLWuGJpnzaiwFXS9tYvBRzyFLlZg_f_NcVGFq5vBM.woff2) format("woff2");unicode-range:U+30-39}
+:root,:root[data-theme]{color-scheme:light;--bg:#e8d6b0;--ink:#291a0a;--plane:#d8c295;--mute:#524020;--hi:#ffd100;--bar:#908b81;--red:#992b24;--good:#4d7328;--warn:#ad651c;--bad:#992b24;
+--pow:#b3c3d0;--pac:#d0b2cd;--dun:#e3b57a;--sure:#b9c596;--pb:#6f93bd;--db:#c98a45;--cb:#bd7565;--gold:#ffd100;--track:#d0bb8d}
+/* the values some chapters have of their own */
+:root #leaf{--m1:#17574c;--en:#865692;--gone:#aea99e;--no:#c4bfb3;--adds:#c3c8d6;--ctl:#dfb7a2}
+body{background:radial-gradient(120% 700px at 50% 0,#4a3220,#2a1b10 60%,#1a100a) fixed #1a100a}
+:root #page{margin:20px auto 40px;background:var(--bg);border:3px solid #7a5935;border-radius:4px;box-shadow:inset 0 0 70px rgba(122,89,53,.35),0 0 0 1px #000,0 8px 30px rgba(0,0,0,.6)}
+:root #bar{background:linear-gradient(#3a2d21,#1a140e);color:#fff;border-bottom:2px solid #5a4630;box-shadow:0 1px 0 #000,0 3px 10px rgba(0,0,0,.5)}
+:root #bar b{color:var(--gold);text-shadow:1px 1px 0 #000}
+:root :is(.good,.warn,.bad){color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.75)}:root #leaf :is(.c3,.lb .warn){color:#fff}
+
+/* titles */
+:root #page h1,:root #page h2,:root #bar b{font-family:Digits,Cinzel,Georgia,serif;font-weight:700}:root #page h1{font-size:clamp(27px,3.6vw,40px)}
+:root #page :is(.sk h2,.bx h2,.st h2,h2 small){font-family:"Hanken Grotesk",system-ui,sans-serif}
+:root .src h2{position:relative;padding-bottom:7px;margin-bottom:10px}.src h2::after{content:'';position:absolute;inset:auto 0 0;height:1px;background:linear-gradient(90deg,#9e844d 60%,transparent)}
+
+/* a part's color is one of the game's item quality colors: the rim of its chapters' slots */
+.k-e{--q:#b9b2a4}.k-a{--q:#0070dd}.k-b{--q:#ff8000}.k-c{--q:#a335ee}.k-d{--q:#1eb81e}
+:root .toc h2{border-left:4px solid var(--q)}:root .toc a{gap:2px 14px}
+:root .toc a>i,.nr{display:grid;place-items:center;width:42px;height:42px;font:700 19px/1 "Hanken Grotesk",system-ui,sans-serif;color:#fff;background:linear-gradient(145deg,color-mix(in srgb,var(--q) 45%,#15120f),#15120f 75%);border:2px solid var(--q);border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 6px #000;text-shadow:1px 1px 0 #000}
+:root .toc a>i{grid-row:1/3;align-self:start}.hd1 h1:has(.nr){display:flex;align-items:center;gap:14px}.nr{flex:none}
+
+/* bars: a light along the top, a shade along the foot, a black edge */
+:root :is(.wf i,.wf u,.vb i,.gs i,.gs i u,.s i,.s i u,.br i,.tm i,.fr i,.rl i,.mb i,.mt i,.rn i,.tk i,.pl .w i,.sl i,.sl u,.zo i,.zn i,.stk i,.ax .bar i){box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.32)}
+:root :is(.vb i,.gs i,.s i,.br i,.tm i,.mb,.mt,.pl .w,.sl i,.zo,.zn,.stk i,.wf,.rl,.rn,.ax .bar){outline:1px solid #000}
+:root :is(.wf,.mt,.pl .w,.rn){background:var(--track)}
+:root :is(.ph div,.res,.lb button,.ap,.sn,.mini b,.r:is(.good,.warn,.bad)){background-image:linear-gradient(rgba(255,255,255,.3) 0 1px,transparent 1px calc(100% - 2px),rgba(0,0,0,.35) calc(100% - 2px));background-origin:border-box;box-shadow:0 0 0 1px #000}
+:root .ph .on{box-shadow:0 0 0 1px #000,0 0 14px 2px rgba(255,209,0,.55)}
+
+/* buttons that do something are the game's red ones, a choice is a row of tabs; menus and sliders */
+:root :is(#pre button,.btn,.nx a,#edr){background:linear-gradient(#9a2015,#560d07);border:1px solid #c8a040;border-radius:4px;color:var(--gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px #000;text-shadow:1px 1px 0 #000}
+:root :is(#pre button,.btn,.nx a,#edr):hover{background:linear-gradient(#b72a1c,#6e130b);color:#fff}
+:root :is(.seg,.gh div){gap:3px;padding:0}
+:root :is(.seg button,.gh button){margin:0;background:linear-gradient(#3b2f22,#221a12);border:1px solid #6b5a3e;border-radius:4px 4px 2px 2px;color:#d9cdb4;box-shadow:0 0 0 1px #000;text-shadow:1px 1px 0 #000}
+:root :is(.seg button,.gh button)[aria-pressed=true]{background:linear-gradient(#6a4d2f,#3d2a19);border-color:var(--gold);color:var(--gold)}
+:root #page select{background:#1b1712;color:#f4eee2;border:1px solid #85786a;border-radius:4px;box-shadow:0 0 0 1px #000}
+:root input[type=range]{appearance:none;background:none}
+:root input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(#4a3520,#7d6141);border:1px solid #33230f}
+:root input[type=range]::-moz-range-track{height:6px;border-radius:4px;background:linear-gradient(#4a3520,#7d6141);border:1px solid #33230f}
+:root input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:18px;margin-top:-6px;border-radius:3px;background:linear-gradient(#ffe68a,#c08a2a 60%,#7c5312);border:1px solid #2a1a05;box-shadow:0 0 0 1px #000}
+:root input[type=range]::-moz-range-thumb{width:12px;height:17px;border-radius:3px;background:linear-gradient(#ffe68a,#c08a2a 60%,#7c5312);border:1px solid #000}
+
+/* the one hover */
+:root .tip{background:rgba(25,23,34,.96);border:1.5px solid #85786a;border-radius:5px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #2b2f38,0 6px 18px rgba(0,0,0,.5);padding:9px 12px 11px;color:#e6dfd2;text-shadow:1px 1px 0 #000}:root .tip b{color:var(--gold);font-size:16px;margin-bottom:4px}
+@media(max-width:759px){:root #page{margin:8px 6px 24px;border-width:2px;padding:18px 10px 40px}}
