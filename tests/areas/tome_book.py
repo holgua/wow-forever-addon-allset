@@ -364,6 +364,20 @@ const out=document.createElement('script');out.type='application/json';out.id='r
     check("Edition %d" % last in shown["now"] and "3 January 2099" in shown["now"] and "Corrected on" in shown["text"] and "One: 1 (a: 2 to 3)" in shown["text"],
           "tome: a corrected fact stays in its edition, with its own date and what it moved", shown["now"])
 
+    # The look (look.css): every text of every page stands out from what is behind it, 4.5 to 1, a big one 3 to 1. The colors as
+    # the browser paints them: a see-through one over what is under it, a gradient by its first color
+    seen = tome_draft.opened(PAGE, """
+const REPORT={errors:[],faint:[],texts:0};try{
+const cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true}),known={},rgba=c=>known[c]??=(cv.clearRect(0,0,1,1),cv.fillStyle=c,cv.fillRect(0,0,1,1),(d=>[d[0],d[1],d[2],d[3]/255])(cv.getImageData(0,0,1,1).data));
+const over=(t,u)=>[0,1,2].map(i=>t[i]*t[3]+u[i]*(1-t[3])).concat(1),light=c=>{const[r,g,b]=c.map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b};
+const behind=(e,x,y)=>{const l=[];for(;e;e=e.parentElement){const q=e.getBoundingClientRect(),s=getComputedStyle(e);let c=rgba(s.backgroundColor);if(s.display!='inline'&&(x<q.left||x>q.right||y<q.top||y>q.bottom))continue;if(!c[3]&&!s.backgroundImage.includes(' / ')){const m=/^linear-gradient\\((?:[\\d.]+deg, )?((?:rgb|color)\\([^)]*\\))/.exec(s.backgroundImage);if(m)c=rgba(m[1])}if(c[3])l.push(c);if(c[3]==1)break}return l.reduceRight((u,c)=>over(c,u),[0,0,0,1])};
+const look=id=>{history.replaceState(null,'','#'+id);show();const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),r=document.createRange();for(let n;n=w.nextNode();){const e=n.parentElement;if(!n.data.trim()||e.closest('script,style,template,option,:disabled'))continue;r.selectNodeContents(n);const b=r.getBoundingClientRect(),s=getComputedStyle(e),z=parseFloat(s.fontSize);if(b.width<3||!z||s.visibility=='hidden')continue;
+const u=behind(e,b.left+b.width/2,b.top+b.height/2),[a,c]=[light(over(rgba(e.closest('svg')?s.fill:s.color),u)),light(u)],k=(Math.max(a,c)+.05)/(Math.min(a,c)+.05);REPORT.texts++;if(k<(z>=24||z>=18.6&&s.fontWeight>=700?3:4.5))REPORT.faint.push([id,(e.closest('[class]')?.getAttribute('class')||'')+' '+e.tagName,n.data.trim().slice(0,30),+k.toFixed(2)])}};
+['contents',...LIST.map(x=>x.id)].forEach(look)}catch(e){REPORT.errors.push(e.message)}
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out);""")
+    check(seen["errors"] == [] and seen["texts"] > 2000, "tome: every text's color is read", (seen["errors"], seen.get("texts")))
+    check_eq(seen.get("faint"), [], "tome: every text stands out from what is behind it")
+
     tester = tome_draft.opened(TESTER, """
 const REPORT={errors:[],text:document.body.innerText};try{REPORT.score=B.player.mix().shown;REPORT.signals=document.querySelectorAll('#s button').length;for(const e of document.querySelectorAll('[data-t]')){const[t,a]=e.dataset.t.split(':');if(!view.tip(t,a,e,40))REPORT.errors.push(e.dataset.t)}}catch(e){REPORT.errors.push(e.message)}
 const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\\\u003c');document.body.append(out);""")

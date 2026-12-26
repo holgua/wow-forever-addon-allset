@@ -15,7 +15,7 @@ const mount=(el,id)=>el.append($('chapter-'+id).content.cloneNode(true));
 const show=()=>{const id=location.hash.slice(1),i=LIST.findIndex(x=>x.id==id),x=LIST[i];view?.close?.();view=null;open=x||null;$('tip').hidden=true;
 $('here').textContent=x?label(x):'Tome of Formulae';$('home').hidden=!x;$('prev').disabled=!x;$('prev').style.visibility=x?'':'hidden';$('next').style.visibility=i<LIST.length-1?'':'hidden';document.title=x?x.title+', Tome of Formulae':'Tome of Formulae';
 if(!x)contents();else{const nav=`<nav class="nx">${i?link(LIST[i-1],'','← '+label(LIST[i-1])):link({id:'contents'},'','← Contents')}${LIST[i+1]?link(LIST[i+1],'',label(LIST[i+1])+' →'):''}</nav>`;
-$('page').innerHTML=`<div class="hd1"><div><h1>${label(x)}</h1><p class="q">${x.question}</p></div><div><div class="fx k-${x.color}" id="fx"></div><p id="wd"></p></div></div><div id="leaf"></div>${x.uses?`<section class="src"><h2>${x.usesTitle||'The numbers behind it'}</h2><div id="src"></div></section>`:''}${nav}`;mount($('leaf'),x.id);head();view=x.open()||null}
+$('page').innerHTML=`<div class="hd1"><div><h1>${x.no?`<span class="nr k-${x.color}">${x.no}</span> `:''}<span>${x.title}</span></h1><p class="q">${x.question}</p></div><div><div class="fx k-${x.color}" id="fx"></div><p id="wd"></p></div></div><div id="leaf"></div>${x.uses?`<section class="src"><h2>${x.usesTitle||'The numbers behind it'}</h2><div id="src"></div></section>`:''}${nav}`;mount($('leaf'),x.id);head();view=x.open()||null}
 scrollTo(0,0);B.save()};
 const step=n=>{const i=LIST.indexOf(open)+n;B.go(i<0?'contents':LIST[i]?.id||open.id)};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);

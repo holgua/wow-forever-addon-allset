@@ -425,7 +425,7 @@ BROWSER = next((b for b in ("google-chrome", "google-chrome-stable", "chromium",
 
 def opened(page, script):
     """A built page in a browser with a script at the end of its own: what the script puts into #report"""
-    page = re.sub(r'<link rel="stylesheet"[^>]*>', "", page)               # no font from the network
+    page = re.sub(r'<link rel="stylesheet"[^>]*>|@font-face\{[^}]*\}', "", page)               # no font from the network
     head, tail = page.rsplit("}</script></body>", 1)
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "page.html")
