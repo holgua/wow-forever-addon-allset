@@ -56,7 +56,7 @@ SLOW_TRIGGERS = ["Comm.lua", "RowSync.lua", "Cache.lua", "Watch.lua", "Roster.lu
 COST = {"memory": 21.3, "heartbeat_flaky": 14.9, "budgets_check": 13.2, "budgets_events": 11.5, "budgets_reload": 8.8,
         "screens": 6.0 + 8.0, "addons": 3.8, "badges": 3.7, "group_check": 3.0, "details_panel": 2.0,
         "network": 1.8, "motion_mutations": 3.1, "movements_party": 40.0, "movements_windows": 28.0, "movements_mutations": 8.0,
-         "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5, "tome_book": 2.5, "tome_checks": 21.0}
+         "boss_panel": 2.0, "game_facts": 4.5, "thunder_dome": 4.5, "tome_book": 2.5, "tome_checks": 40.0}
 UNIT_FILES = ["cache_tests", "client_check_tests", "release_notes_tests", "version_tests", "tests_changed_tests",
               "selftest_report_tests", "curseforge_tests", "janitor_tests", "tests_zip_tests", "simulated_party_tests", "site_tests",
               "security_janitor_tests", "drops_tests", "tome_janitor_tests"]
