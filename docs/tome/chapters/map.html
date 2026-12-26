@@ -1,4 +1,99 @@
+<!-- Chapter: the whole math as one map. The boxes, their values and every line between them are read from checks.json (the values and the chain); only where a box stands is typed here -->
+<style>
+.map{position:relative;display:grid;grid-template-columns:1.12fr repeat(5,minmax(0,1fr));gap:40px 34px;padding-top:28px}
+.bx{padding:10px 12px 12px;position:relative;transition:opacity .12s;scroll-margin-top:70px}.bx h2{font-size:16px;line-height:1.2;margin:0 0 6px;display:flex;gap:4px;align-items:start}.bx h2 a{flex:1;text-decoration:none;min-height:24px}.bx h2 a:hover{text-decoration:underline;text-underline-offset:3px}
+.bx.raw{align-self:start;background:none;border:2px solid var(--ink);padding:8px 10px 10px}.bx .ch{width:12px;height:12px;margin-top:4px;flex:none}.ch{display:inline-block}.ch.r{background:var(--pb)}.ch.f{background:var(--db);transform:rotate(45deg) scale(.85)}
+.bx dl{margin:0;font-size:13.5px;line-height:1.25}.bx dl div{display:flex;flex-wrap:wrap;gap:0 8px;justify-content:space-between;align-items:baseline;padding:3px 0}.bx dt{flex:1 1 86px}.bx dd{margin:0;font-weight:700;margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.bx .mn{flex-direction:column;align-items:start;gap:0;padding:0 0 6px}.bx .mn dd{order:-1;font-size:30px;line-height:1.1;text-align:left;margin-left:0}.bx .mn dt{flex:none}.vs2 dd{font-size:25px!important}.vs2{display:grid!important;grid-template-columns:1fr 1fr;gap:0 8px!important;padding:0!important}
+.bx dd i{font-style:normal;padding:1px 7px;display:inline-block}.bx .mn dd i{padding:0 8px}.bx .mv dd{background:var(--hi);color:#111;outline:3px solid var(--hi)}.bx p{margin:6px 0 0;font-size:13.5px;line-height:1.3}.bx select{width:100%;background:var(--bg);border:1.5px solid var(--ink);min-height:44px;padding:4px 6px;border-radius:0;margin-bottom:4px}
+.fr{display:none;margin-top:8px;padding-top:6px;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);font-size:13.5px}.fr span{display:block}
+.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}.ln path{fill:none}.ln .l{stroke:var(--bar);stroke-width:2;transition:opacity .12s}.ln .h{stroke:transparent;stroke-width:14;pointer-events:stroke}
+.lit .bx:not(.on){opacity:.28}.lit .ln .l{opacity:.2}.lit .ln .l.on{opacity:1;stroke:var(--ink);stroke-width:3}
+.lg{font-size:14px;line-height:1.35}.lg p{margin:0 0 10px;display:grid;grid-template-columns:16px 1fr;gap:0 10px}.lg .ch{width:12px;height:12px;margin-top:4px}.lg u{display:block;height:2px;background:var(--bar);margin-top:9px}.lg b{height:14px;background:var(--hi);margin-top:3px}
+@media(max-width:1099px){.map{grid-template-columns:1fr 1fr;gap:4px;padding-top:0}.map>*{grid-area:auto!important}.ln,.lg .w,.bx h2 .ch{display:none}.fr{display:block}.bx{padding:14px 18px 16px}.bx.raw{align-self:stretch;padding:12px 16px 14px}.bx h2{font-size:20px}.bx dl,.bx p,.fr{font-size:15px}.lg{padding:14px 18px;order:-1;grid-column:1/-1!important}.lg p{margin:0}}
+@media(max-width:600px){.map{grid-template-columns:1fr}}
+</style>
+<div class="map" id="map"></div>
 <script>
-chapter({title:'The whole math on one page',
-todo:'Draw one map of the whole math: signals become Power and Pace, Power becomes Impact, Impact becomes a dungeon’s score and its start level. Each box opens its chapter, and the example party’s numbers run through it.'})
+chapter({title:'The whole math on one page',question:'How does one chapter lead to the next?',
+formula:()=>'What AllSet reads → Power and Pace → Impact → a dungeon’s score → its start level',
+words:()=>'Every box is a chapter, with the values it works out. The upper half shows the example player, the lower half the example party in one dungeon. The five in the party have a Power of their own: the example player isn’t one of them.',
+open(){const {S,D,G,NM,cur,two,rated,seats,impact,partyImpact,fightImpact,partyLevel,paying,real,grayTo,lastLevel,start,needs,powerOf,killXp,eachGets,restXp,runsFor,dungeonOptions,sendTo,phrase,grade,sum,ni,pw,f1,cap}=party;
+const VALUES=J('json-values'),CHAIN=J('json-chain'),SOURCE={'the game':'readings','docs/dungeons/':'facts'},from=v=>SOURCE[VALUES[v].from]||VALUES[v].from;
+// where each box stands, [column, row, rows it may take], in the order they are read one after the other: nothing stands before what it takes
+const AT={readings:[1,1,2],measured:[2,1],gear:[3,1],power:[3,2],pace:[4,1],readiness:[5,2],colors:[5,1],facts:[1,3,2],'boss-power':[2,3],five:[4,4],impact:[4,3],experience:[5,4],score:[5,3],'start-level':[6,3],runs:[6,4]};
+// the values that stand big in their box
+const MAIN=['fit','power','pace','shown','colors','boss-power','party-impact','fight-impact','score','last','start','runs'];
+const gives=c=>Object.keys(VALUES).filter(v=>from(v)==c),by=id=>LIST.find(x=>x.id==id),name=c=>by(c)?label(by(c)):c=='five'?'The example party':VALUES[c].name,takers=v=>Object.keys(CHAIN).filter(c=>CHAIN[c].includes(v));
+// the lines: from one chapter to the next, with the values that go over
+const LINES=Object.keys(CHAIN).flatMap(c=>[...new Set(CHAIN[c].map(from))].filter(a=>CHAIN[a]).map(a=>({a,b:c,v:CHAIN[c].filter(v=>from(v)==a)})));
+LINES.push({a:'five',b:'impact',v:[]});
+const n0=x=>Math.round(x).toLocaleString('en'),pct=x=>f1(x)+'%',min=x=>f1(x)+' min',chip=(n,t)=>`<i class="${n}">${t}</i>`,COLOR={good:'green',warn:'orange',bad:'red'};
+// every value of the chain with the numbers of the example, and what its number stands for where the name doesn't say it
+const work=()=>{const P=B.player,V=P.V,m=P.mix(),at=n=>P.S.findIndex(q=>q[0]==n),wait=n=>P.WAITS.has(at(n)),d=cur(),r=rated(),T=two(d),[,,f,q]=T.find(t=>t[0]==r.worse),ms=seats(),e=lastLevel(d),s=start(d,e),side=d.faction!='both'?d.faction:S.f=='Horde'?'Horde':'Alliance',me=runsFor(side).find(x=>x.d==d),l=me.rows[0].l;
+const low=Math.min(...real().map(m=>m.level)),kinds=[0,1,2].map(k=>P.S.filter((q,i)=>P.colorOf(i)==k).length),him=cap(f.name),need=T.map(t=>f1(needs(t[3],G.green)));
+const food=['Healing potions','Mana potions','Drinks','Pet food'],color=c=>chip(c,COLOR[c]);
+return{'min-avg-max':[[wait('Framerate')?'':V[at('Framerate')][0]+' fps',wait('Network')?'':V[at('Network')].join(' and ')+' ms'].filter(Boolean).join(', ')||'not known','The Avg framerate, then the Avg and the Max latency. The rest is only shown.'],'durability-judged':[wait('Durability')?'not known':V[P.DU].slice(1).some(x=>x>0)?'0%':V[P.DU][0]+'%','Of the most worn item.'],'experience-sent':['only shown','No chapter works on with it, so the example player has none.'],
+waits:[P.WAITS.size||'none',[...P.WAITS].map(i=>P.S[i][0]).join(', ')],counts:[food.map(n=>V[at(n)][0]).join(', '),food.map(n=>`${n}: ${V[at(n)][0]}`).join('\n')],latency:[wait('Network')?'not known':Math.round(P.READ.Network(V[at('Network')]))+' ms'],power:[Math.round(m.power),`Exactly ${m.power.toFixed(2)}.`],
+fit:[wait('Fit')?'not known':Math.round(P.READ.Fit(V[P.FI]))+'%'],'gear-loses':[pct(P.cost(P.FI))],'broken-loses':[pct(P.both(P.DU))],repair:[min(P.cost(P.DU))],
+'bags-share':[Math.round(100*P.READ.Bags(V[P.BA]))+'%'],conjures:[V[at('Drinks')][1]?'yes':'no'],minutes:[min(m.minutes)],pace:[Math.round(m.pace),`Exactly ${m.pace.toFixed(2)}.`],
+readiness:[m.readiness.toFixed(2)],shown:[chip(grade(m.shown),m.shown)],phrase:[phrase(m.shown),'Of the example player.'],'score-color':[color(grade(m.shown)),'Of the example player.'],
+colors:[kinds.map((n,k)=>n?chip(['good','warn','bad'][k],n):'').join(' '),`${kinds[0]} green, ${kinds[1]} orange, ${kinds[2]} red.`],
+'boss-power':[pw(sum(q.map(x=>x[1]))),`${him}, the fight that decides here.`],impact:[ms.map(m=>ni(impact(m))).join(', '),'The five, one after the other.'],'party-impact':[ni(partyImpact(q,ms)),`Against ${f.name}.`],'fight-impact':[ni(fightImpact(q)),`${him}, the fight that decides here.`],
+score:[chip(grade(r.ready),r.ready)],'score-says':[phrase(r.ready),`${him} decides.${r.noXp?' The tile is greyed out.':''}`],'party-level':[f1(partyLevel(d,r))],
+pays:[Math.round(100*r.xpShare)+'%','For the example party.'],gray:[grayTo(low)||'none',`For level ${low}, the lowest in the example party.`],last:[e],needs:[need.join(' and '),T.map((t,i)=>`${t[1]}: ${need[i]}`).join('\n')],start:[s],
+'kill-xp':[n0(killXp(l,l)*eachGets()),`At level ${l}, for an enemy of the same level.`],'run-xp':[n0(me.rows[0].tired),`At level ${l}.`],'rest-xp':[n0(restXp(l)),`At level ${l}.`],runs:[me.rested.runs==me.tired.runs?me.tired.runs:`${me.rested.runs}–${me.tired.runs}`,`For ${side} players, level ${me.range[0]} through ${me.range[1]}.`],
+readings:[P.S.map((q,i)=>[i==P.FI?'Items, levels behind':q[0],P.WAITS.has(i)?'not known':i==P.FI?[Math.min(...V[i].slice(2)),Math.max(...V[i].slice(2))].join(' to '):i==P.DU?V[i][0]+'%':q[0]=='Weapon poison'?V[i][0]+V[i][1]:q[0]=='Network'?V[i].join(' and ')+' ms':V[i][0].toLocaleString('en')+q[5][0].unit])],
+facts:[T.map(t=>[t[1]+', level',t[3][0][0],t[2].name]).concat([['Enemies, level',[...new Set(d.levels)].join(' to ')],['Kills in a run',n0(d.perRun)]])]}};
+const key=e=>e.a+' '+e.b;
+let now=work(),own=null,moved=[];
+const values=c=>{const v=gives(c),big=MAIN.filter(x=>v.includes(x)),row=(x,k)=>`<div class="${k}" data-v="${x}" data-t="v:${x}"><dt>${VALUES[x].name}</dt><dd></dd></div>`;
+return`<dl>${big.length>1?`<div class="vs2">${big.map(x=>row(x,'mn')).join('')}</div>`:big.map(x=>row(x,'mn')).join('')}${v.filter(x=>!big.includes(x)).map(x=>row(x,'')).join('')}</dl>`};
+const takes=c=>`<div class="fr">${[...new Set(CHAIN[c].map(from))].map(a=>`<span>← ${by(a)?link(by(a),'',name(a)):name(a)}</span>`).join('')}${c=='impact'?'<span>← The example party</span>':''}</div>`;
+$('map').innerHTML=Object.keys(AT).map(c=>{const[x,y,n]=AT[c],k=by(c),t=CHAIN[c]||[];
+return`<section class="bx ${k?'k-'+k.color:'raw'}" data-c="${c}" style="grid-area:${y}/${x}/span ${n||1}/auto"><h2>${k?link(k,'',name(c)):`<span>${name(c)}</span>`}${t.includes('readings')?'<i class="ch r" data-t="src:readings"></i>':''}${t.includes('facts')?'<i class="ch f" data-t="src:facts"></i>':''}${k?'':`<i class="ch ${c=='facts'?'f':c=='readings'?'r':''}"></i>`}</h2>${k?values(c)+takes(c):c=='facts'?`<select id="dg" aria-label="Dungeon"></select><dl data-v="facts"></dl>`:`<dl${c=='readings'?' data-v="readings"':' id="fv"'}></dl>`}</section>`}).join('')
++`<div class="lg" style="grid-area:1/6/span 2/auto"><p class="w"><u></u><span>A chapter takes what another one works out. Point at a line to see what.</span></p><p class="w"><i class="ch r"></i><span>Takes what AllSet reads, without a line</span></p><p class="w"><i class="ch f"></i><span>Takes what is known about the dungeon, without a line</span></p><p id="mvd" hidden><b></b><span></span></p></div><svg class="ln" id="ln" aria-hidden="true"></svg>`;
+const map=$('map'),box=c=>map.querySelector(`[data-c="${c}"]`);
+// what AllSet's own numbers give, to mark what moved: the moved numbers go back for a moment
+const mark=()=>{const c=B.changed();if(!Object.keys(c).length){moved=[];return}B.reset();own=work();for(const k in c)B.set(k,c[k]);moved=Object.keys(now).filter(v=>JSON.stringify(own[v][0])!=JSON.stringify(now[v][0]))};
+const fill=()=>{now=work();mark();for(const e of map.querySelectorAll('[data-v]')){const v=e.dataset.v,[x]=now[v];if(v=='readings')e.innerHTML=x.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');else if(v=='facts')e.innerHTML=x.map(([a,b,n])=>`<div><dt>${a}${n?`<br><b>${cap(n)}</b>`:''}</dt><dd>${b}</dd></div>`).join('');else e.querySelector('dd').innerHTML=x;e.classList.toggle('mv',moved.includes(v))}
+$('dg').innerHTML=dungeonOptions();const st=seats();$('fv').innerHTML=st.map((m,i)=>`<div><dt>${S.ms[i].st=='empty'?'Stand-in':NM[i]}, ${m.role.toLowerCase()} ${m.level}</dt><dd>${pw(m.power)}</dd></div>`).join('');$('mvd').hidden=!moved.length;$('mvd').lastChild.textContent=`${moved.length} ${moved.length==1?'value follows':'values follow'} the numbers you moved. Point at one for AllSet’s own.`;lines()};
+/* The lines. Each goes straight, around one corner, or through the gap between two rows, whichever meets no box first. A straight one uses the middle of a side, the others stand beside it */
+const lines=()=>{const o=map.getBoundingClientRect(),R={};for(const c in AT){const b=box(c).getBoundingClientRect();R[c]={l:b.left-o.left,r:b.right-o.left,t:b.top-o.top,b:b.bottom-o.top}}
+if(innerWidth<1100){$('ln').innerHTML='';return}
+const gap=34,step=13,mx=b=>(b.l+b.r)/2,my=b=>(b.t+b.b)/2,hits=p=>p.slice(1).some(([x,y],i)=>{const[u,v]=p[i],x0=Math.min(x,u),x1=Math.max(x,u),y0=Math.min(y,v),y1=Math.max(y,v);return Object.values(R).some(b=>x1>b.l+1&&x0<b.r-1&&y1>b.t+1&&y0<b.b-1)});
+const E=LINES.map(e=>{const A=R[e.a],Z=R[e.b],below=Z.t>A.b,above=Z.b<A.t,far=Z.l-A.r;
+const ways=[];
+if(Math.abs(mx(A)-mx(Z))<2)ways.push(below?['b','t',(p,q)=>[p,q]]:['t','b',(p,q)=>[p,q]]);
+if(!below&&!above)ways.push(['r','l',(p,q)=>[p,q]],['t','t',(p,q,s)=>[p,[p[0],Math.min(A.t,Z.t)-10-s],[q[0],Math.min(A.t,Z.t)-10-s],q],1],['r','l',(p,q,s)=>[p,[A.r+gap/2-s,p[1]],[A.r+gap/2-s,Math.max(A.b,Z.b)+20],[Z.l-gap/2+s,Math.max(A.b,Z.b)+20],[Z.l-gap/2+s,q[1]],q],2]);
+if(below)ways.push(['r','t',(p,q)=>[p,[q[0],p[1]],q]]);
+if(below||above)ways.push(['r','l',(p,q,s)=>[p,[Z.l-gap/2+s,p[1]],[Z.l-gap/2+s,q[1]],q],3]);
+const pick=ways.find(([a,z,w])=>{const pt=(b,s)=>s=='l'?[b.l,my(b)]:s=='r'?[b.r,my(b)]:s=='t'?[mx(b),b.t]:[mx(b),b.b];return!hits(w(pt(A,a),pt(Z,z),0))})||ways[ways.length-1];
+return{...e,out:pick[0],in:pick[1],way:pick[2],kind:pick[3]||0,straight:pick[2].length==2&&!(pick[0]=='r'&&pick[1]=='t'),far,up:above?-1:1}});
+// the places on a side: the middle for a straight line, then outward, the nearest box outermost
+const sign=(e,end,side)=>side=='t'?(end=='in'?-1:1):end=='out'?e.up:-e.up;
+for(const c in AT)for(const s of'lrtb'){const l=E.flatMap(e=>[e.a==c&&e.out==s&&[e,'out'],e.b==c&&e.in==s&&[e,'in']]).filter(Boolean),mid=l.some(([e])=>e.straight);
+for(const w of[-1,1]){const g=l.filter(([e,z])=>!e.straight&&sign(e,z,s)==w).sort((a,b)=>b[0].far-a[0].far),both=mid||l.some(([e,z])=>e.straight||sign(e,z,s)!=w);g.forEach(([e,z],i)=>e[z+'At']=w*(z=='in'?24:13)*(i+(both?1:g.length>1?.5:0)))}
+for(const[e,z]of l)if(e.straight)e[z+'At']=0}
+const at=(b,s,k)=>s=='l'?[b.l,my(b)+k]:s=='r'?[b.r,my(b)+k]:s=='t'?[mx(b)+k,b.t]:[mx(b)+k,b.b];
+const lane={};
+$('ln').innerHTML='<defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" style="fill:context-stroke"/></marker></defs>'+E.map((e,i)=>{const k=e.kind+':'+(e.kind==1?'top':e.b),n=lane[k]=(lane[k]??-1)+1,s=e.kind==1?(e.far>300?10:0):e.kind==3?(e.a=='power'?4:-4)*(n?-1:1):0;
+let p=e.way(at(R[e.a],e.out,e.outAt),at(R[e.b],e.in,e.inAt),s);
+let t=`M${p[0].map(x=>x.toFixed(1)).join(' ')}`;for(let j=1;j<p.length-1;j++){const[a,b,c]=[p[j-1],p[j],p[j+1]],cut=(u,w)=>{const L=Math.hypot(w[0]-u[0],w[1]-u[1])||1,r=Math.min(9,L/2);return[u[0]+(w[0]-u[0])/L*r,u[1]+(w[1]-u[1])/L*r].map(x=>x.toFixed(1)).join(' ')};t+=`L${cut(b,a)}Q${b.map(x=>x.toFixed(1)).join(' ')} ${cut(b,c)}`}
+t+=`L${p[p.length-1].map(x=>x.toFixed(1)).join(' ')}`;e.p=p;return`<path class="l" data-e="${e.a} ${e.b}" d="${t}" marker-end="url(#ar)"/><path class="h" data-l="${i}" data-t="l:${i}" d="${t}"/>`}).join('');
+map.hit=E.filter(e=>hits(e.p)).map(key);lit()};
+// pointing at a box lights what it rests on and what rests on it, at a value the chapters that take it, at a line its two ends
+const reach=(c,a,b)=>LINES.filter(e=>e[a]==c).reduce((s,e)=>[...s,e,...reach(e[b],a,b)],[]);
+let shine=[];const light=(...x)=>{shine=x;lit()},lit=()=>{const[cs,es]=shine;map.classList.toggle('lit',!!cs);for(const e of map.querySelectorAll('.bx'))e.classList.toggle('on',!!cs&&cs.has(e.dataset.c));for(const e of map.querySelectorAll('.l'))e.classList.toggle('on',!!es&&es.has(e.dataset.e))};
+const look=t=>{const l=t.closest?.('[data-l]'),b=t.closest?.('.bx'),v=t.closest?.('.bx [data-v]'),s=t.closest?.('[data-t^="src"]');
+if(l){const e=LINES[l.dataset.l];return light(new Set([e.a,e.b]),new Set([key(e)]))}if(!b)return light();const c=s?s.dataset.t.slice(4):b.dataset.c;
+if(c=='readings'||c=='facts')return light(new Set([c,...takers(c)]),new Set());
+if(v&&takers(v.dataset.v).length){const to=takers(v.dataset.v);return light(new Set([c,...to]),new Set(to.map(x=>c+' '+x)))}
+const E=[...reach(c,'a','b'),...reach(c,'b','a')];light(new Set([c,...E.flatMap(e=>[e.a,e.b])]),new Set(E.map(key)))};
+map.onpointerover=e=>{if(e.pointerType!='touch'&&innerWidth>=1100)look(e.target)};map.onpointerleave=()=>light();map.addEventListener('focusin',e=>{if(innerWidth>=1100&&e.target.matches(':focus-visible'))look(e.target)});map.addEventListener('focusout',()=>light());
+$('dg').onchange=e=>{S.sel='';sendTo(e.target.value);fill();B.save()};
+fill();document.fonts?.ready.then(()=>{if($('ln'))lines()});
+return{tip:(t,a)=>{if(t=='src')return[VALUES[a].name,`This chapter takes it straight from ${a=='facts'?'the dungeon file':'the game'}.`];
+if(t=='l'){const e=LINES[a];return e.v.length?[`From ${name(e.a)} to ${name(e.b)}`,...e.v.map(v=>VALUES[v].name)]:['The example party','Each player’s role, level and Power']}
+const to=takers(a),x=now[a];return[VALUES[a].name,cap(VALUES[a].is)+'.',x[1],to.length?'Goes into '+to.map(name).join(', '):'No other chapter takes it.',moved.includes(a)?`Moved. AllSet’s own: ${String(own[a][0]).split(/<[^>]*>/).join(' ').trim()}`:'']},resize:lines}}})
 </script>
