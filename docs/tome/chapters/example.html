@@ -1,4 +1,66 @@
+<!-- Chapter: the example party from one missing thing to the dungeon's score, step by step, as it stands and with that one thing fixed. It works nothing out itself: every number is asked from the chapter that has it -->
+<style>
+.ct{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-bottom:16px}.ct .seg button{padding:5px 9px;font-size:15px}.ct>div>span,.ct label{display:grid;gap:4px;font-size:14px;color:var(--mute)}.ct>div>span{margin-bottom:4px}.ct select{background:var(--bg);border:1.5px solid var(--ink);padding:5px 9px;min-height:44px;border-radius:0;max-width:100%;font-size:15px;color:var(--ink)}.ct .btn{margin-left:auto}
+.st{display:grid;grid-template-columns:290px minmax(0,1fr) minmax(0,1fr);gap:4px;margin-bottom:4px}.st>*{padding:14px 18px 16px}.st>.v{background:var(--plane)}.st h2{font-size:19px;line-height:1.2;margin:0 0 4px}.st h2 a{text-decoration:none}.st h2 a:hover{text-decoration:underline;text-underline-offset:3px}.st p{margin:0;font-size:14.5px;line-height:1.35}
+.st.hd>*{padding:4px 18px 2px;font-weight:700;font-size:17px}
+.v>b{font-size:32px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;padding:0 8px;margin-left:-8px;display:inline-block}.v>em{font-style:normal;font-weight:700;margin-left:6px;font-size:17px}.v p{margin-top:5px;font-variant-numeric:tabular-nums}.v .c{display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:4px}.v>b.good,.v>b.warn,.v>b.bad{margin-left:0;padding:2px 12px}
+.v.mv>b:not(.good,.warn,.bad){background:var(--hi);color:#111}.v.mv>b.good,.v.mv>b.warn,.v.mv>b.bad{box-shadow:0 0 0 4px var(--hi)}.v.eq>*{opacity:.55}
+.go{background:var(--ink);color:var(--bg);padding:14px 18px;margin-bottom:4px;font-size:19px;font-weight:700;line-height:1.3}
+.br{display:flex;gap:2px;height:22px;margin-top:8px}.br i{background:var(--pb)}.br .me{background:var(--ink)}.br .e{background:var(--db)}.br+.br{margin-top:3px}
+.zn{display:flex;height:16px;margin-top:10px;position:relative}.zn u{position:absolute;top:-5px;bottom:-5px;width:6px;margin-left:-3px;background:var(--ink);outline:2px solid var(--plane)}
+.fx2{margin-top:34px}.fx2 h2{font-size:24px;line-height:1.1;margin:0 0 4px}.fx2>p{margin:0 0 12px;max-width:80ch}
+.fr{display:grid;grid-template-columns:270px minmax(0,1fr) minmax(0,1fr);gap:0 22px;width:100%;border:0;border-top:1px solid var(--plane);background:none;text-align:left;padding:6px 18px;min-height:44px;align-items:center}.fr.hd{min-height:0;border:0;font-weight:700;font-size:14.5px}button.fr:hover,.fr[aria-pressed=true]{background:var(--plane)}.fr[aria-pressed=true] b{text-decoration:underline;text-underline-offset:3px}
+.fr>span{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;font-variant-numeric:tabular-nums}.fr i{display:block;height:14px;background:var(--cb)}.fr .d i{background:var(--db)}
+@media(max-width:900px){.st{grid-template-columns:1fr 1fr;gap:0 4px;margin-bottom:12px}.st>:first-child{grid-column:1/-1}.st.hd>:first-child{display:none}.st.hd{position:sticky;top:52px;background:var(--bg);z-index:2;margin:0}.st>*{padding:12px 14px}.v>b{font-size:26px}.v>em{display:block;margin:2px 0 0;font-size:15px}.fr{grid-template-columns:1fr 1fr;padding:8px 10px}.fr>b{grid-column:1/-1}.fr.hd>b:first-child{display:none}.fr.hd>b{grid-column:auto}.ct .btn{margin-left:0}}
+</style>
+<div class="ct"><div><span>The example player is</span><div class="seg" id="wh"></div></div><label>What is fixed<select id="fi"></select></label><label>Dungeon<select id="dg"></select></label><button class="btn" id="bg">Start again</button></div>
+<div id="el"></div>
+<section class="fx2" id="all"></section>
 <script>
-chapter({title:'One party, start to finish',
-todo:'Follow one party of five through one dungeon, from a missing potion to the dungeon’s score. The same party is the example in every chapter.'})
+chapter({title:'One party, start to finish',question:'How far does one missing thing reach?',
+formula:()=>'What is missing → Power → Impact → the dungeon’s score',
+words:()=>'Follow one thing all the way through the book. On the left the party as it stands, on the right with that one thing fixed. What moves is marked. Every number is the one its own chapter shows.',
+open(){const {S,D,G,NM,M:PM,cur,two,real,seats,mySeat,sit,rate,impact,impactIn,fightImpact,partyImpact,partyLevel,hold,score,lostBy,start,lastLevel,isOne,dungeonOptions,sendTo,grade,phrase,sum,ni,pw,f1,f2,pc,cap,value}=party,VALUES=J('json-values');
+let fix=B.player.S.findIndex(q=>q[0]=='Healing potions'),now,then,tips={};
+// what the example player reads for a signal, in words
+const said=(P,i)=>{const v=P.V[i],q=P.S[i],n=x=>x.toLocaleString('en');if(P.WAITS.has(i))return['not known',''];
+if(i==P.FI){const g=v.slice(2),a=Math.min(...g),b=Math.max(...g);return[a==b?a:`${a} to ${b}`,'levels behind']}
+if(i==P.DU)return[(v.slice(1).some(x=>x)?0:v[0])+'%','most worn item'];if(q[0]=='Network')return[`${v[0]} and ${v[1]} ms`,'Average and Max'];if(q[0]=='Weapon poison')return[v[0]+v[1],'weapons poisoned'];
+return[n(v[0])+q[5][0].unit,q[5][0].name.toLowerCase()]};
+// the whole way for the party as it is now: every value from the chapter that works it out
+const way=()=>{const P=B.player,m=P.mix(),d=cur(),r=rate(d,real()),all=r.all,T=two(d),[,t,f,q]=isOne(d)?T[0]:T.find(x=>x[0]==r.worse),k=mySeat(),me=k<0?null:seats()[k];
+return{read:said(P,fix),color:P.colorOf(fix),cost:P.powerCost(fix),stop:P.S[fix][3]?P.cost(fix):0,parts:P.POWER.map(i=>[P.S[i][0],P.powerCost(i)]).filter(c=>c[1]>.05),m,me,own:me?impact(me):0,here:me?impactIn(q,me):0,ms:seats(),q,f,t,r,P5:partyImpact(q,all),raw:lostBy(q,all).here,E:fightImpact(q),x:r[r.worse],tank:hold(all,'Tank'),heal:hold(all,'Healer'),lvl:partyLevel(d,r)}};
+// the same with one signal at its best; the player is put back as they were
+const fixed=(i,ask)=>{const P=B.player,v=P.V[i],w=P.WAITS.has(i);P.V[i]=P.pick(i,0);P.WAITS.delete(i);const o=ask();P.V[i]=v;if(w)P.WAITS.add(i);return o};
+const missing=()=>B.player.S.map((q,i)=>i).filter(i=>B.player.all(i)>.05);
+const chipC=c=>c==null?'':`<i class="c ${['good','warn','bad'][c]}"></i>`,RUN=()=>B.get('player.runMinutes');
+const zones=(x)=>{const z=PM.score,most=1.6;return`<div class="zn" data-t="zn">${[[z[1][0],'good'],[z[2][0]-z[1][0],'warn'],[most-z[2][0],'bad']].map(([a,c])=>`<i class="${c}" style="width:${100*a/most}%"></i>`).join('')}<u style="left:${Math.min(100,100*x/most)}%"></u></div>`};
+const draw=()=>{const L=missing();if(!L.includes(fix)&&L.length)fix=L[0];const P=B.player,d=cur(),k=mySeat(),none=!L.length,name=k<0?'The example player':NM[k],sig=P.S[fix][0];
+now=way();then=none?now:fixed(fix,way);
+$('wh').innerHTML=NM.map((n,i)=>`<button data-k="${i}" aria-pressed="${i==k}">${n}, ${seats()[i].role.toLowerCase()}</button>`).join('')+`<button data-k="-1" aria-pressed="${k<0}">Nobody</button>`;
+$('fi').innerHTML=none?'<option>Nothing is missing</option>':L.map(i=>`<option value="${i}"${i==fix?' selected':''}>${P.S[i][0]}</option>`).join('');$('fi').disabled=none;$('dg').innerHTML=dungeonOptions();
+const most=Math.max(now.raw,then.raw,now.E,then.E),bar=w=>`<div class="br">${w.ms.map((m,i)=>`<i${i==k?' class="me"':''} data-t="mb:${i}" style="width:${100*impactIn(w.q,m)*(w.raw?w.P5/w.raw:0)/most}%"></i>`).join('')}</div><div class="br"><i class="e" data-t="eb" style="width:${100*w.E/most}%"></i></div>`;
+// one step: its chapter, what it does, and for each side the number, a word beside it, how it comes about, and the exact value that says whether it moved
+const step=(id,what,f,key)=>{const x=LIST.find(c=>c.id==id),[a,b]=[f(now),f(then)],moved=a.x!==b.x,cell=(v,s)=>`<div class="v ${s}"><b class="${v.c||''}" data-t="n:${key}">${v.n}</b>${v.w?`<em>${v.w}</em>`:''}<p>${v.p||''}</p>${v.g||''}</div>`;tips[key]=[a,b];
+return`<div class="st" data-step="${key}"><div class="k-${x.color}"><h2>${link(x,'',label(x))}</h2><p>${what}</p></div>${cell(a,'')}${cell(b,moved?'mv':'eq')}</div>`};
+const out={n:'–',p:'Not in this party.',x:0},reached=now.r.ready!=then.r.ready?`The score goes from ${now.r.ready} to ${then.r.ready}.`:Math.abs(now.r.fights-then.r.fights)>1e-9?`The score moves by ${f2(Math.abs(then.r.fights-now.r.fights))} and still shows ${now.r.ready}.`:'The score doesn’t move.';
+$('el').innerHTML=`<div class="st hd"><span></span><span>As the party stands</span><span>${none?'Nothing is missing':`${sig} fixed`}</span></div>`
++step(P.S[fix][3]&&!P.TWO[fix]?'pace':fix==P.FI||fix==P.DU?'gear':'power',`${sig}, as AllSet reads it from ${name=='The example player'?'the example player':name}’s game.`,w=>({n:chipC(w.color)+w.read[0],w:w.read[1],p:[w.cost>.05&&`Costs ${f1(w.cost)}% of Power`,w.stop>.05&&`Stops the group ${f1(w.stop)} min`].filter(Boolean).join('. ')||'Costs nothing',x:w.cost+' '+w.stop}),'readings')
++step('power',`How strong ${name=='The example player'?'the example player':name} is in a fight. Each thing missing takes its share of what the others leave.`,w=>({n:Math.round(w.m.power),p:w.parts.length?`100 × ${w.parts.map(c=>f2(1-c[1]/100)).join(' × ')} = ${f1(w.m.power)}`:'Nothing is lost',x:w.m.power}),'power')
++step('pace','How rarely the group waits for this player.',w=>({n:Math.round(w.m.pace),p:w.m.minutes>.05?`100 × ${RUN()} ÷ (${RUN()} + ${f1(w.m.minutes)} min stopped)`:'The group never waits',x:w.m.pace}),'pace')
++step('readiness','Both in one number, with its phrase. This is what the game shows of a player.',w=>({n:w.m.shown,c:P.gr(w.m.shown),w:phrase(w.m.shown),x:w.m.readiness}),'shown')
++`<div class="go">${k<0?`The example player isn’t in this party. Its five go into ${d.name}, and nothing above reaches them.`:`${name} goes into ${d.name} with their Power. Pace and Readiness stay behind. ${none?'':reached}`}</div>`
++step('impact','Role × Power × what the level is worth.',w=>w.me?{n:ni(w.own),p:`${w.me.role} × ${PM.roles[w.me.role]}, Power × ${f2(w.me.power/100)}, level ${w.me.level} × ${ni(value(w.me.level))}${w.own-w.here>=.05?`. ${ni(w.here)} of it counts against enemies this far above`:''}`,x:w.own}:out,'impact')
++step('impact',`All five together, less what a weak tank or healer costs the party. The bar under theirs is the fight’s.`,w=>({n:ni(w.P5),p:`${ni(w.raw)} × ${f2(w.tank)} for the tank × ${f2(w.heal)} for the healer`,x:w.P5,g:bar(w)}),'party-impact')
++step('score','The enemies’ Impact as a share of the party’s, turned into a score. The worse fight counts.',w=>({n:w.r.ready,c:grade(w.r.ready),w:phrase(w.r.ready),p:`${cap(w.f.name)}: ${ni(w.E)} ÷ ${ni(w.P5)} = ${w.x>9?pc(w.x):f1(100*w.x)+'%'}, a score of ${f2(w.r.fights)}`,x:w.r.fights,g:zones(w.x)}),'score')
++step('start-level',`The same as a level. ${d.name} starts at level ${start(d)}, for five typical players.`,w=>({n:f1(w.lvl),w:'',p:'As strong as five typical players of this level',x:w.lvl}),'party-level');
+// everything that is missing, by what fixing it alone gives
+const gain=L.map(i=>{const o=fixed(i,way);return{i,a:o.m.readiness-now.m.readiness,b:o.r.fights-now.r.fights}}).sort((p,q)=>q.b-p.b||q.a-p.a),top=Math.max(1,...gain.map(g=>Math.max(g.a,g.b))),cell=(v,c)=>`<span class="${c}">+${f1(v)}<i style="width:${100*Math.max(0,v)/top}%"></i></span>`;
+$('all').innerHTML=`<h2>What each fix gives</h2><p>Fixed one at a time, in points. A fix that only saves time makes the player readier and leaves the score as it is.</p>${none?'<p>Nothing is missing.</p>':`<div class="fr hd"><b></b><b>Readiness of the player</b><b>Score of the party</b></div>`+gain.map(g=>`<button class="fr" data-i="${g.i}" aria-pressed="${g.i==fix}"><b>${P.S[g.i][0]}</b>${cell(g.a,'')}${cell(g.b,'d')}</button>`).join('')}`;B.save()};
+$('wh').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.k;sit(i);draw();$('wh').querySelector(`[data-k="${i}"]`).focus({preventScroll:true})};
+$('fi').onchange=e=>{fix=+e.target.value;draw()};$('dg').onchange=e=>{S.sel='';sendTo(e.target.value);draw()};$('bg').onclick=()=>{begin();fix=B.player.S.findIndex(q=>q[0]=='Healing potions');draw()};
+$('all').onclick=e=>{const b=e.target.closest('[data-i]');if(b){fix=+b.dataset.i;draw();$('el').scrollIntoView({block:'start',behavior:'smooth'})}};
+draw();
+return{tip:(t,a)=>{if(t=='mb'){const m=now.ms[a];return[S.ms[a].st=='empty'?'Stand-in':NM[a],`${m.role}, level ${m.level}, Power ${pw(m.power)}`]}if(t=='eb')return[cap(now.f.name),`Impact ${ni(now.E)}`];if(t=='zn')return['Green, orange and red','The mark is the enemies’ share of the party’s Impact.'];
+const v=VALUES[a],[p,q]=tips[a];return a=='readings'?[B.player.S[fix][0],'What it costs has its own chapter.']:[v.name,cap(v.is)+'.',`Exactly ${f2(p.x)} and ${f2(q.x)}.`]}}}})
 </script>

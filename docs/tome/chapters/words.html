@@ -22,7 +22,7 @@ const VALUES=J('json-values');
 chapter({title:'Words and units',question:'What does each word mean, and what is it counted in?',
 formula:()=>'One word, one meaning, for players and enemies',
 words:()=>'Level, Power and Impact mean the same on both sides. Only a player has Pace. A dungeon’s score is read like a player’s Readiness.',
-open(){const {S,M,D,G,PAIR,value,impact,fightImpact,top,fightOf,powerOf,sum,ni,pw,cap,two,isOne,cur,sendTo,shownFight,rated,dungeonOptions,phrase}=party;
+open(){const {S,M,D,G,PAIR,value,impact,fightImpact,top,fightOf,powerOf,sum,ni,pw,cap,two,isOne,cur,sendTo,shownFight,rated,dungeonOptions,phrase,mySeat,seats}=party;
 const by=id=>LIST.find(x=>x.id==id),to=id=>link(by(id),'',label(by(id))),n1=M.impact.unit.toLocaleString('en'),most=M.experience.maxLevel;
 // a side of a word: from checks.json, or a word that no chapter works out
 const from=v=>[VALUES[v].is,VALUES[v].range,VALUES[v].unit,to(VALUES[v].from)];
@@ -62,7 +62,7 @@ put(e.children[0],up,'up');put(e.children[2],dn,'dn');
 // a mark's words stay inside the scale, and one that would touch the last is left out
 let end=-9;for(const s of e.querySelectorAll('.tx span')){const w=e.clientWidth,x=X(+s.dataset.v)/100*w,l=Math.max(0,Math.min(w-s.offsetWidth,x-s.offsetWidth/2));if(l<end+8)s.remove();else{s.style.left=l+'px';end=l+s.offsetWidth}}};
 let tips={};
-const draw=()=>{const P=B.player,m=P.mix(),lv=P.V[P.FI][0],tank=P.V[P.FI][1]==1,role=tank?'Tank':'Damage',own=impact({role,level:lv,power:m.power}),d=cur(),[w,,f,q]=shownFight(),bl=q[0][0],bp=sum(q.map(x=>x[1])),bi=fightImpact(q),r=rated(),me='Example player',him=cap(f.name);
+const draw=()=>{const P=B.player,m=P.mix(),lv=P.V[P.FI][0],tank=P.V[P.FI][1]==1,role=seats()[mySeat()]?.role||(tank?'Tank':'Damage'),own=impact({role,level:lv,power:m.power}),d=cur(),[w,,f,q]=shownFight(),bl=q[0][0],bp=sum(q.map(x=>x[1])),bi=fightImpact(q),r=rated(),me='Example player',him=cap(f.name);
 $('lv').value=lv;$('dg').innerHTML=dungeonOptions();$('fk').innerHTML=two(d).map(([k,t])=>`<button data-s="${k}" aria-pressed="${k==w}">${t}</button>`).join('');
 scale('level',high,[[1,'1'],[most,most]],[lv,me,lv],[bl,him,bl]);
 const pm=Math.max(...B.fights.map(fightOf).filter(Boolean).map(q=>sum(q.map(x=>x[1]))));
@@ -71,7 +71,7 @@ const im=Math.max(1.1*M.impact.unit,own,bi);
 scale('impact',im,[[0,'0'],[M.impact.unit,n1]],[own,me,ni(own)],[bi,him,ni(bi)]);
 scale('pace',100,[[0,'0'],[100,'100']],[m.pace,me,Math.round(m.pace)],null);
 scale('readiness',100,[[0,'0'],[G.orange,`${G.orange}, orange`],[G.green,`${G.green}, green`],[100,'100']],[m.shown,me,m.shown],[r.ready,d.name,r.ready],`<i class="bad" style="width:${G.orange}%"></i><i class="warn" style="width:${G.green-G.orange}%"></i><i class="good" style="width:${100-G.green}%"></i>`);
-tips={up:{level:['The example player’s level','Set with the slider at the top. Fit and Bags follow it.'],power:['The example player’s Power',`${Math.round(m.power)}% of what this player could bring at level ${lv}.`],impact:['The example player’s Impact',`${M.roles[role]} as ${tank?'a tank':'damage'} × Power ${Math.round(m.power)}% × ${ni(value(lv))} for level ${lv}.`],pace:['The example player’s Pace',`${Math.round(m.pace)}% of the run is spent playing.`],readiness:['The example player’s Readiness',phrase(m.shown)]},
+tips={up:{level:['The example player’s level','Set with the slider at the top. Fit and Bags follow it.'],power:['The example player’s Power',`${Math.round(m.power)}% of what this player could bring at level ${lv}.`],impact:['The example player’s Impact',`${M.roles[role]} as ${role=='Damage'?'damage':'a '+role.toLowerCase()} × Power ${Math.round(m.power)}% × ${ni(value(lv))} for level ${lv}.`],pace:['The example player’s Pace',`${Math.round(m.pace)}% of the run is spent playing.`],readiness:['The example player’s Readiness',phrase(m.shown)]},
 dn:{level:[him,`The boss’s level, or his group’s.`],power:[him,q.length>1?`All ${q.length} sides of the fight together: ${q.map(([l,p])=>`Power ${pw(p)} at level ${l}`).join(', ')}.`:`${(bp/100).toFixed(1)} times an ordinary elite of level ${bl}.`],impact:[him,q.map(([l,p])=>`Power ${pw(p)} × ${ni(value(l))} for level ${l}`).join('\n')],readiness:[`The example party in ${d.name}`,phrase(r.ready)]}};B.save()};
 $('lv').oninput=e=>{B.player.setReading(B.player.FI,0,+e.target.value);draw()};
 $('dg').onchange=e=>{S.sel='';sendTo(e.target.value);draw()};$('fk').onclick=e=>{const b=e.target.closest('button');if(b){S.sel=b.dataset.s;draw()}};

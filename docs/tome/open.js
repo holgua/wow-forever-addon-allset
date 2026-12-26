@@ -23,5 +23,7 @@ $('edr').onclick=()=>{B.reset();const y=scrollY;show();scrollTo(0,y)};
 addEventListener('hashchange',show);addEventListener('resize',()=>view?.resize?.());
 // the example player as the book opens: a few things to fix, so that every chapter of Part 1 has something to show
 for(const[n,v]of Object.entries({Network:[80,170],Fit:[30,0,4,8,6,0,6],'Unspent talent points':[1],'Healing potions':[0],'Durability':[35],Drinks:[6],Bags:[9]})){const p=B.player,i=p.S.findIndex(q=>q[0]==n);v.forEach((x,k)=>p.V[i][k]=x)}
+// they are the party's tank. begin() brings both back as they are here
+party.sit(0);const OPENING=JSON.stringify(state()),begin=()=>load({...JSON.parse(OPENING),C:null});
 try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
 const boot=x=>{load(x);show()};window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(null);

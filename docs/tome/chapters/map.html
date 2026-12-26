@@ -17,7 +17,7 @@
 <script>
 chapter({title:'The whole math on one page',question:'How does one chapter lead to the next?',
 formula:()=>'What AllSet reads → Power and Pace → Impact → a dungeon’s score → its start level',
-words:()=>'Every box is a chapter, with the values it works out. The upper half shows the example player, the lower half the example party in one dungeon. The five in the party have a Power of their own: the example player isn’t one of them.',
+words:()=>'Every box is a chapter, with the values it works out. The upper half shows the example player, the lower half the example party in one dungeon. '+(party.mySeat()<0?'Nobody in this party is the example player, so nothing of the upper half reaches the lower one.':`${party.NM[party.mySeat()]}, one of the five, is the example player. The Power of the others is set by hand.`),
 open(){const {S,D,G,NM,cur,two,rated,seats,impact,partyImpact,fightImpact,partyLevel,paying,real,grayTo,lastLevel,start,needs,powerOf,killXp,eachGets,restXp,runsFor,dungeonOptions,sendTo,phrase,grade,sum,ni,pw,f1,cap}=party;
 const VALUES=J('json-values'),CHAIN=J('json-chain'),SOURCE={'the game':'readings','docs/dungeons/':'facts'},from=v=>SOURCE[VALUES[v].from]||VALUES[v].from;
 // where each box stands, [column, row, rows it may take], in the order they are read one after the other: nothing stands before what it takes
@@ -57,7 +57,7 @@ const map=$('map'),box=c=>map.querySelector(`[data-c="${c}"]`);
 // what AllSet's own numbers give, to mark what moved: the moved numbers go back for a moment
 const mark=()=>{const c=B.changed();if(!Object.keys(c).length){moved=[];return}B.reset();own=work();for(const k in c)B.set(k,c[k]);moved=Object.keys(now).filter(v=>JSON.stringify(own[v][0])!=JSON.stringify(now[v][0]))};
 const fill=()=>{now=work();mark();for(const e of map.querySelectorAll('[data-v]')){const v=e.dataset.v,[x]=now[v];if(v=='readings')e.innerHTML=x.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');else if(v=='facts')e.innerHTML=x.map(([a,b,n])=>`<div><dt>${a}${n?`<br><b>${cap(n)}</b>`:''}</dt><dd>${b}</dd></div>`).join('');else e.querySelector('dd').innerHTML=x;e.classList.toggle('mv',moved.includes(v))}
-$('dg').innerHTML=dungeonOptions();const st=seats();$('fv').innerHTML=st.map((m,i)=>`<div><dt>${S.ms[i].st=='empty'?'Stand-in':NM[i]}, ${m.role.toLowerCase()} ${m.level}</dt><dd>${pw(m.power)}</dd></div>`).join('');$('mvd').hidden=!moved.length;$('mvd').lastChild.textContent=`${moved.length} ${moved.length==1?'value follows':'values follow'} the numbers you moved. Point at one for AllSet’s own.`;lines()};
+$('dg').innerHTML=dungeonOptions();const st=seats();$('fv').innerHTML=st.map((m,i)=>`<div><dt>${S.ms[i].st=='empty'?'Stand-in':NM[i]}, ${m.role.toLowerCase()} ${m.level}${m.st=='me'?', the example player':''}</dt><dd>${pw(m.power)}</dd></div>`).join('');$('mvd').hidden=!moved.length;$('mvd').lastChild.textContent=`${moved.length} ${moved.length==1?'value follows':'values follow'} the numbers you moved. Point at one for AllSet’s own.`;lines()};
 /* The lines. Each goes straight, around one corner, or through the gap between two rows, whichever meets no box first. A straight one uses the middle of a side, the others stand beside it */
 const lines=()=>{const o=map.getBoundingClientRect(),R={};for(const c in AT){const b=box(c).getBoundingClientRect();R[c]={l:b.left-o.left,r:b.right-o.left,t:b.top-o.top,b:b.bottom-o.top}}
 if(innerWidth<1100){$('ln').innerHTML='';return}
