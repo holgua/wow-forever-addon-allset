@@ -10,6 +10,7 @@ by him is docs/tome/checks.json; docs/tome/checks.js asks the book's own formula
  6 the chain: every value comes from one chapter, no chapter needs itself, and what a number moves is what the chain says
  7 laws: thousands of random cases; what breaks one is on its list of exceptions, and every exception still happens
  8 tests of the tests: every number and every formula broken on purpose, one at a time; a check must notice
+And the written formulas (the chapter All formulas): worked out on their own they give what the book's math gives
 
 Run alone: python tests/run_tests.py tome_checks   (the harness: tests/harness.py; needs node)
 """
@@ -324,7 +325,98 @@ for part in ("player", "party"):
              "tests of the tests: the %d breaks of %s.js known to change nothing still change nothing" % (len(SAME[part]), part))
 
 # ------------------------------------------------------------------------------------------------------------------
-# 9. The commands (scripts/tome_draft.py)
+# 9. The written formulas (docs/tome/formulas.json, the chapter All formulas): worked out from what is written alone they give
+# what player.js and party.js give, which the add-on is compared with; each is written once, after what it takes; every number
+# of the math is in one; and one sign, number or limit of theirs changed is noticed
+FORMULAS = tome.formulas()
+WRITTEN = dict(BOOK, WF=FORMULAS, TEXT=tome.source("formulas.js"))
+wrong = tome_draft.asked(ASKED + "return A.written(WF,TEXT).differs(200)", **WRITTEN)
+check(wrong == [], "written formulas: 200 questions of every chapter and every dungeon, the same answers as the book's math", json.dumps(wrong[:2], ensure_ascii=False)[:900])
+# every name a formula uses, every number and every number typed, in order; what a sum goes through and what a formula is given are its own
+found = tome_draft.asked("""const {readFormula}=new Function(TEXT+'\\nreturn{readFormula}')(),out=[];
+for(const s of WF.sections)for(const f of s.formulas){const names=f.names||[f.name],l=[],put=x=>x!=null&&(Array.isArray(x)?x.forEach(put):typeof x=='object'?Object.values(x).forEach(put):l.push(x));put(f.is||f.rows);
+const o={names,of:f.of||[],value:f.value||null,uses:[],calls:[],paths:[],typed:[],own:[...(f.of||[])]};
+const walk=t=>{if(Array.isArray(t?.[0]))return t.forEach(walk);if(!Array.isArray(t)){if(t&&typeof t=='object'){if(t.path||t.from)o.own.push(t.of);else o.uses.push(t.of);if(t.path)o.paths.push(t.path);[t.when,t.what,t.which,t.from,t.to].forEach(walk)}return}
+if(t[0]=='name'){(t[2]?o.calls:o.uses).push(t[2]?[t[1],t[2].length]:t[1]);t[2]?.forEach(walk);return}if(t[0]=='number'){o.paths.push(t[1]);const m=/\\[(.*)\\]/.exec(t[1]);if(m)o.uses.push(m[1]);return}if(t[0]=='typed')return o.typed.push(t[1]);t.slice(1).forEach(walk)};
+l.forEach(x=>walk(readFormula(x)));if(f.by)o.uses.push(f.by);out.push(o)}return out""", WF=FORMULAS, TEXT=WRITTEN["TEXT"])
+INPUTS = [n for names in FORMULAS["inputs"].values() for n in names]
+defined, early, twice = {}, [], []
+POINTS = {"x\u2081", "x\u2082", "y\u2081", "y\u2082", "y of the nearest point"}          # a curve's and a row's own
+for f in found:
+    twice += [n for n in f["names"] if n in defined or n in INPUTS]
+    here = dict(defined, **{n: 0 for n in f["names"]}) if len(f["names"]) > 1 else defined
+    early += [(f["names"][0], n) for n in f["uses"] if n not in INPUTS and n not in f["own"] and n not in POINTS and here.get(n) != 0]
+    early += [(f["names"][0], n) for n, given in f["calls"] if defined.get(n) != given]
+    defined.update({n: len(f["of"]) for n in f["names"]})
+check_eq(twice, [], "written formulas: each is written once, and none has the name of something read")
+check_eq(early, [], "written formulas: a formula takes only what stands above it, what is read, or what it is given")
+used = {n for f in found for n in f["uses"] + [c[0] for c in f["calls"]]}
+check_eq(sorted(set(INPUTS) - used), [], "written formulas: everything named as read is in a formula")
+ENDS = {f["names"][0] for f in found if f["value"]} | {"Curve", "Row", "Minutes they span"}
+check_eq(sorted(set(defined) - used - ENDS), [], "written formulas: every one is taken by another or gives a value of the chain")
+check_eq(sorted(set(VALUES) - set(OUTSIDE) - {f["value"] for f in found}), [], "written formulas: every value of the chain has its formula")
+IN_NONE = {"player.measured.every.framerate": "how often the game is read, no result is worked out with it", "player.measured.every.latency": "the same"}
+paths = {re.sub(r"\.\[.*", "", p) for f in found for p in f["paths"]}
+held = lambda p: any(p == x or p.startswith(x + ".") for x in paths)  # noqa: E731
+check_eq([p for p, _ in leaves(NUMBERS) if not held(p) and p not in IN_NONE], [], "written formulas: every number of the math is in one")
+check_eq([p for p in IN_NONE if held(p)], [], "written formulas: the ones known to be in none are in none")
+check_eq(sorted({n for f in found for n in f["typed"]} - {0, .5, 1, 10, 60, 90, 99, 100}), [],
+         "written formulas: no number of the math is typed: only 0, a half and 1, 60 minutes, 99 and 100, the levels a limit is given at (10, 60) and 90, where the search ends")
+check_eq([c for c in MATH if "formula:()=>B.formula(" not in tome.chapter(c)[2]], ["colors"],
+         "written formulas: every chapter with math has its own from here; When a value turns red has a table of them")
+
+TURNS = {"+": ["−"], "−": ["+"], "×": ["÷"], "÷": ["×"], "^": ["×"], "<": ["≤", ">"], "≤": ["<", "≥"], ">": ["≥", "<"], "≥": [">", "≤"], "=": ["≠"], "≠": ["="],
+         " and ": [" or "], " or ": [" and "], "not ": [""], "max(": ["min("], "min(": ["max("], "highest(": ["lowest("], "lowest(": ["highest("], "count(": [], "⌊": [], "⌈": []}
+NAMES_ = re.compile(r"\[[^\]]+\]|\{[^}]+\}|'[^']*'")
+
+
+def turned(text):
+    """The text with one sign, limit or number changed, every way"""
+    kept_, out = [(m.start(), m.end()) for m in NAMES_.finditer(text)], []
+    free = lambda i: not any(a <= i < b for a, b in kept_)  # noqa: E731
+    for sign, others in TURNS.items():
+        for m in re.finditer(re.escape(sign), text):
+            if free(m.start() + (sign[0] == " ")):
+                out += [text[:m.start()] + x + text[m.end():] for x in others]
+    if "⌊" in text or "⌈" in text:
+        out.append(text.translate(str.maketrans("⌊⌋⌈⌉", "⌈⌉⌊⌋")))
+    out += [text[:m.start()] + "(%s + 1)" % m[0] + text[m.end():] for m in re.finditer(r"(?<![\w.])\d+(\.\d+)?", text) if free(m.start())]
+    out += [text[:m.start()] + "(%s + 1)" % m[0] + text[m.end():] for m in NAMES_.finditer(text) if m[0][0] == "{" and " in " + m[0] not in text
+            and not re.search(r"curve\([^,]*, $|row\([^,]*, $|nth\($", text[:m.start()])]
+    return out
+
+
+def spots(v, way=()):
+    if isinstance(v, str):
+        return [(way, v)]
+    return [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v or [])) for x in spots(c, way + (k,))]
+
+
+CHANGED = [(s.get("chapter", ""), [i, j, part, *way], new, (f.get("name") or f["names"][0], old))
+           for i, s in enumerate(FORMULAS["sections"]) for j, f in enumerate(s["formulas"]) for part in ("is", "rows") if part in f
+           for way, old in spots(f[part]) for new in turned(old)]
+unseen = side_by_side(CHANGED, lambda jobs: tome_draft.asked(ASKED + """return JOBS.map(([c,way,now])=>{const F=JSON.parse(JSON.stringify(WF));let o=F.sections[way[0]].formulas[way[1]];const w=way.slice(2),z=w.pop();for(const k of w)o=o[k];o[z]=now;
+try{return A.written(F,TEXT).differs(60,1,c).length}catch(e){return 1}})""", JOBS=[x[:3] for x in jobs], **WRITTEN))
+# a change that gives the same: the formula, the text it leaves, and why
+SAME_WRITTEN = [
+    ("Curve", "[x\u2081] ≤ [x] and [x] < [x\u2082]", "on a point both lines give the point"),
+    ("The highest gray enemy", "[level] < {party.gray.none}", "at level 5 the next line gives 0 too"),
+    ("The highest gray enemy", "[level] < {party.gray.steps.0.to}", "at level 39 both lines give 31"),
+    ("The highest gray enemy", "[level] ≤ ({party.gray.steps.0.to} + 1)", "at level 40 both lines give 31"),
+    ("A dungeon’s last level", "last([l] from (1 + 1) to {party.experience.maxLevel}: [Share that pays]([l], [l]) ≥ {party.experience.worth})", "with none it is 1 as well"),
+    ("The party’s level on the scale", "edge([l] from 1 to 90: [Fight against party]([The fight that decides], [Typical party]([l])) < [Fight against party]([The fight that decides], [All seats]))", "the edge itself, a point on a line without steps"),
+    ("The level a fight needs", "edge([l] from 1 to 90: [Score of a fight]([Enemies], [Typical party]([l])) > {player.readinessColors.green})", "the same"),
+    ("The first green level", "first([l] from 1 to {party.experience.maxLevel}: [Score of both fights]([Typical party]([l])) > {player.readinessColors.green})", "no fight gives exactly 80 at a whole level"),
+    ("The first green level", "first([l] from 1 to ({party.experience.maxLevel} + 1): [Score of both fights]([Typical party]([l])) ≥ {player.readinessColors.green})", "the last level, at most 60, is the lower one then"),
+    ("A kill alone", "[enemy] ≤ [level]", "at the player's own level both lines give the full experience"),
+    ("Enemies of a level", "(1 + 1)", "as many of every level, however many"),
+]
+left = [(x[3][0], x[2]) for x, n in zip(CHANGED, unseen) if not n]
+check_eq([x for x in left if x not in [(a, b) for a, b, _ in SAME_WRITTEN]], [], "tests of the tests: %d ways to break a written formula, the comparison notices each" % len(CHANGED))
+check_eq([x[:2] for x in SAME_WRITTEN if x[:2] not in left], [], "tests of the tests: the ones known to change nothing still change nothing")
+
+# ------------------------------------------------------------------------------------------------------------------
+# 10. The commands (scripts/tome_draft.py)
 TEXT = tome.source("numbers.json")
 check_eq([p for p, n in PATHS if tome_draft._put(TEXT, p.split("."), n) != TEXT], [],
          "draft: a number is written where it stands, every other byte of numbers.json as it was")

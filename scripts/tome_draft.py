@@ -171,6 +171,9 @@ def readings(p, spec):
 
 # ----- What a reader sees of the book's files -----
 
+PATTERN = re.compile(r"/(?:[^/\\\n\[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+/[a-z]*")          # a regular expression: its quotes are no texts
+
+
 def texts(code):
     """The texts of a script as they are typed: what stands in quotes and backticks, a worked out part as one mark"""
     out, stack, i, text = [], [], 0, ""           # stack: "`" inside a template, "{" inside its ${...}, other braces "x"
@@ -196,6 +199,8 @@ def texts(code):
             i = code.find("\n", i) if "\n" in code[i:] else len(code)
         elif two == "/*":
             i = code.index("*/", i) + 2
+        elif c == "/" and code[:i].rstrip()[-1:] in ("", *"(,=:[!&|?{};>") and PATTERN.match(code, i):
+            i = PATTERN.match(code, i).end()
         elif c in "'\"":
             m = re.compile(r"%s((?:[^%s\\\n]|\\.)*)%s" % (c, c, c)).match(code, i)
             out.append(m[1].replace("\\n", " "))
@@ -366,9 +371,9 @@ NAMES = {
 # One signal after the other, where a chapter shows only the one picked
 SIGNALS = {"power": "POWER", "pace": "PACE", "gear": "[2,S.findIndex(q=>q[0]=='Durability')]", "colors": "S.map((q,i)=>i)"}
 
-READ = """;const RD={},Tt=h=>{const d=document.createElement('div');d.innerHTML=h;return d.textContent};for(const x of LIST)if(x.formula){B.go(x.id);show();const tips=[];
+READ = """;const RD={},Tt=h=>{const d=document.createElement('div');d.innerHTML=h.replace(/<\\/div>(?=<div)/g,'$&\\n');return d.textContent};for(const x of LIST)if(x.formula){B.go(x.id);show();const tips=[];
 document.querySelectorAll('#leaf [data-t]').forEach(el=>{const[t,a]=el.dataset.t.split(':'),b=el.getBoundingClientRect();const q=view?.tip?.(t,a,el,b.left+b.width/2);if(q)tips.push((Array.isArray(q)?q.filter(Boolean).join(' '):q).trim())});
-const G=B.sets();RD[x.id]={title:x.title,question:x.question,formula:x.formula(),words:Tt(x.words()),text:$('leaf').innerText,tips:[...new Set(tips)],
+const G=B.sets();RD[x.id]={title:x.title,question:x.question,formula:Tt(x.formula()),drawn:x.formula(),words:Tt(x.words()),text:$('leaf').innerText,tips:[...new Set(tips)],
 numbers:(x.uses||[]).map(id=>{const g=G.find(g=>g.id==id);return{title:g.title,note:g.note||'',rows:g.rows.map(r=>`${r.label}: ${B.show(B.get(r.path),r.unit)}`)}}),
 fixed:FIXED(B.num).map(([p,n,v])=>`${n}: ${v}`)}}
 const P7=B.player;RD.signals=Object.fromEntries(Object.entries(ASKED).map(([c,l])=>[c,l(P7).map(i=>[P7.S[i][0],P7.S[i][2],P7.S[i][5].map(r=>r.name),P7.S[i][7](P7.V[i]).map(Tt)])]));
@@ -513,7 +518,7 @@ def draft(name, ref="origin/main", notes="", cases=2000):
         sum=["%d results move" % len(moved) if moved else "No result moves", "To say yes to: %s." % ask if ask else "Every example and every law holds."],
         numbers=[[p, a.get(p), b.get(p)] for p in dict.fromkeys([*a, *b]) if a.get(p) != b.get(p)],
         code=[["%s.js" % part] + x for part in ("player", "party") for x in _pieces(old[part.upper()], new[part.upper()])],
-        texts=[dict(t, old=t["old"] and {k: t["old"][k] for k in ("formula", "words")}, new={k: t["new"][k] for k in ("formula", "words")}) for t in texts],
+        texts=[dict(t, **{side: t[side] and dict(formula=t[side]["drawn"], words=t[side]["words"]) for side in ("old", "new")}) for t in texts],
         facts=dungeons.changes(ref) or [], moves=in_words(hand["values"], moved), parties=list(hand["parties"]), examples=examples, laws=laws,
         dungeons=[dict(name=d["name"], start=pair("start", d["name"]), last=pair("last", d["name"]),
                        runs=[pair("runs", c) for c in ("%s, %s" % (d["name"], side) for side in dungeons.SIDES) if c in now["runs"]], scores=[pair("score", "%s on %s" % (n, d["name"])) for n in hand["parties"]])

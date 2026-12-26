@@ -1,3 +1,7 @@
+@FORMULAS@
+// a formula as it stands over a chapter: the text of "All formulas", with the numbers as they are now
+const WRITTEN=formulasOf(J('json-formulas')),numberText=p=>{const v=B.get(p);return typeof v=='number'?v.toLocaleString('en',{maximumFractionDigits:4}):v};
+B.formula=(...names)=>names.map(n=>`<div>${n} = ${drawCases({get:B.get,name:x=>x,number:numberText},WRITTEN[n].cases,[])}</div>`).join('');
 const PARTS=J('contents');let no=0;const LIST=PARTS.flatMap(p=>p.chapters.map(id=>Object.assign(BOOK[id],{id,color:p.color,no:p.numbered?++no:0})));
 const label=x=>(x.no?x.no+'. ':'')+x.title,link=(x,c,h)=>`<a href="#${x.id}"${c?` class="${c}"`:''}>${h}</a>`;
 let open=null,view=null;

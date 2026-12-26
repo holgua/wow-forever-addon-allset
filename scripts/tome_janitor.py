@@ -55,8 +55,8 @@ return k==0?{durability:[z.int(0,f),f]}:k==1?{experience:[z.int(0,h),h,z.int(0,h
 const told=(L,C,n,qs)=>MAKE[C]?(qs??[...Array(n)].map(()=>MAKE[C]())).map(q=>L.ask[C](q)):L.cases(C,n).map(q=>q.out);
 """
 
-READ = """;const LJ={},GJ=B.sets();for(const x of LIST)if(x.formula){B.go(x.id);show();const d=document.createElement('div');d.innerHTML=x.words();
-LJ[x.id]={title:x.title,question:x.question,formula:x.formula(),words:d.textContent,numbers:(x.uses||[]).map(id=>{const g=GJ.find(g=>g.id==id);
+READ = """;const LJ={},GJ=B.sets();for(const x of LIST)if(x.formula){B.go(x.id);show();const d=document.createElement('div'),f=document.createElement('div');d.innerHTML=x.words();f.innerHTML=x.formula();
+LJ[x.id]={title:x.title,question:x.question,formula:f.textContent,words:d.textContent,numbers:(x.uses||[]).map(id=>{const g=GJ.find(g=>g.id==id);
 return{title:g.title,rows:g.rows.map(r=>[r.path,`${r.label}: ${B.show(B.get(r.path),r.unit)}`])}})}}
 const RJ=document.createElement('script');RJ.type='application/json';RJ.id='report';RJ.textContent=JSON.stringify(LJ).replace(/</g,'\\\\u003c');document.body.append(RJ);"""
 

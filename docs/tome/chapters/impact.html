@@ -13,8 +13,8 @@
 <p id="kp"></p>
 <script>
 chapter({title:'Impact',question:'How do we compare a player with a boss?',
-formula:()=>'Impact = role × Power × level',
-words:()=>`Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Each level an enemy is more than ${B.get('party.impact.cliffAt')} above a player divides the player’s Impact by ${B.get('party.impact.cliff')}. With enemies of different levels that divisor is averaged, and each enemy counts in it by its own Impact.`,
+formula:()=>B.formula('A player’s Impact'),
+words:()=>`Role, Power and level, multiplied. Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Each level an enemy is more than ${B.get('party.impact.cliffAt')} above a player divides the player’s Impact by ${B.get('party.impact.cliff')}. With enemies of different levels that divisor is averaged, and each enemy counts in it by its own Impact.`,
 uses:['roles','level','keeps'],
 open(){const {S,M,NM,value,impact,impactIn,cur,sendTo,drawImpact,dungeonOptions,seen,setSeat,pw,shownFight,rated,isOne,chart,levelNote,lv,nf,ni,cap,f1,against,perLevel}=party;
 let k=/^p\d$/.test(S.sel)&&S.ms[S.sel[1]].st!='empty'?+S.sel[1]:Math.max(0,S.ms.findIndex(m=>m.st!='empty'));

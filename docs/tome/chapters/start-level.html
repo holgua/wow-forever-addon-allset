@@ -12,8 +12,8 @@
 <div id="al" class="quiet"></div>
 <script>
 chapter({title:'The start level',question:'From which level on can a normal group go?',
-formula:()=>`The lowest level at which five typical players score ${B.get('player.readinessColors.green')}`,
-words:()=>`Typical means Power ${B.get('party.typical.power')}, with a tank and a healer. Nobody types a start level, it always follows from the chapters before.`,
+formula:()=>B.formula('The first green level','A dungeon’s start level'),
+words:()=>`The lowest level at which five typical players score ${B.get('player.readinessColors.green')}. Typical means Power ${B.get('party.typical.power')}, with a tank and a healer. Nobody types a start level, it always follows from the chapters before.`,
 uses:['keeps','score','readinessColors'],
 open(){const {S,M,D,G,start,lastLevel,score,ratio,typical,pullOf,bossOf,needs,cur,two,isOne,sendTo,levelBar,levelMarks,listed,factions,grade,cap,f1}=party;
 const worst=(d,l)=>Math.min(score(ratio(pullOf(d),typical(l))),score(ratio(bossOf(d),typical(l)))),COL={good:'var(--good)',warn:'var(--warn)',bad:'var(--bad)'};

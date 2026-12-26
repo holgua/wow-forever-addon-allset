@@ -59,8 +59,8 @@ section{margin-top:34px}.hd{display:grid;grid-template-columns:var(--c);gap:0 12
 <div class="mini" id="mi" hidden></div>
 <script>
 chapter({title:'A dungeon’s score',question:'Is this party ready for this dungeon?',
-formula:()=>'Score from: enemies’ Impact ÷ party’s Impact',
-words:()=>{const s=B.get('party.score'),p=x=>Math.round(100*x)+'%';return`Up to ${p(s[0][0])} the score is ${s[0][1]}, at ${p(s[1][0])} it is ${s[1][1]}, at ${p(s[2][0])} it is ${s[2][1]}, from ${p(s[3][0])} it is ${s[3][1]}. The worse of the hardest pull and the highest boss counts. A missing tank or healer and empty seats have their own rules.`},
+formula:()=>B.formula('Fight against party'),
+words:()=>{const s=B.get('party.score'),p=x=>Math.round(100*x)+'%';return`This share gives the score. Up to ${p(s[0][0])} the score is ${s[0][1]}, at ${p(s[1][0])} it is ${s[1][1]}, at ${p(s[2][0])} it is ${s[2][1]}, from ${p(s[3][0])} it is ${s[3][1]}. The worse of the hardest pull and the highest boss counts. A missing tank or healer and empty seats have their own rules.`},
 uses:['roles','level','keeps','score','greyed','byHand'],
 open(){const {S,M,D,G,PAIR,NM,P,X,value,impact,impactIn,fightImpact,hold,score,needs,grade,phrase,start,rate,partyLevel,f1,f2,ni,pc,cap,two,isOne,byHand,handD,cur,seen,setSeat,sit,pw,real,seats,clamp,rated,shownFight,sendTo,chart,levelNote,cliffT,perLevel,lostBy,drawImpact,levelMarks,levelBar,listed,factions,dungeonOptions,grayTo,lastLevel}=party;
 // parties to start from, at the dungeon's start level

@@ -1,0 +1,180 @@
+{
+"inputs": {
+ "AllSet reads it": ["What", "Readings", "Reading", "Second", "Now", "Background cap", "Seconds untouched", "Seconds since a loading screen", "AFK", "Points", "Full points", "Experience", "The level’s experience", "Rested experience", "Level", "Kind", "Slots", "Slot", "Can be filled", "Can break", "Empty", "Broken", "Levels behind", "Rarity", "Relic", "Better one in the bags", "Better by", "Signals", "Signal", "Known", "Bags", "Item", "How many", "Needs level", "Restores", "Full bar", "Amounts known", "Pet’s level", "Food’s level", "Shots", "Unspent points", "Main hand poisoned", "Off hand poisoned", "Rebirth seeds", "Buff food that counts", "Shards", "Healthstone made", "Soulstone made", "Mage", "Free slots", "Required add-ons missing", "Ankhs", "Players", "Role"],
+ "It is known about the dungeon": ["Enemies", "Enemy", "Enemy’s level", "Health", "Damage", "Control", "Power as counted", "Hardest pull", "Highest boss", "Kills", "Kills counted", "Kills in a run", "Experience of its quests", "Other dungeons", "From level", "Through level"]
+},
+"sections": [
+{"title": "Used everywhere", "formulas": [
+ {"name": "Round", "of": ["x"], "is": "⌊[x] + 0.5⌋"},
+ {"name": "Short", "of": ["have", "enough"], "is": "max(0, 1 − [have] ÷ [enough])"},
+ {"name": "Curve", "of": ["x"], "is": [["[y₁] + ([y₂] − [y₁]) × ([x] − [x₁]) ÷ ([x₂] − [x₁])", "[x₁] ≤ [x] and [x] ≤ [x₂]"], ["[y of the nearest point]"]]},
+ {"name": "Row", "of": ["x"], "is": [["[y₁]", "[x₁] ≤ [x] and [x] < [x₂]"], ["[y of the nearest point]"]]}
+]},
+{"chapter": "measured", "formulas": [
+ {"name": "In the background", "is": "[Reading] ≤ [Background cap] + {player.measured.skip.overCap} and [Seconds untouched] ≥ {player.measured.skip.still}"},
+ {"name": "A reading counts", "is": [["[Seconds since a loading screen] ≥ {player.measured.skip.afterLoading} and not [AFK] and not [In the background]", "[What] = 'framerate'"], ["[Seconds since a loading screen] ≥ {player.measured.skip.afterLoading} and [Reading] > 0", "[What] = 'latency'"]]},
+ {"name": "Until", "is": [["[Now]", "count([Readings] if [A reading counts] and [Now] − [Second] ≤ 60 × {player.measured.minutes}) > 0"], ["highest([Readings] if [A reading counts]: [Second])"]]},
+ {"name": "Kept", "is": "[A reading counts] and [Until] − [Second] ≤ 60 × {player.measured.minutes}"},
+ {"name": "Place", "of": ["percent"], "is": "⌈[percent] × count([Readings] if [Kept]) ÷ 100⌉"},
+ {"name": "At", "of": ["percent"], "is": "place([Readings] if [Kept]: [Round]([Reading]), [Place]([percent]))"},
+ {"name": "Min", "of": ["What"], "is": "[At]({player.measured.percentile.min})", "value": "min-avg-max"},
+ {"name": "Avg", "of": ["What"], "is": "[At]({player.measured.percentile.avg})", "value": "min-avg-max"},
+ {"name": "Max", "of": ["What"], "is": "[At]({player.measured.percentile.max})", "value": "min-avg-max"},
+ {"name": "Minutes they span", "is": "max(1, ⌈([Until] − lowest([Readings] if [Kept]: [Second])) ÷ 60⌉)"},
+ {"name": "Durability of an item", "is": [["0", "[Points] ≤ 0"], ["max({player.measured.durability.least}, [Round](100 × [Points] ÷ [Full points] ÷ {player.measured.durability.step}) × {player.measured.durability.step})"]], "value": "durability-judged"},
+ {"name": "Step of experience", "is": "max({player.measured.experience.steps.0}, highest([s] in {player.measured.experience.steps} if 100 × [s] ≤ {player.measured.experience.most} × [The level’s experience]: [s]))"},
+ {"name": "The level’s experience, as sent", "is": "[Round]([The level’s experience] ÷ [Step of experience]) × [Step of experience]", "value": "experience-sent"},
+ {"name": "Left, as sent", "is": "min([The level’s experience, as sent], ⌈([The level’s experience] − [Experience]) ÷ [Step of experience]⌉ × [Step of experience])", "value": "experience-sent"},
+ {"name": "Rested, as sent", "is": "[Round]([Rested experience] ÷ [Step of experience]) × [Step of experience]", "value": "experience-sent"},
+ {"name": "Percent done", "is": "⌊100 × ([The level’s experience, as sent] − [Left, as sent]) ÷ [The level’s experience, as sent]⌋", "value": "experience-sent"}
+]},
+{"chapter": "gear", "formulas": [
+ {"name": "Age limit", "is": "curve([Level], (10, {player.itemAge.limitAt10}), (60, {player.itemAge.limitAt60}))"},
+ {"name": "Age limit of an item", "is": "[Age limit] × {player.itemAge.rarityLife.[Rarity]} × {player.itemAge.relicLife}^is([Relic])"},
+ {"name": "Worn by age", "is": "curve([Levels behind] ÷ [Age limit of an item], {player.itemAge.wear})"},
+ {"name": "Worn by Pawn", "is": "curve([Better by], (0, 0), ({player.itemAge.pawnBetter.0}, {player.itemAge.wear.1.1}), ({player.itemAge.pawnBetter.1}, {player.itemAge.wear.2.1}), ({player.itemAge.pawnBetter.2}, {player.itemAge.wear.3.1}))"},
+ {"name": "Worn", "is": [["100", "[Empty]"], ["max(min([Worn by age], {player.itemAge.wear.2.1}), [Worn by Pawn])", "[Relic] and not [Better one in the bags]"], ["max([Worn by age], [Worn by Pawn])"]]},
+ {"name": "A slot counts", "is": "not [Empty] or ([Can be filled] or [Better one in the bags]) and ([Level] ≥ max({player.gear.emptyFromLevel}, {player.gear.slotFromLevel.[Slot]: 0}) or [Better one in the bags] and [Slot] ≠ 'offHand')"},
+ {"name": "It is the weapon", "is": "[Kind] = 'weaponUser' and ([Slot] = 'mainHand' or [Slot] = 'offHand') or [Kind] = 'tank' and [Slot] = 'mainHand' or [Kind] = 'hunter' and [Slot] = 'ranged'"},
+ {"name": "The weapon’s part", "is": [["0", "count([Slots] if [A slot counts] and [It is the weapon]) = 0"], ["1", "count([Slots] if [A slot counts] and not [It is the weapon]) = 0"], ["{player.gear.weaponShare.tank}", "[Kind] = 'tank'"], ["{player.gear.weaponShare.weaponUser}"]]},
+ {"name": "Weight of a slot", "is": [["{player.gear.mainToOff}", "[It is the weapon] and [Slot] ≠ 'offHand'"], ["1", "[It is the weapon]"], ["{player.gear.slotWeights.hunterMainHand}", "[Kind] = 'hunter' and [Slot] = 'mainHand'"], ["{player.gear.slotWeights.[Slot]}"]]},
+ {"name": "Part of a slot", "is": [["[The weapon’s part] × [Weight of a slot] ÷ sum([Slots] if [A slot counts] and [It is the weapon]: [Weight of a slot])", "[It is the weapon]"], ["(1 − [The weapon’s part]) × [Weight of a slot] ÷ sum([Slots] if [A slot counts] and not [It is the weapon]: [Weight of a slot])"]]},
+ {"name": "Fit", "is": "100 − sum([Slots] if [A slot counts]: [Part of a slot] × [Worn])", "value": "fit"},
+ {"name": "All gear is worth", "is": [["{player.gear.tank}", "[Kind] = 'tank'"], ["{player.gear.caster}", "[Kind] = 'caster'"], ["{player.gear.weaponUser}"]]},
+ {"name": "An item loses", "is": "curve([Worn], {player.gear.itemCurve})"},
+ {"name": "What worn and empty slots cost", "is": "[All gear is worth] × sum([Slots] if [A slot counts]: [Part of a slot] × [An item loses]) ÷ 100", "value": "gear-loses"},
+ {"name": "The same with what is broken", "is": "[All gear is worth] × sum([Slots] if [A slot counts]: [Part of a slot] × max([An item loses], 100 × is([Broken]))) ÷ 100"},
+ {"name": "What broken items cost", "is": "100 × (1 − (100 − [The same with what is broken]) ÷ (100 − [What worn and empty slots cost]))", "value": "broken-loses"},
+ {"name": "Durability", "is": "lowest([Slots] if [Can break] and not [Empty]: [Durability of an item])"},
+ {"name": "The trip to repair", "is": "{player.durability.tripMinutes} × curve([Durability], {player.durability.breaks}) ÷ 100", "value": "repair"}
+]},
+{"chapter": "power", "formulas": [
+ {"name": "Counts from level", "by": "Signal", "rows": {"Unspent talent points": "{player.talentPoints.fromLevel}", "Weapon poison": "{player.weaponPoison.fromLevel}", "Healing potions": "{player.food.fromLevel}", "Mana potions": "{player.food.fromLevel}", "Buff food": "{player.food.fromLevel}", "Rebirth seeds": "{player.rebirthSeeds.fromLevel}", "Soul Shards": "{player.soulShards.fromLevel}", "Ankh": "{player.ankh.fromLevel}"}},
+ {"name": "A signal counts", "is": "[Known] and [Level] ≥ [Counts from level]", "value": "waits"},
+ {"name": "Latency with its spikes", "is": "([Avg]('latency') + {player.network.spikes} × [Max]('latency')) ÷ (1 + {player.network.spikes})", "value": "latency"},
+ {"name": "Of a fitting level", "is": "[Level] − {player.food.levelsBelow} ≤ [Needs level] and [Needs level] ≤ [Level]"},
+ {"name": "A potion counts", "is": [["[Needs level] ≤ [Level] and [Round](100 × [Restores] ÷ [Full bar]) ≥ {player.potions.leastPercent}", "[Amounts known]"], ["[Of a fitting level]"]]},
+ {"name": "Healing potions that count", "is": "sum([Bags] if [Item] = 'healing potion' and [A potion counts]: [How many])", "value": "counts"},
+ {"name": "Mana potions that count", "is": "sum([Bags] if [Item] = 'mana potion' and [A potion counts]: [How many])", "value": "counts"},
+ {"name": "Drinks that count", "is": "sum([Bags] if [Item] = 'drink' and [Of a fitting level]: [How many])", "value": "counts"},
+ {"name": "Pet food that counts", "is": "sum([Bags] if [Item] = 'pet food' and [Food’s level] ≥ [Pet’s level] − {player.petFood.levelsBelow}: [How many])", "value": "counts"},
+ {"name": "Shards after the Healthstone", "is": "[Shards] − is(not [Healthstone made])"},
+ {"name": "Shards after both stones", "is": "[Shards after the Healthstone] − is(not [Soulstone made])"},
+ {"name": "Percent lost", "by": "Signal", "rows": {
+  "Network": "curve([Latency with its spikes], {player.network.curve})",
+  "Framerate": "curve([Avg]('framerate'), {player.framerate.curve})",
+  "Fit": "[What worn and empty slots cost]",
+  "Durability": "[What broken items cost]",
+  "Unspent talent points": "min({player.talentPoints.most}, {player.talentPoints.each} × [Unspent points])",
+  "Ammo": "{player.ammo.worth} × [Short]([Shots], {player.ammo.enough})",
+  "Weapon poison": "{player.weaponPoison.mainHand} × is(not [Main hand poisoned]) + {player.weaponPoison.offHand} × is(not [Off hand poisoned])",
+  "Healing potions": "{player.healingPotions.worth} × is([Healing potions that count] = 0)",
+  "Mana potions": "{player.manaPotions.worth} × is([Mana potions that count] = 0)",
+  "Pet food": "{player.petFood.worth} × is([Pet food that counts] = 0)",
+  "Buff food": "{player.buffFood.worth} × [Short]([Buff food that counts], {player.buffFood.enough})",
+  "Rebirth seeds": "{player.rebirthSeeds.worth} × [Short]([Rebirth seeds], {player.rebirthSeeds.enough})",
+  "Soul Shards": "{player.soulShards.healthstone} × is([Shards after the Healthstone] < 0) + {player.soulShards.demon} × is([Shards after both stones] < 1)"}},
+ {"name": "Power", "is": "100 × product([Signals] if [A signal counts]: (1 − [Percent lost] ÷ 100))", "value": "power"}
+]},
+{"chapter": "pace", "formulas": [
+ {"name": "Makes their own water", "is": "[Mage] and [Level] ≥ {player.drinks.mageFromLevel}", "value": "conjures"},
+ {"name": "Minutes without drinks", "is": "{player.drinks.enough} × {player.drinks.minutesEachPerHour} × {player.runMinutes} ÷ 60 × [Short]([Drinks that count], {player.drinks.enough})"},
+ {"name": "Enough free slots", "is": "{player.bags.enough} + {player.bags.percentOfLevel} ÷ 100 × [Level]"},
+ {"name": "Minutes lost", "by": "Signal", "rows": {
+  "Durability": "[The trip to repair]",
+  "Drinks": [["min({player.drinks.mageMinutes}, [Minutes without drinks])", "[Makes their own water]"], ["[Minutes without drinks]"]],
+  "Bags": "{player.bags.minutesIfFull} × [Short]([Free slots], [Enough free slots])",
+  "AddOns": "{player.addOns.minutes} × is([Required add-ons missing] > 0)",
+  "Ankh": "{player.ankh.minutes} × is([Ankhs] = 0)",
+  "Soul Shards": "{player.soulShards.soulstoneMinutes} × is(not [Soulstone made] and [Shards after the Healthstone] < 1)"}},
+ {"name": "Minutes stopped", "is": "sum([Signals] if [A signal counts]: [Minutes lost])", "value": "minutes"},
+ {"name": "Pace", "is": "100 × {player.runMinutes} ÷ ({player.runMinutes} + [Minutes stopped])", "value": "pace"}
+]},
+{"chapter": "readiness", "formulas": [
+ {"name": "Readiness", "is": "[Power] × ([Pace] ÷ 100)^({player.split.pace} ÷ {player.split.power})", "value": "readiness"},
+ {"name": "Readiness, as shown", "is": [["99", "[Round]([Readiness]) = 100 and ([Readiness] < 100 or count([Signals] if not [A signal counts]) > 0)"], ["1", "[Round]([Readiness]) = 0 and [Readiness] > 0"], ["[Round]([Readiness])"]], "value": "shown"},
+ {"name": "A score’s phrase", "of": ["shown score"], "is": "row([shown score], {player.phrases})", "value": "phrase"},
+ {"name": "A score’s color", "of": ["shown score"], "is": [["'green'", "[shown score] ≥ {player.readinessColors.green}"], ["'orange'", "[shown score] ≥ {player.readinessColors.orange}"], ["'red'"]], "value": "score-color"}
+]},
+{"chapter": "colors", "formulas": [
+ {"name": "Free slots, of what is enough", "is": "[Free slots] ÷ [Enough free slots]", "value": "bags-share"},
+ {"names": ["Judged", "Orange", "Red"], "by": "Signal", "rows": {
+  "Network": ["[Latency with its spikes]", "[Judged] ≥ {player.scales.Network.orangeFrom}", "[Judged] ≥ {player.scales.Network.redFrom}"],
+  "Framerate": ["[Avg]('framerate')", "[Judged] < {player.scales.Framerate.orangeBelow}", "[Judged] < {player.scales.Framerate.redBelow}"],
+  "Fit": ["[Fit]", "[Judged] < {player.scales.Fit.orangeBelow}", "[Judged] < {player.scales.Fit.redBelow}"],
+  "Durability": ["[Durability]", "[Judged] < {player.scales.Durability.orangeBelow}", "[Judged] < {player.scales.Durability.redBelow}"],
+  "Unspent talent points": ["[Unspent points]", null, "[Judged] ≥ {player.scales.Unspent talent points.redFrom}"],
+  "Ammo": ["[Shots]", "[Judged] < {player.scales.Ammo.orangeBelow}", "[Judged] < {player.scales.Ammo.redBelow}"],
+  "Weapon poison": ["is([Main hand poisoned]) + is([Off hand poisoned])", "[Judged] < {player.scales.Weapon poison.orangeBelow}", "[Judged] < {player.scales.Weapon poison.redBelow}"],
+  "Healing potions": ["[Healing potions that count]", "[Judged] < {player.scales.Healing potions.orangeBelow}", "[Judged] < {player.scales.Healing potions.redBelow}"],
+  "Mana potions": ["[Mana potions that count]", "[Judged] < {player.scales.Mana potions.orangeBelow}", "[Judged] < {player.scales.Mana potions.redBelow}"],
+  "Pet food": ["[Pet food that counts]", "[Judged] < {player.scales.Pet food.orangeBelow}", "[Judged] < {player.scales.Pet food.redBelow}"],
+  "Buff food": ["[Buff food that counts]", "[Judged] < {player.scales.Buff food.orangeBelow}", "[Judged] < {player.scales.Buff food.redBelow}"],
+  "Rebirth seeds": ["[Rebirth seeds]", "[Judged] < {player.scales.Rebirth seeds.orangeBelow}", "[Judged] < {player.scales.Rebirth seeds.redBelow}"],
+  "Soul Shards": ["[Shards] + is([Healthstone made]) + is([Soulstone made])", "[Judged] < {player.scales.Soul Shards.orangeBelow}", "[Judged] < {player.scales.Soul Shards.redBelow}"],
+  "Drinks": ["[Drinks that count]", "[Judged] < {player.scales.Drinks.orangeBelow}", "[Judged] < {player.scales.Drinks.redBelow} and not [Makes their own water]"],
+  "Bags": ["[Free slots, of what is enough]", "[Judged] < {player.scales.Bags.orangeBelow}", "[Judged] < {player.scales.Bags.redBelow}"],
+  "AddOns": ["[Required add-ons missing]", "[Judged] ≥ {player.scales.AddOns.orangeFrom}", null],
+  "Ankh": ["[Ankhs]", null, "[Judged] < {player.scales.Ankh.redBelow}"]}},
+ {"name": "A value’s color", "is": [["'none'", "not [A signal counts]"], ["'red'", "[Red]"], ["'orange'", "[Orange]"], ["'green'"]], "value": "colors"}
+]},
+{"chapter": "boss-power", "formulas": [
+ {"name": "Power of a counted boss", "is": "100 × √([Health] × [Damage])"},
+ {"name": "Power of an enemy", "is": [["[Power of a counted boss]", "[Enemy] = 'counted boss'"], ["{party.byHand.boss}", "[Enemy] = 'boss nobody has counted'"], ["{party.byHand.add}", "[Enemy] = 'his helper'"], ["[Power as counted]"]]},
+ {"name": "Power in the fight", "is": "[How many] × [Power of an enemy] ÷ (1 − [Control])"},
+ {"name": "A boss’s Power", "is": "sum([Enemies]: [Power in the fight])", "value": "boss-power"}
+]},
+{"chapter": "impact", "formulas": [
+ {"name": "What a level is worth", "of": ["level"], "is": "{party.impact.unit} × {party.impact.perLevel}^([level] − {party.impact.unitLevel})"},
+ {"name": "A fight’s Impact", "is": "sum([Enemies]: [Power in the fight] ÷ 100 × [What a level is worth]([Enemy’s level]))", "value": "fight-impact"},
+ {"name": "Power of a typical player", "is": "{party.typical.power}"},
+ {"name": "A player’s Impact", "is": "{party.roles.[Role]} × [Power] ÷ 100 × [What a level is worth]([Level])", "value": "impact"},
+ {"name": "Cliff", "is": "{party.impact.cliff}^max(0, [Enemy’s level] − [Level] − {party.impact.cliffAt})"},
+ {"name": "A player’s Impact in the fight", "is": "[A player’s Impact] × [A fight’s Impact] ÷ sum([Enemies]: [Power in the fight] ÷ 100 × [What a level is worth]([Enemy’s level]) × [Cliff])"},
+ {"name": "The party keeps", "of": ["role"], "is": "{party.missing} + (1 − {party.missing}) × highest([Players] if [Role] = [role]: [Power]) ÷ 100"},
+ {"name": "The party’s Impact in a fight", "is": "sum([Players]: [A player’s Impact in the fight]) × [The party keeps]('Tank') × [The party keeps]('Healer')", "value": "party-impact"},
+ {"name": "Role of a stand-in", "is": [["'Tank'", "count([Players] if [Role] = 'Tank') = 0"], ["'Healer'", "count([Players] if [Role] = 'Healer') = 0"], ["'Damage'"]]},
+ {"name": "Level of a stand-in", "is": "⌊sum([Players]: [Level]) ÷ count([Players])⌋"},
+ {"name": "All seats", "is": "fill([Players], {party.seats}: [Role of a stand-in], [Level of a stand-in], [Power of a typical player])"},
+ {"name": "Typical party", "of": ["level"], "is": "fill(nobody, {party.seats}: [Role of a stand-in], [level], [Power of a typical player])"}
+]},
+{"chapter": "experience", "formulas": [
+ {"name": "The highest gray enemy", "of": ["level"], "is": [["0", "[level] ≤ {party.gray.none}"], ["[level] − {party.gray.steps.0.below} − ⌊[level] ÷ {party.gray.steps.0.per}⌋", "[level] ≤ {party.gray.steps.0.to}"], ["[level] − {party.gray.steps.1.below} − ⌊[level] ÷ {party.gray.steps.1.per}⌋", "[level] ≤ {party.gray.steps.1.to}"], ["[level] − {party.gray.steps.2.below}"]], "value": "gray"},
+ {"name": "Share that pays", "of": ["lowest", "highest"], "is": [["1", "not [Kills counted]"], ["0", "[lowest] ≥ {party.experience.maxLevel}"], ["sum([Kills] if [Enemy’s level] > [The highest gray enemy]([lowest]) and [Enemy’s level] ≥ [highest] − {party.experience.above}: [How many]) ÷ sum([Kills]: [How many])"]]},
+ {"name": "Kills that give experience", "is": "[Share that pays](lowest([Players]: [Level]), highest([Players]: [Level]))", "value": "pays"},
+ {"name": "A dungeon’s last level", "is": "last([l] from 1 to {party.experience.maxLevel}: [Share that pays]([l], [l]) ≥ {party.experience.worth})", "value": "last"}
+]},
+{"chapter": "score", "formulas": [
+ {"name": "Fight against party", "of": ["Enemies", "Players"], "is": "[A fight’s Impact] ÷ [The party’s Impact in a fight]"},
+ {"name": "Score of a fight", "of": ["Enemies", "Players"], "is": "curve([Fight against party]([Enemies], [Players]), {party.score})"},
+ {"name": "Score of both fights", "of": ["Players"], "is": "min([Score of a fight]([Hardest pull], [Players]), [Score of a fight]([Highest boss], [Players]))"},
+ {"name": "A dungeon’s score", "is": "[Round]([Score of both fights]([All seats]))", "value": "score"},
+ {"name": "The fight that decides", "is": [["[Hardest pull]", "[Fight against party]([Hardest pull], [All seats]) ≥ [Fight against party]([Highest boss], [All seats])"], ["[Highest boss]"]], "value": "score-says"},
+ {"name": "Greyed out", "is": "[Kills that give experience] < {party.experience.share}", "value": "score-says"},
+ {"name": "The party’s level on the scale", "is": "edge([l] from 1 to 90: [Fight against party]([The fight that decides], [Typical party]([l])) ≤ [Fight against party]([The fight that decides], [All seats]))", "value": "party-level"}
+]},
+{"chapter": "start-level", "formulas": [
+ {"name": "The level a fight needs", "of": ["Enemies"], "is": "edge([l] from 1 to 90: [Score of a fight]([Enemies], [Typical party]([l])) ≥ {player.readinessColors.green})", "value": "needs"},
+ {"name": "The first green level", "is": "first([l] from 1 to {party.experience.maxLevel}: [Score of both fights]([Typical party]([l])) ≥ {player.readinessColors.green})"},
+ {"name": "A dungeon’s start level", "is": "min([The first green level], [A dungeon’s last level])", "value": "start"}
+]},
+{"chapter": "runs", "formulas": [
+ {"name": "Levels to gray", "of": ["level"], "is": "row([level], {party.runs.kill.fade})"},
+ {"name": "A kill alone", "of": ["level", "enemy"], "is": [["0", "[level] ≥ {party.experience.maxLevel} or [enemy] ≤ [The highest gray enemy]([level])"], ["({party.runs.kill.base} + {party.runs.kill.perLevel} × [level]) × (1 − ([level] − [enemy]) ÷ [Levels to gray]([level]))", "[enemy] < [level]"], ["({party.runs.kill.base} + {party.runs.kill.perLevel} × [level]) × (1 + {party.runs.kill.above} × min([enemy] − [level], {party.runs.kill.mostAbove}))"]]},
+ {"name": "What a kill gives", "of": ["level", "enemy"], "is": "[A kill alone]([level], [enemy]) × {party.runs.elite} × {party.runs.group} ÷ {party.seats} × {party.runs.dungeon}", "value": "kill-xp"},
+ {"name": "Enemies of a level", "is": [["[How many]", "[Kills counted]"], ["1"]]},
+ {"name": "What a run gives", "of": ["level"], "is": "[Kills in a run] × sum([Kills]: [Enemies of a level] × [What a kill gives]([level], [Enemy’s level])) ÷ sum([Kills]: [Enemies of a level])", "value": "run-xp"},
+ {"name": "The level takes", "of": ["level"], "is": "nth({party.runs.levelUp}, [level])"},
+ {"name": "What rest adds to a run", "of": ["level"], "is": "{party.runs.rest.perDay} × {party.runs.rest.daysOff} × {party.runs.rest.extra} × [The level takes]([level]) ÷ {party.runs.rest.runsPerDay}", "value": "rest-xp"},
+ {"name": "A run with rest", "of": ["level", "rest"], "is": "[What a run gives]([level]) + [rest] × min([What a run gives]([level]), [What rest adds to a run]([level]))"},
+ {"name": "This dungeon’s part", "of": ["level"], "is": "[The level takes]([level]) ÷ (1 + count([Other dungeons] if [From level] ≤ [level] and [level] ≤ [Through level]))"},
+ {"name": "First", "is": "min([A dungeon’s start level], {party.experience.maxLevel} − 1)"},
+ {"name": "Last", "is": "min([A dungeon’s last level], {party.experience.maxLevel} − 1)"},
+ {"name": "Runs for its levels", "of": ["rest"], "is": "sum([l] from [First] to [Last]: [This dungeon’s part]([l]) ÷ [A run with rest]([l], [rest]))"},
+ {"name": "A run on average", "of": ["rest"], "is": "sum([l] from [First] to [Last]: [A run with rest]([l], [rest])) ÷ ([Last] − [First] + 1)"},
+ {"name": "Runs, not rounded", "of": ["rest"], "is": "[Runs for its levels]([rest]) − [Experience of its quests] ÷ [A run on average]([rest])"},
+ {"name": "Runs", "of": ["rest"], "is": "max(1, [Round]([Runs, not rounded]([rest])))", "value": "runs"},
+ {"name": "The most runs", "is": "[Runs](0)", "value": "runs"},
+ {"name": "The fewest runs", "is": "[Runs](1)", "value": "runs"}
+]}
+]}

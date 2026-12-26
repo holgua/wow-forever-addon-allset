@@ -47,7 +47,7 @@ button:active{filter:brightness(.8);scale:.97}
 </div>
 <script>
 chapter({title:'Readiness and its phrase',question:'How ready is this player, in one phrase?',
-formula:()=>`Readiness = Power × Pace<sup>${B.get('player.split.pace')} ÷ ${B.get('player.split.power')}</sup>`,
+formula:()=>B.formula('Readiness'),
 words:()=>`Strength counts ${B.get('player.split.power')}, not stopping the group counts ${B.get('player.split.pace')}. The score picks one of eleven phrases.`,
 uses:['split','run','readinessColors'],
 open(){const T=B.player,{V,WAITS,S,M,PH,FI,BA,TWO,RUN,TIP,f1,n0,gr,itemWear,share100,foodCounts,potionCounts,slotFrom,slotCounts,gear,kk,wt,cost,both,part,mix,band,colorOf,signalBox,fillBox,boxInput,plotAt,pick,text,slotGroups}=T;

@@ -12,7 +12,7 @@
 <div class="sg" id="d"></div>
 <script>
 chapter({title:'Power',question:'How strong is this player in a fight?',
-formula:()=>'Power = 100 × (1 − loss) × (1 − loss) × …',
+formula:()=>B.formula('Power'),
 words:()=>'Everything that makes a player weaker takes its share of what the others leave: gear, talents, lag, framerate, poison, potions, food, ammo, Soul Shards and Rebirth seeds.',
 uses:['network','framerate','talentPoints','ammo','weaponPoison','potions','healingPotions','manaPotions','buffFood','petFood','rebirthSeeds','soulShards'],
 open(){const T=B.player,{V,S,POWER,FI,DU,powerCost,powerMost,mix,f1,n0,axis,setReading,every,signalBox,fillBox,boxInput,plotAt,TIP,WAITS,slotWear}=T;
