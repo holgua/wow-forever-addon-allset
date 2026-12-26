@@ -60,10 +60,11 @@ RELIC_CLASSES = ("PALADIN", "DRUID", "SHAMAN")          # their ranged slot hold
 
 
 def levels(spec):
-    """From which level a signal counts"""
-    return {"Unspent talent points": spec["talentPoints"]["fromLevel"], "Weapon poison": spec["weaponPoison"]["fromLevel"],
-            "Healing potions": spec["food"]["fromLevel"], "Mana potions": spec["food"]["fromLevel"],
-            "Buff food": spec["food"]["fromLevel"], "Soul Shards": spec["soulShards"]["fromLevel"]}
+    """From which level a signal counts: where its number stands says checks.js (FROM), of the edition that is read. For Ankh
+    and Rebirth seeds the game tells whether the spell is learned"""
+    home = re.search(r"const FROM=\{(.*?)\}", tome.source("checks.js"))[1]
+    return {a or b: spec[group]["fromLevel"] for a, b, group in re.findall(r"(?:'([^']+)'|(\w+)):'(\w+)'", home)
+            if (a or b) not in ("Ankh", "Rebirth seeds")}
 
 
 def best(cls="WARRIOR", level=60, **more):
@@ -166,6 +167,64 @@ def readings(p, spec):
     pet, food = pet_food(p)
     return {"v": v, "waits": waits, "items": items, "level": lv, "kit": kit(p), "max": p["maxima"] or (None, None),
             "pet": pet, "petFood": food}
+
+
+# ----- What a reader sees of the book's files -----
+
+def texts(code):
+    """The texts of a script as they are typed: what stands in quotes and backticks, a worked out part as one mark"""
+    out, stack, i, text = [], [], 0, ""           # stack: "`" inside a template, "{" inside its ${...}, other braces "x"
+    held = []
+    while i < len(code):
+        c, two = code[i], code[i:i + 2]
+        if stack and stack[-1] == "`":
+            if c == "\\":
+                text, i = text + code[i + 1].replace("n", " "), i + 2
+            elif two == "${":
+                held.append(text + "\u00a4")
+                stack.append("{")
+                text, i = "", i + 2
+            else:
+                if c == "`":
+                    stack.pop()
+                    out.append(text)
+                    text = ""
+                else:
+                    text += c
+                i += 1
+        elif two == "//" and (i == 0 or code[i - 1] in " \n;,"):
+            i = code.find("\n", i) if "\n" in code[i:] else len(code)
+        elif two == "/*":
+            i = code.index("*/", i) + 2
+        elif c in "'\"":
+            m = re.compile(r"%s((?:[^%s\\\n]|\\.)*)%s" % (c, c, c)).match(code, i)
+            out.append(m[1].replace("\\n", " "))
+            i = m.end()
+        else:
+            if c == "`":
+                stack.append("`")
+            elif c == "{":
+                stack.append("x")
+            elif c == "}" and stack and stack.pop() == "{":
+                text = held.pop()
+            i += 1
+    return out
+
+
+def prose(name):
+    """What a reader sees of a file, piece by piece"""
+    source = tome.source(name)
+    if name.endswith(".html"):
+        source = re.sub(r"<!--.*?-->|<style>.*?</style>", "", source, flags=re.S)
+        markup, _, script = source.partition("<script>")
+        found = [markup] + texts(script.replace("</script>", ""))
+    else:
+        found = texts(source)
+    for text in found:
+        for piece in re.split(r"<[^>]*>", text.replace("\u00a4\"", "\"")):
+            piece = " ".join(piece.split())
+            if re.search(r"[A-Za-z\u2019]{3,}", piece) and " " in piece and not re.search(r"[={}]|--|\bvar\(|^[MmLH\d .]+$|px", piece):
+                yield piece
 
 
 # ----- Asking the book -----
