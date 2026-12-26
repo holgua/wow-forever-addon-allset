@@ -151,7 +151,7 @@ local function FoodKind(itemID)
         end
     end
     text = table.concat(text, "\n")
-    if type(level) ~= "number" or PR.Secret(level) or text == "" or (RETRIEVING_ITEM_INFO
+    if not PR.Number(level) or text == "" or (RETRIEVING_ITEM_INFO
         and text:find(RETRIEVING_ITEM_INFO:lower(), 1, true)) then
         if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
         foodPending = true
@@ -194,7 +194,7 @@ function PR.FoodPending() return foodPending or petFoodPending or PR.UpgradesPen
 
 local function HasMana()
     local max = PR.GameAPI.UnitPowerMax and PR.GameAPI.UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
-    if type(max) == "number" and not PR.Secret(max) then return max > 0 end
+    if PR.Number(max) then return max > 0 end
     return not NO_MANA[select(2, PR.GameAPI.UnitClass("player")) or ""]
 end
 
@@ -356,7 +356,7 @@ local function ReadPetFood()
                 end
                 if eats then
                     local itemLevel = select(4, C_Item.GetItemInfo(id))
-                    if type(itemLevel) ~= "number" or PR.Secret(itemLevel) then
+                    if not PR.Number(itemLevel) then
                         if C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
                         petFoodPending = true
                     else
@@ -445,7 +445,7 @@ local function Made(ids)
     if not (C_Item and C_Item.GetItemCount) then return "?" end
     for id in pairs(ids) do
         local n = C_Item.GetItemCount(id, false)
-        if PR.Secret(n) or type(n) ~= "number" then return "?" end
+        if not PR.Number(n) then return "?" end
         if n > 0 then return "1" end
     end
     return "0"

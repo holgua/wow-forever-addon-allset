@@ -21,8 +21,6 @@ local function LinkExtras(link)
     enchant, suffix = tonumber(enchant), tonumber(suffix)
     return enchant ~= 0 and enchant or nil, suffix ~= 0 and suffix or nil
 end
--- A number the game gave, not secret
-local function Usable(v) return type(v) == "number" and not PR.Secret(v) end
 local function ReadEquipment()
     if not (GetInventoryItemLink and GetInventoryItemID) then return "unknown-api" end
     local levelOf = C_Item and C_Item.GetDetailedItemLevelInfo
@@ -31,13 +29,14 @@ local function ReadEquipment()
         local link = GetInventoryItemLink("player", slot)
         local id = GetInventoryItemID("player", slot)
         if link ~= nil or id ~= nil then
+            local itemID = PR.Number(id)
             local level = levelOf and type(link) == "string" and not PR.Secret(link) and levelOf(link)
-            if not Usable(level) then
+            if not PR.Number(level) then
                 level = "?"
-                if C_Item and C_Item.RequestLoadItemDataByID and Usable(id) then C_Item.RequestLoadItemDataByID(id) end
+                if itemID and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
             end
             local enchant, suffix = LinkExtras(link)
-            parts[#parts + 1] = ("%d:%s:%s"):format(slot, Usable(id) and tostring(id) or "?", tostring(level))
+            parts[#parts + 1] = ("%d:%s:%s"):format(slot, tostring(itemID or "?"), tostring(level))
                 .. (enchant and (":e" .. enchant) or "") .. (suffix and (":s" .. suffix) or "")
         end
     end
@@ -69,7 +68,7 @@ function PR.ReadOwnDurability()
     local out = {}
     for slot = FIRST_SLOT, LAST_SLOT do
         local cur, max = GetInventoryItemDurability(slot)
-        if Usable(cur) and Usable(max) and max > 0 then out[slot] = { cur, max }
+        if PR.Number(cur) and PR.Number(max) and max > 0 then out[slot] = { cur, max }
         elseif PR.Secret(cur) or PR.Secret(max) then out[slot] = false end
     end
     return out

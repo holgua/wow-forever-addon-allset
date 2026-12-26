@@ -163,7 +163,7 @@ end
 local MODEL_ASKS = 20
 function f.ModelDrawn()
     local id = f.figure.GetModelFileID and f.figure:GetModelFileID()
-    return type(id) == "number" and not PR.Secret(id) and id > 0
+    return PR.Number(id) ~= nil and id > 0
 end
 local function AskModel()
     if f.ModelDrawn() or f.asked >= MODEL_ASKS then return end

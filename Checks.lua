@@ -38,8 +38,8 @@ end
 -- class's entry in PR.REAGENTS (the caller has it; the level is read only for a reagent with a from).
 function PR.ReagentBelowLevel(guid, def)
     if not (def and def.from) then return false end
-    local level = PR.Get(guid, "game.level")
-    return type(level) == "number" and not PR.Secret(level) and level < def.from
+    local level = PR.Number(PR.Get(guid, "game.level"))
+    return level ~= nil and level < def.from
 end
 
 local function G(kind, ...) return PR.Grade(kind, ...) end
@@ -48,8 +48,7 @@ local function G(kind, ...) return PR.Grade(kind, ...) end
 local ctx = {}
 local function Below(level) return ctx.level ~= nil and ctx.level < level end
 local function Read(guid)
-    local level = PR.Get(guid, "game.level")
-    ctx.level = type(level) == "number" and not PR.Secret(level) and level or nil
+    ctx.level = PR.Number(PR.Get(guid, "game.level"))
     ctx.class = PR.Get(guid, "game.classFile")
     local food = PR.FoodCounts(guid)
     ctx.food = food and food.known and food or nil
@@ -80,9 +79,8 @@ function PR.Poisons(guid)
 end
 -- Whether this player makes their own water: a Mage from the spec's level (the check's Drinks, and its hover's scale)
 function PR.ConjuresWater(guid)
-    local level = PR.Get(guid, "game.level")
-    return PR.Get(guid, "game.classFile") == "MAGE" and type(level) == "number" and not PR.Secret(level)
-        and level >= SPEC.drinks.mageFromLevel
+    local level = PR.Number(PR.Get(guid, "game.level"))
+    return PR.Get(guid, "game.classFile") == "MAGE" and level ~= nil and level >= SPEC.drinks.mageFromLevel
 end
 -- Weapon poison (a Rogue's class reagent row): a hand without a weapon costs nothing and takes the other's colour
 local function Poison(guid)

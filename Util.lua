@@ -48,6 +48,8 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 
 -- Forever (like Midnight) can hand add-ons "secret" values in restricted content; treat them as unknown.
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
+-- A number the game gave, nil when it is anything else or secret
+function PR.Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 
 -- The game seam (Holger, 9 Dec 2026, way B): AllSet reaches the game's group and unit functions, the add-on send, a
 -- portrait, a model's unit and the chat box through one table of its own, PR.GameAPI, filled here at load with the game's own
@@ -65,7 +67,6 @@ PR.GAME_API = { "IsInGroup", "IsInRaid", "GetNumGroupMembers", "GetNumSubgroupMe
 -- no global to point at. OpenChat(text) opens
 -- the player's own chat box with text in it (the whisper invite, Chat.lua): Midnight's ChatFrameUtil.OpenChat, or the
 -- older ChatFrame_OpenChat on a client that has only that; it sends nothing.
-local function SeamKey(entry) return (entry:match("([^.]+)$")) end
 local function GameOwn(entry)
     if entry == "SetModelUnit" then return function(model, unit) model:SetUnit(unit) end end
     if entry == "SetModelCreature" then return function(model, npc) model:SetCreature(npc) end end
@@ -80,7 +81,7 @@ end
 local gameOwn, seamKey = {}, {}
 PR.GameAPI = {}
 for _, entry in ipairs(PR.GAME_API) do
-    local key = SeamKey(entry)
+    local key = entry:match("([^.]+)$")
     seamKey[key], gameOwn[key] = true, GameOwn(entry)
     PR.GameAPI[key] = gameOwn[key]
 end
