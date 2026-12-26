@@ -131,12 +131,23 @@ if _draft.BROWSER:
     check(set(tj.chapters()) <= set(_said) and tj.print_of("runs", _said["runs"]) == tj.print_of("runs", _said["runs"])
           != tj.print_of("runs", dict(_said["runs"], words="other")), "tome janitor: a chapter's print is the same until it changes")
 
-# The findings' file
+# The findings' file; what would move a result is a question of the book's, and only named here
+_q = next(q for q in tj.tome.questions() if q["chapter"] in tj.chapters())
+def _refused(what):  # noqa: E302
+    with _tf.TemporaryDirectory() as d:
+        try:
+            return tj.main(["add", d, _q["chapter"], "moves", what]) and False
+        except SystemExit as e:
+            return "write it there first" in str(e)
+check(_refused("two curves"), "tome janitor: a finding that moves a result needs its question in the book")  # noqa: E305
+_asked = [tj.what_of(dict(kind=k, what=w), tj.tome.questions()) for k, w in (("same", "two curves"), ("moves", _q["id"]), ("moves", "gone"))]
+check(_asked[0] == "two curves" and _q["asks"] in _asked[1] and _q["then"] in _asked[1] and "answered" in _asked[2],
+      "tome janitor: a finding says the question's own words, or that it was answered", _asked)
 with _tf.TemporaryDirectory() as _d, _cl.redirect_stdout(_io.StringIO()):
-    _codes = [tj.main(a) for a in (["add", _d, "gear", "same", "two curves"], ["add", _d, "runs", "moves", "quests"],
+    _codes = [tj.main(a) for a in (["add", _d, "gear", "same", "two curves"], ["add", _d, _q["chapter"], "moves", _q["id"]],
                                    ["note", _d, "2", "asked", "a link"], ["add", _d, "nowhere", "same", "x"], ["note", _d, "1", "gone", "x"], ["seen", _d, "gear", "m"], ["seen", _d, "gear", "m", "NoFile.lua"])]
     _kept = [(f["id"], f["chapter"], f["kind"], f["state"]) for f in tj.stored(_d, "findings.json", [])]
-check_eq((_codes, _kept), ([0, 0, 0, 2, 2, 2, 2], [(1, "gear", "same", "open"), (2, "runs", "moves", "asked")]),
+check_eq((_codes, _kept), ([0, 0, 0, 2, 2, 2, 2], [(1, "gear", "same", "open"), (2, _q["chapter"], "moves", "asked")]),
          "tome janitor: findings are added and noted, a wrong chapter or state is refused; a chapter seen names the add-on's files")
 check(tj.code_of(["Costs.lua"]) == tj.code_of(["Costs.lua"]) != tj.code_of(["Wear.lua"]) and tj.code_of(["Costs.lua", "Wear.lua"]) == tj.code_of(["Wear.lua", "Costs.lua"]),
       "tome janitor: the add-on's files have a print of their own, in any order")

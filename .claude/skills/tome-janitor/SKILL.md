@@ -47,7 +47,10 @@ Read the chapter (`docs/tome/chapters/<chapter>.html`), its part's formulas (`pl
 | **Is one idea said once?** | `look`, third part (numbers typed into the formulas), and its last two: what the chapter says or draws that stands somewhere else too. It finds alike words only, so also read for the same idea in other words. A sentence stays in the chapter its value comes from (`from` in `checks.json`) and goes from the others, or becomes a link there, unless a reader or the blind rebuild needs it: then the log says why it stays. A label or a hover that names the same thing is no repeat. A drawing less is his to decide (`moves`) |
 | **Is it what the code does?** | Each sentence, formula card and picture of the chapter that says what AllSet does, beside the line of the add-on's Lua that does it. Read the code first, then the sentence; work an example out with both. The tests compare the formulas from values already read, so also follow how the add-on gets the value from the game (which items count, from which level, what is rounded, what isn't known): only the chapter `measured` has a test for that. A difference is a mistake of the sentence (`same`) or of the code (`moves`); which one, a dated decision says, never your guess: without one it is his question. Note the Lua files you compared, for `seen` |
 
-A find is checked twice, the second time another way (by hand, or other cases), before it is written down: `add $T <chapter> same|moves "<what, with its numbers>"`.
+A find is checked twice, the second time another way (by hand, or other cases), before it is written down:
+
+- **No result moves** (`same`): `add $T <chapter> same "<what, with its numbers>"`.
+- **A result would move** (`moves`): a question in `docs/tome/questions.json`, the only list of open questions (`docs/tome/README.md` has its fields; `from` is `janitor`, and Holger reads it in the chapter Open questions, so plain words). Does an entry there ask it already, his or yours, add to that one or leave it. Then `add $T <chapter> moves <the question's id>`: `$T` keeps only its state. A new or changed question goes into tonight's pull request, even alone.
 
 ## 3. Simpler, the same results
 
@@ -62,13 +65,13 @@ What fails is taken back and noted as `dropped` with the check that dropped it. 
 
 ## 4. Another result
 
-**Ask**, once a night, the find that matters most to a player (`moves`, while fewer than three questions wait): the tome skill's steps 2 to 4, on a branch of its own that is never merged from here. The draft's page shows old and new side by side and what moves; its open question is the find in a sentence, with your recommendation. Then an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with the draft's link, as a question he can answer in a word, and `note $T <id> asked "<the draft's link, the branch>"`. Finds that one change answers go into one question. Push the branch without a pull request, so the draft can be built.
+**Ask**, once a night, the find that matters most to a player (`moves`, while fewer than three questions wait): the tome skill's steps 2 to 4, on a branch of its own that is never merged from here. The draft's page shows old and new side by side and what moves; its open question is the one from `questions.json`, with your recommendation. Then an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with the draft's link, as a question he can answer in a word, and `note $T <id> asked "<the draft's link, the branch>"`. Finds that one change answers go into one question. Push the branch without a pull request, so the draft can be built.
 
-**Build** only what he said yes to: the tome skill's steps 5 and 6 (`keep --edition` with his own words). A yes that reaches this run's thread is noted at once (`yes`) and built there, from the newest `origin/main`; otherwise the next night builds it. His no: `dropped`, with his words. Either way clear the entry on his list.
+**Build** only what he said yes to: the tome skill's steps 5 and 6 (`keep --edition` with his own words). A yes that reaches this run's thread is noted at once (`yes`) and built there, from the newest `origin/main`; otherwise the next night builds it. His no: `dropped`, with his words. Yes or no, the question goes from `questions.json` (with the build, or in the next pull request), and the entry from his list.
 
 ## 5. The pull request
 
-Only when step 3 or a yes left a change; nothing better found means no branch, no pull request.
+Only when step 3, a yes or a question (step 2) left a change; otherwise no branch, no pull request. For questions alone `python tests/run_tests.py tome_book` is the whole test, and `same` isn't needed.
 
 - `python tests/run_tests.py` once. Title "Tome janitor, <chapter>: <what is simpler>", label `janitor`, and `no-tests-needed` when no test changed. The body, in the template's headings: what `same` printed, before and after; what was tried and dropped.
 - Did a file of the add-on change, add `changes/<pull request>-tome-janitor.md`: `- **Code janitor: the math.** No change for players. <what is simpler>.` and `Notes: reread` (the heading keeps it out of the game's changelog). A yes of his that players notice gets a line in their words.
@@ -77,7 +80,7 @@ Only when step 3 or a yes left a change; nothing better found means no branch, n
 
 ## 6. Remember
 
-- `note $T <id> done|dropped "<why>"` for each finding worked on; `seen $T <chapter> <model id> <the Lua files of the sixth question>` from the merged `main` once the six questions are answered: a change to one of these files brings the chapter back. A pull request left open: its finding stays `open` with the link.
+- `note $T <id> done|dropped "<why>"` for each finding worked on, and for one whose question `next` says is answered; `seen $T <chapter> <model id> <the Lua files of the sixth question>` from the merged `main` once the six questions are answered: a change to one of these files brings the chapter back. A pull request left open: its finding stays `open` with the link.
 - One entry in `$T/log.md`: the date, start and end, the chapter and why, the model; each of the six questions with what was found, or "nothing"; the sentences with nothing to compare them with, and the repeats that stay, with why; what was tried and dropped, and by which check; the pull request; the question asked.
 
 ## The final message
