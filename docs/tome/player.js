@@ -16,8 +16,8 @@ const AW=M.itemAge.wear,RL=Object.values(M.itemAge.rarityLife),PB=AW.map((a,i)=>
 const itemWear=({behind,rarity,relic,better,up},l)=>{const a=wear(behind,limit(l)*RL[rarity]*(relic?M.itemAge.relicLife:1));return Math.max(relic&&!up?Math.min(a,HELD):a,better==null?0:line(PB,better))};
 const lat=v=>(v[0]+M.network.spikes*v[1])/(1+M.network.spikes);
 const short=(n,e)=>Math.max(0,1-n/e),R=(name,min,max,best,worst,unit,step)=>({name,min,max,best,worst,unit:unit||'',step:step||1});
-// a Warlock's shards: Power lost, minutes, has a Healthstone, can replace a demon
-const shard=([n,h,z])=>{n=Math.floor(n+1e-9);if(!h&&n){n--;h=1}if(!z&&n){n--;z=1}const q=M.soulShards;return[(h?0:q.healthstone)+(n?0:q.demon),z?0:q.soulstoneMinutes,h,n>0]};
+// a Warlock's shards: Power lost, minutes, has a Healthstone, can replace a demon. a, b: the shards left after the Healthstone, and after the Soulstone too
+const shard=([n,h,z])=>{const q=M.soulShards,a=n+h-1,b=a+z-1;return[(a<0?q.healthstone:0)+(b<1?q.demon:0),!z&&a<1?q.soulstoneMinutes:0,a>=0,b>=1]};
 // every slot: name, slot group, its key in slotWeights, whether it can break
 const W=M.gear.slotWeights,SL=[['main hand',0,'mainHand',1],['off hand',0,'offHand',1],['head',1,'head',1],['chest',1,'chest',1],['legs',1,'legs',1],['shoulders',2,'shoulders',1],['hands',2,'hands',1],['waist',2,'waist',1],['feet',2,'feet',1],['trinket 1',3,'trinket',0],['trinket 2',3,'trinket',0],['neck',4,'neck',0],['back',4,'back',0],['wrists',4,'wrists',1],['ring 1',4,'ring',0],['ring 2',4,'ring',0],['ranged',4,'ranged',1]];
 // the slot groups' names, and the roles; a tank's shield and a Hunter's melee weapons count with the small slots
