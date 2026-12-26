@@ -33,9 +33,9 @@ get:path=>leaf(NUM,path),was:path=>leaf(EDITION,path),
 set(path,v){put(path,v);edition()},
 changed:()=>Object.fromEntries(LEAVES.filter(([k,v])=>leaf(NUM,k)!=v).map(([k])=>[k,leaf(NUM,k)])),
 reset(){for(const k in B.changed())put(k,leaf(EDITION,k));edition()},
-save(){if(!party)return;try{localStorage.setItem(KEY,JSON.stringify({S:party.S,C:B.changed()}))}catch(e){}window.claude?.hot?.snapshot?.(state)},
+save(){if(!party)return;try{localStorage.setItem(KEY,JSON.stringify(state()))}catch(e){}window.claude?.hot?.snapshot?.(state)},
 go:id=>{location.hash=id}};
-const KEY='tome-1',state=()=>({S:party?.S,C:B.changed(),V:player.V,W:[...player.WAITS],sel:player.sel});
+const KEY='tome-2',state=()=>({S:party?.S,C:B.changed(),V:player.V,W:[...player.WAITS],sel:player.sel});
 const load=x=>{if(!x)return;for(const[k,v]of LEAVES)if(x.C&&typeof x.C[k]==typeof v&&k in x.C)B.set(k,x.C[k]);
 if(party&&x.S&&D.some(d=>d.id==x.S.d)&&x.S.ms?.length==party.S.ms.length)Object.assign(party.S,x.S);
 if(x.V?.length==player.V.length){const p=B.player;x.V.forEach((v,i)=>{if(v.length==p.V[i].length)p.V[i]=v});p.WAITS.clear();x.W?.forEach(i=>p.WAITS.add(i));p.sel=x.sel??p.sel}};

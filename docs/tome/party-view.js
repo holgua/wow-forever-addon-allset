@@ -4,10 +4,16 @@ const f2=x=>(Math.round(x*100)/100).toFixed(2),f1=x=>String(Math.round(x*10)/10)
 const packOf=d=>({name:`${['no','one','two','three','four','five'][d.pack.n]} ${d.pack.name}s`,pack:d.pack,level:d.pack.level});
 const two=d=>{const p=d.pack?packOf(d):d.fights[d.pull],b=d.fights[d.boss];return p==b?[['pull','Hardest pull and highest boss',b,bossOf(d)]]:[['pull','Hardest pull',p,pullOf(d)],['boss','Highest boss',b,bossOf(d)]]};
 const isOne=d=>!d.pack&&d.pull==d.boss,byHand=f=>!f.counted&&!f.pack,handD=d=>d.fights.every(f=>!f.counted);
-// the example party. st: yes, no (AllSet can't read them), empty (nobody sits there)
+// the example party. st: yes, no (AllSet can't read them), empty (nobody sits there), me (the example player of Part 1)
 const NM=['Aldric','Maelwyn','Brakka','Tobin','Cira'],P=(role,level,power,st)=>({role,level,power,st:st||'yes'});
 const S={d:'deadmines',f:'Alliance',o:'level',sel:'p0',ms:[P('Tank',21,92),P('Healer',20,84),P('Damage',19,76),P('Damage',20,90),P('Damage',21,87)]};
-const cur=()=>D.find(d=>d.id==S.d),seen=m=>m.st=='no'?{...m,power:M.typical.power}:m;
+const cur=()=>D.find(d=>d.id==S.d),seen=m=>m.st=='no'?{...m,power:M.typical.power}:m.st=='me'?asMember(m):m;
+// the example player as a member: level, kind of gear and Power are Part 1's. Its casters heal only on a healer's seat
+const asMember=m=>{const p=B.player,[level,kind]=p.V[p.FI];return{...m,level,role:kind==1?'Tank':kind==2&&m.role=='Healer'?'Healer':'Damage',power:p.mix().power}};
+// a seat's level or role, moved in Part 2: the example player's moves in Part 1 too
+const setSeat=(m,k,v)=>{m[k]=v;if(m.st!='me')return;const p=B.player,V=p.V[p.FI];if(k=='level')p.setReading(p.FI,0,v);else V[1]=v=='Tank'?1:v=='Healer'?2:V[1]==1?0:V[1]};
+// which seat the example player has (-1: none), and giving them another one, at its level and in its role
+const mySeat=()=>S.ms.findIndex(m=>m.st=='me'),sit=i=>{for(const m of S.ms)if(m.st=='me')m.st='yes';const m=S.ms[i];if(m){m.st='me';setSeat(m,'level',m.level);setSeat(m,'role',m.role)}};
 const real=()=>S.ms.filter(m=>m.st!='empty').map(seen);
 // every seat as the fights see it, in the seats' order
 const seats=()=>{const st=standIns(real());let k=0;return S.ms.map(m=>m.st=='empty'?st[k++]:seen(m))};
@@ -40,4 +46,4 @@ const levelBar=d=>{const p=pullOf(d),b=bossOf(d),a=Math.max(needs(p,G.orange),ne
 const listed=()=>D.filter(x=>S.f=='Both'||x.faction=='both'||x.faction==S.f),factions=()=>['Alliance','Horde','Both'].map(x=>`<button data-f="${x}" aria-pressed="${x==S.f}">${x}</button>`).join('');
 const dungeonOptions=()=>D.map(d=>`<option value="${d.id}"${d.id==S.d?' selected':''}>${d.name}</option>`).join('');
 // what the chapters get of Part 2
-return{S,M,D,G,PAIR,NM,P,X,value,steep,impact,impactIn,fightImpact,partyImpact,hold,ratio,score,standIns,typical,top,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,sum,f1,f2,nf,ni,pc,pw,cap,packOf,two,isOne,byHand,handD,cur,real,seats,clamp,rated,shownFight,sendTo,against,chart,lv,levelNote,cliffT,perLevel,lostBy,drawImpact,levelMarks,levelBar,listed,factions,dungeonOptions,grayTo,killXp,eachGets,spread,runXp,restXp,countRuns,runsFor};
+return{S,M,D,G,PAIR,NM,P,X,value,steep,impact,impactIn,fightImpact,partyImpact,hold,ratio,score,standIns,typical,top,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,sum,f1,f2,nf,ni,pc,pw,cap,packOf,two,isOne,byHand,handD,cur,seen,setSeat,mySeat,sit,real,seats,clamp,rated,shownFight,sendTo,against,chart,lv,levelNote,cliffT,perLevel,lostBy,drawImpact,levelMarks,levelBar,listed,factions,dungeonOptions,grayTo,killXp,eachGets,spread,runXp,restXp,countRuns,runsFor};

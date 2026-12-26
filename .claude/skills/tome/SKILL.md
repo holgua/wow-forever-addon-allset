@@ -48,7 +48,7 @@ An answer repaired by hand never counts; repairing it only shows which sentences
 
 ## 4. The page and his yes
 
-1. A short notes file: the lead on the first line, then `# Heading` and lines. What changes for a player, what surprised you, what the blind rebuild found, the open question if there is one. Plain sentences.
+1. A short notes file: the lead on the first line, then `# Heading` and lines; lines of `| a | b |` under a heading are a table, its head first. What changes for a player, what surprised you, what the blind rebuild found, the open question if there is one. Plain sentences.
 2. `python scripts/tome_draft.py page "<name>" [ref] <notes.txt>` builds `_tome/draft.html`: the draft's page, then the whole book with the new math. Look at it at 1280 and 390 wide.
 3. Publish it as a new private artifact, never over the tome's own. A new round goes to the same one.
 4. One decision card: approve, change something, or drop it. His yes covers the change, the examples, the laws and the exceptions on that page. Without it nothing is merged.
