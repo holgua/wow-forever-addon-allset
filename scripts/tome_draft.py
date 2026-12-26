@@ -504,7 +504,7 @@ def draft(name, ref="origin/main", notes="", cases=2000):
         if line.startswith("# "):
             head = line[2:]
         elif line.strip():
-            said.append([head, line.strip()])
+            said.append([head, [x.strip() for x in line.strip()[1:-1].split("|")] if line.startswith("|") else line.strip()])
             head = ""
     ask = " and ".join(x for x in ["%d examples worked out by hand" % len(examples) if examples else "",
                                    "%d laws" % len(laws) if laws else ""] if x)
@@ -527,7 +527,7 @@ def draft_page(data):
     """The whole book with the draft's page first, its own storage and its own name"""
     own = dict(edition=None, date=None, why=html.unescape(data["name"]), decision=None, moved=data["moves"])
     page = tome.page_html(draft=tome._fill(tome.source("draft.html"), {"DRAFT": tome._json(data)}), editions=tome.entries() + [own])
-    return page.replace("const KEY='tome-1'", "const KEY='tome-draft'").replace("<title>Tome of Formulae</title>", "<title>Draft: %s</title>" % data["name"])
+    return page.replace("const KEY='tome-", "const KEY='tome-draft-").replace("<title>Tome of Formulae</title>", "<title>Draft: %s</title>" % data["name"])
 
 
 # ----- The commands -----

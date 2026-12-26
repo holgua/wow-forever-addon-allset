@@ -16,12 +16,12 @@ chapter({title:'Impact',question:'How do we compare a player with a boss?',
 formula:()=>'Impact = role × Power × level',
 words:()=>`Both sides are counted in one unit. A level is worth ${party.perLevel()} more than the one before. Each level an enemy is more than ${B.get('party.impact.cliffAt')} above a player divides the player’s Impact by ${B.get('party.impact.cliff')}. With enemies of different levels that divisor is averaged, and each enemy counts in it by its own Impact.`,
 uses:['roles','level','keeps'],
-open(){const {S,M,NM,value,impact,impactIn,cur,sendTo,drawImpact,dungeonOptions,shownFight,rated,isOne,chart,levelNote,lv,nf,ni,cap,f1,against,perLevel}=party;
+open(){const {S,M,NM,value,impact,impactIn,cur,sendTo,drawImpact,dungeonOptions,seen,setSeat,pw,shownFight,rated,isOne,chart,levelNote,lv,nf,ni,cap,f1,against,perLevel}=party;
 let k=/^p\d$/.test(S.sel)&&S.ms[S.sel[1]].st!='empty'?+S.sel[1]:Math.max(0,S.ms.findIndex(m=>m.st!='empty'));
-const draw=()=>{const m=S.ms[k],l=m.level,[,,f,q]=shownFight(),top=q[0][0];
+const draw=()=>{const m=seen(S.ms[k]),l=m.level,[,,f,q]=shownFight(),top=q[0][0];
 $('who').innerHTML=S.ms.map((x,i)=>`<button data-k="${i}" aria-pressed="${i==k}"${x.st=='empty'?' disabled':''}>${NM[i]}</button>`).join('');
 $('ro').innerHTML=Object.keys(M.roles).map(r=>`<button data-r="${r}" aria-pressed="${r==m.role}">${r}</button>`).join('');$('rv').textContent='× '+M.roles[m.role];
-$('pw').value=m.power;$('pv').textContent='× '+(m.power/100).toFixed(2);$('pn').textContent=m.power;$('lv').value=l;$('lvn').textContent=l;$('lvv').textContent='× '+ni(value(l));$('iv').textContent=ni(impact(m));
+$('pw').value=m.power;$('pw').disabled=m.st=='me';$('pv').textContent='× '+(m.power/100).toFixed(2);$('pn').innerHTML=pw(m.power)+(m.st=='me'?', <a href="#power">worked out from what AllSet reads</a>':'');$('lv').value=l;$('lvn').textContent=l;$('lvv').textContent='× '+ni(value(l));$('iv').textContent=ni(impact(m));
 $('is').textContent=`Counts in full up to ${M.impact.cliffAt} levels below an enemy`;
 // what a level is worth, for both sides
 const W=420,H=190,x=v=>40+(v-1)/62*(W-56),y=v=>H-24-v/value(63)*(H-44);let d='';for(let v=1;v<=63;v++)d+=(d?'L':'M')+x(v).toFixed(1)+' '+y(value(v)).toFixed(1);
@@ -30,8 +30,8 @@ $('c1').innerHTML=`<h3>What a level is worth</h3><div class="ky">${key(NM[k],l,'
 $('c2').innerHTML=chart(q.map(p=>p[0]-l),`${cap(f.name)} against ${NM[k]}. ${levelNote(q,l)}`);
 drawImpact($('im'));$('kp').textContent=`A weak tank or healer costs the whole party. Without a tank it keeps ${Math.round(100*M.missing)}% of its Impact, with one at Power 100 all of it, and in between it follows a straight line. The healer does the same once more to what is left. With two tanks or two healers the one with more Power counts here.`;B.save()};
 const own=()=>{if(S.ms[k].st=='no')S.ms[k].st='yes'};
-$('who').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;S.sel='p'+k;draw()}};$('ro').onclick=e=>{const b=e.target.closest('button');if(b){S.ms[k].role=b.dataset.r;own();draw()}};
-$('pw').oninput=e=>{S.ms[k].power=+e.target.value;own();draw()};$('lv').oninput=e=>{S.ms[k].level=+e.target.value;own();draw()};
+$('who').onclick=e=>{const b=e.target.closest('button');if(b){k=+b.dataset.k;S.sel='p'+k;draw()}};$('ro').onclick=e=>{const b=e.target.closest('button');if(b){setSeat(S.ms[k],'role',b.dataset.r);own();draw()}};
+$('pw').oninput=e=>{S.ms[k].power=+e.target.value;own();draw()};$('lv').oninput=e=>{setSeat(S.ms[k],'level',+e.target.value);own();draw()};
 $('dg').innerHTML=dungeonOptions();$('dg').onchange=e=>{sendTo(e.target.value);draw()};$('im').onclick=e=>{const b=e.target.closest('[data-s]');if(b){S.sel=b.dataset.s;draw()}};
 draw();return{tip:(t,a,el)=>t=='seg'?el.dataset.x:null,resize:draw}}})
 </script>

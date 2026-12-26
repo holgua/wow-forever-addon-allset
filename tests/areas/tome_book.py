@@ -19,7 +19,7 @@ check(BROWSER is not None, "tome: a browser opens the chapters (none found: Chro
 
 # ------------------------------------------------------------------------------------------------------------------
 # 1. The parts and the build
-EMPTY = ["example", "open-questions"]
+EMPTY = ["open-questions"]
 IDS = tome.chapter_ids()
 check_eq(sorted(os.listdir(os.path.join(tome.SOURCE, "chapters"))), sorted(c + ".html" for c in IDS),
          "tome: every chapter of the contents has its file, and no other file is there")
@@ -68,6 +68,7 @@ TYPED = {
     "Power 100": "100 is what Power is counted to", "(100 \u00d7 \u221a(health": "the formula, for an ordinary elite", "An ordinary elite enemy has Power 100": "the unit itself", "An ordinary elite enemy of his level has Power 100": "the unit itself",
     "A damage player with Power 100": "the unit itself", "A weak tank or healer costs the whole party": "Power at its best", "\u00a4 lost to a tank or healer below Power 100": "Power at its best",
     "Lost to a tank or healer below Power 100": "Power at its best", "Impact of a damage player with Power 100": "the unit itself",
+    "100 \u00d7 \u00a4 \u00f7 (\u00a4 + \u00a4 min stopped)": "Pace at its best",
     "They are different problems": "Power and Pace at their best", "100 \u00d7 what each signal leaves": "Power at its best",
     "How strong the player is in a fight, 0 to 100": "Power's range", "Power is 100 \u00d7": "the formula, for an ordinary elite", "What an item lacks to Fit 100%": "Fit at its best",
     "For one item. Worn is what its Fit lacks to 100%": "Fit at its best",
@@ -134,7 +135,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("map", "words", "numbers", "editions", "certainty")))] == [],
+                                   and (first[i]["sources"] or i in ("map", "words", "example", "numbers", "editions", "certainty")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -183,6 +184,7 @@ party.sendTo('deadmines');const text=(id,q)=>at(id).querySelector(q).innerText.t
 REPORT.shown={power:text('power','b'),score:String(party.rated().ready),start:text('start-level','.big'),runs:text('runs','.big')};REPORT.power=at('power').innerText;REPORT.pace=at('pace').innerText;REPORT.score=at('score').innerText;
 const first=B.sets().flatMap(g=>g.rows).find(r=>r.path=='player.healingPotions.worth');B.set(first.path,B.get(first.path)*2);at('map');REPORT.moved=all('.mv').map(e=>e.dataset.v);REPORT.now=said();REPORT.tip=view.tip('v','power').join(' ');
 B.reset();B.set('party.roles.Tank',B.get('party.roles.Tank')*2);at('map');REPORT.tank=all('.mv').map(e=>e.dataset.v);REPORT.left=Object.keys(B.changed());B.reset();show();REPORT.none=all('.mv').length;
+party.sit(-1);B.set(first.path,B.get(first.path)*2);at('map');REPORT.alone=all('.mv').map(e=>e.dataset.v);REPORT.apart=$('wd').innerText;B.reset();party.sit(0);show();REPORT.joined=$('wd').innerText;
 const ev=(e,t)=>e.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerType:'mouse'}));const lit=e=>{ev(e,'pointerover');return all('.on').filter(x=>x.matches('.bx')).map(x=>x.dataset.c).sort()};
 lit(all('[data-v=fit]')[0]);view.resize();REPORT.line=all('.l.on').map(e=>e.dataset.e);REPORT.lit={score:lit(all('[data-c=score] h2')[0]),fit:lit(all('[data-v=fit]')[0]),facts:lit(all('[data-c=facts] h2')[0])};
 const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out);"""
@@ -207,13 +209,77 @@ if BROWSER and not said["errors"] and not drawn.get("errors"):
     check(words["power"] in drawn["power"].split() and words["pace"] in drawn["pace"].split() and all(words[v] in drawn["score"] for v in ("party-impact", "fight-impact", "score-says")),
           "tome: Power, Pace, both Impacts and the phrase too", words)
     MINE = {"power", "readiness", "shown", "phrase", "score-color"}
-    check({"power", "readiness", "shown"} <= set(drawn["moved"]) <= MINE and drawn["now"]["power"] != words["power"] and "own: " + words["power"] in drawn["tip"],
-          "tome: a dearer potion moves Power and Readiness on the map, marked, with AllSet's own number beside it", (drawn["moved"], drawn["tip"]))
+    THEIRS = {"impact", "party-impact", "score", "score-says", "party-level"}
+    check({"power", "readiness", "shown", "impact", "party-impact", "score", "party-level"} <= set(drawn["moved"]) <= MINE | THEIRS and drawn["now"]["power"] != words["power"] and "own: " + words["power"] in drawn["tip"],
+          "tome: a dearer potion moves the example player and, as one of the five, the party's score, marked, with AllSet's own number beside it", (drawn["moved"], drawn["tip"]))
     check({"impact", "party-impact", "score", "party-level"} <= set(drawn["tank"]) and not set(drawn["tank"]) & (MINE | {"fight-impact", "boss-power"})
           and drawn["left"] == ["party.roles.Tank"] and drawn["none"] == 0, "tome: a tank who counts more moves Part 2 alone; the marking changes no number", (drawn["tank"], drawn["left"], drawn["none"]))
+    check({"power", "shown"} <= set(drawn["alone"]) <= MINE and "Nobody" in drawn["apart"] and "Aldric" in drawn["joined"],
+          "tome: with nobody in the example player's seat it moves the upper half alone, and the words say so", (drawn["alone"], drawn["apart"], drawn["joined"]))
     check_eq((drawn["lit"]["fit"], drawn["line"]), (["colors", "gear"], ["gear colors"]), "tome: pointing at a value lights who takes it, and the line to them")
     check(set(order) - set(drawn["lit"]["score"]) == {"colors", "readings", "facts"} and set(drawn["lit"]["facts"]) == {"facts"} | {c for c in takes if "facts" in takes[c]},
           "tome: pointing at a box lights all it rests on and all that rests on it", drawn["lit"])
+
+if BROWSER and not said["errors"]:
+    # One party, start to finish: each step the number its chapter shows, the same worked out here by hand, in every dungeon,
+    # for every seat and everything that can be missing; and the example player is one player in both parts of the book
+    WAY = """const REPORT={bad:[],seats:[]};try{const at=id=>{history.replaceState(null,'','#'+id);show();return $('leaf')},t=e=>e.innerText.trim(),side=(k,i)=>{const c=document.querySelector(`[data-step="${k}"]`).children[i];return{n:t(c.querySelector('b')),p:t(c.querySelector('p')),moved:c.matches('.mv')}};
+const KEYS=['readings','power','pace','shown','impact','party-impact','score','party-level'],way=()=>Object.fromEntries(KEYS.map(k=>[k,[side(k,1),side(k,2)]])),go=()=>t(document.querySelector('.go'));
+at('example');REPORT.way=way();REPORT.go=go();REPORT.gain=[...document.querySelectorAll('.fr[data-i]')].map(b=>[t(b.querySelector('b')),...[...b.querySelectorAll('span')].map(s=>parseFloat(s.innerText))]);
+REPORT.level=B.player.V[B.player.FI][0];REPORT.gear=B.player.cost(B.player.FI);REPORT.others=party.S.ms.slice(1).map(m=>[m.role,m.level,m.power]);const d=party.cur();REPORT.fight=party.two(d).map(x=>x[3]);
+REPORT.own={power:at('power').innerText,pace:at('pace').innerText,readiness:t(at('readiness').querySelector('#r')),impact:(party.S.sel='p0',at('impact').querySelector('#iv').innerText),score:at('score').querySelector('#rs').innerText,shut:$('power0').disabled&&!$('power1').disabled&&$('st0').value=='me'};
+// the potion really bought, in Part 1: every chapter then has the right column's numbers
+B.player.V[B.player.S.findIndex(q=>q[0]=='Healing potions')][0]=3;REPORT.bought={shown:t(at('readiness').querySelector('#r')),score:at('score').querySelector('#rs').innerText};begin();REPORT.begun=(at('example'),JSON.stringify(way())==JSON.stringify(REPORT.way));
+// one player: a level moved on either side is the other's too, and so is the role
+const lv=$('leaf')&&at('score').querySelector('#level0');lv.value=24;lv.dispatchEvent(new Event('input',{bubbles:true}));REPORT.there=[B.player.V[B.player.FI][0],B.player.V[B.player.BA][1]];B.player.setReading(B.player.FI,0,17);B.player.V[B.player.FI][1]=0;REPORT.here=(at('score'),[$('level0').value,$('ro0').value]);
+$('leaf').querySelector('[data-p="0"]').click();REPORT.preset=party.mySeat();
+// kept between visits, the seat with the player's own readings
+begin();party.sit(3);B.player.V[B.player.S.findIndex(q=>q[0]=='Drinks')][0]=2;B.save();const was=JSON.stringify(party.seats());begin();load(JSON.parse(localStorage.getItem(KEY)));REPORT.kept=JSON.stringify(party.seats())==was&&party.mySeat()==3&&B.player.V[B.player.S.findIndex(q=>q[0]=='Drinks')][0]==2;
+const look=w=>{const p=$('page').innerText;if(/undefined|NaN|\\[object|Infinity/.test(p))REPORT.bad.push(w)};
+for(let k=0;k<6;k++){begin();at('example');[...document.querySelectorAll('#wh button')][k].click();const g=Object.fromEntries([...document.querySelectorAll('.fr[data-i]')].map(b=>[t(b.querySelector('b')),parseFloat(b.querySelectorAll('span')[1].innerText)]));REPORT.seats.push([party.mySeat(),party.S.ms.filter(m=>m.st=='me').length,g['Healing potions'],go(),way().score.map(x=>x.moved)]);
+for(const o of [...$('fi').options]){$('fi').value=o.value;$('fi').onchange({target:$('fi')});look(k+' '+o.text)}}
+begin();for(const x of D){party.sendTo(x.id);at('example');look(x.name)}
+begin();for(const i of B.player.S.keys())B.player.V[i]=B.player.pick(i,0);at('example');REPORT.whole=[t($('all')),way().score.map(x=>x.moved),$('fi').disabled];look('nothing missing');begin()}catch(e){REPORT.errors=[e.message+(e.stack||'').split('\\n')[1]]}
+const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\u003c');document.body.append(out);"""
+    way = tome_draft.opened(PAGE, WAY)
+    check(not way.get("errors"), "tome: the example party's chapter opens", way.get("errors"))
+if BROWSER and not said["errors"] and not way.get("errors"):
+    # by hand, from the chapters' words: the potion's share off Power, role x Power x level, the tank's and the healer's part
+    P, Q = NUMBERS["player"], NUMBERS["party"]
+    worth = lambda level: Q["impact"]["unit"] * Q["impact"]["perLevel"] ** (level - Q["impact"]["unitLevel"])  # noqa: E731
+    def hand(potion):  # noqa: E301
+        power = 100 * (1 - .016) * (1 - way["gear"] / 100) * (1 - .02) * (1 if potion else 1 - P["healingPotions"]["worth"] / 100)   # 140 ms, one point
+        five = [["Tank", 21, power]] + way["others"]
+        keeps = [Q["missing"] + (1 - Q["missing"]) * five[i][2] / 100 for i in (0, 1)]
+        ours = sum(Q["roles"][r] * p / 100 * worth(l) for r, l, p in five) * keeps[0] * keeps[1]
+        share = max(sum(p / 100 * worth(l) for l, p in f) / ours for f in way["fight"])
+        line = Q["score"]
+        i = next(i for i in (1, 2, 3) if share <= line[i][0])
+        (x0, y0), (x1, y1) = line[i - 1], line[i]
+        return power, Q["roles"]["Tank"] * power / 100 * worth(21), ours, y0 + (y1 - y0) * (share - x0) / (x1 - x0)
+    steps = way["way"]
+    for side in (0, 1):
+        power, own, ours, score = hand(side)
+        check(abs(float(steps["power"][side]["p"].split("= ")[-1]) - power) < .06 and abs(float(steps["impact"][side]["n"]) - own) < .51
+              and abs(float(steps["party-impact"][side]["n"]) - ours) < .51 and abs(float(steps["score"][side]["p"].split("score of ")[1]) - score) < .006,
+              "tome: by hand, the example party %s the potion" % ("with" if side else "without"), (power, own, ours, score, steps))
+    check_eq([k for k in steps if steps[k][1]["moved"]], ["readings", "power", "shown", "impact", "party-impact", "score", "party-level"],
+             "tome: a potion moves everything on its way, and Pace stays")
+    own = way["own"]
+    check(steps["power"][0]["n"] in own["power"].split() and steps["pace"][0]["n"] in own["pace"].split() and own["readiness"].endswith(steps["shown"][0]["n"])
+          and own["impact"] == steps["impact"][0]["n"] and steps["score"][0]["n"] in own["score"].split() and own["shut"],
+          "tome: each step is the number its chapter shows, and the example player's Power can't be set by hand", own)
+    check(way["bought"]["shown"].endswith(steps["shown"][1]["n"]) and steps["score"][1]["n"] in way["bought"]["score"].split() and way["begun"],
+          "tome: with the potion bought the chapters show the right column, and Start again brings the party back", way["bought"])
+    check_eq((way["there"], way["here"], way["preset"], way["kept"]), ([24, 24], ["17", "Damage"], -1, True),
+             "tome: the example player has one level and one role in both parts, and stays between visits")
+    gain = {g[0]: g[1:] for g in way["gain"]}
+    check(gain["Drinks"][1] == gain["Bags"][1] == 0 < gain["Drinks"][0] and gain["Healing potions"][1] > 0, "tome: what costs only Pace leaves the score as it is", gain)
+    check([s[0] for s in way["seats"]] == [0, 1, 2, 3, 4, -1] and [s[1] for s in way["seats"]] == [1] * 5 + [0]
+          and way["seats"][0][2] > way["seats"][1][2] > max(s[2] for s in way["seats"][2:5]) > 0 == way["seats"][5][2] and "reaches them" in way["seats"][5][3],
+          "tome: one seat at a time; the potion counts most for the tank, then the healer; with nobody it reaches no score", way["seats"])
+    check(way["bad"] == [] and "Nothing is missing" in way["whole"][0] and way["whole"][1:] == [[False, False], True],
+          "tome: no broken value for any seat, signal or dungeon, or with nothing missing", (way["bad"][:5], way["whole"]))
 
 if BROWSER and not said["errors"]:
     # How sure each number is: every number of "Every number" counted once, the weakest first, and two of them by hand

@@ -359,4 +359,4 @@ o.id='report';o.textContent=JSON.stringify({open:open?.id,first:LIST[0].id,text:
     check(said["errors"] == [] and said["open"] == said["first"] == "draft" and said["h1"] == "A test, <b>80</b>"
           and all(x in said["text"] for x in ("A heading", "Power of a typical player", "What moves", "Deadmines")),
           "draft: its page opens first in the book and shows all of it", str(said)[:300])
-    check("const KEY='tome-draft'" in page and "<title>Draft: A test, &lt;b&gt;80&lt;/b&gt;</title>" in page, "draft: it keeps its own numbers between visits, and says draft")
+    check("const KEY='tome-draft-" in page and "<title>Draft: A test, &lt;b&gt;80&lt;/b&gt;</title>" in page, "draft: it keeps its own numbers between visits, and says draft")
