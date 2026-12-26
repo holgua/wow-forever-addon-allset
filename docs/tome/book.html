@@ -4,12 +4,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap">
 <style>
 @CSS@
-/* a formula as formulas.js draws it: a fraction, a sum with what it goes through under it, cases, the points of a curve */
+/* a formula as formulas.js draws it: a fraction, a sum with what it goes through under it, cases, the points of a curve.
+   Scoped to where a formula stands (over a chapter, on "All formulas"): a chapter has classes of its own with the same names (.ar, .hd, .big ...) */
+@scope (.fx,.fo,.wd){
 .hd{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:pre}.dv{display:inline-grid;vertical-align:middle;text-align:center;max-width:100%;margin:3px 2px}.dv>span{padding:1px 6px}.dv>span:last-child{border-top:1.5px solid}.rt{border-top:1.5px solid;padding:0 3px}sup{line-height:1;font-size:.72em}
 .big{display:inline-grid;vertical-align:middle;justify-items:center;text-align:center;max-width:15em;margin:3px 2px}.big b{line-height:1.1;font-size:1.15em}.big small{font-size:.76em;line-height:1.25;font-weight:400}.op{padding:0 1px}.fn{display:inline-flex;align-items:center;vertical-align:middle;max-width:100%}.ar{display:inline-grid;grid-template-columns:7px minmax(0,auto) 7px;vertical-align:middle;max-width:100%;margin:0 2px}.ar>span{padding:0 2px}.ar>b{border:0 solid;margin:3px 0}.ar>b:first-child{border-left-width:1.6px}.ar>b:last-child{border-right-width:1.6px}.pa>b:first-child{border-radius:7px 0 0 7px/50% 0 0 50%}.pa>b:last-child{border-radius:0 7px 7px 0/0 50% 50% 0}.dn>b{border-bottom-width:1.6px}.ar.up>b{border-top-width:1.6px}
 .cs{display:grid;grid-template-columns:fit-content(68%) minmax(0,1fr);gap:7px 20px;border-left:2px solid;border-radius:9px 0 0 9px;padding:2px 0 2px 14px;align-items:center}.if{font-weight:400}.ex em,.if em{font-style:normal}
 .pts{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 2px;font-size:14px;line-height:1.35}.pts div{text-align:center;background:var(--plane);padding:2px 9px}.pts div:first-child{background:none;padding-left:0;text-align:left}.pts dt{color:var(--mute)}.pts dd{margin:0}.pts .nb{padding:0}
 @media(max-width:600px){.cs{grid-template-columns:1fr;gap:2px}.if{margin-bottom:8px;padding-left:16px}}
+}
 </style></head><body>
 <header id="bar"><div><a id="home" href="#contents">Contents</a><b id="here"></b><button id="prev" aria-label="Previous chapter">←</button><button id="next" aria-label="Next chapter">→</button></div>
 <div id="ed" hidden style="max-width:none"><span id="edt"></span><button id="edr">Back to AllSet’s numbers</button></div></header>
