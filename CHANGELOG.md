@@ -1,5 +1,9 @@
 # AllSet
 
+## 392-alpha
+
+- **Code janitor: shared and cache.** No change for players. Add-on 26,176 to 26,154 lines of code (-22), tests' Lua work 13,189.7 to 13,194.2 million instructions, 4,338 checks; one `PR.Number` in Util.lua for six copies and the same test written out in eight more files, `PR.LoadSettings` reads the saved file through one `Read`, `SeamKey` gone, `PR.CacheEntry` through `PR.Peek`.
+
 ## 391-alpha
 
 - **You and your group see the same Durability.** Your own gear's Durability is now judged in the 5% steps the others get, so its color and your readiness are the same on your screen and on theirs. Before, one player could be red on their own screen and orange on the leader's. An item's own hover still shows your exact percent.
