@@ -23,8 +23,8 @@ svg{width:100%;height:auto;overflow:visible;display:block}svg text{font-size:12p
 <section><h2>Every dungeon</h2><p id="dt"></p><div class="row"><div class="seg" id="fa"></div></div><div class="dr hd"><span></span><b style="font-size:14px">Runs</b><span class="lm" id="ax"></span></div><div id="al" class="quiet"></div></section>
 <script>
 chapter({title:'How many runs',question:'How often do you run a dungeon before you move on?',
-formula:()=>'The experience its levels take ÷ the experience of one run, less the runs its quests save',
-words:()=>`Level by level, from the start level through the last: the experience to the next level, shared evenly with every other dungeon of your faction that fits this level, divided by what one run gives there. The quests save their experience ÷ what one run gives on average over these levels. At level ${B.get('party.experience.maxLevel')} nothing more is needed, so it doesn’t count. The result is rounded, and it is never less than 1. The most runs are without any rest, the fewest with it.`,
+formula:()=>B.formula('Runs, not rounded'),
+words:()=>`The experience its levels take, divided by the experience of one run, less the runs its quests save. Level by level, from the start level through the last: the experience to the next level, shared evenly with every other dungeon of your faction that fits this level, divided by what one run gives there. The quests save their experience ÷ what one run gives on average over these levels. At level ${B.get('party.experience.maxLevel')} nothing more is needed, so it doesn’t count. The result is rounded, and it is never less than 1. The most runs are without any rest, the fewest with it.`,
 uses:['runs'],
 open(){const {S,M,D,cur,sendTo,grayTo,killXp,eachGets,runXp,restXp,runsFor,lv}=party;
 const R=M.runs,TOP=M.experience.maxLevel,W=()=>innerWidth<760,n0=x=>Math.round(x).toLocaleString('en'),x1=x=>(Math.round(x*10)/10).toLocaleString('en',{minimumFractionDigits:1}),pct=x=>+(100*x).toFixed(1)+'%',plural=(n,w)=>`${n} ${w}${n==1?'':'s'}`,say=r=>r.rested.runs==r.tired.runs?''+r.tired.runs:`${r.rested.runs}–${r.tired.runs}`;

@@ -21,8 +21,8 @@ svg{width:100%;height:auto;overflow:visible;display:block}svg text{font-size:12p
 <div class="dr hd"><span></span><b style="font-size:14px">Last</b><span class="lm" id="ax"></span></div><div id="al" class="quiet"></div></section>
 <script>
 chapter({title:'What still gives experience',question:'Up to which level is a dungeon worth it?',
-formula:()=>`The highest level at which at least ${Math.round(100*B.get('party.experience.worth'))}% of the kills still give experience`,
-words:()=>`Counted for five players of one level, on the kills of one run. A kill gives experience when the enemy isn’t gray to the player, and nobody in the party is more than ${B.get('party.experience.above')} levels above it. At level ${B.get('party.experience.maxLevel')} nobody gets any. The same share of the kills, for the party as it is, decides whether a dungeon is <a href="#score">greyed out</a>.`,
+formula:()=>B.formula('A dungeon’s last level'),
+words:()=>`The highest level at which at least ${Math.round(100*B.get('party.experience.worth'))}% of the kills still give experience, counted for five players of one level, on the kills of one run. A kill gives experience when the enemy isn’t gray to the player, and nobody in the party is more than ${B.get('party.experience.above')} levels above it. At level ${B.get('party.experience.maxLevel')} nobody gets any. The same share of the kills, for the party as it is, decides whether a dungeon is <a href="#score">greyed out</a>.`,
 uses:['experience'],
 open(){const {S,M,D,X,cur,sendTo,start,lastLevel,paying,grayTo,listed,factions,levelMarks,sum}=party;
 const x=M.experience,TOP=x.maxLevel,W=()=>innerWidth<760,near=v=>[1,x.worth,x.share].some(t=>v<t&&Math.round(v*100)>=Math.round(t*100)),pct=v=>(near(v)?Math.floor(v*1000)/10:v>0&&v<.01?Math.ceil(v*1000)/10:Math.round(v*100))+'%',five=l=>[{level:l}],all=d=>sum(d.kills.map(k=>k[1]));

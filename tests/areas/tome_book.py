@@ -65,7 +65,7 @@ def sentences(name):
 
 # The start of a sentence that has a number typed, and why that is no number of the math
 TYPED = {
-    "Power 100": "100 is what Power is counted to", "(100 \u00d7 \u221a(health": "the formula, for an ordinary elite", "An ordinary elite enemy has Power 100": "the unit itself", "An ordinary elite enemy of his level has Power 100": "the unit itself",
+    "Power 100": "100 is what Power is counted to", "An ordinary elite enemy has Power 100": "the unit itself", "An ordinary elite enemy of his level has Power 100": "the unit itself",
     "A damage player with Power 100": "the unit itself", "A weak tank or healer costs the whole party": "Power at its best", "\u00a4 lost to a tank or healer below Power 100": "Power at its best",
     "Lost to a tank or healer below Power 100": "Power at its best", "Impact of a damage player with Power 100": "the unit itself",
     "100 \u00d7 \u00a4 \u00f7 (\u00a4 + \u00a4 min stopped)": "Pace at its best",
@@ -81,7 +81,7 @@ TYPED = {
     "The middle of its two numbers": "a potion's own words", "An older AllSet that doesn\u2019t send it": "the score below its best",
     "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
     "One player further above an enemy": "the date of the game's rule", "Blizzard gave the first in": "a date",
-    "Level by level, from the start level": "the least there is: one run", "Age limit at level": "the names of two numbers",
+    "The experience its levels take": "the least there is: one run", "[ \u2026 ] is 1 when it holds": "how yes and no are counted", "Age limit at level": "the names of two numbers",
     "Nobody recorded his hits": "a fact about bosses, no number of the math", "Some facts are estimates. In 8 of 10": "how a range was worked out",
     "Run time and Pace were a switch": "what the Thunder Dome had",
     "AllSet shows how ready each player": "the number of signals, a version", "8 levels below": "how far the chart goes",
@@ -91,7 +91,7 @@ TYPED = {
     "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",
     "2. Worn items lose worth": "a heading", "3. Worn out items break": "a heading",
 }
-FILES = ["player.js", "player-view.js", "party.js", "party-view.js", "sets.js", "open.js", "tester.html"] + ["chapters/%s.html" % c for c in IDS]
+FILES = ["player.js", "player-view.js", "party.js", "party-view.js", "sets.js", "open.js", "formulas.js", "tester.html"] + ["chapters/%s.html" % c for c in IDS]
 seen, loose = set(), []
 for name in FILES:
     for text in sentences(name):
@@ -116,11 +116,14 @@ const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>RE
 try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
 const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',todo:document.querySelector('.todo')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
 REPORT.chapters=visit();
+// All formulas: what each says, the numbers in them with those marked as moved, and that a name leads to its formula
+const written=()=>{history.replaceState(null,'','#formulas');show();const all=[...document.querySelectorAll('#al [data-d]')],on=l=>l.map(e=>e.dataset.t.slice(2));return{names:all.flatMap(e=>e.dataset.d.split('|')),numbers:on([...document.querySelectorAll('#al .nb')]),moved:on([...document.querySelectorAll('#al .nb.mv')]),lost:[...document.querySelectorAll('#al a.f')].filter(a=>{a.click();return!document.querySelector('#al .at')?.dataset.d.split('|').includes(a.dataset.f)}).map(a=>a.dataset.f)}};
+REPORT.written=written();
 const rows=B.sets().flatMap(g=>g.rows),fixed=FIXED(NUM).map(r=>r[0]);
 REPORT.numbers={rows:rows.map(r=>r.path),fixed,out:rows.filter(r=>{const v=B.get(r.path);return typeof v!='number'||v<r.lo||v>r.hi}).map(r=>r.path)};
 // every number moved by one step inside its slider; a curve's points keep their order
 for(const r of rows){const v=B.get(r.path),n=B.sets().flatMap(g=>g.rows).find(x=>x.path==r.path);B.set(r.path,+(v+r.step<=n.hi?v+r.step:v-r.step).toFixed(4))}
-REPORT.moved=Object.keys(B.changed()).length;REPORT.after=visit();B.reset();REPORT.back=Object.keys(B.changed()).length;REPORT.again=visit()}catch(e){REPORT.errors.push((open?.id||'')+': '+e.message+' '+(e.stack||'').split('\\n')[1])}
+REPORT.moved=Object.keys(B.changed()).length;REPORT.after=visit();REPORT.writtenAfter=written();B.reset();REPORT.back=Object.keys(B.changed()).length;REPORT.again=visit()}catch(e){REPORT.errors.push((open?.id||'')+': '+e.message+' '+(e.stack||'').split('\\n')[1])}
 const out=document.createElement('script');out.type='application/json';out.id='report';out.textContent=JSON.stringify(REPORT).replace(/</g,'\\\\u003c');document.body.append(out);
 """
 
@@ -135,7 +138,7 @@ if BROWSER and not said["errors"]:
     check([i for i in EMPTY if len(first[i]["todo"]) < 90] == [], "tome: every empty chapter says what is to do")
     full = [i for i in IDS if i not in EMPTY]
     check([i for i in full if not (first[i]["title"] and first[i]["words"] and first[i]["formula"] and first[i]["leaf"] > 10
-                                   and (first[i]["sources"] or i in ("map", "words", "example", "numbers", "editions", "certainty")))] == [],
+                                   and (first[i]["sources"] or i in ("map", "words", "example", "numbers", "editions", "certainty", "formulas")))] == [],
           "tome: every other chapter has its title, formula, words, picture and the numbers behind it")
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
@@ -156,6 +159,15 @@ if BROWSER and not said["errors"]:
              "tome: the numbers behind a chapter follow (When a value turns red has 31, it only counts them)")
     WORDS = ("readiness", "pace", "measured", "impact", "score", "start-level")        # these say numbers of the math in their words
     check_eq([i for i in WORDS if first[i]["words"] == after[i]["words"]], [], "tome: the words that say a number follow it")
+
+    # All formulas (what they say is compared with the math in tome_checks.py): each once, with every number of the math, and a moved one is marked
+    page, moved = said["written"], said["writtenAfter"]
+    check(len(page["names"]) > 100 and len(set(page["names"])) == len(page["names"]) and page["lost"] == [],
+          "tome: every formula once on All formulas, and a click on a name goes to it", (len(page["names"]), page["lost"][:5]))
+    bare = [n for n in numbers if n not in page["numbers"] and not n.startswith("player.measured.every.")]      # how often the game is read
+    check_eq([n for n in bare if not re.search(r"\.to$|^player\.phrases\.\d+\.1$", n)], [], "tome: every number of the math in a formula there")
+    check(page["moved"] == [] and set(moved["moved"]) >= set(page["numbers"]) & set(said["numbers"]["rows"]),
+          "tome: a moved number is marked there", sorted(set(page["numbers"]) & set(said["numbers"]["rows"]) - set(moved["moved"]))[:9])
 
     # Words and units: every value of checks.json once, with its range, its unit and its chapter
     said_, values = first["words"]["said"], tome.values()

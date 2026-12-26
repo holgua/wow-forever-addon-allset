@@ -138,6 +138,12 @@ def chain():
     return {c: x["takes"] for c, x in json.loads(source("checks.json"))["chain"].items()}
 
 
+def formulas():
+    """Every formula as it is written, by chapter (docs/tome/formulas.json): the chapter "All formulas" draws them, the other
+    chapters take the one over them from here"""
+    return json.loads(source("formulas.json") or "null")     # an edition before 26 Dec 2026 has none (tome_draft.edition_at)
+
+
 # ----- Where each number comes from (docs/tome/origins.json; the chapter "How sure each number is") -----
 
 MARKS = ("measured", "worked", "estimate", "choice")
@@ -199,7 +205,7 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         if markup.strip():
             pages.append('<template id="chapter-%s"><style>@scope (#leaf){\n%s}</style>\n%s</template>' % (c, style, markup))
     for name, given in (("editions", entries() if editions is None else editions), ("values", values()), ("chain", chain()),
-                        ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])):
+                        ("origins", [{k: v for k, v in e.items() if k != "is"} for e in origins()])) + ((("formulas", formulas()),) if formulas() else ()):
         pages.append('<script type="application/json" id="json-%s">%s</script>' % (name, _json(given)))
     return _fill(source("book.html"), {
         "CSS": source("book.css"), "CONTENTS": _json(contents),
@@ -207,7 +213,7 @@ def page_html(facts=None, names=None, draft=None, editions=None):
         "DUNGEONS": "[\n%s\n]" % _lines(_json(d) for d in dungeons.page_facts(facts, names)),
         "SPELLS": "{\n%s\n}" % _lines("%s:%s" % (_json(i), _json(dict(name=names["spell"][i], **s)))
                                       for i, s in dungeons.load_spells()["spells"].items()),
-        "SCRIPT": _script(ids, True, _fill(source("open.js"), {"TIPS": source("tips.js")}), read),
+        "SCRIPT": _script(ids, True, _fill(source("open.js"), dict({"TIPS": source("tips.js")}, **({"FORMULAS": source("formulas.js")} if formulas() else {}))), read),
         "CHAPTERS": "\n".join(pages)})             # last: an entry's text is never taken for a mark
 
 

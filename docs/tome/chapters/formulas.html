@@ -1,0 +1,34 @@
+<!-- Chapter: every formula of the math once, drawn from formulas.json, each after the ones it takes. A test works them out and compares them with player.js and party.js, which the add-on is compared with -->
+<style>
+.lg{display:flex;flex-wrap:wrap;gap:6px 28px;margin:0 0 20px;font-size:15px}.lg span{white-space:nowrap}
+.sc{margin-bottom:30px}.sc h2{font-size:21px;line-height:1.2;margin:0;padding:9px 16px}.sc h2 a{text-decoration:none}.sc h2 a:hover{text-decoration:underline;text-underline-offset:3px}
+.fo{display:grid;grid-template-columns:270px 18px minmax(0,1fr);gap:0 10px;padding:12px 16px;border-bottom:1px solid var(--plane);scroll-margin-top:62px;line-height:1.5;align-items:center}.fo>b{line-height:1.3}.fo>i{font-style:normal}.fo>.pts{grid-column:3}.fo:has(.rs){align-items:start}
+.fo.at{background:color-mix(in srgb,var(--hi) 30%,transparent)}
+.rw{display:grid;grid-template-columns:190px minmax(0,1fr);gap:0 14px;padding:7px 0;border-top:1px solid var(--plane)}.rw:first-child{border:0;padding-top:0}.rw:last-child{padding-bottom:0}
+.wd{overflow-x:auto;padding:12px 16px;border-bottom:1px solid var(--plane)}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:7px 18px 7px 0;border-top:1px solid var(--plane);line-height:1.4}thead th{border:0;padding-top:0}tbody th{font-weight:400}
+.f{cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--ink) 40%,transparent)}.f:hover{text-decoration-color:var(--ink)}.lit{background:var(--hi);color:#111;box-shadow:0 0 0 2px var(--hi)}
+.fo var,.wd var{font-style:italic}.nb,.by{background:var(--plane);padding:1px 5px;font-variant-numeric:tabular-nums;text-decoration:none;color:inherit}a.nb:hover{outline:1.5px solid var(--ink)}.nb.mv{background:var(--hi);color:#111}
+@media(max-width:900px){.fo{grid-template-columns:18px minmax(0,1fr);gap:2px 8px}.fo>b{grid-column:1/-1}.fo>.pts{grid-column:2}}
+@media(max-width:600px){.fo,.wd{padding:12px 8px}.rw{grid-template-columns:1fr}.rw>span{color:var(--mute)}}
+</style>
+<p class="lg"><span><a class="f">Name</a> a formula of its own</span><span>Name: a value as it is read</span><span><var>x</var> what goes into the formula</span><span><b class="nb">1</b> a number of the math</span><span>[ … ] is 1 when it holds, else 0</span></p>
+<div id="al"></div>
+<script>
+chapter({title:'All formulas',question:'How is everything worked out?',
+formula:()=>`${Object.keys(WRITTEN).length} formulas, each written once`,
+words:()=>'In the order they build on each other: a formula takes only what stands above it. The other chapters say what each one is for.',
+open(){const F=J('json-formulas'),VALUES=J('json-values'),FROM=Object.fromEntries(Object.entries(F.inputs).flatMap(([k,l])=>l.map(n=>[n,k]))),G=B.sets(),esc=n=>n.replace(/"/g,'&quot;');
+const HOME=Object.fromEntries(G.flatMap(g=>g.rows.map(r=>[r.path,[g.id,`${g.title}: ${r.label}`]]))),FIX=FIXED(B.num),home=p=>HOME[p]||['fixed',(FIX.find(([k])=>p==k||p.startsWith(k+'.'))||['','A number of the math'])[1]];
+const number=p=>`<a class="nb${B.get(p)!=B.was(p)?' mv':''}" href="#numbers" data-g="${home(p)[0]}" data-t="n:${p}">${numberText(p)}</a>`;
+const o={get:B.get,number,name:n=>WRITTEN[n]?`<a class="f" role="link" tabindex="0" data-f="${esc(n)}" data-t="f:${esc(n)}">${n}</a>`:FROM[n]?`<span data-f="${esc(n)}" data-t="f:${esc(n)}">${n}</span>`:`<var>${n}</var>`};
+const cell=l=>{const T=[];return l?`<div>${drawCases(o,l,T)}</div>${T.join('')}`:''},head=f=>f.name+(f.of?`(${f.of.map(x=>`<var>${x}</var>`).join(', ')})`:'');
+const row=f=>f.names?`<div class="wd" data-d="${f.names.join('|')}"><table><thead><tr><th></th>${f.names.map(n=>`<th>${n}</th>`).join('')}</tr></thead><tbody>${Object.keys(f.rows).map(s=>`<tr><th>${s}</th>${f.names.map(n=>`<td>${cell(WRITTEN[n].rows[s])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+:`<div class="fo" data-d="${esc(f.name)}"><b>${head(f)}</b><i>=</i>${f.by?'<div class="rs">'+Object.entries(WRITTEN[f.name].rows).map(([s,l])=>`<div class="rw"><span>${s}</span><div>${cell(l)}</div></div>`).join('')+'</div>':cell(WRITTEN[f.name].cases)}</div>`;
+$('al').innerHTML=F.sections.map(s=>{const x=LIST.find(x=>x.id==s.chapter);return`<section class="sc"><h2 class="k-${x?x.color:'e'}">${x?link(x,'',label(x)):s.title}</h2>${s.formulas.map(row).join('')}</section>`}).join('');
+const all=$('al'),places=n=>[...all.querySelectorAll('[data-f]')].filter(e=>e.dataset.f==n),light=n=>{for(const e of all.querySelectorAll('.lit'))e.classList.remove('lit');if(n)for(const e of places(n))e.classList.add('lit')};
+// pointing at a name marks it everywhere, a click goes to its formula
+all.onpointerover=e=>{if(e.pointerType!='touch')light(e.target.closest('[data-f]')?.dataset.f)};all.onpointerleave=()=>light();
+const go=n=>{const d=[...all.querySelectorAll('[data-d]')].find(e=>e.dataset.d.split('|').includes(n));if(!d)return;for(const e of all.querySelectorAll('.at'))e.classList.remove('at');d.classList.add('at');d.scrollIntoView({block:'nearest'});hideTip()};
+all.onclick=e=>{const f=e.target.closest('a[data-f]');if(f)go(f.dataset.f)};all.onkeydown=e=>{if(e.key=='Enter'&&e.target.matches('a[data-f]'))go(e.target.dataset.f)};
+return{tip:(t,a)=>{if(t=='n')return[home(a)[1],B.get(a)!=B.was(a)?`Moved. AllSet’s own: ${B.was(a)}`:''];const v=VALUES[WRITTEN[a]?.value];return[a,v?`${v.name}: ${v.is}.`:WRITTEN[a]?'':FROM[a]+'.']}}}})
+</script>

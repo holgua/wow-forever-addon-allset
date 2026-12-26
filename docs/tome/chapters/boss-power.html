@@ -37,7 +37,7 @@ p{margin:0 0 14px;max-width:100ch}.c1{color:var(--mute)}table{border-collapse:co
 </div>
 <script>
 chapter({title:'A boss’s Power',question:'How hard is this boss to kill?',
-formula:()=>'(100 × √(health × damage) + helpers) ÷ (1 − control)',
+formula:()=>B.formula('Power of a counted boss','Power in the fight','A boss’s Power'),
 words:()=>'His health and damage against an ordinary elite’s, whoever fights beside him, and what his stuns and fears take from the party.',
 uses:['level','byHand','score'],
 open(){const {S,M,D,G,value,impact,fightImpact,partyImpact,ratio,score,typical,top,powerOf,fightOf,pullOf,bossOf,needs,grade,steps,sum,f1,f2,nf,ni,pc,pw,cap,packOf,two,isOne,byHand,cur,sendTo,chart,levelNote,cliffT,perLevel,lostBy,dungeonOptions}=party;
