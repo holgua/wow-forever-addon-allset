@@ -7,13 +7,15 @@ steps do, and the proof that a simpler formula gives the same results.
                                                             and the numbers, none of the book's formula and none of its words
   python scripts/tome_janitor.py question <chapter> <answer.js>   where its answers differ from the book's
   python scripts/tome_janitor.py look <chapter>             what one step of each input does, what 10% on each number does,
-                                                            and the numbers written into the formulas
+                                                            the numbers written into the formulas, and what the chapter
+                                                            says or draws that stands somewhere else too
   python scripts/tome_janitor.py same [ref]                 whether this folder's math gives what the edition at ref
                                                             (origin/main) gives, and whether it is simpler
   python scripts/tome_janitor.py add <folder> <chapter> <kind> "<what>"       a new finding; kind: same (the results stay) or
                                                             moves (a result moves, so Holger decides)
   python scripts/tome_janitor.py note <folder> <id> <status> "<why>"          a finding's new state: open, asked, yes, done, dropped
-  python scripts/tome_janitor.py seen <folder> <chapter> <model>              after the night's work: the chapter as it is now
+  python scripts/tome_janitor.py seen <folder> <chapter> <model> <file> ...   after the night's work: the chapter as it is now, and
+                                                            the add-on's files its sentences were compared with
 
 The folder holds findings.json and seen.json: /mnt/project-files/tome-janitor.
 """
@@ -108,6 +110,12 @@ def print_of(chapter, said):
     return tome_draft.print_of([said["formula"], said["words"], [[".".join(p), v] for p, v in sorted(numbers_of(said).items())], rounded])
 
 
+def code_of(files):
+    """The add-on's files a chapter was compared with, as they are, without their comments"""
+    read_ = lambda f: open(os.path.join(tome.REPO, f), encoding="utf-8").read() if os.path.exists(os.path.join(tome.REPO, f)) else ""
+    return tome_draft.print_of([[f, re.sub(r"--.*", "", read_(f)).split()] for f in sorted(files)])
+
+
 def stored(folder, name, empty):
     path = os.path.join(folder, name)
     return json.load(open(path, encoding="utf-8")) if os.path.exists(path) else empty
@@ -129,9 +137,9 @@ def at_the_math():
             if any(f["filename"].startswith(MATH) for f in get("%s/pulls/%d/files?per_page=100" % (REPOSITORY, pr["number"])))]
 
 
-def tonight(order, findings, seen, model, prints, busy=()):
+def tonight(order, findings, seen, model, prints, busy=(), codes=code_of):
     """(chapter, why) or (None, why): first what Holger said yes to, then the open findings, then what changed. prints: chapter
-    to its print, asked only when it comes to that"""
+    to its print, asked only when it comes to that; codes: the add-on's files to theirs"""
     if busy:
         return None, "open pull requests change the math (%s)" % ", ".join(busy)
     by = lambda test: [c for c in order if any(f["chapter"] == c and test(f) for f in findings)]
@@ -141,7 +149,8 @@ def tonight(order, findings, seen, model, prints, busy=()):
         if found:
             return found[0], why
     for why, new in (("never looked at", lambda c: c not in seen), ("it changed", lambda c: seen[c]["print"] != prints(c)),
-                     ("another Claude model", lambda c: seen[c]["model"] != model)):
+                     ("another Claude model", lambda c: seen[c]["model"] != model),
+                     ("its code in the add-on changed", lambda c: seen[c]["code"] != codes(seen[c]["files"]))):
         found = [c for c in order if new(c)]
         if found:
             return found[0], why
@@ -190,6 +199,43 @@ def typed(text):
     return [(n, len(at), at[0]) for n, at in found.items()]
 
 
+SMALL = set("a an and are as at be by for from has have in is it its no not of on or so than that the their them there they this to was what when which with".split())
+SHARED = ("player.js", "player-view.js", "party.js", "party-view.js", "sets.js")      # what more than one chapter shows
+
+
+def said_in(name):
+    """The sentences of a file of the book, each with the words that say something; one of three words says too little"""
+    pieces = [x["is"] for x in tome.values().values()] if name == "checks.json" else tome_draft.prose(name)
+    for s in dict.fromkeys(s.strip() for piece in pieces for s in re.split(r"(?<=[.:?!])\s+", piece)):
+        words = frozenset(re.findall(r"[a-z\u2019]+", s.lower())) - SMALL
+        if len(words) > 3:
+            yield s, words
+
+
+def repeats(chapter, others=None):
+    """(how alike, the chapter's sentence, where it stands again, how it reads there): at least three of five words are the same"""
+    own = "chapters/%s.html" % chapter
+    here, out = list(said_in(own)), []
+    alike = lambda a, b: len(a & b) / len(a | b)
+    for i, (s, words) in enumerate(here):
+        out += [(alike(words, w), s, own, x) for x, w in here[i + 1:]]
+        for name in others or SHARED + ("checks.json",) + tuple("chapters/%s.html" % c for c in tome.chapter_ids() if c != chapter):
+            out += [(alike(words, w), s, name, x) for x, w in said_in(name)]
+    return sorted((x for x in out if x[0] >= .6), key=lambda x: (-x[0], x[1:]))
+
+
+def drawn(chapter):
+    """The pictures and boxes a chapter shares with others: {what draws it (player-view.js, party-view.js): the other chapters}"""
+    def calls(c, f):
+        """Whether a chapter takes f from the shared files and calls it; one of the same name may be its own"""
+        js = tome.chapter(c)[2]
+        return any(f in x.split(",") for x in re.findall(r"\{([\w,$]+)\}=", js)) and re.search(r"(?<![\w$])%s\(" % re.escape(f), js)
+    draws = [m[1] for name in ("player-view.js", "party-view.js") for m in re.finditer(r"(?ms)^const (\w+)=(?:\([^()]*\)|\w+)=>(.*?)(?=^const |^//|^/\*|^return\{|\Z)", tome.source(name))
+             if re.search(r"<(?:svg|div|i|button|label)[ >]", m[2])]
+    found = {f: [c for c in tome.chapter_ids() if c != chapter and calls(c, f)] for f in draws if calls(chapter, f)}
+    return {f: cs for f, cs in found.items() if cs}
+
+
 def look(chapter):
     pages = read()
     said, part = pages[chapter], part_of(pages[chapter])
@@ -211,6 +257,8 @@ def look(chapter):
             r["path"], moved, 100 * r["own"], "".join("; %s: %d" % x for x in r["moved"].items() if x[1]),
             "; " + r["error"] if "error" in r else ""))
     lines += ["", "## Numbers written into %s.js" % part, ""] + ["- %s, %d times, first in `%s`" % x for x in typed(tome.source(part + ".js"))]
+    lines += ["", "## Said here and somewhere else, the most alike first", ""] + ["- %d%%: \"%s\"\n  %s: \"%s\"" % (100 * n, s, where, x) for n, s, where, x in repeats(chapter)]
+    lines += ["", "## Drawn here and in other chapters", ""] + ["- %s: %s" % (f, ", ".join(cs)) for f, cs in drawn(chapter).items()]
     return "\n".join(lines), steps
 
 
@@ -353,9 +401,9 @@ def main(argv):
         found[0].update(state=rest[2], why=rest[3], since=today)
         store(rest[0], "findings.json", findings)
         return 0
-    if what == "seen" and len(rest) == 3 and rest[1] in chapters():
+    if what == "seen" and len(rest) > 3 and rest[1] in chapters() and all(os.path.exists(os.path.join(tome.REPO, f)) for f in rest[3:]):
         seen = stored(rest[0], "seen.json", {})
-        seen[rest[1]] = dict(print=print_of(rest[1], read()[rest[1]]), model=rest[2], date=today)
+        seen[rest[1]] = dict(print=print_of(rest[1], read()[rest[1]]), model=rest[2], date=today, files=rest[3:], code=code_of(rest[3:]))
         store(rest[0], "seen.json", seen)
         return 0
     print(__doc__)

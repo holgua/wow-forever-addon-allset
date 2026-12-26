@@ -14,8 +14,8 @@ import tome_janitor as tj  # noqa: E402
 # Tonight's chapter: his yes, then the open findings, then what changed, then nothing
 _order = ["readiness", "gear", "runs"]
 _find = lambda i, c, kind="moves", state="open": dict(id=i, chapter=c, kind=kind, state=state, what="x")
-_seen = {c: dict(print="p", model="m") for c in _order}
-_next = lambda findings=(), seen=_seen, model="m", prints=lambda c: "p", busy=(): tj.tonight(_order, findings, seen, model, prints, busy)
+_seen = {c: dict(print="p", model="m", files=[c + ".lua"], code="k") for c in _order}
+_next = lambda findings=(), seen=_seen, model="m", prints=lambda c: "p", busy=(), codes=lambda files: "k": tj.tonight(_order, findings, seen, model, prints, busy, codes)
 check_eq(_next([_find(1, "gear"), _find(2, "runs", state="yes")]), ("runs", "Holger said yes"), "tome janitor: what he said yes to comes first")
 check_eq(_next([_find(1, "runs"), _find(2, "gear"), _find(3, "readiness", state="dropped")])[0], "gear",
          "tome janitor: an open finding by the book's order; a dropped one is none")
@@ -26,6 +26,8 @@ check_eq(_next(_asked + [_find(8, "gear")])[0], None, "tome janitor: only questi
 check_eq(_next(prints=lambda c: "new" if c == "gear" else "p"), ("gear", "it changed"), "tome janitor: a chapter that changed")
 check_eq(_next(seen={c: _seen[c] for c in ("readiness", "gear")}), ("runs", "never looked at"), "tome janitor: a chapter never looked at")
 check_eq(_next(model="n"), ("readiness", "another Claude model"), "tome janitor: another Claude model looks again")
+check_eq(_next(codes=lambda files: "l" if files == ["runs.lua"] else "k"), ("runs", "its code in the add-on changed"),
+         "tome janitor: the add-on's file a chapter was compared with changed")
 check_eq(_next(), (None, "no chapter changed"), "tome janitor: nothing changed: a skip")
 check_eq(_next([_find(1, "gear")], busy=["#9"]), (None, "open pull requests change the math (#9)"),
          "tome janitor: a skip while somebody else's pull request is at the math")
@@ -90,6 +92,36 @@ check_eq(tj.typed("// 7 things\nconst a=x=>x*99+M.top.5+100,b=[R('5 to 7',0,30)]
          [("99", 2, "const a=x=>x*99+M.top.5+100,b=[R],c='',d='',e=x/99"[:len("const a=x=>x*99") + 25])],
          "tome janitor: the numbers typed into a formula, without comments, sentences and sliders")
 
+# An edition whose level stands somewhere else (26 Dec 2026: `same` stopped with a KeyError): checks.js says where it reads it
+_moved = _json.loads(_json.dumps(_book["N"]["player"]))
+_moved["snacks"] = {"fromLevel": 7}
+_tome.source = lambda name: _source(name).replace("'Buff food':'food'", "'Buff food':'snacks'") if name == "checks.js" else _source(name)
+try:
+    _levels = _draft.levels(_moved)
+finally:
+    _tome.source = _source
+check_eq((_levels["Buff food"], _levels["Mana potions"], "Ankh" in _levels), (7, _moved["food"]["fromLevel"], False),
+         "tome janitor: from which level a signal counts is read where the edition has it")
+
+# What stands twice: sentences planted in two chapters and in a file every chapter shares, and a box two chapters draw
+_plant = {"chapters/pace.html": ("<script>", "<p>A broken wagon wheel stops everybody for hours. It never rains there.</p><p>Everybody stops for hours when a wagon wheel is broken.</p><script>"),
+          "chapters/gear.html": ("<script>", "<p>One broken wagon wheel stops everybody for many hours.</p><script>"),
+          "sets.js": ("const ", "const WHEEL='A broken wagon wheel is no reason to sell the horse';\nconst ")}
+_as_is = tj.repeats("pace")
+_tome.source = lambda name: _source(name).replace(*_plant[name], 1) if name in _plant else _source(name)
+try:
+    _twice = [x for x in tj.repeats("pace") if "wagon" in x[1]]
+finally:
+    _tome.source = _source
+check_eq([(round(n, 2), s[:8], where, x[:8]) for n, s, where, x in _twice],
+         [(1, "A broken", "chapters/pace.html", "Everybod"), (.75, "A broken", "chapters/gear.html", "One brok"), (.75, "Everybod", "chapters/gear.html", "One brok")],
+         "tome janitor: a sentence that stands again, in its own chapter and in another, the most alike first; one that only shares words is none")
+check_eq([x for x in _as_is if "wagon" in x[1]], [], "tome janitor: nothing planted, nothing found")
+check_eq({c: sorted(tj.drawn(c)) for c in ("start-level", "impact", "measured")},
+         {"start-level": ["levelBar", "listed"], "impact": ["chart", "drawImpact"], "measured": []},
+         "tome janitor: the pictures a chapter shares with others")
+check("score" in tj.drawn("impact")["drawImpact"] and "impact" not in tj.drawn("impact")["drawImpact"], "tome janitor: and which chapters draw them too")
+
 # The questions for a formula of its own; what the open book says
 if _draft.BROWSER:
     _brief, _said = tj.question("start-level"), tj.read()
@@ -102,7 +134,9 @@ if _draft.BROWSER:
 # The findings' file
 with _tf.TemporaryDirectory() as _d, _cl.redirect_stdout(_io.StringIO()):
     _codes = [tj.main(a) for a in (["add", _d, "gear", "same", "two curves"], ["add", _d, "runs", "moves", "quests"],
-                                   ["note", _d, "2", "asked", "a link"], ["add", _d, "nowhere", "same", "x"], ["note", _d, "1", "gone", "x"])]
+                                   ["note", _d, "2", "asked", "a link"], ["add", _d, "nowhere", "same", "x"], ["note", _d, "1", "gone", "x"], ["seen", _d, "gear", "m"], ["seen", _d, "gear", "m", "NoFile.lua"])]
     _kept = [(f["id"], f["chapter"], f["kind"], f["state"]) for f in tj.stored(_d, "findings.json", [])]
-check_eq((_codes, _kept), ([0, 0, 0, 2, 2], [(1, "gear", "same", "open"), (2, "runs", "moves", "asked")]),
-         "tome janitor: findings are added and noted, a wrong chapter or state is refused")
+check_eq((_codes, _kept), ([0, 0, 0, 2, 2, 2, 2], [(1, "gear", "same", "open"), (2, "runs", "moves", "asked")]),
+         "tome janitor: findings are added and noted, a wrong chapter or state is refused; a chapter seen names the add-on's files")
+check(tj.code_of(["Costs.lua"]) == tj.code_of(["Costs.lua"]) != tj.code_of(["Wear.lua"]) and tj.code_of(["Costs.lua", "Wear.lua"]) == tj.code_of(["Wear.lua", "Costs.lua"]),
+      "tome janitor: the add-on's files have a print of their own, in any order")
