@@ -75,6 +75,37 @@ for what, change in (("a chapter that is gone", dict(chapter="luck")), ("a numbe
     check(len(question_faults([dict(tome.questions()[0], **change)])) == 1, "tome: planted in a question and found: " + what)
 
 
+
+
+# 1d. The shell's styles and the chapters' own (Holger, 26 Dec 2026: the formulas' styles, .ar, .hd, .big ..., squeezed "A dungeon's score"
+# and hid the headings of the dungeon lists, because chapters have classes of their own with the same names)
+def class_names(css):
+    return set(re.findall(r"\.([A-Za-z][\w-]*)", re.sub(r"/\*.*?\*/|url\([^)]*\)|\"[^\"]*\"|\d+\.\d+", "", css, flags=re.S)))
+
+
+SHELL = tome.source("book.html")
+SHELL_STYLE = re.search(r"<style>(.*?)</style>", SHELL, re.S)[1]
+SCOPE_AT = SHELL_STYLE.find("@scope") % (len(SHELL_STYLE) + 1)      # none: the whole style is the shell's
+scoped = re.search(r"@scope \(([^)]*)\)\{(.*)\n\}\n@LOOK@\n$", SHELL_STYLE[SCOPE_AT:], re.S)
+check(scoped is not None and scoped[1] == ".fx,.fo,.wd", "tome: the formulas' styles stand in @scope of where a formula is drawn (over a chapter, on All formulas)")
+GLOBAL = class_names(SHELL_STYLE[:SCOPE_AT] + tome.source("book.css"))
+FORMULA = class_names(scoped[2]) if scoped else set()
+inside = {c for c in FORMULA if c in GLOBAL}
+check_eq(sorted(inside), [], "tome: a class of the formulas' styles is in no rule outside @scope")
+# A class that a chapter styles itself and the shell styles too is how the two met. These are shared on purpose (the shell's
+# buttons, rows, scale and colours), or a rule of the shell with a parent of its own that the chapter doesn't have.
+SHARED = {"bad", "good", "warn", "btn", "seg", "row", "tk", "im", "gh", "nm", "l", "t", "c", "e"}
+meet = {}
+for name in IDS:
+    own = set()
+    for style in re.findall(r"<style>(.*?)</style>", tome.source("chapters/%s.html" % name), re.S):
+        own |= class_names(style)
+    meet[name] = sorted((own - SHARED) & GLOBAL)
+check_eq({k: v for k, v in meet.items() if v}, {}, "tome: no chapter styles a class that a style of the shell has (.ar, .hd, .big ...): the shell's would reach into it")
+# look.css styles the chapters' pieces on purpose; the one class it brings itself is the slot of a chapter's number
+check_eq([n for n in IDS if "nr" in class_names(tome.source("chapters/%s.html" % n))], [], "tome: no chapter has a class .nr: it is the slot of a chapter's number (look.css)")
+
+
 # ------------------------------------------------------------------------------------------------------------------
 # 2. No number of the math typed into a sentence
 def sentences(name):
@@ -132,7 +163,7 @@ check(len(ENEMIES) == 6 and found == [], "tome: an enemy has Power and Impact, n
 LOOK = """
 const REPORT={chapters:{},numbers:null,errors:[]};addEventListener('error',e=>REPORT.errors.push((open?.id||'contents')+': '+e.message));
 try{const tips=()=>{const none=[];for(const e of document.querySelectorAll('#leaf [data-t]')){const[t,a]=e.dataset.t.split(':'),q=view?.tip?.(t,a,e,e.getBoundingClientRect().left+20);if(!q||/undefined|NaN|\\[object/.test([q].flat().join(' ')))none.push(e.dataset.t)}return none};
-const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
+const visit=()=>(B.player.sel=B.player.FI)&&Object.fromEntries(LIST.map(x=>{history.replaceState(null,'','#'+x.id);show();const p=$('page').innerText;return[x.id,{title:document.querySelector('h1')?.innerText||'',words:$('wd')?.innerText||'',formula:$('fx')?.innerText||'',page:x.id=='editions'?p:'',said:x.id!='words'?null:Object.fromEntries([...document.querySelectorAll('#leaf [data-w]')].map(e=>[e.dataset.w,[document.querySelectorAll(`#leaf [data-w="${e.dataset.w}"]`).length,e.innerText,[...e.closest('section').querySelectorAll('a')].map(a=>a.hash.slice(1))]])),leaf:$('leaf')?$('leaf').querySelectorAll('*').length:0,sources:$('src')?$('src').children.length:0,wide:document.documentElement.scrollWidth-innerWidth,shut:[...document.querySelectorAll('#page .hd')].filter(e=>!e.closest('.fx,.fo,.wd')&&e.getBoundingClientRect().width<=1).length,bad:/undefined|NaN|\\[object|Infinity/.exec(p)?.[0]||'',tips:tips(),text:$('src')?$('src').innerText:''}]}));
 REPORT.chapters=visit();
 // All formulas: what each says, the numbers in them with those marked as moved, and that a name leads to its formula
 const written=()=>{history.replaceState(null,'','#formulas');show();const all=[...document.querySelectorAll('#al [data-d]')],on=l=>l.map(e=>e.dataset.t.slice(2));return{names:all.flatMap(e=>e.dataset.d.split('|')),numbers:on([...document.querySelectorAll('#al .nb')]),moved:on([...document.querySelectorAll('#al .nb.mv')]),lost:[...document.querySelectorAll('#al a.f')].filter(a=>{a.click();return!document.querySelector('#al .at')?.dataset.d.split('|').includes(a.dataset.f)}).map(a=>a.dataset.f)}};
@@ -158,6 +189,10 @@ if BROWSER and not said["errors"]:
     for when, chapters in (("as they are", first), ("all moved", after)):
         check_eq([(i, c["bad"]) for i, c in chapters.items() if c["bad"]], [], "tome: no broken value on a page, the numbers " + when)
         check_eq([(i, c["tips"][:5]) for i, c in chapters.items() if c["tips"]], [], "tome: every tooltip answers, the numbers " + when)
+        check_eq([(i, c["wide"]) for i, c in chapters.items() if c["wide"] > 0], [],
+                 "tome: no chapter is wider than the window (a style of the shell squeezing a chapter's own), the numbers " + when)
+        check_eq([(i, c["shut"]) for i, c in chapters.items() if c["shut"]], [],
+                 "tome: no heading of a chapter is clipped to nothing by the formulas' styles, the numbers " + when)
     numbers = [".".join(map(str, p)) for p in (lambda f: f(f, tome.numbers(), ()))(
         lambda f, v, p: [x for k, c in (v.items() if isinstance(v, dict) else enumerate(v)) for x in f(f, c, p + (k,))]
         if isinstance(v, (dict, list)) else [p])]
