@@ -1810,7 +1810,7 @@ else
         return POISON[0] or false, 1500000, 60, 1, POISON[1] or false, 1500000, 60, 1
     end
 end
--- the game's item tooltip lines AllSet looks for (DetailsPanel.lua's slot tooltip)
+-- the game's item tooltip lines AllSet looks for (DetailsHovers.lua's slot tooltip)
 DURABILITY_TEMPLATE, ITEM_LEVEL = "Durability %d / %d", "Item Level %d"
 HEADSLOT, CHESTSLOT = "Head", "Chest"     -- the game's words for two slots; the rest come from AllSet's English names
 -- This player's AddOns folder. Python sets ADDONS: { { folder, title, state }, ... } with state

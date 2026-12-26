@@ -15,7 +15,7 @@ local SCALES = PR.SPEC.scales
 -- How far a value may sit off an edge and still count as on it: the whole character's Fit is a weighted average, and
 -- four items at exactly 30% (Head, Neck, Chest, Wrist) average to 30.000000000000014 or a hair below, which was red
 -- while every line said 30% (the test coverage audit, 8 Dec 2026). The grade and the words (what is left, 100 minus the
--- wear rounded up: Rules.lua, DetailsPanel.lua) both read this, so they can't disagree.
+-- wear rounded up: Rules.lua, DetailsRows.lua) both read this, so they can't disagree.
 PR.WEAR_EPSILON = 1e-9
 local EPS = PR.WEAR_EPSILON
 -- x's grade on a scale of the spec; red: another red edge below (the durability minimum the leader set)

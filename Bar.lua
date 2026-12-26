@@ -1,78 +1,40 @@
 -- Layer: presentation
--- AllSet: what a player's rows are made of: the pool a model takes its rows and categories from (PR.ModelPool) and the
--- bar a value is shown as (PR.NewBar, PR.PaintBar). It only formats: a model says what to show, and text is never cut
--- short. (The file is named after the window it held until 25 Dec 2026, the details panel.)
+-- AllSet: the one bar every window shows a value as (PR.NewBar, PR.PaintBar) and its colours, one per grade and one for
+-- no grade (PR.GRADE_BAR, PR.BAR_NEUTRAL, PR.BarLight). It only draws: who paints a bar says how full, in which colour
+-- and with which words.
 local _, ns = ...
 local PR = ns.PR
 
--- The model is rebuilt twice a second while a panel is open, so its tables are reused instead of made new: E makes a
--- row, L a list, Grp a category. Everything taken is given back when the next model starts (Reuse). Each panel has a
--- pool of its own.
-function PR.ModelPool()
-    local entries, lists, usedE, usedL = {}, {}, 0, 0
-    local p = {}
-    function p.E(k, v)
-        usedE = usedE + 1
-        local e = entries[usedE]
-        if not e then e = {}; entries[usedE] = e end
-        e[1], e[2], e[3], e[4], e[5], e[7], e[9], e[10], e[11] = k, v, nil, nil, nil, nil, nil, nil, nil
-        e[12], e[16], e[17], e[18] = nil, nil, nil, nil
-        return e
+-- The bars' colours, each a flat fill (Holger, 8 Dec 2026: "no emboss"; FLAT below), at 75% of the textured bars'
+-- tints (Holger's pick A the same morning: the flat fills at full strength were too bright; 75% is as bright as the old
+-- textured bars at their right end). Green was the game's health bar green, measured in a screenshot, 3 Dec 2026.
+local GREEN, YELLOW, RED = { 0.38, 0.56, 0.22 }, { 0.68, 0.54, 0.15 }, { 0.6, 0.17, 0.14 }
+-- A bar with no grade, and the Quest log's quests not yet ready to turn in: gun metal with a hint of blue, #66737f
+-- (Holger, 8 Dec 2026; light gun metal #8a99a4, his pick A of 7 Dec 2026, too bright as a flat fill; the gun metal
+-- #39434a, his pick G2 of 7 Dec, almost invisible in game under the textured fill's dark left end; a plain 45% grey before)
+-- Since 15 Dec 2026 (Holger, calm-party-rows round 13: every cell with no grade one grey bar, the dark grey of a folded
+-- lamp with no grade) a bar with no grade is warm grey, #5a554e, on that lamp's dark grey, its words grey (PR.PaintBar);
+-- the Quest log's quests not yet ready stay gun metal (QUEST_TAIL, DetailsRows.lua)
+local NEUTRAL = { 0.353, 0.333, 0.306 }
+
+-- Colours come from grades (Grades.lua, the rules layer): a panel turns "good", "warn" and "bad" into a colour and
+-- decides nothing itself. Without grades a bar is neutral grey and a text white: plain state (the layer rule).
+local BAR_COLOR = { good = GREEN, warn = YELLOW, bad = RED }
+PR.GRADE_BAR = BAR_COLOR           -- the tooltip checks read a bar's grade from its colour (TooltipChecks.lua)
+-- How lit a bar's track is (Holger, 15 Dec 2026, calm-party-rows round 12: "lit means look here"): a yellow or red
+-- bar's track at 62% of its colour, so a problem lights up whatever its fill; a green one's dim, at 24%; one with no
+-- grade 68% of its warm grey, the no-grade lamp's dark grey (0.25, 0.24, 0.22: bright enough to tell an empty track
+-- from the black behind it). Returns the light and whether the colour is a grade's.
+do
+    local light = { [GREEN] = 0.24, [YELLOW] = 0.62, [RED] = 0.62 }
+    PR.BAR_UNLIT, PR.BAR_NONE_LIGHT = light[GREEN], 0.68
+    function PR.BarLight(color)
+        local l = light[color]
+        if l then return l, true end
+        return PR.BAR_NONE_LIGHT, false
     end
-    function p.L()
-        usedL = usedL + 1
-        local t = lists[usedL]
-        if not t then t = {}; lists[usedL] = t end
-        for i = #t, 1, -1 do t[i] = nil end
-        t.name, t.rows = nil, nil
-        return t
-    end
-    -- A row; returns it, so that p.Look can give its value a text colour
-    function p.Add(rows, k, v)
-        local e = p.E(k, v)
-        rows[#rows + 1] = e
-        return e
-    end
-    -- A row whose value is a bar: filled part of total, in color ({ r, g, b }), with text on it; tail (optional, with
-    -- tailColor) a second part right after it in that colour (the Quest log: the quests not yet ready to turn in, light
-    -- gun metal, Holger, 7 Dec 2026; the Quests lamp draws both, PartyPanel.lua)
-    function p.Bar(rows, k, text, part, total, color, tail, tailColor)
-        local e = p.Add(rows, k, text)
-        e[3], e[4], e[5], e[16], e[17] = part, total, color, tail, tailColor
-        return e
-    end
-    -- A row's value's text colour ({ r, g, b })
-    function p.Look(e, color)
-        e[7] = color
-        return e
-    end
-    -- A row that is the game's character window's equipment slots around the player's class crest (p.Cell adds one slot): the slot
-    -- number, its icon (a file ID or path), border and corner text colours ({ r, g, b }), the corner text, dashed (a
-    -- slot not usable yet), empty (the icon dimmed), what its tooltip shows, and a bar up its inner side: how full (0 to
-    -- 1, nil for none) and its colour, upgrade (Pawn's upgrade arrow in its top left corner) and hammer (the repair
-    -- hammer in its top right corner: "warn" orange, "bad" red, nil for none)
-    function p.Doll(rows)
-        local e = p.Add(rows, "", "")
-        e[11] = p.L()
-        return e
-    end
-    function p.Cell(e, slot, icon, border, text, textColor, dashed, empty, tip, bar, barColor, upgrade, hammer)
-        local c = p.E(slot, text)
-        c[3], c[4], c[5], c[6], c[7], c[10] = icon, border, textColor, dashed, empty, tip
-        c[8], c[9], c[12], c[13] = bar, barColor, upgrade or false, hammer or false
-        e[11][#e[11] + 1] = c
-        return c
-    end
-    -- What the tooltip of a row's key shows (handed to the panel's tooltip function)
-    function p.KeyTip(e, tip) e[9] = tip; return e end
-    function p.Grp(name, rows)
-        local g = p.L()
-        g.name, g.rows = name, rows
-        return g
-    end
-    function p.Reuse() usedE, usedL = 0, 0 end
-    return p
 end
+PR.BAR_NEUTRAL = NEUTRAL           -- a lamp with no grade (PartyPanel.lua) is a no-grade bar's track
 
 -- A value shown as a bar, as low as a row of text, the text centred on it (the Details tab's cells). width: the bar's.
 -- Since 15 Dec 2026 (Holger, "the bar is a lamp", L3, calm-party-rows round 18) a bar is drawn as the party panel's

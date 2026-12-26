@@ -1,7 +1,7 @@
 """The one hover component (Hover.lua, Holger, 13 Dec 2026: "Unify all hover overlays", look A): the builder against
 descriptions built by hand (header, badge, gaps, sections, wraps, the scale last, the footer last, empty sections
 dropped), the frame put back when it hides, and the waiting dots (they light up only while motion may move, and stop
-when the hover hides). The Details tab's hovers drawn with it: details_panel.py, readiness.py, consumables.py ...
+when the hover hides). The Details tab's hovers drawn with it: details_tab.py, readiness.py, consumables.py ...
 
 Run alone: python tests/run_tests.py hover   (the harness: tests/harness.py)
 """

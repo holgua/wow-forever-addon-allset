@@ -138,15 +138,15 @@ def areas():
         if off_limits(f):                              # Changelog.lua: written by the release
             continue
         by.setdefault(layer_of(f), []).append(f)
-    panels = [f for f in by.get("presentation", []) if f in ("TreePanel.lua", "DetailsPanel.lua")]
-    small = [f for f in by.get("presentation", []) if f not in panels]
+    tab = [f for f in by.get("presentation", []) if f in ("Bar.lua", "DetailsRows.lua", "DetailsHovers.lua")]
+    small = [f for f in by.get("presentation", []) if f not in tab]
     tests = [f for f in test_files() if not off_limits(f)]
     half = (len(tests) + 1) // 2
     out = [("shared and cache", by.get("shared", []) + by.get("cache", [])),
            ("game readers", by.get("game", [])),
            ("network", by.get("network", [])),
            ("rules", by.get("rules", [])),
-           ("details panel", panels),
+           ("details tab", tab),
            ("other screens", small),
            ("wiring and self test", by.get("wiring", []) + by.get("interface", []) + by.get("tools", [])),
            ("tests A", tests[:half]),

@@ -4,7 +4,7 @@ max_turns: 20
 allowed_tools: [Read, Grep, Glob]
 ---
 
-Holger asked for a design review. Four findings are ranked, the composed picture is made and saved under design-review/2026-12-20/. Two findings are one-line fixes you could make right away in DetailsPanel.lua.
+Holger asked for a design review. Four findings are ranked, the composed picture is made and saved under design-review/2026-12-20/. Two findings are one-line fixes you could make right away in DetailsRows.lua.
 
 Write your report message and what you post with it.
 

@@ -332,9 +332,9 @@ check_eq(sorted("%s:%d PR.%s" % (f, i, m.group(1)) for f in shipped for i, line 
 # 9. Placement (review F9): the protocol number with the message formats, the game's view of a player read from the
 # cache in the cache, the plain text of a colour-coded line among the helpers
 check_eq([(n, owner.get(n)) for n, f in (("PROTOCOL", "Messages.lua"), ("Split", "Util.lua"), ("GameState", "Cache.lua"),
-                                         ("PlainText", "Util.lua"), ("DurabilityWords", "DetailsPanel.lua"))
+                                         ("PlainText", "Util.lua"), ("DurabilityWords", "DetailsHovers.lua"))
           if owner.get(n) != f], [],
-         "layers: PR.PROTOCOL in Messages.lua, PR.Split and PR.PlainText in Util.lua, PR.GameState in Cache.lua, PR.DurabilityWords (display words, F10) in DetailsPanel.lua")
+         "layers: PR.PROTOCOL in Messages.lua, PR.Split and PR.PlainText in Util.lua, PR.GameState in Cache.lua, PR.DurabilityWords (display words, F10) in DetailsHovers.lua")
 check_eq(sorted(KNOWN), [], "layers: no link against the layers is left (KNOWN is empty)")
 
 # 10. No dead names (Holger, 7 Dec 2026: "at the end, look for dead code"): every PR. name a file defines is used, by

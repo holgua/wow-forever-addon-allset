@@ -268,7 +268,7 @@ end
 -- rank, "Rank 2" or "Rang 2", kept only when it has a number) and C_Spell.GetSpellTexture. Rows carry spell IDs only
 -- (8 Dec 2026: Holger's English client showed a German player's spells in German). The game is asked only for a spell
 -- without a name yet (and to load it when it doesn't know it: SPELL_DATA_LOAD_RESULT redraws, Core.lua); the cache is
--- written only when a name is added or a spell is gone. Read while the tooltip shows (DetailsPanel.lua).
+-- written only when a name is added or a spell is gone. Read while the tooltip shows (DetailsHovers.lua).
 local function SpellInfo(id)
     local name = C_Spell and C_Spell.GetSpellName and Name(C_Spell.GetSpellName(id))
     if not name then return nil end
@@ -330,7 +330,7 @@ end
 -- language: game.questTitles = { [quest ID] = title }, from C_QuestLog.GetTitleForQuestID. Rows carry quest IDs only
 -- (Holger, 7 Dec 2026: the same in every language, a German leader reads German titles). The game is asked only for a
 -- quest without a title yet (and to load it when it doesn't know it: QUEST_DATA_LOAD_RESULT redraws, Core.lua); the
--- cache is written only when a title is added or a quest is gone. Read while the Quest log bar's tooltip shows (DetailsPanel.lua),
+-- cache is written only when a title is added or a quest is gone. Read while the Quest log bar's tooltip shows (DetailsHovers.lua),
 -- not with every redraw.
 local function QuestTitle(id)
     local get = C_QuestLog and C_QuestLog.GetTitleForQuestID

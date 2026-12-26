@@ -442,7 +442,7 @@ fit_before = cy.eval("PR.WearTotals(%r).wear" % By)
 gby.DURABILITY[5][1] = int(gby.DURABILITY[5][2] * 0.4)
 borin_wear()
 tipv = list(cy.eval("PR.ReadinessTipValue(%r, { key = 'durability', check = PR.Check('durability'), grade = 'warn' }, "
-                    "PR.DetailsPanelModel(%r))" % (By, By)).values())
+                    "PR.DetailsModel(%r))" % (By, By)).values())
 check(cy.eval("PR.WearTotals(%r).wear" % By) == fit_before and cy.eval("PR.CheckGrade(%r, 'durability')" % By) == "warn"
       and tipv == ["40%"], "durability: a chest at 40%%: Fit as before, Durability orange, \"40%%\" in the hover: %r" % tipv)
 
