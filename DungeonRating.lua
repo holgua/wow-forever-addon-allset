@@ -171,9 +171,8 @@ local kept = {}
 local function Members(guids)
     for i = #kept, 1, -1 do kept[i] = nil end
     for i, guid in ipairs(guids) do
-        local m = { guid = guid, level = PR.Get(guid, "game.level"), role = PR.Get(guid, "game.role"),
+        local m = { guid = guid, level = PR.Number(PR.Get(guid, "game.level")), role = PR.Get(guid, "game.role"),
                     power = PR.Power(guid) }
-        if type(m.level) ~= "number" or PR.Secret(m.level) then m.level = nil end
         if type(m.role) ~= "string" or PR.Secret(m.role) then m.role = nil end
         kept[i] = m
     end

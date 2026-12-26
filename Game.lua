@@ -159,7 +159,6 @@ local function Held(guid, item)
     local row = PR.Row(guid, item)                              -- the row held, even while a newer one is on its way
     return type(row) == "table" and row or nil
 end
-local function Number(v) return type(v) == "number" and not Secret(v) and v or nil end
 local function Name(v) return type(v) == "string" and not Secret(v) and v ~= "" and v or nil end
 local function Icon(v) return (type(v) == "number" or type(v) == "string") and not Secret(v) and v or nil end
 -- One item's facts from the game; only equipLoc (or nil) while it hasn't loaded the rest (asked to load them meanwhile)
@@ -174,7 +173,7 @@ local function ReadItem(id)
         if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
         return loc and { equipLoc = loc } or nil
     end
-    return { name = name, quality = Number(quality), requiredLevel = Number(requiredLevel),
+    return { name = name, quality = PR.Number(quality), requiredLevel = PR.Number(requiredLevel),
              icon = Icon(icon),
              equipLoc = loc }
 end
@@ -460,7 +459,7 @@ local function SlotWords(id)
     kind, loc = Name(kind), Name(loc)
     local place = loc and loc ~= "" and Name(_G[loc]) or nil
     if class == WEAPON or (class == ARMOUR and sub == SHIELD) then return kind end
-    local material = class == ARMOUR and loc ~= "INVTYPE_CLOAK" and Number(sub) and sub >= 1 and sub <= MATERIALS
+    local material = class == ARMOUR and loc ~= "INVTYPE_CLOAK" and PR.Number(sub) and sub >= 1 and sub <= MATERIALS
     if material and place and kind then return place .. " " .. kind end
     return place
 end
@@ -471,7 +470,7 @@ local function DropItem(id)
         local get = C_Item and C_Item.GetItemInfoInstant
         if get then
             local _, _, _, loc, _, class, sub = get(id)
-            item.use = PR.ItemUse(Number(class), Number(sub), Name(loc))
+            item.use = PR.ItemUse(PR.Number(class), PR.Number(sub), Name(loc))
         end
     end
     return item

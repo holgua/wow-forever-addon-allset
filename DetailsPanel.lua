@@ -273,8 +273,8 @@ local unspentText = {}
 -- the points the level gives (one a level from PR.TALENT_LEVEL: level - 9), "2 unspent" in red, "None" an empty green
 -- bar, below level 10 an empty grey one. The points given: at least n, so n alone fills it while the level is unknown.
 function PR.TalentPointsGiven(guid, n)
-    local level = PR.Get(guid, "game.level")
-    if type(level) ~= "number" or PR.Secret(level) then return math.max(1, n) end
+    local level = PR.Number(PR.Get(guid, "game.level"))
+    if not level then return math.max(1, n) end
     return math.max(1, n, level - PR.TALENT_LEVEL + 1)
 end
 local function TalentsGroup(guid)

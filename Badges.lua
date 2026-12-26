@@ -94,7 +94,7 @@ end
 local function RoleSize(uf)
     local r = uf.roleIcon
     local w = r and r.GetWidth and r:GetWidth()
-    if type(w) ~= "number" or PR.Secret(w) or w < 6 then return ROLE_SIZE end
+    if not PR.Number(w) or w < 6 then return ROLE_SIZE end
     return w
 end
 

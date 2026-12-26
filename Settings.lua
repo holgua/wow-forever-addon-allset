@@ -223,47 +223,38 @@ local function Copy(t)
     return c
 end
 
+-- What a file handed over holds: the checked copy, the mode, and how the file was found
+local function Read(raw, dropped)
+    if type(raw) ~= "table" then
+        return Empty(), "normal", raw == nil and "started empty" or "not a table, started empty"
+    end
+    local fmt = raw.format
+    if fmt == PR.SETTINGS_FORMAT then return Decode(raw, dropped), "normal", "as saved" end
+    if type(fmt) == "number" and fmt > PR.SETTINGS_FORMAT then
+        return Decode(raw, dropped), "read-only", ("made by a newer AllSet (format %d)"):format(fmt)
+    end
+    -- Older or no format: the steps, one format at a time, on a copy; none for a format before the first
+    local from = type(fmt) == "number" and fmt >= 1 and fmt == math.floor(fmt) and fmt or 0
+    local copy = Copy(raw)
+    for n = from + 1, PR.SETTINGS_FORMAT do
+        local step = PR.SETTINGS_STEPS[n]
+        if not step then return Empty(), "normal", "older format, started on the defaults" end
+        step(copy)
+        copy.format = n
+    end
+    return Decode(copy, dropped), "normal", ("converted from format %d"):format(from)
+end
+
 -- Load the file the game handed over (AllSetDB). Never raises an error.
 function PR.LoadSettings()
-    local raw = AllSetDB
     local dropped = {}
-    local ok, err = pcall(function()
-        if type(raw) ~= "table" then
-            file, PR.settingsMode = Empty(), "normal"
-            PR.settingsLoad = raw == nil and "started empty" or "not a table, started empty"
-            return
-        end
-        local fmt = raw.format
-        if fmt == PR.SETTINGS_FORMAT then
-            file, PR.settingsMode, PR.settingsLoad = Decode(raw, dropped), "normal", "as saved"
-        elseif type(fmt) == "number" and fmt > PR.SETTINGS_FORMAT then
-            file, PR.settingsMode = Decode(raw, dropped), "read-only"
-            PR.settingsLoad = ("made by a newer AllSet (format %d)"):format(fmt)
-        else
-            -- Older or no format: the steps, one format at a time, on a copy; none for a format before the first
-            local from = type(fmt) == "number" and fmt >= 1 and fmt == math.floor(fmt) and fmt or 0
-            local copy = Copy(raw)
-            for n = from + 1, PR.SETTINGS_FORMAT do
-                local step = PR.SETTINGS_STEPS[n]
-                if not step then copy = nil; break end
-                step(copy)
-                copy.format = n
-            end
-            if copy then
-                file, PR.settingsLoad = Decode(copy, dropped), ("converted from format %d"):format(from)
-            else
-                file, PR.settingsLoad = Empty(), "older format, started on the defaults"
-            end
-            PR.settingsMode = "normal"
-        end
-    end)
+    local ok, read, mode, how = pcall(Read, AllSetDB, dropped)
     if not ok then
-        file, PR.settingsMode, dropped = Empty(), "read-only", {}
-        PR.settingsLoad = "error, started on the defaults: " .. tostring(err)
+        read, mode, how, dropped = Empty(), "read-only", "error, started on the defaults: " .. tostring(read), {}
     end
-    PR.settingsDropped = dropped
+    file, PR.settingsMode, PR.settingsLoad, PR.settingsDropped = read, mode, how, dropped
     PR.settingsLoaded = true
-    if PR.settingsMode == "normal" then AllSetDB = file end
+    if mode == "normal" then AllSetDB = file end
     PR.settingsStamp = PR.settingsStamp + 1
 end
 
