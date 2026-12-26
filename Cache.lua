@@ -144,8 +144,7 @@ end
 -- The whole entry (source, times, fingerprints), for the sync report and the tests; nil when there is none
 function PR.CacheEntry(guid, key)
     if PR.countReads then Count(PR.cacheReads, key) end
-    local p = PR.players[guid]
-    return p and p[key]
+    return PR.Peek(guid, key)
 end
 
 -- The whole entry without counting a read: for the sync report, the network statistics and the row sync, which look

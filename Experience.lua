@@ -5,8 +5,6 @@
 local _, ns = ...
 local PR = ns.PR
 
-local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
-
 -- The rounding steps (the Tome of Formulae's, chapter "How values are measured") and their one-character codes on the
 -- wire: the step is the largest of them not above 1% of the level's total, never below 100 (level 21, 25,000 XP: 200;
 -- level 59, about 210,000: 2,000). Every AllSet reads a code as its step: another step needs a new code
@@ -33,8 +31,8 @@ local function AtMaxLevel()
         local at = IsPlayerAtEffectiveMaxLevel()
         if not PR.Secret(at) then return at == true end
     end
-    local level = Number(PR.GameAPI.UnitLevel and PR.GameAPI.UnitLevel("player"))
-    local max = GetMaxPlayerLevel and Number(GetMaxPlayerLevel())
+    local level = PR.Number(PR.GameAPI.UnitLevel and PR.GameAPI.UnitLevel("player"))
+    local max = GetMaxPlayerLevel and PR.Number(GetMaxPlayerLevel())
     return level and max and level >= max or false
 end
 
@@ -47,7 +45,7 @@ local function ReadExperience()
     local xp, max = UnitXP("player"), UnitXPMax("player")
     local rested = GetXPExhaustion and GetXPExhaustion() or 0
     if PR.Secret(xp) or PR.Secret(max) or PR.Secret(rested) then return "unknown-secret" end
-    xp, max, rested = Number(xp), Number(max), Number(rested) or 0
+    xp, max, rested = PR.Number(xp), PR.Number(max), PR.Number(rested) or 0
     if not (xp and max and max > 0) then return "unknown" end
     local step, code = PR.ExperienceStep(max)
     local toGo = math.max(0, max - xp)

@@ -7,15 +7,13 @@
 local _, ns = ...
 local PR = ns.PR
 
-local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
-
 local Two = PR.ToBase36Two
 
 -- MAIL_INBOX_UPDATE (the mailbox is open): keep how many mails it shows and holds. Returns true when that changed.
 function PR.MailboxSeen()
     if not (GetInboxNumItems and PR.myGUID) then return false end
     local shown, total = GetInboxNumItems()
-    shown, total = Number(shown), Number(total)
+    shown, total = PR.Number(shown), PR.Number(total)
     if not shown then return false end
     total = math.max(shown, total or shown)
     local before = PR.OwnSetting("mailbox")

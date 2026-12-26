@@ -102,9 +102,8 @@ local function ServiceSpellID(i)
     local get = C_TooltipInfo and C_TooltipInfo.GetTrainerService
     local ok, data = false, nil
     if get then ok, data = pcall(get, i) end
-    local id = ok and type(data) == "table" and data.id or nil
-    if type(id) == "number" and not PR.Secret(id) and id > 0 and id == math.floor(id) then return id end
-    return nil
+    local id = ok and type(data) == "table" and PR.Number(data.id)
+    return id and id > 0 and id == math.floor(id) and id or nil
 end
 
 -- Every spell the open trainer shows that this player hasn't learned, and whether any of its spells is in the
@@ -211,8 +210,8 @@ function PR.ReadClassTrainer(done)
         local ok, spells, ours = false, nil, false
         if ranks then ok, spells, ours = pcall(ReadServices, ranks) end
         CloseList(state)
-        local level = PR.GameAPI.UnitLevel("player")
-        if not (ok and ours) or type(level) ~= "number" or PR.Secret(level) then return done(nil) end
+        local level = PR.Number(PR.GameAPI.UnitLevel("player"))
+        if not (ok and ours and level) then return done(nil) end
         return done({ level = level, spells = spells })
     end
     if not state.changed then return Read() end

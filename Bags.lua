@@ -36,12 +36,12 @@ local function BagInfo(c, slot)
     local n = c.GetContainerNumSlots(bag)
     if not (type(n) == "number" and n > 0 and not PR.Secret(n)) then return nil end
     local f, family = c.GetContainerNumFreeSlots(bag)
-    if type(f) ~= "number" or PR.Secret(f) then f = nil end
+    f, family = PR.Number(f), PR.Number(family)
     local inv = c.ContainerIDToInventoryID and bag > 0 and c.ContainerIDToInventoryID(bag)
     local itemID = bag == 0 and 0 or (inv and GetInventoryItemID and GetInventoryItemID("player", inv))
-    if PR.Secret(itemID) or type(itemID) ~= "number" then itemID = nil end
+    itemID = PR.Number(itemID)
     local kind
-    if slot.reagent or (type(family) == "number" and not PR.Secret(family) and family ~= 0) then
+    if slot.reagent or (family and family ~= 0) then
         local classID, subClassID
         if itemID and itemID > 0 and C_Item and C_Item.GetItemInfoInstant then
             classID, subClassID = select(6, C_Item.GetItemInfoInstant(itemID))
@@ -88,8 +88,7 @@ function PR.BagItems(b)
                 items[i] = false
             else
                 local id, count, link = info.itemID, info.stackCount, info.hyperlink
-                items[i] = { id = type(id) == "number" and not PR.Secret(id) and id or nil,
-                             count = type(count) == "number" and not PR.Secret(count) and count or nil,
+                items[i] = { id = PR.Number(id), count = PR.Number(count),
                              link = type(link) == "string" and not PR.Secret(link) and link or nil }
             end
         end

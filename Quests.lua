@@ -28,8 +28,6 @@ function PR.RecentTurnIns(row)
     return n
 end
 
-local function Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
-
 -- The quest log's headers (Holger, 10 Dec 2026, refine/party-quest-filter/task.md): the header above a quest says what
 -- kind of quest it is, in this client's language. A class name (the game's class names, male and female) gives the
 -- class ID, ":c11"; a profession's name (every profession the game names, and this player's own skill lines) gives its
@@ -82,9 +80,9 @@ local function ProfessionOf(header)
     -- this player's own skill window: a profession is a skill line the player can unlearn
     local S = C_SkillInfo
     if S and S.GetNumSkillLines and S.GetSkillLineInfo then
-        for i = 1, Number(S.GetNumSkillLines()) or 0 do
+        for i = 1, PR.Number(S.GetNumSkillLines()) or 0 do
             local info = S.GetSkillLineInfo(i)
-            if info and info.name == header and not info.isHeader and info.isAbandonable then return Number(info.skillID) or 0 end
+            if info and info.name == header and not info.isHeader and info.isAbandonable then return PR.Number(info.skillID) or 0 end
         end
     end
 end
@@ -124,16 +122,16 @@ local function ReadLog()
     if not (Q and Q.GetNumQuestLogEntries and Q.GetInfo) then return nil, "unknown-api" end
     local ready = Q.ReadyForTurnIn or Q.IsComplete
     local out = {}
-    local n = Number(Q.GetNumQuestLogEntries()) or 0
+    local n = PR.Number(Q.GetNumQuestLogEntries()) or 0
     local header
     local seen = {}
     for i = 1, n do
         local info = Q.GetInfo(i)
-        local id = info and Number(info.questID)
+        local id = info and PR.Number(info.questID)
         if info and PR.Secret(info.questID) then return nil, "unknown-secret" end
         if info and info.isHeader then header = info.title end
         if id and id > 0 and not info.isHeader and not info.isHidden and not info.isTask and not info.isBounty then
-            local level = Number(info.level)
+            local level = PR.Number(info.level)
             if level and level <= 0 then level = nil end
             levels[id] = level
             seen[id] = true
@@ -149,8 +147,8 @@ end
 -- How many quests the log holds at most: the game's number, or nil
 local function MaxQuests()
     local Q = C_QuestLog
-    local max = Q and Q.GetMaxNumQuestsCanAccept and Number(Q.GetMaxNumQuestsCanAccept())
-    return max or Number(MAX_QUESTLOG_QUESTS)
+    local max = Q and Q.GetMaxNumQuestsCanAccept and PR.Number(Q.GetMaxNumQuestsCanAccept())
+    return max or PR.Number(MAX_QUESTLOG_QUESTS)
 end
 
 -- The quests row (inline, Holger's pick C1, 7 Dec 2026): ready to turn in, in the log, the most the log holds,
@@ -176,7 +174,7 @@ end
 local function TurnIns() return PR.OwnSetting("turnedIn") or {} end
 -- QUEST_TURNED_IN: this player turned in a quest. Returns true when the list changed.
 function PR.QuestTurnedIn(id)
-    id = Number(id)
+    id = PR.Number(id)
     if not (id and PR.myGUID) then return false end
     justTurnedIn[id] = true
     local list = { { id = id, level = levels[id], at = ServerTime() } }
@@ -299,8 +297,8 @@ local function Objectives(id)
         if PR.Secret(o.numFulfilled) or PR.Secret(o.numRequired) or PR.Secret(o.text) or PR.Secret(o.finished) then
             return false
         end
-        local need = Number(o.numRequired)
-        local have = Number(o.numFulfilled) or 0
+        local need = PR.Number(o.numRequired)
+        local have = PR.Number(o.numFulfilled) or 0
         if not need or need <= 0 then need, have = 1, o.finished and 1 or 0 end
         out[#out + 1] = { have = math.min(have, need), need = need, text = type(o.text) == "string" and o.text or "" }
     end
@@ -317,7 +315,7 @@ end
 local function InLog(id)
     local Q = C_QuestLog
     local index = Q and Q.GetLogIndexForQuestID and Q.GetLogIndexForQuestID(id)
-    return not PR.Secret(index) and Number(index) ~= nil
+    return PR.Number(index) ~= nil
 end
 PR.QuestInLog = InLog
 
@@ -387,7 +385,7 @@ local function RewardItems(n, info, id)
         else
             _, _, num, _, _, item = GetQuestLogRewardInfo(i, id)
         end
-        local itemID, count = Number(item), Number(num) or 1
+        local itemID, count = PR.Number(item), PR.Number(num) or 1
         if itemID then out[#out + 1] = itemID .. "." .. count end
     end
     return table.concat(out, "*")
@@ -401,25 +399,25 @@ end
 -- selected in the game's quest log for its text, and the selection put back. Also this player's own page for the
 -- quest panel (Game.lua, no network). nil when the quest isn't in the log.
 local function ReadQuestPage(id)
-    id = Number(id)
+    id = PR.Number(id)
     local Q = C_QuestLog
     if not (id and Q and Q.GetLogIndexForQuestID and Q.SetSelectedQuest and GetQuestLogQuestText) then
         return id and "unknown-api" or nil
     end
     local index = Q.GetLogIndexForQuestID(id)
     if PR.Secret(index) then return "unknown-secret" end
-    if not Number(index) then return nil end
+    if not PR.Number(index) then return nil end
     local before = Q.GetSelectedQuest and Q.GetSelectedQuest()
     Q.SetSelectedQuest(id)
     local ok, desc, summary = pcall(GetQuestLogQuestText, index)
     local objs = Objectives(id)
     local choices = GetNumQuestLogChoices and GetQuestLogChoiceInfo
-        and RewardItems(Number(GetNumQuestLogChoices(id)) or 0, "choice", id) or ""
+        and RewardItems(PR.Number(GetNumQuestLogChoices(id)) or 0, "choice", id) or ""
     local rewards = GetNumQuestLogRewards and GetQuestLogRewardInfo
-        and RewardItems(Number(GetNumQuestLogRewards(id)) or 0, "reward", id) or ""
-    local xp = GetQuestLogRewardXP and Number(GetQuestLogRewardXP(id)) or 0
-    local money = GetQuestLogRewardMoney and Number(GetQuestLogRewardMoney(id)) or 0
-    Q.SetSelectedQuest(Number(before) or 0)            -- the game's selection as it was
+        and RewardItems(PR.Number(GetNumQuestLogRewards(id)) or 0, "reward", id) or ""
+    local xp = GetQuestLogRewardXP and PR.Number(GetQuestLogRewardXP(id)) or 0
+    local money = GetQuestLogRewardMoney and PR.Number(GetQuestLogRewardMoney(id)) or 0
+    Q.SetSelectedQuest(PR.Number(before) or 0)            -- the game's selection as it was
     if not ok or PR.Secret(desc) or PR.Secret(summary) or objs == false then return "unknown-secret" end
     local names = {}
     for i, o in ipairs(objs or {}) do names[i] = o.need .. "." .. Escape(ObjectiveName(o.text)) end
@@ -476,7 +474,7 @@ function PR.ShareQuest(id)
     local before = C_QuestLog.GetSelectedQuest and C_QuestLog.GetSelectedQuest()
     C_QuestLog.SetSelectedQuest(id)
     QuestLogPushQuest()
-    C_QuestLog.SetSelectedQuest(Number(before) or 0)
+    C_QuestLog.SetSelectedQuest(PR.Number(before) or 0)
     return true
 end
 -- Whether the quest is tracked; nil when the game can't say

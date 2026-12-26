@@ -28,22 +28,6 @@ local function ReadUnspentTalentPoints()
     return secret and "unknown-secret" or "unknown"
 end
 
--- The talent trees (Holger, 4 Dec 2026, his pick A: the game's talent window for any player), for the talent window
--- (TalentWindow.lua). WoW Forever keeps the three trees of a class in one trait tree (treeIDs has one ID): each tab is
--- a display group (C_Traits.GetGroupDisplayInfoByTreeID: groupID, displayName, icon, orderIndex), a talent belongs to
--- the tab whose groupID is among its node's groupIDs (from ForeverPlusPlus's notes on Forever's API, 4 Dec 2026). The
--- owner sends the layout with the ranks, so the checker never needs another class's tree from its own game:
--- tabs in the game's order separated by "/", each "<points>:<icon>:<tree ID>.<group ID>:<name>=" then its talents by
--- tier and column,
--- comma-separated, each "<tier><column><rank><max ranks>" (one base-36 digit each, from 0) then its spell ID in base 36,
--- then ">" and the tier and column of each talent its arrow points to: "5:135920:790.11650:Holy=015013cj,1035o6>21,...".
--- The tab's IDs (key 1, 8 Dec 2026; key g had only the name): every client names the tab in its own language from them
--- (Game.lua, PR.RefreshTalentNames), the owner's name only where its game doesn't say (a German player's "Heilig").
--- Tier and column come from the node's posX/posY (TalentSlots). An arrow only points down or across within a tab.
--- Points are the ranks added up (the number above the
--- tab in the game's window). The rank is activeRank (what is learned; currentRank also counts changes not applied).
--- "unknown-api" without the API.
-local function TalentNumber(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
 -- The game places the talents freely at posX and posY and the tabs 4000 apart; positions closer than 300 share a column
 -- (a tier), and the smallest distance between two of them is one column (one tier). The same arithmetic as GW2 UI's
 -- talent window for Forever (Games/Forever/Character/talentsData.lua, read 4 Dec 2026), so a tab whose first column
@@ -65,6 +49,21 @@ local function TalentSlots(values)
     return slotOf, starts[1] or 0, step or 1
 end
 local topTree, treesRead           -- the tree with the most points at the last read: 1 to 3, 0 without a point, nil unknown
+-- The talent trees (Holger, 4 Dec 2026, his pick A: the game's talent window for any player), for the talent window
+-- (TalentWindow.lua). WoW Forever keeps the three trees of a class in one trait tree (treeIDs has one ID): each tab is
+-- a display group (C_Traits.GetGroupDisplayInfoByTreeID: groupID, displayName, icon, orderIndex), a talent belongs to
+-- the tab whose groupID is among its node's groupIDs (from ForeverPlusPlus's notes on Forever's API, 4 Dec 2026). The
+-- owner sends the layout with the ranks, so the checker never needs another class's tree from its own game:
+-- tabs in the game's order separated by "/", each "<points>:<icon>:<tree ID>.<group ID>:<name>=" then its talents by
+-- tier and column,
+-- comma-separated, each "<tier><column><rank><max ranks>" (one base-36 digit each, from 0) then its spell ID in base 36,
+-- then ">" and the tier and column of each talent its arrow points to: "5:135920:790.11650:Holy=015013cj,1035o6>21,...".
+-- The tab's IDs (key 1, 8 Dec 2026; key g had only the name): every client names the tab in its own language from them
+-- (Game.lua, PR.RefreshTalentNames), the owner's name only where its game doesn't say (a German player's "Heilig").
+-- Tier and column come from the node's posX/posY (TalentSlots). An arrow only points down or across within a tab.
+-- Points are the ranks added up (the number above the
+-- tab in the game's window). The rank is activeRank (what is learned; currentRank also counts changes not applied).
+-- "unknown-api" without the API.
 local function ReadTalents()
     topTree, treesRead = nil, true
     local config, info, tr = ActiveConfig()
@@ -76,10 +75,10 @@ local function ReadTalents()
         local groups = tr.GetGroupDisplayInfoByTreeID(treeID) or {}
         for _, g in ipairs(groups) do
             if type(g.groupID) == "number" and not byGroup[g.groupID] then
-                local tab = { groupID = g.groupID, treeID = treeID, order = TalentNumber(g.orderIndex) or #tabs,
+                local tab = { groupID = g.groupID, treeID = treeID, order = PR.Number(g.orderIndex) or #tabs,
                               name = (type(g.displayName) == "string" and not PR.Secret(g.displayName)
                                       and g.displayName or ""):gsub("[/=,:]", " "),
-                              icon = TalentNumber(g.icon), nodes = {}, points = 0 }
+                              icon = PR.Number(g.icon), nodes = {}, points = 0 }
                 tabs[#tabs + 1] = tab
                 byGroup[g.groupID] = tab
             end
@@ -88,13 +87,13 @@ local function ReadTalents()
             local n = tr.GetNodeInfo(config, nodeID)
             local tab
             for _, gid in ipairs(n and n.groupIDs or {}) do if byGroup[gid] then tab = byGroup[gid] end end
-            local x, y, max = n and TalentNumber(n.posX), n and TalentNumber(n.posY), n and TalentNumber(n.maxRanks)
+            local x, y, max = n and PR.Number(n.posX), n and PR.Number(n.posY), n and PR.Number(n.maxRanks)
             if tab and x and y and max and max > 0 and n.isVisible ~= false and n.entryIDs and #n.entryIDs > 0 then
-                local rank = TalentNumber(n.activeRank) or TalentNumber(n.currentRank) or 0
+                local rank = PR.Number(n.activeRank) or PR.Number(n.currentRank) or 0
                 local entry = n.entryIDs[1]
                 local e = entry and tr.GetEntryInfo and tr.GetEntryInfo(config, entry)
                 local d = e and e.definitionID and tr.GetDefinitionInfo and tr.GetDefinitionInfo(e.definitionID)
-                local spell = d and TalentNumber(d.spellID) or 0
+                local spell = d and PR.Number(d.spellID) or 0
                 local node = { id = nodeID, tab = tab, x = x, y = y, rank = rank, max = max, spell = spell,
                                edges = n.visibleEdges }
                 nodes[#nodes + 1] = node
