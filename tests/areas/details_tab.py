@@ -1,6 +1,6 @@
 """The Details tab: header, paper doll, wear & tear, bars' tooltips, bag and talent windows, redraws
 
-Run alone: python tests/run_tests.py details_panel   (the harness: tests/harness.py)
+Run alone: python tests/run_tests.py details_tab   (the harness: tests/harness.py)
 """
 from harness import *  # noqa: F401,F403
 

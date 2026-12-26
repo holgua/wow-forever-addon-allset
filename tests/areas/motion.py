@@ -1,7 +1,7 @@
 """Motion (Motion.lua): the curve, channels, the clock and driver, the gates, Counter and Flip-through, random
 sessions, budgets and the switch (architecture https://claude.ai/artifact/8Zg2DoErYKfr3pUAiYe2cp, test groups A to E,
 I, L and M of pull request 1; O, the proof that these checks bite, is tests/areas/motion_mutations.py), and the keyed
-lists (group F of pull request 2: Motion.List here; the panels' keys in party_panel.py and details_panel.py)
+lists (group F of pull request 2: Motion.List here; the panels' keys in party_panel.py and details_tab.py)
 
 Run alone: python tests/run_tests.py motion   (the harness: tests/harness.py)
 Nothing in AllSet moves with Motion.lua yet (the panels use only its keyed lists): every check drives it by hand, on one client, with the fake clock (NOW) and the

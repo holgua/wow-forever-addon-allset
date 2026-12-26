@@ -162,7 +162,7 @@ local function MailRows(d, guid)
 end
 -- The header's one hover (Holger's pick C, 11 Dec 2026; in sections, 13 Dec 2026): only what the header doesn't
 -- show. The name in its class colour, the score on its badge; without AllSet, offline or not known yet only the state
--- under it. Else Fix these and Improve these (PR.ReadinessReasons, DetailsPanel.lua), then the
+-- under it. Else Fix these and Improve these (PR.ReadinessReasons, DetailsHovers.lua), then the
 -- sections Hearthstone, Experience and Mail, each always listed (Unknown, None), so their keys never move. No zone,
 -- level, class or phrase (the header shows them), no explanation.
 local function WholeHeader(guid)
@@ -193,10 +193,11 @@ local function WholeHeader(guid)
 end
 function PR.HeaderTooltip(guid, T) PR.Hover(T or PR.HoverTip(), WholeHeader(guid)) end
 -- What the hover's lines depend on: the player's cache, the settings, the required list and the offline minutes
--- (PR.DetailsTabTipStamp: the readiness, every row and the level), and the Hearthstone's minutes left (counting down
--- while open)
+-- (the readiness, every row and the level), and the Hearthstone's minutes left (counting down while open)
 function PR.HeaderTipStamp(guid)
-    return PR.DetailsTabTipStamp(guid), PR.HearthMinutes(guid) or -1
+    local _, minutes = PR.OfflineText(guid)
+    return PR.PlayerStamp(guid) .. ":" .. PR.settingsStamp .. ":" .. PR.requiredStamp .. ":" .. PR.dropStamp .. ":"
+        .. (minutes or 0), PR.HearthMinutes(guid) or -1
 end
 
 ---------------------------------------------------------------------------

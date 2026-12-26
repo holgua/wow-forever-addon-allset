@@ -55,11 +55,12 @@ Chat.lua
 Badges.lua
 Minimap.lua
 CharacterTab.lua
-TreePanel.lua
+Bar.lua
 Header.lua
 Changelog.lua
 ChangelogWindow.lua
-DetailsPanel.lua
+DetailsRows.lua
+DetailsHovers.lua
 BagWindow.lua
 TalentWindow.lua
 Menu.lua

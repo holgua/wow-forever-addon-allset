@@ -158,7 +158,7 @@ ok, err = w33.clients[LEAD].execute("""
     for n, fn in pairs(PR.GameAPI) do seam[n] = fn; PR.GameAPI[n] = nil end
     local ok, err = pcall(function()
         for _, m in ipairs(ROSTER) do
-            assert(PR.DetailsPanelModel(m.guid), "details panel model")
+            assert(PR.DetailsModel(m.guid), "details panel model")
             PR.Violations(m.guid); PR.Look(m.guid); PR.GameState(m.guid)
         end
     end)

@@ -62,7 +62,7 @@ NOT_THE_GAMES = {"SetModelUnit", "SetModelCreature", "PawnCommon", "PawnIsScaleV
                  "PawnIsItemAnUpgrade", "PawnIsInitialized", "GetMinimapShape"}
 # _G[...] with a name the code works out: the table whose names it takes, or None where the name is read elsewhere (a
 # font, the game seam's list) or the game itself hands it over (an item's place)
-BY_TABLE = {("Equipment.lua", "n[1]"): "SLOT_NAMES", ("TreePanel.lua", "GAME_SLOT[slot]"): "GAME_SLOT",
+BY_TABLE = {("Equipment.lua", "n[1]"): "SLOT_NAMES",
             ("AllSet-Tests/SelfTest.lua", "Data.GAME_SLOT[slot]"): None, ("Game.lua", "loc"): None,
             ("QuestPanel.lua", "font"): None, ("QuestPanel.lua", "SMALL_FONT"): None, ("Util.lua", "space"): None,
             ("Util.lua", "entry"): None, ("AllSet-Tests/SimulateGroup.lua", "space"): None}

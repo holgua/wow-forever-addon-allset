@@ -5,7 +5,8 @@ Run by the Tests workflow on every pull request (git diff of the PR against its 
 A pure refactor (no change in behaviour) opts out with the pull request label "no-tests-needed"
 (the workflow passes the PR's labels in LABELS). See "Which tests a change needs" in CLAUDE.md.
 
-UI code (an add-on file of the presentation layer that draws: CreateFrame or GameTooltip) comes with a picture: a
+UI code (an add-on file of the presentation layer that draws, CreateFrame or GameTooltip, or that makes the rows a
+panel draws, PR.ModelPool) comes with a picture: a
 golden picture under tests/visual/golden/ or the self test's steps and screen list in AllSet-Tests/ (Holger, 9 Dec
 2026, the test coverage audit: "every change to UI comes with its self test steps and screenshots"). A UI change no
 picture shows opts out with the label "no-screenshot-needed"; a pure refactor's "no-tests-needed" covers it too.
@@ -36,7 +37,8 @@ def is_code(path):
 
 def is_ui(path, text_of=None):
     """An add-on file that draws: AllSet's own Lua (not AllSet-Tests, not the tests) whose layer is presentation and
-    that makes frames or fills the game's tooltip. A file the change deletes is none."""
+    that makes frames, fills the game's tooltip or makes the rows a panel draws (PR.ModelPool: DetailsRows.lua). A file
+    the change deletes is none."""
     if "/" in path or not path.endswith(".lua"):
         return False
     if text_of is None:
@@ -47,7 +49,8 @@ def is_ui(path, text_of=None):
             except OSError:
                 return ""
     text = text_of(path)
-    return text.startswith("-- Layer: presentation") and ("CreateFrame" in text or "GameTooltip" in text)
+    return text.startswith("-- Layer: presentation") and any(
+        name in text for name in ("CreateFrame", "GameTooltip", "PR.ModelPool"))
 
 
 def shows_ui(path):

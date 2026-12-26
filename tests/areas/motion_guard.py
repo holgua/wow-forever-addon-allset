@@ -8,7 +8,7 @@ Run alone: python tests/run_tests.py motion_guard   (the harness: tests/harness.
    Apply function (what Motion hands back, drawn), on a line that says why it snaps ("-- snap: <why>"), or in an
    exempt function with its reason. Anything else would jump while the rest moves. A bar is painted with its owner and key (PR.PaintBar(...,
    f, key)), so it glides.
-2. A kind for every row (PR.ROW_MOTION, DetailsPanel.lua): every row key a player's model holds, in every
+2. A kind for every row (PR.ROW_MOTION, DetailsRows.lua): every row key a player's model holds, in every
    party these worlds make (each class with a reagent, a pet, special bags), has a kind of motion, and every kind is
    one Motion knows; no entry is left that no model draws.
 3. Motion on equals motion off: party_panel.py runs one session twice and compares the panel widget by widget.
@@ -37,7 +37,7 @@ PARTY = {
     },
     "factories": set(),
 }
-BARS = {                       # the bars every window draws (TreePanel.lua)
+BARS = {                       # the bars every window draws (Bar.lua)
     "builders": {"PR.NewBar", "Line"},
     "exempt": {},
     "factories": set(),
@@ -71,7 +71,7 @@ BOSS = {                       # the boss window (23 Dec 2026), beside the Dunge
     "factories": set(),
 }
 MOVING = {"BossPanel.lua": BOSS, "PartyPanel.lua": PARTY, "DungeonPanel.lua": DUNGEON, "DungeonDetails.lua": DUNGEON_SIDE,
-          "TreePanel.lua": BARS, "Header.lua": HEADER,
+          "Bar.lua": BARS, "Header.lua": HEADER,
           "QuestPanel.lua": QUEST}
 SETS = re.compile(r":(SetText|SetTextColor|SetValue|SetStatusBarColor|SetAlpha|SetPoint|SetSize|SetWidth|SetHeight)\(")
 DEF = re.compile(r"^(?:local\s+)?function\s+([\w.:]+)\s*\(|^([\w.]+)\s*=\s*function\s*\(|"
@@ -163,7 +163,7 @@ check([n for n, _, _ in bites] == [2, 3, 11],
 ROWS = """function()
     local out = {}
     for guid in PR.EachPlayer() do
-        local m = PR.DetailsPanelModel(guid)
+        local m = PR.DetailsModel(guid)
         for _, g in ipairs(m and m.groups or {}) do
             for _, e in ipairs(g.rows) do
                 if e[1] ~= "" then

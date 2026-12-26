@@ -11,7 +11,7 @@ moves and has no movement file.
 from harness import *  # noqa: F401,F403
 from frames import Movements, bags, click, leave_and_join, member, quest_party, quests, worn
 
-COVERS = ["PartyPanel.lua", "Header.lua", "TreePanel.lua"]
+COVERS = ["PartyPanel.lua", "Header.lua", "Bar.lua"]
 BORIN, CIRA = "Borin Stonehand", "Cira Moonwhisper"
 FAR = "The Northern Stranglethorn Vale Highlands"          # a zone's name that takes two lines
 

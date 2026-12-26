@@ -6,7 +6,7 @@
    measure again (README, "Measure again") and change only this block. */
 :root {
   /* One game unit in CSS pixels: 1, game units, by default (Holger, 9 Dec 2026). 1.86 is what a unit measures on
-     Holger's 3456x2234 screenshots (DetailsPanel's VALUE_W 136 = 253 px, WoWScrnShot_120826_115536). */
+     Holger's 3456x2234 screenshots (the old details panel's VALUE_W 136 = 253 px, WoWScrnShot_120826_115536). */
   --u: 1px;
   /* The game's font (Friz Quadrata) is licensed to Blizzard: a free lookalike, closest of six compared on 9 Dec 2026 */
   --wow-font: "Quattrocento Sans", "Philosopher", Georgia, serif;
@@ -28,7 +28,7 @@
   --wow-plate-rim: #8a6a45;      /* its rim and the ornaments at its ends */
   --wow-frame: #2b2118;          /* the window's title bar */
   --wow-frame-rim: #4a4540;      /* the window's metal border */
-  --wow-ring: #9e844d;           /* portrait and badge rings: 0.62, 0.52, 0.30 in TreePanel.lua */
+  --wow-ring: #9e844d;           /* portrait and badge rings: 0.62, 0.52, 0.30 in PartyPanel.lua */
   /* MEASURED, WoWScrnShot_120926_155827 (party panel, Stormwind, 9 Dec 2026, 251-alpha) */
   --wow-ground: #312c29;         /* the window's brighter ground above its inset (ButtonFrameTemplate's Bg) */
   --wow-inset: #111111;          /* the template's darker inset, where the rows sit */
@@ -38,11 +38,11 @@
   --wow-tip-rim: #85786a;
 
   /* AllSet's own colours, copied from its code (tests/areas/repo_checks.py checks they still match) */
-  --grade-bar-good: #618f38;     /* DetailsPanel.lua GREEN  0.38, 0.56, 0.22 */
-  --grade-bar-warn: #ad8a26;     /* DetailsPanel.lua YELLOW 0.68, 0.54, 0.15 */
-  --grade-bar-bad: #992b24;      /* DetailsPanel.lua RED    0.6, 0.17, 0.14 */
-  --grade-bar-none: #5a554e;     /* DetailsPanel.lua NEUTRAL 0.353, 0.333, 0.306 (a bar with no grade) */
-  --grade-bar-tail: #667380;     /* DetailsPanel.lua QUEST_TAIL 0.4, 0.45, 0.5 (the Quest log's open quests) */
+  --grade-bar-good: #618f38;     /* Bar.lua GREEN  0.38, 0.56, 0.22 */
+  --grade-bar-warn: #ad8a26;     /* Bar.lua YELLOW 0.68, 0.54, 0.15 */
+  --grade-bar-bad: #992b24;      /* Bar.lua RED    0.6, 0.17, 0.14 */
+  --grade-bar-none: #5a554e;     /* Bar.lua NEUTRAL 0.353, 0.333, 0.306 (a bar with no grade) */
+  --grade-bar-tail: #667380;     /* DetailsRows.lua QUEST_TAIL 0.4, 0.45, 0.5 (the Quest log's open quests) */
   --grade-text-good: #40e640;    /* Badges.lua GRADE_TEXT.good 0.25, 0.9, 0.25 */
   --grade-text-warn: #ff9933;    /* Badges.lua GRADE_TEXT.warn 1, 0.6, 0.2 */
   --grade-text-bad: #ff4d4d;     /* Badges.lua GRADE_TEXT.bad  1, 0.3, 0.3 */

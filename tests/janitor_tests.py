@@ -25,6 +25,9 @@ check("tests/janitor_tests.py" not in _all and "scripts/janitor.py" not in _all,
       "janitor: the janitor's own script and test are in no area (it never changes itself)")
 check(all(f in dict(_areas)["network"] for f in ("Comm.lua", "RowSync.lua", "Watch.lua")),
       "janitor: an add-on area is a layer, read from the file's -- Layer: line")
+check(dict(_areas)["details tab"] == ["Bar.lua", "DetailsRows.lua", "DetailsHovers.lua"],
+      "janitor: the Details tab's bar, rows and hovers are an area of their own (named in areas(): a file renamed or split "
+      "is named there again)", dict(_areas)["details tab"])
 
 # The rotation: one run a night (Holger, 7 Dec 2026), the areas in order, every area once within as many nights as
 # there are areas; an extra run by hand (run 2) takes the next area

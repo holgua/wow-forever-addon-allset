@@ -199,7 +199,7 @@ check(all(os.path.exists(os.path.join(REPO, f)) for f in run_tests.SLOW_TRIGGERS
       "runner: every file that makes a run slow exists",
       [f for f in run_tests.SLOW_TRIGGERS if not os.path.exists(os.path.join(REPO, f))])
 check_eq([run_tests.run_slow(False, False, False, [])[0],
-          run_tests.run_slow(False, False, False, ["DetailsPanel.lua", "CLAUDE.md", "tests/areas/badges.py"])[0]],
+          run_tests.run_slow(False, False, False, ["DetailsRows.lua", "CLAUDE.md", "tests/areas/badges.py"])[0]],
          [False, False], "runner: a change to the panel, docs or other tests runs quick, without the slow files")
 check_eq([run_tests.run_slow(False, False, False, ["Checks.lua", "Comm.lua"]),
           run_tests.run_slow(False, False, False, ["tests/areas/memory.py"])[0],
@@ -489,9 +489,9 @@ def _hex(rgb):
 
 _kit = open(os.path.join(REPO, "docs", "mockup-kit", "kit.css"), encoding="utf-8").read()
 _kit_colors = dict(re.findall(r"--([\w-]+): (#[0-9a-f]{6});", _kit))
-_details = open(os.path.join(REPO, "DetailsPanel.lua"), encoding="utf-8").read()
-_bars = re.search(r"local GREEN, YELLOW, RED = \{ ([\d., ]+) \}, \{ ([\d., ]+) \}, \{ ([\d., ]+) \}", _details).groups()
-_neutral = re.search(r"local NEUTRAL = \{ ([\d., ]+) \}", _details).group(1)
+_bar = open(os.path.join(REPO, "Bar.lua"), encoding="utf-8").read()
+_bars = re.search(r"local GREEN, YELLOW, RED = \{ ([\d., ]+) \}, \{ ([\d., ]+) \}, \{ ([\d., ]+) \}", _bar).groups()
+_neutral = re.search(r"local NEUTRAL = \{ ([\d., ]+) \}", _bar).group(1)
 _texts = dict(re.findall(r"(good|warn|bad) = \{ ([\d., ]+) \}",
                          re.search(r"PR\.GRADE_TEXT = \{(.*)\}", open(os.path.join(REPO, "Badges.lua"),
                                                                        encoding="utf-8").read()).group(1)))
@@ -499,4 +499,4 @@ _code_colors = {"grade-bar-good": _bars[0], "grade-bar-warn": _bars[1], "grade-b
                 "grade-bar-none": _neutral, "grade-text-good": _texts["good"], "grade-text-warn": _texts["warn"],
                 "grade-text-bad": _texts["bad"], "wow-gold": "1, 0.82, 0"}
 check_eq({k: _kit_colors.get(k) for k in _code_colors}, {k: _hex(v.split(",")) for k, v in _code_colors.items()},
-         "mock-up kit: its bar, grade and gold colours are the add-on's (DetailsPanel.lua, Badges.lua)")
+         "mock-up kit: its bar, grade and gold colours are the add-on's (Bar.lua, Badges.lua)")

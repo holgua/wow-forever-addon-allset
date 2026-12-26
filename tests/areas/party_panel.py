@@ -157,8 +157,8 @@ def watches(w, start, sender=LEAD):
 
 
 def model_rows(w, guid, viewer=LEAD):
-    """The rows' texts as the model the columns are drawn from has them (PR.DetailsPanelModel): {"Fit": "98%", ...}"""
-    m = w.g(viewer).PR.DetailsPanelModel(guid)
+    """The rows' texts as the model the columns are drawn from has them (PR.DetailsModel): {"Fit": "98%", ...}"""
+    m = w.g(viewer).PR.DetailsModel(guid)
     return {r[1]: r[2] for g_ in m.groups.values() for r in g_.rows.values() if isinstance(r[1], str)}
 
 
@@ -353,9 +353,9 @@ check(most_ > 1 and gr.heights["open"] == 12 * most_ + 12,
       "grid: a quest section is 12 per line plus 12 (6 above, 6 below): %d lines, %r" % (most_, gr.heights["open"]))
 # Cira's "Spells to learn" says "12, 5 new spells" in words, no bar: two lines in its 50-wide cell
 w.clients[LEAD].execute("""
-    local model = PR.DetailsPanelModel
+    local model = PR.DetailsModel
     WRAP_GUID = %r
-    PR.DetailsPanelModel = function(guid)
+    PR.DetailsModel = function(guid)
         local m = model(guid)
         if m and guid == WRAP_GUID then
             for _, gr in ipairs(m.groups) do
@@ -375,7 +375,7 @@ check(gw.bad == "" and gw.heights["talents"] == 36 and gw.tops["bags"] == gr.top
       "grid: a two-line value (Cira's 12, 5 new spells) makes Talents 36, one step taller, every row below one step lower, "
       "all on the beat: talents %r, bags %r to %r: %s" % (gw.heights["talents"], gr.tops["bags"], gw.tops["bags"], gw.bad))
 check(w.clients[LEAD].eval(CENTRE)().bad == "", "grid: with the wrap, every key and cell still centred on its row")
-w.clients[LEAD].execute("PR.DetailsPanelModel = WRAP_MODEL")
+w.clients[LEAD].execute("PR.DetailsModel = WRAP_MODEL")
 g.AllSetPartyPanel.Refresh()
 play(w, LEAD, 2)
 check(w.clients[LEAD].eval(GRID_CHECK)().heights["talents"] == 24, "grid: the wrap gone, Talents 24 again")
