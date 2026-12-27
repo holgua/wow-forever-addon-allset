@@ -12,7 +12,7 @@ Unattended, one chapter a night on Opus (Holger, 25 Dec 2026: "make sure that th
 - **A calculation decides, never an opinion.** "Looks nicer" is no reason. A change needs a proven mistake, a sentence the code proves wrong or another one repeats, or a number, a special case or a function less.
 - **No result moves without Holger's yes.** `same` says "All the same" before anything is merged; a difference in the last digit shown is a moved result.
 - **What he approved stays.** An example, a law, an exception or a result in `checks.json` and `results.json` is never changed, loosened or added to get a change through. In `checks.js` only what names something the change renamed.
-- **What he decided is no mistake.** A dated decision (in `CLAUDE.md`, the chapter, `results.json`, `docs/tome/`), a weight (gear 60%, a tank 1.5) or a color's own scale is a choice no calculation proves wrong. It becomes a question only with a result that surprises, never a "mistake".
+- **What he decided is no mistake.** A dated decision (in `CLAUDE.md`, the chapter, `results.json`, `docs/tome/`), a weight (gear 60%, a tank 1.5) or a color's own scale is a choice no calculation proves wrong. It becomes a question only with a result that surprises.
 - **Only this chapter's math**: no new chapter, no new idea, no dungeon fact, no look of the page, nothing of a chapter somebody is writing.
 - **At most one question a night, one pull request a night.** He is never asked to play, to test or for a login.
 - **Quiet and bounded**: a run waits for no answer and ends within 2 hours. One that can't go on leaves `main` as it was and says why.
@@ -45,7 +45,7 @@ Read the chapter (`docs/tome/chapters/<chapter>.html`), its part's formulas (`pl
 | **Is there a simpler way?** | A table that is a formula, a special case that never decides anything, two curves that are one, a rounding that changes nothing |
 | **Does each number earn its place?** | `look`, second part: 10% on each number. One that moves nothing, or follows from another, goes or gets its reason |
 | **Is one idea said once?** | `look`, third part (numbers typed into the formulas), and its last two: what the chapter says or draws that stands somewhere else too. It finds alike words only, so also read for the same idea in other words. A sentence stays in the chapter its value comes from (`from` in `checks.json`) and goes from the others, or becomes a link there, unless a reader or the blind rebuild needs it: then the log says why it stays. A label or a hover that names the same thing is no repeat. A drawing less is his to decide (`moves`) |
-| **Is it what the code does?** | Each sentence, formula card and picture of the chapter that says what AllSet does, beside the line of the add-on's Lua that does it. Read the code first, then the sentence; work an example out with both. The tests compare the formulas from values already read, so also follow how the add-on gets the value from the game (which items count, from which level, what is rounded, what isn't known): only the chapter `measured` has a test for that. A difference is a mistake of the sentence (`same`) or of the code (`moves`); which one, a dated decision says, never your guess: without one it is his question. Note the Lua files you compared, for `seen` |
+| **Is it what the code does?** | Each sentence, formula card and picture of the chapter that says what AllSet does, beside the line of the add-on's Lua that does it. Read the code first, then the sentence; work an example out with both. The tests compare the formulas from values already read, so also follow how the add-on gets the value from the game (which items count, from which level, what is rounded, what isn't known): only the chapter `measured` has a test for that. A difference is a mistake of the sentence (`same`) or of the code (`moves`); which one, a dated decision says, never your guess: without one it is his question. |
 
 A find is checked twice, the second time another way (by hand, or other cases), before it is written down:
 
@@ -57,7 +57,7 @@ A find is checked twice, the second time another way (by hand, or other cases), 
 Try each `same` finding, one local commit each:
 
 1. The change in `numbers.json` and the formulas, and only the sentences it makes untrue; or the sentence that is wrong or repeated. Everything that names a number that went: `sets.js`, the views, `checks.js`, `scripts/`, the add-on's Lua.
-2. `python scripts/tome_janitor.py same` must say **"All the same"** and **"simpler"**: the fixed set, every dungeon, thousands of random players, parties and questions. Otherwise take it back. When only sentences changed, "All the same" is enough.
+2. `python scripts/tome_janitor.py same` must say **"All the same"** and **"simpler"**: the fixed set, every dungeon, thousands of random players, parties and questions. When only sentences changed, "All the same" is enough.
 3. When a formula or a sentence changed: the blind rebuild of the tome skill's step 3 for that chapter.
 4. `python scripts/tome.py`, `python scripts/dungeons.py`, then `python tests/run_tests.py tome_checks tome_book power_pace thunder_dome measured climb dungeon_data`: the add-on and the pages still give the same. `git diff origin/main -- docs/tome/results.json` is empty.
 
@@ -65,7 +65,7 @@ What fails is taken back and noted as `dropped` with the check that dropped it. 
 
 ## 4. Another result
 
-**Ask**, once a night, the find that matters most to a player (`moves`, while fewer than three questions wait): the tome skill's steps 2 to 4, on a branch of its own that is never merged from here. The draft's page shows old and new side by side and what moves; its open question is the one from `questions.json`, with your recommendation. Then an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with the draft's link, as a question he can answer in a word, and `note $T <id> asked "<the draft's link, the branch>"`. Finds that one change answers go into one question. Push the branch without a pull request, so the draft can be built.
+**Ask** the find that matters most to a player (`moves`, while fewer than three questions wait): the tome skill's steps 2 to 4, on a branch of its own that is never merged from here. The draft's page shows old and new side by side and what moves; its open question is the one from `questions.json`, with your recommendation. Then an entry on `/mnt/project-files/needs-holger/list.md` by the rules of the `README.md` beside it, with the draft's link, as a question he can answer in a word, and `note $T <id> asked "<the draft's link, the branch>"`. Finds that one change answers go into one question. Push the branch without a pull request, so the draft can be built.
 
 **Build** only what he said yes to: the tome skill's steps 5 and 6 (`keep --edition` with his own words). A yes that reaches this run's thread is noted at once (`yes`) and built there, from the newest `origin/main`; otherwise the next night builds it. His no: `dropped`, with his words. Yes or no, the question goes from `questions.json` (with the build, or in the next pull request), and the entry from his list.
 
@@ -80,7 +80,7 @@ Only when step 3, a yes or a question (step 2) left a change; otherwise no branc
 
 ## 6. Remember
 
-- `note $T <id> done|dropped "<why>"` for each finding worked on, and for one whose question `next` says is answered; `seen $T <chapter> <model id> <the Lua files of the sixth question>` from the merged `main` once the six questions are answered: a change to one of these files brings the chapter back. A pull request left open: its finding stays `open` with the link.
+- `note $T <id> done|dropped "<why>"` for each finding worked on, and for one whose question `next` says is answered; `seen $T <chapter> <model id> <the Lua files compared for the sixth question>` from the merged `main` once the six questions are answered: a change to one of these files brings the chapter back. A pull request left open: its finding stays `open` with the link.
 - One entry in `$T/log.md`: the date, start and end, the chapter and why, the model; each of the six questions with what was found, or "nothing"; the sentences with nothing to compare them with, and the repeats that stay, with why; what was tried and dropped, and by which check; the pull request; the question asked.
 
 ## The final message
@@ -89,7 +89,7 @@ Nothing changed and nothing asked: only the log's entry, and "Quiet." as the run
 
 ## Scheduling
 
-One scheduled task a night at 04:00 Holger's time (Europe/Berlin) on Opus, after the code janitor, with this repository: "Run the tome janitor skill."
+One scheduled task a night at 04:00 Holger's time (Europe/Berlin), after the code janitor, with this repository: "Run the tome janitor skill."
 
 ## Changing this skill
 
