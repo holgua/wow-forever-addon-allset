@@ -71,6 +71,10 @@ Tests.SCREENS = {
     { name = "Quest panel click", mouse = "click", step = "Quest panel", visual = {} },
     { name = "Party panel, quest filter", step = "Party panel quest filter",
       visual = { "party-panel-filter", "party-panel-filter-hidden" } },
+    { name = "Party panel, hidden quests", step = "Party panel hidden quests", needs = "partyQuest",
+      visual = { "party-panel-hidden-quests" } },
+    { name = "Party panel, hidden quests' hover", step = "Party panel hidden quests", needs = "partyQuest",
+      visual = { "tooltip-party-hidden-quests" } },
     -- the View menu (13 Dec 2026): Expand all, Collapse all
     { name = "Party panel, View menu", step = "Party panel View menu", visual = { "party-panel-view-menu" } },
     { name = "Party panel click", mouse = "click", step = "Party panel", visual = {} },

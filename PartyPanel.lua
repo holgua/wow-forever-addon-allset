@@ -163,9 +163,9 @@ local FUNNEL_GREY, FUNNEL_GOLD = { 0.69, 0.65, 0.54 }, GOLD   -- no filter ticke
 -- The funnel, drawn in rows of one unit (no game art): the cone narrows from the full width to its stem, the stem
 -- runs to the foot; each row's colour is the funnel's (ApplyFunnel)
 local FUNNEL_ROWS = { 12, 12, 10, 8, 6, 4, 2, 2, 2, 2, 2, 2 }   -- each row's width, top to foot, 1 below the top
-local function DrawFunnel(b)
+local function DrawFunnel(b, rows)
     b.rows = {}
-    for i, w in ipairs(FUNNEL_ROWS) do
+    for i, w in ipairs(rows or FUNNEL_ROWS) do
         local t = b:CreateTexture(nil, "OVERLAY")
         t:SetColorTexture(1, 1, 1, 1)
         t:SetSize(w, 1)               -- snap: a builder
@@ -434,7 +434,7 @@ local function TipEnter(self)
     -- "Spells to learn" stayed on Loading... until pointed at again)
     if self.tip ~= nil then self.stampA, self.stampB = PR.DetailsTipStamp(self.tip, self.guid)
     elseif self.other then self.stampA = PR.OthersTipStamp(self.guid)
-    elseif self.list then self.stampA = self.col.stamp end
+    elseif self.list then self.stampA, self.stampB = self.col.stamp, f.hiddenKey end
     PR.TooltipBeside(self, TipFill, TipFrame(self))
 end
 local function TipLeave() PR.HideTips() end
@@ -468,6 +468,10 @@ local function DrawnCell(c, whole)
     return d
 end
 local function Agree(self)
+    if self.list and self.filtered == true then                 -- "6 hidden": the number, and that its section draws no quest
+        return self.guid and { kind = "hidden", id = self.guid .. self.list, drawn = #self.col.lines[self.list],
+                               row = { key = self.list, text = self.text:GetText() or "" } } or nil
+    end
     if self.list then                  -- a folded quest section's count: the section's name, the count, its lines' words
         local quests = {}
         for _, q in ipairs(self.col.lines[self.list]) do quests[#quests + 1] = q.text:GetText() or "" end
@@ -496,13 +500,15 @@ local function Agree(self)
     end
     return ctx
 end
--- A cell: a frame in its column's place in a band, mouse on for its tooltip (and click); parent: its column's frame
-local function Cell(name, w, h, parent)
+-- A cell: a frame in its column's place in a band, mouse on for its tooltip (and click); parent: its column's frame;
+-- does, light, lightColor: what its click does and its light, when it isn't a toggle lit as a row (Mouse.lua)
+local function Cell(name, w, h, parent, does, light, lightColor)
     local c = CreateFrame("Frame", nil, parent or f.cellLayer)
     c:SetSize(w, h or PR.BAR_H)
     c:EnableMouse(true)
     c.allsetPanel = f
-    PR.Mouse(c, { enter = TipEnter, leave = TipLeave, up = Click, tip = HasTip, does = "toggle", agree = Agree,
+    PR.Mouse(c, { enter = TipEnter, leave = TipLeave, up = Click, tip = HasTip, does = does or "toggle", agree = Agree,
+                  light = light, lightColor = lightColor,
                   clickable = function(self) return self.click ~= nil and self.guid ~= nil end,
                   state = function(self) return self.selected ~= nil and self.selected(self.guid) or false end,
                   name = function(self) return (self.who and self.who() or "") .. name end })
@@ -572,13 +578,25 @@ local function WordCell(parent)
     w:Hide()
     return w
 end
--- A quest section's word: "Checking...", "None", "-", or folded its count ("2 quests"), which alone takes the mouse: its
--- hover lists the quests (FOLD.CountTooltip; guid is set while it is a count)
+-- The small funnel before "6 hidden" (Holger, 27 Dec 2026, refine/hidden-quests/brief.md): 10 by 9, 4 before the words
+FOLD.hidRows, FOLD.hidGap, FOLD.hidLight = { 10, 10, 8, 6, 4, 2, 2, 2, 2 }, 4, 0.8
+-- A quest section's word: "Checking...", "None", "-", or folded its count ("2 quests"), or, with no quest to show but
+-- some the filter hides, "6 hidden" after a small funnel (hides; Holger, 27 Dec 2026: "None" read as a fault of AllSet's).
+-- The last two take the mouse: their hover lists the quests (FOLD.CountTooltip; guid is set while it is one of them), a
+-- click on "6 hidden" opens the filter's menu
 function FOLD.SectionCell(sec, parent)
-    local w = Cell("quest count", CELL_W, LINE_H, parent)
+    local w = Cell("quest count", CELL_W, LINE_H, parent, "press", "line", function()
+        return STATE_GREY[1], STATE_GREY[2], STATE_GREY[3]
+    end)
     w.text = Text(w, "GameFontHighlightSmall", CELL_W)
     w.text:SetPoint("TOPLEFT", w, "TOPLEFT", 0, 0)
-    w.list, w.band = sec, sec
+    w.funnel = CreateFrame("Frame", nil, w)
+    w.funnel:SetSize(FOLD.hidRows[1], #FOLD.hidRows)
+    w.funnel:SetPoint("RIGHT", w.text, "LEFT", -FOLD.hidGap, 0)
+    DrawFunnel(w.funnel, FOLD.hidRows)
+    ApplyFunnel(w.funnel, 1)
+    w.funnel:Hide()
+    w.list, w.band, w.indent, w.box = sec, sec, 0, CELL_W
     w:EnableMouse(false)
     w:Hide()
     return w
@@ -921,7 +939,7 @@ local LISTS = { "turnedIn", "ready", "open" }              -- the player's own q
 local SECTIONS = { "turnedIn", "ready", "open", "noton" }  -- and the quests the party is on that the player isn't
 local function NewColumn()
     local col = { rows = {}, cells = {}, quests = {}, lines = { turnedIn = {}, ready = {}, open = {}, noton = {} },
-                  sections = {}, moved = {}, others = {}, drawnCells = {}, kc = {}, byQuest = {} }
+                  sections = {}, moved = {}, others = {}, drawnCells = {}, kc = {}, byQuest = {}, hid = {} }
     col.who = Who(col)
     -- every widget of a column on one frame, so the column comes and goes as one (its alpha)
     col.frame = CreateFrame("Frame", nil, f.cellLayer)
@@ -1091,6 +1109,14 @@ function FOLD.ApplyStatus(w, a)
     w:SetAlpha(alpha)
     w:SetShown(alpha > 0)
 end
+-- The funnel before "6 hidden" (a: 0 none, 1 there), and how far right the word starts for it
+function FOLD.ApplyHides(w, a) w.funnel:SetAlpha(a * FOLD.hidLight); w.funnel:SetShown(a > 0) end
+function FOLD.ApplyIndent(w, x)
+    w.indent = x
+    w.text:ClearAllPoints()
+    w.text:SetPoint("TOPLEFT", w, "TOPLEFT", x, 0)
+    w.text:SetWidth(w.box - x)
+end
 function FOLD.ApplyLines(b)
     for _, col in pairs(f.columnList.items) do
         for _, q in pairs(col.questLines.items) do if q.sec == b.id then FOLD.ApplyLine(q) end end
@@ -1141,7 +1167,7 @@ local function ApplyColumnX(col, x)
     -- (a quest section's word on the quest lines' baseline, 15 Dec 2026)
     for _, sec in ipairs(SECTIONS) do
         ApplyAt(col.status[sec], sec, x, 0, QUEST_Y + QUEST_TEXT_DOWN)
-        col.status[sec]:SetWidth(box); col.status[sec].text:SetWidth(box)
+        col.status[sec]:SetWidth(box); col.status[sec].box = box; FOLD.ApplyIndent(col.status[sec], col.status[sec].indent)
     end
     for _, c in pairs(col.otherList.items) do if c.at then FOLD.ApplyCell(c, "others", x, box) end end
     ApplyAt(col.otherNone, "others", x, 0, nil, true)
@@ -1453,7 +1479,7 @@ local function NotOnStamp(guid)
     if not (party and party.known[guid]) then return "" end
     for k = #notOnIds, 1, -1 do notOnIds[k] = nil end
     for id, c in pairs(party.quests) do
-        if PR.PartyNotOn(c, guid) then notOnIds[#notOnIds + 1] = id end
+        if PR.PartyNotOn(c, guid) or PR.PartyNotOn(c, guid, true) then notOnIds[#notOnIds + 1] = id end
     end
     table.sort(notOnIds)
     return table.concat(notOnIds, ",")
@@ -1476,6 +1502,9 @@ local function QuestEntries(col, guid)
         local out = col.quests[sec]
         if not out then out = {}; col.quests[sec] = out end
         for k = #out, 1, -1 do out[k] = nil end
+        local hid = col.hid[sec] or {}
+        col.hid[sec] = hid
+        for k = #hid, 1, -1 do hid[k] = nil end
     end
     local byQuest = col.byQuest
     for id in pairs(byQuest) do byQuest[id] = nil end
@@ -1485,12 +1514,14 @@ local function QuestEntries(col, guid)
     local titles = PR.Get(guid, "game.questTitles")
     col.qpool = col.qpool or {}
     local n = 0
-    local function Entry(id, level, at, sec, title)
+    -- into its section, or, hidden by the filter, among those the section hides (col.hid)
+    local function Entry(id, level, at, sec, title, hidden)
+        local out = (hidden and col.hid or col.quests)[sec]
         -- A chain's steps share one title and level ("Call of Fire" turned in twice): one line per section, the first
         -- (for turned in, the latest) standing for them (Holger, 11 Dec 2026)
-        for _, o in ipairs(col.quests[sec]) do
+        for _, o in ipairs(out) do
             if o.title == title and o.level == level then
-                byQuest[id] = byQuest[id] or o
+                if not hidden then byQuest[id] = byQuest[id] or o end
                 return
             end
         end
@@ -1500,25 +1531,25 @@ local function QuestEntries(col, guid)
         local c = party and party.quests[id]
         e.id, e.level, e.at, e.sec, e.title = id, level, at, sec, title
         e.dungeon = c and c.dungeon ~= nil or false
-        byQuest[id] = byQuest[id] or e
-        local out = col.quests[sec]
+        if not hidden then byQuest[id] = byQuest[id] or e end
         out[#out + 1] = e
     end
     for _, sec in ipairs(LISTS) do
         for _, q in ipairs(row[sec]) do
-            -- Turned in: the last 24 hours (PR.QuestRecent); a quest the ticked filters hide in no section
+            -- Turned in: the last 24 hours (PR.QuestRecent); a quest the filter hides is counted, not drawn
             local c = party and party.quests[q.id]
-            if (sec ~= "turnedIn" or PR.QuestRecent(q.at)) and not (c and c.hidden) then
-                Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id))
+            if sec ~= "turnedIn" or PR.QuestRecent(q.at) then
+                Entry(q.id, q.level, q.at, sec, titles and titles[q.id] or ("Quest " .. q.id), c and c.hidden)
             end
         end
     end
     if party and party.known[guid] then
         for id, c in pairs(party.quests) do
-            if PR.PartyNotOn(c, guid) then Entry(id, c.level, nil, "noton", TitleOf(id, c)) end
+            local hidden = PR.PartyNotOn(c, guid, true)
+            if hidden or PR.PartyNotOn(c, guid) then Entry(id, c.level, nil, "noton", TitleOf(id, c), hidden) end
         end
     end
-    for _, sec in ipairs(SECTIONS) do table.sort(col.quests[sec], ByLevel) end
+    for _, sec in ipairs(SECTIONS) do table.sort(col.quests[sec], ByLevel); table.sort(col.hid[sec], ByLevel) end
     return nil
 end
 
@@ -1865,13 +1896,17 @@ local function DrawColumn(col, now)
             if not first and not shut and sections[e.id] and sections[e.id] ~= sec then moved[e.id] = now end
             y = y + h
         end
-        -- "Checking..." (the first section) while the list is on its way, "None" under a section with no quest
-        -- (folded: its count)
+        -- "Checking..." (the first section) while the list is on its way, "None" under a section with no quest, "6 hidden"
+        -- under one whose quests the filter hides (folded: its count)
         local status = col.status[sec]
         local count = shut and n > 0
+        local nHid = content and not why and n == 0 and #col.hid[sec] or 0
+        local hides = nHid > 0 and (sec ~= "noton" or f.notOnShown)
         local word, wc
         if content and why then
             if sec == "ready" then word, wc = why, WHITE end
+        elseif hides then
+            word, wc = nHid .. " hidden", STATE_GREY
         elseif content and n == 0 and sec ~= "noton" then
             word, wc = NONE, STATE_GREY
         elseif content and n == 0 and f.notOnShown then
@@ -1880,8 +1915,15 @@ local function DrawColumn(col, now)
             word, wc = FOLD.Quests(n), TURNED_IN_GREY
         end
         if word then status.count = count end                       -- (opening: still a count while it goes)
-        status.guid = count and guid or nil
-        status:EnableMouse(count and not FOLD.Off(sec))
+        status.guid = (count or hides) and guid or nil
+        status.filtered, status.click = hides, hides and FOLD.OpenFilter or nil
+        status:EnableMouse((count or hides) and not FOLD.Off(sec))
+        if word then                                               -- (a word that goes keeps its funnel while it fades)
+            local k, seen = Key(col, sec .. " status"), status:IsShown()
+            Motion.To(f, k, "funnel", hides and 1 or 0, seen and "fade" or "snap", FOLD.ApplyHides, status)
+            Motion.To(f, k, "indent", hides and FOLD.hidRows[1] + FOLD.hidGap or 0, seen and "layout" or "snap",
+                      FOLD.ApplyIndent, status)
+        end
         if shut then y = 0 end
         Word(status, Key(col, sec .. " status"), word, wc, FOLD.Off(sec))
         if word then y = Steps(H(status.text)) * GRID.unit end
@@ -2341,7 +2383,8 @@ local function ReleaseColumn(col)
     for _, sec in ipairs(SECTIONS) do
         for k = #col.lines[sec], 1, -1 do col.lines[sec][k] = nil end
         col.status[sec]:Hide(); col.status[sec]:EnableMouse(false)
-        col.status[sec].guid, col.status[sec].count, col.status[sec].fade = nil, nil, nil
+        local w = col.status[sec]
+        w.guid, w.count, w.fade, w.filtered, w.click = nil, nil, nil, nil, nil
     end
     col.otherNone:Hide()
     for k = #col.others, 1, -1 do col.others[k] = nil end
@@ -2506,7 +2549,7 @@ local function CheckTip()
         if a ~= owner.stampA or b ~= owner.stampB then TipEnter(owner) end
     elseif owner.other then
         if PR.OthersTipStamp(owner.guid) ~= owner.stampA then TipEnter(owner) end
-    elseif owner.list and owner.stampA ~= owner.col.stamp then TipEnter(owner) end
+    elseif owner.list and (owner.stampA ~= owner.col.stamp or owner.stampB ~= f.hiddenKey) then TipEnter(owner) end
 end
 
 -- Tell the watch what it shows (Watch.lua): every player in it, their Bags rows' and quests' lists, the bag and talent
@@ -2587,7 +2630,7 @@ end)
 ---------------------------------------------------------------------------
 local NO_MENU_TIP = function() return false end
 -- Why the filter hides a quest of PR.PartyQuests (c), in words (the folded Quests' hover): "Druid quest", "Cooking
--- quest", "The Deadmines", "Other quest", "Red for Tobin Ashgrove", "Grey for everyone", "Kalimdor" (the quest's
+-- quest", "The Deadmines", "Other quest", "Red for Tobin", "Grey for everyone", "Kalimdor" (the quest's
 -- continent), "Duskwood" (the quest's zone or dungeon)
 local function Reason(c)
     local h = c.hidden
@@ -2600,7 +2643,7 @@ local function Reason(c)
         return ((names and names[c.prof]) or "Profession") .. " quest"
     end
     if h == "red" then
-        return "Red for " .. (PR.Get(c.why, "game.displayName") or PR.Get(c.why, "game.name") or "a player")
+        return "Red for " .. FOLD.FirstName(c.why)
     end
     if h == "grey" then return "Grey for everyone" end
     if h == "continent" then return c.place.continentName or "Another continent" end
@@ -2711,6 +2754,7 @@ end
         }
     end
     f.filterMenu = PR.NewMenu("AllSetFilterMenu", f, f.filter, Lines)
+    function FOLD.OpenFilter() if not f.filterMenu:IsShown() then f.filterMenu.Toggle() end end     -- "6 hidden", clicked
     f.filterMenu:SetFrameLevel(f.titleLayer:GetFrameLevel() + 10)
     f.filterMenu.fly:SetFrameLevel(f.titleLayer:GetFrameLevel() + 20)
     f.filterMenu:SetPoint("TOPLEFT", f.filter, "BOTTOMLEFT", -9, -6)     -- 1 below the header's rule
@@ -2811,9 +2855,19 @@ function FOLD.LogTooltip(self, T)
 end
 
 -- A folded quest section's count (Holger, 23 Dec 2026): the section's name, then its quests as its lines say them, in their
--- colours; a turned in one's time on the right, as in the Quest log hover
+-- colours; a turned in one's time on the right, as in the Quest log hover. "6 hidden" (Holger, 27 Dec 2026): each quest
+-- the filter hides, why on the right
 function FOLD.CountTooltip(self, T)
     local guid, sec = self.guid, self.list
+    if self.filtered == true then
+        local d = PR.HoverNew("Hidden by the quest filter")
+        for _, e in ipairs(self.col.hid[sec] or {}) do
+            local c = party and party.quests[e.id]
+            d:Row(LineText(e), c and Reason(c) or "", STATE_GREY, nil, { kc = TURNED_IN_GREY, nodots = true })
+        end
+        PR.Hover(T or PR.HoverTip(), d:Foot("Click: quest filter"))
+        return d
+    end
     local d = PR.HoverNew(BAND[sec].key)
     for _, e in ipairs(self.col.quests[sec] or {}) do
         if sec == "turnedIn" then

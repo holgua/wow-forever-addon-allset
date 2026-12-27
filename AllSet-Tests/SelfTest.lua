@@ -1159,7 +1159,7 @@ PartyStep({ name = "Party panel",
             if col.guid and col.content then
                 local name = col.hd.name:GetText() or "?"
                 local first = col.status.ready
-                local checking = first:IsShown() and not first.count and first.text:GetText() ~= "None"   -- the list on its way
+                local checking = first:IsShown() and not first.count and first.filtered ~= true and first.text:GetText() ~= "None"   -- the list on its way
                 for _, sec in ipairs(QUEST_SECTIONS) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
@@ -1778,6 +1778,77 @@ PartyStep({ name = "Party panel quest filter",
     end,
     after = function()
         Windows.partyPanel.filterMenu:Hide()
+        Windows.HidePartyPanel()
+    end })
+
+-- Quests the filter hides (Holger, 27 Dec 2026, refine/hidden-quests/brief.md): with every line unticked each section says
+-- how many it hides ("6 hidden", with the funnel), never "None" while its player has quests in it, and never the other
+-- way round; its hover lists them (`agree`), a click opens the filter's menu; then the ticks as they were
+local function QuestsOf(guid, sec)                 -- as the panel counts them: a chain's steps of one title and level once
+    local row, titles = Players.Row(guid, "questList"), Players.Get(guid, "game.questTitles") or {}
+    if not (type(row) == "table" and row.known) then return nil end
+    local seen, n = {}, 0
+    for _, q in ipairs(row[sec]) do
+        local k = (titles[q.id] or q.id) .. ":" .. tostring(q.level)
+        if not seen[k] then seen[k] = true; n = n + 1 end
+    end
+    return n
+end
+PartyStep({ name = "Party panel hidden quests",
+    check = function()
+        local f, name = Windows.partyPanel, "Party panel hidden quests"
+        local guids = {}
+        for _, col in ipairs(f.columns) do if col.guid then guids[#guids + 1] = col.guid end end
+        run.hiddenBack = {}
+        for _, id in ipairs(Checks.QUEST_FILTERS) do run.hiddenBack[id] = Checks.QuestFilterOn(id) end
+        for _, l in ipairs(Checks.PartyQuests(guids).dungeons) do run.hiddenBack[l.id] = Checks.QuestFilterOn(l.id) end
+        for id in pairs(run.hiddenBack) do Checks.SetQuestFilter(id, true) end
+        f.Refresh()
+        run.hiddenAt = GetTime()
+        Queue({ name = name .. " settled",
+            ready = function() return GetTime() - run.hiddenAt >= 0.8 and Windows.MotionIdle() end,
+            check = function()
+                f.Refresh()                        -- the lines that faded out are released now, not at the panel's next tick
+                local off, n, first = {}, 0, nil
+                for _, col in ipairs(f.columns) do
+                    for _, sec in ipairs(LOG_SECTIONS) do
+                        local want = col.guid and col.content and QuestsOf(col.guid, sec)
+                        if want then
+                            local w = col.status[sec]
+                            local text = w:IsVisible() and w.text:GetText() or ""
+                            if text ~= (want > 0 and want .. " hidden" or "None") or w.funnel:IsShown() ~= (want > 0) then
+                                off[#off + 1] = ("%s's %s says \"%s\" for %d"):format(col.name or "?", sec, text, want)
+                            end
+                            if want > 0 then n = n + 1; first = first or w end
+                        end
+                    end
+                end
+                Report(#off == 0, #off == 0 and ("%s: %d sections say how many the filter hides"):format(name, n)
+                       or ("%s: %s"):format(name, List(off)))
+                CheckFrame(name, f)
+                if not first then return Skip(name .. ": no player has a quest") end
+                run.partyQuestMet = true
+                Screen("Party panel, hidden quests", f)
+                Queue({ name = "Party panel, hidden quests' hover", check = function()
+                    Places.HideTips()
+                    first:GetScript("OnEnter")(first)
+                    if not Places.TipOwnedBy(first) then return Report(false, name .. ": no tooltip") end
+                    local faults = {}
+                    Tests.TooltipAgreeFaults(Places.mouseListed[first].agree(first), name, faults)
+                    Report(#faults == 0, #faults == 0 and name .. ": the hover lists what the panel counts" or List(faults))
+                    Screen("Party panel, hidden quests' hover", f, { Places.ShownTip() }, { tip = true, place = first })
+                end, after = function()
+                    first:GetScript("OnLeave")(first)
+                    Places.HideTips()
+                    first:GetScript("OnMouseUp")(first, "LeftButton")
+                    Report(f.filterMenu:IsVisible(), name .. ": a click opens the filter's menu")
+                    f.filterMenu:Hide()
+                end })
+            end })
+    end,
+    after = function()
+        for id, on in pairs(run.hiddenBack or {}) do Checks.SetQuestFilter(id, on) end
+        run.hiddenBack = nil
         Windows.HidePartyPanel()
     end })
 

@@ -344,7 +344,7 @@ end
 -- its filter line, dungeonName), its kind (kind: the line of its kind), whether the filter hides it (hidden: the first
 -- unticked line that covers it, why: its player for red, place: the place's map for continent and zone, from
 -- game.questPlaces), whether a column would draw it (listed: ready, open or recently turned in for someone),
--- and whether the party is on it (usual): not hidden, at least 2 known players have
+-- and whether the party is on it (usual; unseen: the same, but hidden): not hidden, at least 2 known players have
 -- it, more than half of them, so a known player without it who didn't finish it is "Not on" it (Holger's pick B,
 -- 9 Dec 2026; PR.PartyNotOn). A player is known when they have AllSet, are online and their questList row is held; the
 -- others count neither way (Holger, 9 Dec 2026). Returns { known = { [guid] = true }, nKnown, quests = { [id] =
@@ -465,7 +465,7 @@ function PR.PartyQuests(guids)
                         if not c then c = { sections = {}, done = {} }; chainPool[chainUsed] = c end
                         for g in pairs(c.sections) do c.sections[g] = nil end
                         for g in pairs(c.done) do c.done[g] = nil end
-                        c.count, c.usual, c.level, c.listed = 0, false, nil, false
+                        c.count, c.usual, c.unseen, c.level, c.listed = 0, false, false, nil, false
                         c.map, c.class, c.prof, c.owner, c.hidden, c.why, c.place = nil, nil, nil, nil, nil, nil, nil
                         c.dungeon, c.dungeonName, c.kind = nil, nil, nil
                         quests[q.id] = c
@@ -528,14 +528,18 @@ function PR.PartyQuests(guids)
     for id, c in pairs(quests) do
         c.hidden = Hide(c, guids, myZone, myContinent)
         if c.hidden and c.listed then hidden[#hidden + 1] = id end
-        c.usual = not c.hidden and c.count >= 2 and c.count * 2 > nKnown
+        local many = c.count >= 2 and c.count * 2 > nKnown
+        c.usual, c.unseen = many and not c.hidden, many and c.hidden ~= nil
     end
     table.sort(hidden)
     return chains
 end
 -- Whether a known player is Not on a quest of PR.PartyQuests (c): the party is on it, and they neither have it nor
 -- finished it long ago
-function PR.PartyNotOn(c, guid) return c.usual and not c.sections[guid] and not c.done[guid] end
+-- (hidden: the same for a quest the filter hides: they would be Not on it with its line ticked)
+function PR.PartyNotOn(c, guid, hidden)
+    return (hidden and c.unseen or not hidden and c.usual) and not c.sections[guid] and not c.done[guid]
+end
 -- The folded Quests row's three numbers for a known player of PR.PartyQuests (p) (Holger, 13 Dec 2026, party-collapse):
 -- the quests in their log (ready or open) that another known player has in theirs too (common), that no other known
 -- player has in theirs (own), and those another known player has in theirs that they neither have nor turned in, lately
