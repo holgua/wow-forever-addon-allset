@@ -1,5 +1,9 @@
 # AllSet
 
+## 396-alpha
+
+- **Quests your filter hides say so.** Where the quest filter hides all of a player's quests, the list now reads "6 hidden" with a small funnel instead of "None". Point at it to see which quests and why, click it to open the filter.
+
 ## 395-alpha
 
 - **Code janitor: game readers.** No change for players. Add-on 26,170 to 26,137 lines of code (-33), tests' Lua work 13,194.4 to 13,192.1 million instructions, 4,423 checks; the rows' readers and decoders defined on `PR` where they stand instead of copied there at the end of twelve files, one `Read` for Framerate and Network in Performance.lua, `PR.DecodeMail` simpler, two flags gone (`PR.RefreshItemNames`, `PR.ReadQuestsDone`).
