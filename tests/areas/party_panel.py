@@ -1764,6 +1764,126 @@ check(all(not c["quests"]["noton"] for c in fs.values()) and FPF.notOnShown is F
 # 116 and 112, both "The Coastal Menace" at 18; one line, the latest
 check(116 in shown_[FA] and 112 not in shown_[FA],
       "chain: two turn-ins of one title and level are one line in the column: %r" % shown_[FA])
+# "6 hidden" (Holger, 27 Dec 2026, refine/hidden-quests/brief.md): "None" read as a fault when his own filter hid a
+# player's every quest. A section with nothing to show says how many the filter hides, after a small funnel; "None" only
+# where there is no quest; a list that is only partly hidden stays as it is
+SAYS = """function(guid)
+    for _, col in ipairs(AllSetPartyPanel.columns) do
+        if col.guid == guid then
+            local out = {}
+            for _, sec in ipairs({ "ready", "open", "noton", "turnedIn" }) do
+                local st = col.status[sec]
+                out[sec] = not st.shown and "" or (st.text:GetText() .. (st.funnel.shown and " F" or "")
+                    .. (st:IsMouseEnabled() and " M" or "") .. " " .. st.indent)
+            end
+            return out
+        end
+    end
+end"""
+
+
+def says(world, viewer, guid):
+    return dict(world.clients[viewer].eval(SAYS)(guid).items())
+
+
+def hid_status(panel, guid, sec):
+    return next(c_ for c_ in panel.columns.values() if c_.guid == guid).status[sec]
+
+
+def hid_hover(world, viewer, st):
+    g_ = world.g(viewer)
+    g_.HIDE_TIPS()
+    st.sc.OnEnter(st)
+    lines_ = [g_.PR.PlainText(x_) for x_ in world.clients[viewer].eval(TIP_TEXT)().values()] if g_.TIP_SHOWN() else []
+    lit_, ctx_ = g_.PR.MouseLight(st), g_.PR.mouseListed[st].agree(st)
+    faults_ = world.clients[viewer].table_from([])
+    world.clients[viewer].execute("TS_ = LOAD_TESTS()")
+    if ctx_:
+        g_.TS_.TooltipAgreeFaults(ctx_, "hidden", faults_)
+    st.sc.OnLeave(st)
+    g_.HIDE_TIPS()
+    return lines_, lit_, list(faults_.values())
+
+
+TIP_TEXT = """function()
+    local out = {}
+    for _, l in ipairs(PR.TooltipLines(PR.ShownTip())) do
+        local r = l.right and l.right ~= "" and l.right or nil
+        if (l.left or ""):find("%S") then out[#out + 1] = l.left .. (r and " | " .. r or "")
+        elseif r then out[#out] = out[#out] .. " " .. r end          -- a long value goes on over the next line
+    end
+    return out
+end"""
+sb_ = says(fw, AL, FB)
+check(sb_ == {"ready": "1 hidden F M 14", "open": "1 hidden F M 14", "noton": "", "turnedIn": "1 hidden F M 14"},
+      "hidden: Brakka's quests are all hidden: \"1 hidden\" with the funnel in each section, 14 right for it: %r" % sb_)
+sm_, st2_ = says(fw, AL, FM), says(fw, AL, FT)
+check(sm_["ready"] == "None 0" and sm_["open"] == "" and st2_["open"] == "" and st2_["turnedIn"] == "None 0",
+      "hidden: Maelwyn has nothing to turn in: None, no funnel, no mouse; her partly hidden Open says nothing: %r %r" % (sm_, st2_))
+hs_ = hid_status(FPF, FB, "ready")
+hl_, lit_, hf_ = hid_hover(fw, AL, hs_)
+check(hl_ == ["Hidden by the quest filter", "[55] A Plague Upon Thee | Red for Aldric", "Click: quest filter."]
+      and lit_ == "line" and not hf_, "hidden: its hover names the quest and why, and it lights: %r %r %r" % (hl_, lit_, hf_))
+check(not FPF.filterMenu.IsShown(FPF.filterMenu), "hidden: the filter's menu is closed before the click")
+fg.MOUSE_OVER = hs_
+fw.fire(AL, "GLOBAL_MOUSE_DOWN", "LeftButton")
+hs_.sc.OnMouseDown(hs_, "LeftButton")
+hs_.sc.OnMouseUp(hs_, "LeftButton")
+check(FPF.filterMenu.IsShown(FPF.filterMenu) and not fg.TIP_SHOWN(), "hidden: a click opens the filter's menu, the hover gone")
+fw.fire(AL, "GLOBAL_MOUSE_DOWN", "LeftButton")
+hs_.sc.OnMouseUp(hs_, "LeftButton")
+check(FPF.filterMenu.IsShown(FPF.filterMenu), "hidden: a second click leaves the menu open")
+fg.MOUSE_OVER = None
+fw.fire(AL, "GLOBAL_MOUSE_DOWN", "LeftButton")
+check(not FPF.filterMenu.IsShown(FPF.filterMenu), "hidden: a press elsewhere closes it")
+# folded or open, the same word; the filter showing them again brings the list, and the word goes with its funnel
+fpart_ = next(b_ for b_ in FPF.bands.values() if b_.id == "open").part
+fpart_.sc.OnClick(fpart_, "LeftButton")
+play(fw, AL, 2)
+sb_, sm_ = says(fw, AL, FB), says(fw, AL, FM)
+check(sb_["open"] == "1 hidden F M 14" and sm_["open"] == "5 quests M 0", "hidden: Open folded: Brakka's 1 hidden, "
+      "Maelwyn's count of what she shows: %r %r" % (sb_, sm_))
+fpart_.sc.OnClick(fpart_, "LeftButton")
+FP.SetQuestFilter("red", False)
+play(fw, AL, 2)
+sb_ = says(fw, AL, FB)
+check(sb_["ready"] == sb_["open"] == sb_["turnedIn"] == "" and not hs_.IsMouseEnabled(hs_),
+      "hidden: Red for Someone ticked: Brakka's lists are back, no word: %r" % sb_)
+# every line unticked: the number is the section's quests, and it counts on when one comes
+FP.SelectQuestFilters(fparty(), "None")
+play(fw, AL, 2)
+sa_ = says(fw, AL, FA)
+check(sa_["open"] == "5 hidden F M 14" and sa_["ready"] == "1 hidden F M 14" and sa_["turnedIn"] == "1 hidden F M 14"
+      and sa_["noton"] == "", "hidden: None ticked: Aldric's 5 open, 1 ready, his two turn-ins of one title are one: %r" % sa_)
+FP.SetSetting("questFilters", None)
+play(fw, AL, 2)
+
+# Not on: "1 hidden" for a player who misses only a quest the filter hides; "-" for one who misses none; the row still
+# needs somebody who misses a quest the filter shows
+HA, HB, HC, HD = "Ann Oak", "Ben Ash", "Cal Elm", "Dee Fir"
+HQ = {201: "Westfall Stew", 202: "Harbor Letters"}
+hw = World([dict(name=n_, cls="WARRIOR", addon=True, level=12, map=WESTFALL, quest_titles=HQ, quests=q_) for n_, q_ in (
+    (HA, ["Westfall", (201, 12, False), "Stormwind City", (202, 12, False)]),
+    (HB, ["Westfall", (201, 12, False), "Stormwind City", (202, 12, False)]),
+    (HC, ["Stormwind City", (202, 12, False)]), (HD, ["Westfall", (201, 12, False)]))])
+settled_party(hw, leader=HA, wait=10)
+HP = hw.g(HA).PR
+HP.SetQuestFilter("zone", True)
+HP.ShowPartyPanel()
+play(hw, HA, 8)
+hn_ = {n_: says(hw, HA, hw.guid(n_)) for n_ in (HA, HC, HD)}
+check(hn_[HA]["noton"] == "- 0" and hn_[HC]["noton"] == "" and hn_[HD]["noton"] == "1 hidden F M 14"
+      and hn_[HC]["open"] == "1 hidden F M 14" and hn_[HA]["open"] == "",
+      "hidden: Not on says 1 hidden for Dee, who misses only the hidden quest: %r" % hn_)
+hl_, _, hf_ = hid_hover(hw, HA, hid_status(hw.g(HA).AllSetPartyPanel, hw.guid(HD), "noton"))
+check(hl_ == ["Hidden by the quest filter", "[12] Harbor Letters | Stormwind City", "Click: quest filter."] and not hf_,
+      "hidden: its hover names the quest and its zone: %r %r" % (hl_, hf_))
+hq_ = HP.PartyQuests(hw.clients[HA].table_from([hw.guid(n_) for n_ in (HA, HB, HC, HD)])).quests
+check(not HP.PartyNotOn(hq_[202], hw.guid(HD)) and HP.PartyNotOn(hq_[202], hw.guid(HD), True)
+      and HP.PartyNotOn(hq_[201], hw.guid(HC)) and not HP.PartyNotOn(hq_[201], hw.guid(HC), True)
+      and not HP.PartyNotOn(hq_[202], hw.guid(HA), True), "hidden: PR.PartyNotOn asks for shown or for hidden quests, never both")
+HP.HidePartyPanel()
+
 COLORS = """function()
     local out = {}
     for _, col in ipairs(AllSetPartyPanel.columns) do

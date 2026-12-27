@@ -2035,6 +2035,23 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     for _ in range(4):
         land(wf, fal)
     ppf = gf.AllSetPartyPanel
+    for _ in range(3):
+        land(wf, fal)
+
+    # Quests the filter hides (Holger, 27 Dec 2026, refine/hidden-quests/brief.md): Brakka's are all hidden, "1 hidden" with
+    # the funnel in place of "None"; the funnel in the word's middle, 4 before it, both inside the column; its hover
+    hcol_ = next(c_ for c_ in ppf.columns.values() if c_.guid == wf.guid(fbr))
+    hst_ = hcol_.status["open"]
+    hf_, ht_, hb_ = (_box(gf.PR.ScreenRect(o_)) for o_ in (hst_.funnel, hst_.text, hst_))
+    ok(hst_.text.GetText(hst_.text) == "1 hidden" and abs(ht_[0] - hf_[2] - 4) < 0.01 and abs(hf_[0] - hb_[0]) < 0.01
+       and abs((hf_[1] + hf_[3]) - (ht_[1] + ht_[3])) < 1.01 and _inside(ht_, hb_, 1),
+       "hidden quests: the funnel at the column's edge, 4 before the word, in its middle %r %r %r" % (hf_, ht_, hb_))
+    add("party-panel-hidden-quests", "Party panel: Brakka's quests all hidden by the quest filter: \"1 hidden\" with the "
+        "funnel, not \"None\"", dump(wf, fal, ppf))
+    hst_.sc.OnEnter(hst_)
+    add("tooltip-party-hidden-quests", "Tooltip: Brakka's hidden open quest and why the filter hides it", tooltip(wf, fal))
+    hst_.sc.OnLeave(hst_)
+    gf.HIDE_TIPS()
 
     # Its menu (Menu.lua, 22 Dec 2026, refine/own-filter-menu/brief.md, variant A), read where it is drawn: every line inside
     # its menu, its words clear of its arrow, one below the other; each fly-out beside its line with no gap, its first line

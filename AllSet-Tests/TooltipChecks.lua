@@ -523,6 +523,20 @@ function agree.section(ctx, Fault)
     end
 end
 
+-- "6 hidden" (Holger, 27 Dec 2026): as many quests as the panel says, each with why, in a section that draws none
+function agree.hidden(ctx, Fault)
+    local lines, listed = ctx.lines, 0
+    if not (lines[1] and Plain(lines[1].left) == "Hidden by the quest filter") then Fault("its title isn't the filter's") end
+    for i = 2, #lines do
+        if Plain(lines[i].left):find("^%[") then
+            listed = listed + 1
+            if Plain(lines[i].right or "") == "" then Fault(Plain(lines[i].left) .. " has no reason") end
+        end
+    end
+    if Num(ctx.row.text) ~= listed then Fault(("it lists %d quests, the panel says %s"):format(listed, ctx.row.text)) end
+    if ctx.drawn > 0 then Fault(("its section draws %d quests"):format(ctx.drawn)) end
+end
+
 -- The Dungeons tab's side panel against the tile it is about (no tooltip any more, 23 Dec 2026): faults, a list of texts.
 -- Its dungeon the tile's, its Suggested level range the tile's levels; its chart: Your party in the tile's own colour, and a
 -- column of zones per fight (one when the hardest pull and the highest boss are the same enemy), each with the level it

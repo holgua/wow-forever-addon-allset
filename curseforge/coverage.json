@@ -32,6 +32,9 @@
   "party-panel-filter-hidden": {
     "skip": "the party panel's quest filter: a detail of the party quests card"
   },
+  "party-panel-hidden-quests": {
+    "skip": "the party panel's quest filter: a detail of the party quests card"
+  },
   "party-panel-view-menu": {
     "skip": "the party panel's View menu: a detail of the party panel card"
   },
@@ -121,6 +124,9 @@
   },
   "tooltip-party-lamp": {
     "skip": "a tooltip inside the party panel, the AddOns hover"
+  },
+  "tooltip-party-hidden-quests": {
+    "skip": "the party panel's quest filter: a detail of the party quests card"
   },
   "tooltip-party-section": {
     "skip": "a tooltip inside the party panel, the quests a folded section counts"
