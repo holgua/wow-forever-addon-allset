@@ -183,7 +183,7 @@ local function AddOnGroups()
     return list
 end
 
-local function ReadAddOns()
+function PR.ReadAddOns()
     local getMeta, getInfo = API("GetAddOnMetadata"), API("GetAddOnInfo")
     local parts = {}
     for _, a in ipairs(AddOnGroups()) do
@@ -209,7 +209,7 @@ end
 --   loaded = n, groups = { { folder, letter, name, title, version }, ... } } the main add-ons, not libraries, A to Z
 --   by name (PR.AddOnShortName; letters and digits only), title the full one for the tooltip. The owner's AllSet
 --   groups them and takes versions out of titles (AddOnGroups, PR.SplitTitleVersion).
-local function DecodeAddOns(value)
+function PR.DecodeAddOns(value)
     local list, byName, loaded, groups = {}, {}, 0, {}
     for entry in (value or ""):gmatch("[^,]+") do
         local folder, letter, rest = entry:match("^([^:]+):(%a)(.*)$")
@@ -246,4 +246,3 @@ local function DecodeAddOns(value)
     end)
     return { list = list, byName = byName, loaded = loaded, groups = groups }
 end
-PR.ReadAddOns, PR.DecodeAddOns = ReadAddOns, DecodeAddOns

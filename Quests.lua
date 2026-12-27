@@ -6,7 +6,6 @@
 local _, ns = ...
 local PR = ns.PR
 
-
 -- The game's clock, the same on every client (the realm's): when a quest was turned in, and how long ago, read on
 -- another client. The calendar time when the game has no server time.
 local function ServerTime()
@@ -153,7 +152,7 @@ end
 
 -- The quests row (inline, Holger's pick C1, 7 Dec 2026): ready to turn in, in the log, the most the log holds,
 -- "<ready>-<in log>-<most>": "3-12-35"
-local function ReadQuests()
+function PR.ReadQuests()
     local log, why = ReadLog()
     if not log then return why end
     local max = MaxQuests()
@@ -163,7 +162,7 @@ local function ReadQuests()
     return ready .. "-" .. #log .. "-" .. max
 end
 -- { known = false } when the game didn't say, else { known = true, ready, log, max }
-local function DecodeQuests(value)
+function PR.DecodeQuests(value)
     local r, l, m = (type(value) == "string" and value or ""):match("^(%d+)%-(%d+)%-(%d+)$")
     if not r then return { known = false } end
     return { known = true, ready = r + 0, log = l + 0, max = m + 0 }
@@ -190,7 +189,7 @@ end
 -- else "o<ID>.<level>", each followed by its header's place ("@<map ID>", ":c<class ID>", ":p<skill line>" or nothing);
 -- then the quests turned in, the latest first, "t<ID>.<level>.<server time>"; "?" for a level the game didn't give.
 -- Comma-separated: "o176.18@1436,r214.17:c11,t65.17.1796428860"
-local function ReadQuestList()
+function PR.ReadQuestList()
     local log, why = ReadLog()
     if not log then return why end
     local out = {}
@@ -204,7 +203,7 @@ end
 -- open = { ... }, turnedIn = { { id, level, at } } }, each list in the row's order (a level nil when unknown; map the
 -- header's map ID, class its class file, prof its skill line, 0 when not known: at most one of the three, none for a
 -- quest under no header AllSet places, or a place a newer AllSet writes)
-local function DecodeQuestList(value)
+function PR.DecodeQuestList(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, ready = {}, open = {}, turnedIn = {} }
     for e in value:gmatch("[^,]+") do
@@ -233,20 +232,19 @@ end
 -- panel shows them); a quest in this player's own log or turn-ins isn't asked. Sorted quest IDs, comma-separated:
 -- "65,176,214"; "" when none.
 local others, done = {}, {}       -- reused: the party's quest IDs, the finished ones
-local function ReadQuestsDone()
+function PR.ReadQuestsDone()
     local Q = C_QuestLog
     if not (Q and Q.IsQuestFlaggedCompleted) then return "unknown-api" end
     for k in pairs(others) do others[k] = nil end
-    local any = false
     for guid in PR.EachPlayer() do
         local row = guid ~= PR.myGUID and PR.Row(guid, "questList")
         if type(row) == "table" and row.known then
             for _, list in ipairs({ row.ready, row.open, row.turnedIn }) do
-                for _, q in ipairs(list) do others[q.id] = true; any = true end
+                for _, q in ipairs(list) do others[q.id] = true end
             end
         end
     end
-    if not any then return "" end
+    if not next(others) then return "" end
     local log, why = ReadLog()
     if not log then return why end
     for _, q in ipairs(log) do others[q.id] = nil end
@@ -260,7 +258,7 @@ local function ReadQuestsDone()
     return table.concat(done, ",")
 end
 -- { known = false } when the game didn't say, else { known = true, ids = { [quest ID] = true } }
-local function DecodeQuestsDone(value)
+function PR.DecodeQuestsDone(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, ids = {} }
     for id in value:gmatch("%d+") do out.ids[id + 0] = true end
@@ -272,13 +270,13 @@ end
 
 -- The language row (key L, inline, in every hello): this client's game language, GetLocale(), "deDE". The leader's
 -- AllSet asks a player of its own language for a quest's page first (Watch.lua). It never changes.
-local function ReadLanguage()
+function PR.ReadLanguage()
     local lang = GetLocale and GetLocale()
     if type(lang) ~= "string" or PR.Secret(lang) or not lang:match("^%a%a%a%a$") then return "unknown-api" end
     return lang
 end
 -- { known = false } when the game didn't say, else { known = true, lang = "deDE" }
-local function DecodeLanguage(value)
+function PR.DecodeLanguage(value)
     local lang = type(value) == "string" and value:match("^%a%a%a%a$")
     if not lang then return { known = false } end
     return { known = true, lang = lang }
@@ -330,7 +328,7 @@ end
 -- The questCounts row (key C, onDemand, quick: only while a group member's quest panel is open, Items.lua): every quest
 -- in the log with its objectives' counts, "<quest ID>:<have>/<need>.<have>/<need>", comma-separated, in the log's
 -- order; a quest with no objectives "<quest ID>:". "176:6/10.2/8,214:0/1"
-local function ReadQuestCounts()
+function PR.ReadQuestCounts()
     local log, why = ReadLog()
     if not log then return why end
     local out = {}
@@ -343,7 +341,7 @@ local function ReadQuestCounts()
     return table.concat(out, ",")
 end
 -- { known = false } when the game didn't say, else { known = true, quests = { [quest ID] = { { have, need } } } }
-local function DecodeQuestCounts(value)
+function PR.DecodeQuestCounts(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, quests = {} }
     for id, list in value:gmatch("(%d+):([%d/%.]*)") do
@@ -398,7 +396,7 @@ end
 -- "<quest ID>^<summary>^<description>^<need>.<name>*...^<item>.<n>*...^<item>.<n>*...^<xp>^<money>". The quest is
 -- selected in the game's quest log for its text, and the selection put back. Also this player's own page for the
 -- quest panel (Game.lua, no network). nil when the quest isn't in the log.
-local function ReadQuestPage(id)
+function PR.ReadQuestPage(id)
     id = PR.Number(id)
     local Q = C_QuestLog
     if not (id and Q and Q.GetLogIndexForQuestID and Q.SetSelectedQuest and GetQuestLogQuestText) then
@@ -432,7 +430,7 @@ local function Items(list)
     return out
 end
 -- own: this player's own page, straight from its game (Game.lua), whose texts keep the game's codes
-local function DecodeQuestPage(value, own)
+function PR.DecodeQuestPage(value, own)
     local Words = own and Unescape or UnescapeSafe
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local f = PR.Split(value, "^")
@@ -492,11 +490,3 @@ function PR.TrackQuest(id, on)
     if on then Q.AddQuestWatch(id) else Q.RemoveQuestWatch(id) end
     return true
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadQuests, PR.DecodeQuests = ReadQuests, DecodeQuests
-PR.ReadQuestList, PR.DecodeQuestList = ReadQuestList, DecodeQuestList
-PR.ReadQuestsDone, PR.DecodeQuestsDone = ReadQuestsDone, DecodeQuestsDone
-PR.ReadLanguage, PR.DecodeLanguage = ReadLanguage, DecodeLanguage
-PR.ReadQuestCounts, PR.DecodeQuestCounts = ReadQuestCounts, DecodeQuestCounts
-PR.ReadQuestPage, PR.DecodeQuestPage = ReadQuestPage, DecodeQuestPage

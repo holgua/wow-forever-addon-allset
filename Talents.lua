@@ -14,7 +14,7 @@ local function ActiveConfig()
     local config = ct and ct.GetActiveConfigID and ct.GetActiveConfigID()
     return config, config and tr and tr.GetConfigInfo and tr.GetConfigInfo(config), tr
 end
-local function ReadUnspentTalentPoints()
+function PR.ReadUnspentTalentPoints()
     local config, info, tr = ActiveConfig()
     if not (info and info.treeIDs and tr.GetTreeCurrencyInfo) then return "unknown-api" end
     local total, found, secret = 0, false, false
@@ -64,7 +64,7 @@ local topTree, treesRead           -- the tree with the most points at the last 
 -- Points are the ranks added up (the number above the
 -- tab in the game's window). The rank is activeRank (what is learned; currentRank also counts changes not applied).
 -- "unknown-api" without the API.
-local function ReadTalents()
+function PR.ReadTalents()
     topTree, treesRead = nil, true
     local config, info, tr = ActiveConfig()
     if not (info and info.treeIDs and tr.GetGroupDisplayInfoByTreeID and tr.GetTreeNodes and tr.GetNodeInfo) then
@@ -142,12 +142,12 @@ local function ReadTalents()
     return table.concat(parts, "/")
 end
 function PR.TopTree()
-    if not treesRead then ReadTalents() end         -- a query heard before the talents row was first read
+    if not treesRead then PR.ReadTalents() end         -- a query heard before the talents row was first read
     return topTree
 end
 -- { known, trees = { { name (the owner's), treeID, groupID, points, icon (a file ID or nil), talents = { { tier, col,
 -- rank, max, spellID (nil for none), arrows = { { tier, col } } } } } } }
-local function DecodeTalents(value)
+function PR.DecodeTalents(value)
     if type(value) ~= "string" or value:match("^unknown") then return { known = false, trees = {} } end
     local out = { known = true, trees = {} }
     for part in value:gmatch("[^/]+") do
@@ -172,6 +172,3 @@ local function DecodeTalents(value)
     end
     return out
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadUnspentTalentPoints, PR.ReadTalents, PR.DecodeTalents = ReadUnspentTalentPoints, ReadTalents, DecodeTalents

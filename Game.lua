@@ -52,7 +52,6 @@ end
 local function Known(v) if Secret(v) then return KEEP end return v end
 
 -- Read everything the game shows about one member into the cache. Returns false when they aren't in the group.
-
 function PR.RefreshGameRows(guid, unit)
     unit = unit or UnitOf(guid)
     if not unit then
@@ -179,27 +178,26 @@ local function ReadItem(id)
 end
 function PR.RefreshItemNames(guid)
     ClearIDs()
-    local any = false
     local row = Held(guid, "equipment")
     if row and row.slots then
-        for _, s in pairs(row.slots) do if s.itemID then ids[s.itemID] = true; any = true end end
+        for _, s in pairs(row.slots) do if s.itemID then ids[s.itemID] = true end end
     end
     local bags = Held(guid, "bagList")
     for _, b in ipairs(bags and bags.bags or NONE) do
-        if b.itemID and b.itemID > 0 then ids[b.itemID] = true; any = true end
+        if b.itemID and b.itemID > 0 then ids[b.itemID] = true end
     end
     local contents = Held(guid, "bagContents")
     for _, b in ipairs(contents and contents.bags or NONE) do
-        if b.itemID and b.itemID > 0 then ids[b.itemID] = true; any = true end
-        for _, it in pairs(b.slots) do if it.itemID then ids[it.itemID] = true; any = true end end
+        if b.itemID and b.itemID > 0 then ids[b.itemID] = true end
+        for _, it in pairs(b.slots) do if it.itemID then ids[it.itemID] = true end end
     end
     local food = Held(guid, "foodList")
-    for _, it in ipairs(food and food.items or NONE) do ids[it.itemID] = true; any = true end
+    for _, it in ipairs(food and food.items or NONE) do ids[it.itemID] = true end
     -- the class reagent's first item (the party panel's Others icon, 9 Dec 2026)
     local reagent = PR.REAGENTS[PR.Get(guid, "game.classFile") or ""]
-    if reagent and reagent.counts then ids[reagent.counts[1].item] = true; any = true end
+    if reagent and reagent.counts then ids[reagent.counts[1].item] = true end
     local items = PR.Get(guid, "game.items")
-    if not any and not items then return end
+    if not next(ids) and not items then return end
     local missing, gone = false, false
     -- An item the game hasn't loaded is a change only once it has (asked to load it meanwhile): nothing is made while
     -- it hasn't, as an item that never loads would otherwise cost new tables on every redraw

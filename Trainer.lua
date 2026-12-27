@@ -259,7 +259,7 @@ end
 -- "<available>_<visit level>_<lowest level of a spell that came in after the visit, or ->_<how many came in after it>":
 -- "5_16_18_2", "2_24_-_0"; "x" before this character's first class trainer visit AllSet saw (not unknown: the game
 -- wasn't asked yet). The count since 6 Dec 2026, for "7, 2 new" in the Details tab; a value without it still decodes.
-local function ReadTrainer()
+function PR.ReadTrainer()
     local list, visit = Unlearned()
     if not list then return visit end
     local new, newCount = nil, 0
@@ -274,7 +274,7 @@ end
 -- { known = false, seen = false } before a visit AllSet saw, { known = false } when the game didn't say, or
 -- { known = true, count, visit, new (nil when no spell came in after the visit), newCount (how many did; nil from an
 -- AllSet that didn't send it) }
-local function DecodeTrainer(value)
+function PR.DecodeTrainer(value)
     if value == "x" then return { known = false, seen = false } end
     local count, visit, new, rest = (value or ""):match("^(%d+)_(%d+)_([%d%-]+)(.*)$")
     if not count then return { known = false } end
@@ -292,7 +292,7 @@ end
 -- has no ID: "<level>:<cost>:<rank number>::<icon file ID>:<name>", its name as the owner's game gave it, until the
 -- next visit. "," ":" and ";" are left out of names. "-" for none, "x" before a visit AllSet saw.
 local function Clean(text) return (text:gsub("[,:;]", "")) end
-local function ReadTrainerList()
+function PR.ReadTrainerList()
     local list, visit = Unlearned()
     if not list then return visit end
     if #list == 0 then return "-" end
@@ -305,7 +305,7 @@ local function ReadTrainerList()
 end
 -- { known = false } or { known = true, spells = { { level, cost, rank (a number, 0 for none), id (nil from a visit
 -- saved before IDs were kept), icon and name (only without an ID) } } }
-local function DecodeTrainerList(value)
+function PR.DecodeTrainerList(value)
     if value == "x" then return { known = false, seen = false } end
     if value == "-" then return { known = true, spells = {} } end
     local spells = {}
@@ -326,7 +326,3 @@ local function DecodeTrainerList(value)
     if #spells == 0 then return { known = false } end
     return { known = true, spells = spells }
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadTrainer, PR.DecodeTrainer = ReadTrainer, DecodeTrainer
-PR.ReadTrainerList, PR.DecodeTrainerList = ReadTrainerList, DecodeTrainerList

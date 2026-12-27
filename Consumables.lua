@@ -13,7 +13,7 @@ local PR = ns.PR
 PR.REAGENT_LIST = 1
 -- "<list>_<count>": "1_14"; "1_-" when this player knows none of the spells that use it; "unknown" when the game
 -- doesn't say; nil (no row) for a class without a reagent. Bags only, not the bank.
-local function ReadReagents()
+function PR.ReadReagents()
     local _, class = PR.GameAPI.UnitClass("player")
     local def = PR.REAGENTS[class or ""]
     if not def or def.poison then return nil end
@@ -49,7 +49,7 @@ end
 
 -- { known = false } (the game didn't say), { known, newer = true } (a list this AllSet doesn't know),
 -- { known, learned = false } (no spell that uses it), { known, learned, count }
-local function DecodeReagents(value)
+function PR.DecodeReagents(value)
     local list, n = (value or ""):match("^(%d+)_(.+)$")
     if not list then return { known = false } end
     if tonumber(list) ~= PR.REAGENT_LIST then return { known = true, newer = true } end
@@ -230,7 +230,7 @@ local function ScanFood(each)
     end
 end
 
-local function ReadFood()
+function PR.ReadFood()
     local sum, keys = {}, {}
     local unknown = ScanFood(function(_, count, kinds, level, amount)
         if kinds == "" then return end
@@ -255,7 +255,7 @@ end
 -- 2026): "<item ID>:<count>:<kinds>:<required level>", and ":<amount>" for a potion whose text has a number,
 -- comma-separated, stacks of the same item added up, in bag order: "4542:8:f:5,3220:4:bf:1,4540:20:f:1,929:2:h:15:160,
 -- 5512:1:s:24". Kinds and amount as in the food row; the same scan, so the two always agree. "-" for no such item.
-local function ReadFoodList()
+function PR.ReadFoodList()
     local order, byID = {}, {}
     local unknown = ScanFood(function(id, count, kinds, level, amount)
         if kinds == "" then return end
@@ -287,7 +287,7 @@ local function Entry(kinds, level, count, amount)
 end
 
 -- { known, items = { entry with itemID, ... } } (Entry)
-local function DecodeFoodList(value)
+function PR.DecodeFoodList(value)
     if value == nil or value:match("^unknown") then return { known = false, items = {} } end
     local out = { known = true, items = {} }
     for part in value:gmatch("[^,]+") do
@@ -304,7 +304,7 @@ end
 -- { known, mana (the player has mana), entries = { entry, ... } (Entry), all = every item of each kind, no limits
 -- applied (what the panel shows without rules): { known, buff, drinks (nil without mana), healthPotions,
 -- manaPotions (nil without mana) } }
-local function DecodeFood(value)
+function PR.DecodeFood(value)
     local mana, list = (value or ""):match("^([01])_(.*)$")
     if not mana then return { known = false } end
     local out = { known = true, mana = mana == "1", entries = {} }
@@ -330,7 +330,7 @@ end
 -- item until the pet's diet (C_PetInfo.GetPetFoodTypes) changes. An item whose item level the game hasn't loaded is
 -- left out until it has.
 local petEats, petDiet = {}, nil      -- [itemID] = true | false for the diet petDiet
-local function ReadPetFood()
+function PR.ReadPetFood()
     if select(2, PR.GameAPI.UnitClass("player")) ~= "HUNTER" then return nil end
     local c, p = C_Container, C_PetInfo
     if not (c and c.GetContainerNumSlots and c.GetContainerNumFreeSlots and c.GetContainerItemInfo
@@ -375,7 +375,7 @@ end
 
 -- { known = false } (the game didn't say), { known, pet = false } (no pet out), { known, pet = true, level (the
 -- pet's), items = { { itemLevel, count }, ... } }
-local function DecodePetFood(value)
+function PR.DecodePetFood(value)
     if value == "-" then return { known = true, pet = false } end
     local level, list = (value or ""):match("^(%d+)_(.*)$")
     if not level then return { known = false } end
@@ -391,7 +391,7 @@ end
 -- base 36, mana 0 without mana: "cs_0". Not part of the food row, so a buff or a level-up sends only this short
 -- value. A secret value keeps the last one read ("unknown-secret" before any).
 local lastMaxima
-local function ReadMaxima()
+function PR.ReadMaxima()
     if not (PR.GameAPI.UnitHealthMax and PR.GameAPI.UnitPowerMax) then return "unknown-api" end
     local health = PR.GameAPI.UnitHealthMax("player")
     local mana = PR.GameAPI.UnitPowerMax("player", Enum and Enum.PowerType and Enum.PowerType.Mana or 0)
@@ -405,7 +405,7 @@ local function ReadMaxima()
 end
 
 -- { known = false } or { known = true, health, mana (nil without mana) }
-local function DecodeMaxima(value)
+function PR.DecodeMaxima(value)
     local health, mana = (value or ""):match("^(%w+)_(%w+)$")
     health, mana = tonumber(health or "", 36), tonumber(mana or "", 36)
     if not (health and mana and health > 0) then return { known = false } end
@@ -450,7 +450,7 @@ local function Made(ids)
     end
     return "0"
 end
-local function ReadFight()
+function PR.ReadFight()
     local _, class = PR.GameAPI.UnitClass("player")
     if not PR.FIGHT_CLASSES[class or ""] then return nil end
     local value = tostring(PR.TopTree() or "?")
@@ -463,18 +463,10 @@ end
 -- none, "none" no weapon in that hand, nil unknown), healthstone, soulstone (true, false, nil unknown or no Warlock) }
 local HAND = { ["1"] = true, ["0"] = false, [""] = "none", ["-"] = "none" }
 local STONE = { ["1"] = true, ["0"] = false }
-local function DecodeFight(value)
+function PR.DecodeFight(value)
     local tree, main, off, stone, soul = (value or ""):match("^([%d?])([-01?]?)([-01?]?)([-01?]?)([-01?]?)")
     if not tree then return { known = false } end
     tree = tonumber(tree)
     return { known = true, tree = tree and tree > 0 and tree or nil, main = HAND[main], off = HAND[off],
              healthstone = STONE[stone], soulstone = STONE[soul] }
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadFight, PR.DecodeFight = ReadFight, DecodeFight
-PR.ReadReagents, PR.DecodeReagents = ReadReagents, DecodeReagents
-PR.ReadFood, PR.DecodeFood = ReadFood, DecodeFood
-PR.ReadFoodList, PR.DecodeFoodList = ReadFoodList, DecodeFoodList
-PR.ReadPetFood, PR.DecodePetFood = ReadPetFood, DecodePetFood
-PR.ReadMaxima, PR.DecodeMaxima = ReadMaxima, DecodeMaxima
