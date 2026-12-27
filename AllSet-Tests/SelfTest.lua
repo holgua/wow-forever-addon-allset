@@ -1159,7 +1159,8 @@ PartyStep({ name = "Party panel",
             if col.guid and col.content then
                 local name = col.hd.name:GetText() or "?"
                 local first = col.status.ready
-                local checking = first:IsShown() and not first.count and first.filtered ~= true and first.text:GetText() ~= "None"   -- the list on its way
+                local checking = first:IsShown() and not first.count and first.filtered ~= true
+                    and first.text:GetText() ~= "None"                       -- the list on its way
                 for _, sec in ipairs(QUEST_SECTIONS) do
                     local word = col.status[sec]
                     local said = word:IsShown() and (word.text:GetText() or "") ~= ""
