@@ -57,7 +57,7 @@ A find is checked twice, the second time another way (by hand, or other cases), 
 Try each `same` finding, one local commit each:
 
 1. The change in `numbers.json` and the formulas, and only the sentences it makes untrue; or the sentence that is wrong or repeated. Everything that names a number that went: `sets.js`, the views, `checks.js`, `scripts/`, the add-on's Lua.
-2. `python scripts/tome_janitor.py same` must say **"All the same"** and **"simpler"**: the fixed set, every dungeon, thousands of random players, parties and questions. Otherwise take it back. When only sentences changed, "All the same" is enough.
+2. `python scripts/tome_janitor.py same` must say **"All the same"** and **"simpler"**: the fixed set, every dungeon, thousands of random players, parties and questions. When only sentences changed, "All the same" is enough.
 3. When a formula or a sentence changed: the blind rebuild of the tome skill's step 3 for that chapter.
 4. `python scripts/tome.py`, `python scripts/dungeons.py`, then `python tests/run_tests.py tome_checks tome_book power_pace thunder_dome measured climb dungeon_data`: the add-on and the pages still give the same. `git diff origin/main -- docs/tome/results.json` is empty.
 
