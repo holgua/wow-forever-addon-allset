@@ -964,3 +964,57 @@ check(gl36.LAST_ITEM_LINK == "item:50001:15:0:0:0:0:-1203" and tip36[0] == "Gear
       and not any(l.startswith("Durability 50") for l in tip36) and "Durability  more than 95%" in tip36,
       "details: the leader's tooltip on Borin's head is the game's for his enchanted item with its suffix, the game's "
       "own Durability line left out, AllSet's in its block: %r %r" % (gl36.LAST_ITEM_LINK, tip36))
+
+# 27 Dec 2026: on WoW Forever a random suffix ("of Healing") is a bonus ID in the link, the suffix field is empty. The
+# links below are real ones (a Curved Dagger of Healing, a Slayer's Cape whose only extra is a modifier, plain boots):
+# the row carries the bonus ID, the leader's link has it, and the leader's tooltip asks the game for it
+gb36.EQUIP_LINK_EXTRA = w36.clients["Borin Stonehand"].eval(
+    "{ [1] = '::::::::13:1484:::1:12920::::::', [2] = '::::::::22:1486::1::1:28:5237:::::', [3] = '::::::::12:1484::11:::::::',"
+    " [4] = '::::::::22:1486::1:3:111:222:333:1:28:5237:::::' }")
+gb36.EQUIPPED[1] = 26
+gb36.EQUIPPED[2] = 20
+gb36.EQUIPPED[3] = 20
+gb36.EQUIPPED[4] = 20
+w36.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED")
+for _ in range(40):
+    w36.run(0.5); w36.details(LEAD)
+own36b = gb36.PR.OwnRow("equipment").value
+g36b = gl36.PR.Gear(B36).slots
+check(own36b.startswith("1:50001:26:b12920,2:50002:20,3:50003:20,4:50004:20:b111.222.333,")
+      and list(g36b[1].bonus.values()) == [12920] and g36b[2].bonus is None and g36b[3].bonus is None
+      and list(g36b[4].bonus.values()) == [111, 222, 333]
+      and gl36.PR.GearLink(g36b[1]) == "item:50001:0:0:0:0:0:0::::::1:12920"
+      and gl36.PR.GearLink(g36b[4]) == "item:50004:0:0:0:0:0:0::::::3:111:222:333",
+      "equipment: the row carries an item's bonus IDs (a suffix is one), a modifier or a context is none, the leader's "
+      "link has them: %s" % own36b)
+gl36.OPEN_COLUMN(B36)
+w36.run(1)
+tip36b = w36.hover(LEAD, "Equipment/", -1)[0]
+check(gl36.LAST_ITEM_LINK == "item:50001:0:0:0:0:0:0::::::1:12920",
+      "details: the leader's tooltip on Borin's head asks the game for the item with its bonus ID: %r" % (gl36.LAST_ITEM_LINK,))
+# a bonus ID on all 19 slots: the row goes whole in its parts, every slot has it on the leader's side
+gb36.EQUIP_LINK_EXTRA = w36.clients["Borin Stonehand"].eval("(function() local t = {} for i = 1, 19 do t[i] = '::::::::13:1484:::1:12920::::::' end return t end)()")
+for slot in range(1, 20):
+    gb36.EQUIPPED[slot] = 30 + slot
+w36.fire("Borin Stonehand", "PLAYER_EQUIPMENT_CHANGED")
+for _ in range(80):
+    w36.run(0.5); w36.details(LEAD)
+own36c = gb36.PR.OwnRow("equipment").value
+g36c = gl36.PR.Gear(B36).slots
+check(len(own36c) < 700 and all(list(g36c[i].bonus.values()) == [12920] for i in range(1, 20)),
+      "equipment: a bonus ID on every slot, %d bytes, arrives whole in its parts" % len(own36c))
+# the decoder: bonus IDs next to an enchant and a suffix, a broken or empty token, too many
+check(w36.clients[LEAD].eval(
+    "(function() local d = PR.DecodeEquipment('1:2:3:e15:s-4:b5.6,2:2:3:b7,3:2:3:b,4:2:3:b0.9,5:2:3:b1.2.3.4.5.6.7.8') "
+    "return d.slots[1].bonus[2] == 6 and d.slots[1].enchant == 15 and d.slots[1].suffix == -4 and d.slots[2].bonus[1] == 7 "
+    "and d.slots[3].bonus == nil and #d.slots[4].bonus == 2 and #d.slots[5].bonus == 6 end)()"),
+      "equipment: decoding bonus IDs next to enchant and suffix; none when empty; at most 6")
+# an AllSet from before reads the new row: its decoder takes ":e" and ":s" and skips the rest of an entry
+check(w36.clients[LEAD].eval(
+    "(function() local out = {} "
+    "for entry in ('1:50001:26:b12920,2:50002:20:e15:b7.8:s-3'):gmatch('[^,]+') do "
+    "local a, id, level, rest = entry:match('^(%d+):([%d?]+):([%d?]+)(.*)$') local s = { slot = tonumber(a), itemID = tonumber(id), itemLevel = tonumber(level) } "
+    "for kind, n in rest:gmatch(':([es])(%-?%d+)') do if kind == 'e' then s.enchant = tonumber(n) else s.suffix = tonumber(n) end end "
+    "out[s.slot] = s end "
+    "return out[1].itemID == 50001 and out[1].itemLevel == 26 and out[2].enchant == 15 and out[2].suffix == -3 end)()"),
+      "equipment: an AllSet from before the bonus IDs (its decoder, copied) reads a row with them, the rest of an entry skipped")

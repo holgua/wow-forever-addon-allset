@@ -3341,11 +3341,13 @@ Step({ name = "Probes", limit = 5,
         -- suffix (C_TooltipInfo.GetHyperlink), without the game's Durability line, AllSet's item level only when the
         -- game's has none. How many equipped items carry an enchant or a suffix, and what the game's tooltip shows
         local extras, durLine, levelLine = 0, "no", "no"
+        local enchants = {}
         for slot = 1, 19 do
             local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
             local e, sfx
-            if type(link) == "string" then
+            if type(link) == "string" and not Secret(link) then
                 e, sfx = link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
+                if (tonumber(e) or 0) ~= 0 then enchants[#enchants + 1] = slot .. ": field 2 = " .. e end
             end
             if (tonumber(e) or 0) ~= 0 or (tonumber(sfx) or 0) ~= 0 then extras = extras + 1 end
             local data = link and C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
@@ -3358,6 +3360,36 @@ Step({ name = "Probes", limit = 5,
             end
         end
         Probe("equipped items with an enchant or random suffix", tostring(extras))
+        Probe("equipped items with an enchant in the link's enchant field", #enchants > 0 and table.concat(enchants, ", ") or "none")
+        -- 27 Dec 2026: on WoW Forever a random suffix ("of Healing") is a bonus ID in the item's link, and the slots'
+        -- tooltip is built from a link AllSet makes from the equipment row (Players.GearLink): its first line must be the
+        -- real link's, "Curved Dagger of Healing". How many equipped items carry bonus IDs, and how many of them are
+        -- titled like the real link
+        local gear = Players.Gear(Session.myGUID)
+        local withBonus, same, first = 0, 0, nil
+        for slot = 1, 19 do
+            local s = gear and gear.slots and gear.slots[slot]
+            local real = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+            if s and s.bonus and Players.GearLink and type(real) == "string" and not Secret(real) then
+                withBonus = withBonus + 1
+                local function Title(link)
+                    local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+                    local line = data and data.lines and data.lines[1]
+                    local t = line and line.leftText
+                    return type(t) == "string" and not Secret(t) and t or nil
+                end
+                local a, b = Title(real), Title(Players.GearLink(s))
+                if a and a == b then
+                    same = same + 1
+                else
+                    first = first or ("slot " .. slot .. ": " .. tostring(a) .. " / " .. tostring(b))
+                end
+            end
+        end
+        Probe("equipped items with bonus IDs", tostring(withBonus))
+        Probe("their rebuilt link's tooltip titled like the real link",
+              withBonus == 0 and "none to compare" or (same .. " of " .. withBonus))
+        if first then Probe("the first rebuilt link titled differently", first) end
         Probe("C_TooltipInfo.GetHyperlink", C_TooltipInfo and C_TooltipInfo.GetHyperlink and "yes" or "no")
         Probe("DURABILITY_TEMPLATE", Answer(DURABILITY_TEMPLATE))
         Probe("ITEM_LEVEL", Answer(ITEM_LEVEL))
