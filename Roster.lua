@@ -113,7 +113,6 @@ function PR.DisplayName(unit)
     return PR.FullName(unit)                  -- nil while secret
 end
 
--- Called twice a second while the panel is open: finds the one unit without building the whole roster
 -- Whether a message's sender (CHAT_MSG_ADDON gives "Name-Realm", or "Name") is this unit
 local function NameIs(name, sender)
     return name ~= nil and (sender == name or sender:sub(1, #name + 1) == name .. "-")
@@ -163,6 +162,7 @@ function PR.SenderGUID(id, sender)
     end
 end
 
+-- Called twice a second while the panel is open: finds the one unit without building the whole roster
 function PR.UnitForGUID(guid)
     local units, n = GroupUnits()
     for i = 1, n do

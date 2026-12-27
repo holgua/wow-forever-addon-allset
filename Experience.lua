@@ -39,7 +39,7 @@ end
 -- The experience row (inline): the step's code, then in base 36, two characters each, the level's total in steps
 -- (nearest), the experience to the next level in steps (rounded up: never 0 while some is left) and rested in steps
 -- (nearest): "23h0g08" is step 200, 25,000 in all, 3,200 to go, 1,600 rested. "M" at the maximum level.
-local function ReadExperience()
+function PR.ReadExperience()
     if not (UnitXP and UnitXPMax) then return "unknown-api" end
     if AtMaxLevel() then return "M" end
     local xp, max = UnitXP("player"), UnitXPMax("player")
@@ -55,7 +55,7 @@ end
 
 -- { known = false }; { known = true, max = true } at the maximum level; else { known = true, step, total, toGo, rested }
 -- in experience points (rounded to the step), and share, the whole percent of the level done (rounded down, never 100)
-local function DecodeExperience(value)
+function PR.DecodeExperience(value)
     if value == "M" then return { known = true, max = true } end
     local code, t, g, r = (type(value) == "string" and value or ""):match("^(%w)(%w%w)(%w%w)(%w%w)$")
     local step = code and STEP_BY_CODE[code]
@@ -67,6 +67,3 @@ local function DecodeExperience(value)
     return { known = true, step = step, total = total, toGo = toGo, rested = rested,
              share = done / total, percent = math.floor(done * 100 / total) }
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadExperience, PR.DecodeExperience = ReadExperience, DecodeExperience

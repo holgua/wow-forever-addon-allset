@@ -95,16 +95,13 @@ local value = { framerate = "-", network = "-" }
 local secret = { framerate = false, network = false }     -- the last read was a secret value
 local function HasFramerate() return GetFramerate ~= nil end
 local function HasNetwork() return GetNetStats ~= nil end
-function PR.ReadFramerate()
-    if not HasFramerate() then return "unknown-api" end
-    if value.framerate == "-" and secret.framerate then return "unknown-secret" end
-    return value.framerate
+local function Read(row, has)
+    if not has then return "unknown-api" end
+    if value[row] == "-" and secret[row] then return "unknown-secret" end
+    return value[row]
 end
-function PR.ReadNetwork()
-    if not HasNetwork() then return "unknown-api" end
-    if value.network == "-" and secret.network then return "unknown-secret" end
-    return value.network
-end
+function PR.ReadFramerate() return Read("framerate", HasFramerate()) end
+function PR.ReadNetwork() return Read("network", HasNetwork()) end
 
 -- The value as the panel uses it: { known, none (no sample yet), min, avg, max, minutes }
 local function Decode(v)

@@ -21,7 +21,7 @@ local function LinkExtras(link)
     enchant, suffix = tonumber(enchant), tonumber(suffix)
     return enchant ~= 0 and enchant or nil, suffix ~= 0 and suffix or nil
 end
-local function ReadEquipment()
+function PR.ReadEquipment()
     if not (GetInventoryItemLink and GetInventoryItemID) then return "unknown-api" end
     local levelOf = C_Item and C_Item.GetDetailedItemLevelInfo
     local parts = {}
@@ -85,7 +85,7 @@ function PR.OwnDurabilityText()
     end
     return table.concat(parts, ",")
 end
-local function ReadDurability()
+function PR.ReadDurability()
     local d = PR.ReadOwnDurability()
     if not d then return "unknown-api" end
     local chars = {}
@@ -110,7 +110,7 @@ end
 -- { known, slots = { [slot] = { percent, 100, about } or false (not given) } }: about says how the percent is meant,
 -- "about" (within 2.5% of it), "less" (above 0, less than 5%: percent 1), "more" (more than 95%: percent 100); nil for a
 -- broken item (0%, exact). step: a 5% step, not points. A slot not in slots has no durability.
-local function DecodeDurability(value)
+function PR.DecodeDurability(value)
     if value == "unknown" or value == nil then return { known = false, slots = {} } end
     local out = { known = true, slots = {} }
     for slot = FIRST_SLOT, math.min(LAST_SLOT, #value) do
@@ -166,7 +166,7 @@ for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] 
 -- { known, slots = { [slot] = { slot, name, itemID, itemLevel, enchant, suffix } } }. A slot not in slots is empty.
 -- itemID and itemLevel are numbers, or false when the game didn't give them; enchant and suffix numbers or nil. Names
 -- are looked up here, once per row. Durability is the durability row's (PR.Gear).
-local function DecodeEquipment(value)
+function PR.DecodeEquipment(value)
     if value == "unknown" or value == nil then return { known = false, slots = {} } end
     local out = { known = true, slots = {} }
     for entry in value:gmatch("[^,]+") do
@@ -183,7 +183,6 @@ local function DecodeEquipment(value)
     end
     return out
 end
-
 
 -- A player's gear as the panel, the wear model and the rules use it: the equipment row with each item's durability
 -- from the durability row (this player's own: the same steps from the cache's game.durability), or nil without the equipment
@@ -217,7 +216,3 @@ function PR.Gear(guid)
     gearOf[row] = { dur = dur, exact = exact, out = out }
     return out
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadEquipment, PR.DecodeEquipment = ReadEquipment, DecodeEquipment
-PR.ReadDurability, PR.DecodeDurability = ReadDurability, DecodeDurability

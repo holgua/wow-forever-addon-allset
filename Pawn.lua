@@ -67,7 +67,7 @@ local function AddUpgrade(found, equipLoc, info)
         end
     end
 end
-local function ReadUpgrades()
+function PR.ReadUpgrades()
     local getData, isUpgrade = _G.PawnGetItemData, _G.PawnIsItemAnUpgrade
     if not (getData and isUpgrade) then return "-" end
     local c = C_Container
@@ -118,7 +118,7 @@ end
 -- { known = true, pawn = false } without Pawn, else { known = true, pawn = true, scales, slots = { [slot] = true },
 -- agree = { [slot] = how many scales }, percent = { [slot] = the share in whole percent, only when every scale agrees } }
 local NONE = {}
-local function DecodeUpgrades(value)
+function PR.DecodeUpgrades(value)
     if value == "-" then return { known = true, pawn = false, slots = {}, agree = NONE, percent = NONE } end
     if value == "0" then return { known = true, pawn = true, scales = 1, slots = {}, agree = NONE, percent = NONE } end
     local scales, list
@@ -139,6 +139,3 @@ end
 
 -- True when an item in the bags wasn't loaded at the last read (PR.FoodPending)
 function PR.UpgradesPending() return upgradesPending end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadUpgrades, PR.DecodeUpgrades = ReadUpgrades, DecodeUpgrades

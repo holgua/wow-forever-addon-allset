@@ -24,7 +24,7 @@ end
 -- The mail row (inline): unread "1" or "0", then in base 36, two characters each, the mails the inbox showed at the
 -- last mailbox visit and the mails waiting beyond them ("??" each before any visit): "11100" unread, 37 shown, none
 -- waiting; "02s0c" 100 shown, 12 waiting
-local function ReadMail()
+function PR.ReadMail()
     if not HasNewMail then return "unknown-api" end
     local new = HasNewMail()
     if PR.Secret(new) then return "unknown-secret" end
@@ -34,19 +34,14 @@ local function ReadMail()
 end
 
 -- { known = false }; else { known = true, unread, visited (false before any visit), shown, waiting, full }
-local function DecodeMail(value)
-    local u, s, w = (type(value) == "string" and value or ""):match("^([01])(%w%w)(%w%w)$")
-    local out = { known = u ~= nil, unread = u == "1" }
-    if not u then
-        local u2 = (type(value) == "string" and value or ""):match("^([01])%?%?%?%?$")
-        if not u2 then return { known = false } end
-        return { known = true, unread = u2 == "1", visited = false }
+function PR.DecodeMail(value)
+    local text = type(value) == "string" and value or ""
+    local unread, shown, waiting = text:match("^([01])(%w%w)(%w%w)$")
+    if unread then
+        shown, waiting = tonumber(shown, 36), tonumber(waiting, 36)
+        return { known = true, unread = unread == "1", visited = true, shown = shown, waiting = waiting, full = waiting > 0 }
     end
-    out.visited = true
-    out.shown, out.waiting = tonumber(s, 36), tonumber(w, 36)
-    out.full = out.waiting > 0
-    return out
+    unread = text:match("^([01])%?%?%?%?$")
+    if not unread then return { known = false } end
+    return { known = true, unread = unread == "1", visited = false }
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadMail, PR.DecodeMail = ReadMail, DecodeMail

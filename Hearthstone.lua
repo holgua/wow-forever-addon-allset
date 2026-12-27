@@ -49,7 +49,7 @@ end
 
 -- The hearthstone row: "<cooldown>:<town>", the town as the game names it ("0:Goldshire", "2yz6to:Goldshire"); an
 -- empty town while it isn't set; "unknown-api" without GetBindLocation
-local function ReadHearthstone()
+function PR.ReadHearthstone()
     if not GetBindLocation then return "unknown-api" end
     local town = GetBindLocation()
     if PR.Secret(town) or type(town) ~= "string" then town = "" end
@@ -58,7 +58,7 @@ end
 
 -- { known = false }; else { known = true, town (nil when not set), ready (true, false, or nil when the cooldown is
 -- unknown), notInBags, endsAt (the realm's time the cooldown ends) }
-local function DecodeHearthstone(value)
+function PR.DecodeHearthstone(value)
     local cd, town = (type(value) == "string" and value or ""):match("^([%w%-%?]+):(.*)$")
     if not cd then return { known = false } end
     local out = { known = true, town = town ~= "" and town or nil }
@@ -80,6 +80,3 @@ function PR.HearthstoneMinutesLeft(h)
     if not h.endsAt then return nil end
     return math.max(0, math.ceil((h.endsAt - ServerTime()) / 60))
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadHearthstone, PR.DecodeHearthstone = ReadHearthstone, DecodeHearthstone

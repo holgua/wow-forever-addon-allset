@@ -97,7 +97,7 @@ function PR.BagItems(b)
     return items
 end
 
-local function ReadBags()
+function PR.ReadBags()
     local snap = PR.BagSnapshot()
     if not snap then return "unknown-api" end
     local free, total = 0, 0
@@ -126,7 +126,7 @@ end
 -- Each bag on its own, for the Bags bars' tooltips (onDemand, Holger, 3 Dec 2026): "<bag>:<item ID>:<free>/<total>",
 -- and ":<class>.<subclass>" after a special bag (the same test as the space row), comma-separated in bag order:
 -- "0:0:2/16,1:4245:2/14,5:22250:4/12:1.11". The backpack's item ID is 0, "?" when the game doesn't say.
-local function ReadBagList()
+function PR.ReadBagList()
     local snap = PR.BagSnapshot()
     if not snap then return "unknown-api" end
     local parts = {}
@@ -154,7 +154,7 @@ local function SlotText(item)
     if suffix and suffix ~= "0" then text = text .. "s" .. suffix end
     return text
 end
-local function ReadBagContents()
+function PR.ReadBagContents()
     local snap = PR.BagSnapshot()
     if not (snap and C_Container.GetContainerItemInfo) then return "unknown-api" end
     local bags = {}
@@ -191,7 +191,7 @@ function PR.BagTypeName(kind)
 end
 
 -- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), free, total, kind (nil for a normal bag) } } }
-local function DecodeBagList(value)
+function PR.DecodeBagList(value)
     if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
     local out = { known = true, bags = {} }
     for part in value:gmatch("[^,]+") do
@@ -209,7 +209,7 @@ end
 --   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
 -- A bag number or size the game doesn't have, or a bag twice, is left out: the bag window makes a slot for each one
 local MAX_BAG, MAX_SLOTS = 20, 100
-local function DecodeBagContents(value)
+function PR.DecodeBagContents(value)
     if value == nil or value:match("^unknown") then return { known = false, bags = {} } end
     local out, seen = { known = true, bags = {} }, {}
     for part in value:gmatch("[^/]+") do
@@ -243,7 +243,7 @@ end
 
 -- { known, free, total (normal bags), types = { { kind, name, free, total }, ... } (special bags per type, in bag
 -- order) }. Names are looked up here, once per row, so the panel reads only the cache.
-local function DecodeBags(value)
+function PR.DecodeBags(value)
     if value == "unknown" or value == nil then return { known = false, free = 0, total = 0, types = {} } end
     local out = { known = true, free = 0, total = 0, types = {} }
     for part in value:gmatch("[^,]+") do
@@ -258,8 +258,3 @@ local function DecodeBags(value)
     end
     return out
 end
-
--- The rows this file reads and decodes (PR.ITEMS, Items.lua)
-PR.ReadBags, PR.DecodeBags = ReadBags, DecodeBags
-PR.ReadBagList, PR.DecodeBagList = ReadBagList, DecodeBagList
-PR.ReadBagContents, PR.DecodeBagContents = ReadBagContents, DecodeBagContents
