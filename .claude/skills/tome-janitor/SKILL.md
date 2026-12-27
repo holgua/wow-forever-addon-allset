@@ -12,7 +12,7 @@ Unattended, one chapter a night on Opus (Holger, 25 Dec 2026: "make sure that th
 - **A calculation decides, never an opinion.** "Looks nicer" is no reason. A change needs a proven mistake, a sentence the code proves wrong or another one repeats, or a number, a special case or a function less.
 - **No result moves without Holger's yes.** `same` says "All the same" before anything is merged; a difference in the last digit shown is a moved result.
 - **What he approved stays.** An example, a law, an exception or a result in `checks.json` and `results.json` is never changed, loosened or added to get a change through. In `checks.js` only what names something the change renamed.
-- **What he decided is no mistake.** A dated decision (in `CLAUDE.md`, the chapter, `results.json`, `docs/tome/`), a weight (gear 60%, a tank 1.5) or a color's own scale is a choice no calculation proves wrong. It becomes a question only with a result that surprises, never a "mistake".
+- **What he decided is no mistake.** A dated decision (in `CLAUDE.md`, the chapter, `results.json`, `docs/tome/`), a weight (gear 60%, a tank 1.5) or a color's own scale is a choice no calculation proves wrong. It becomes a question only with a result that surprises.
 - **Only this chapter's math**: no new chapter, no new idea, no dungeon fact, no look of the page, nothing of a chapter somebody is writing.
 - **At most one question a night, one pull request a night.** He is never asked to play, to test or for a login.
 - **Quiet and bounded**: a run waits for no answer and ends within 2 hours. One that can't go on leaves `main` as it was and says why.
