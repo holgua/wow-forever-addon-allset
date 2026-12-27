@@ -3379,11 +3379,16 @@ Step({ name = "Probes", limit = 5,
                     return type(t) == "string" and not Secret(t) and t or nil
                 end
                 local a, b = Title(real), Title(Players.GearLink(s))
-                if a and a == b then same = same + 1 else first = first or ("slot " .. slot .. ": " .. tostring(a) .. " / " .. tostring(b)) end
+                if a and a == b then
+                    same = same + 1
+                else
+                    first = first or ("slot " .. slot .. ": " .. tostring(a) .. " / " .. tostring(b))
+                end
             end
         end
         Probe("equipped items with bonus IDs", tostring(withBonus))
-        Probe("their rebuilt link's tooltip titled like the real link", withBonus == 0 and "none to compare" or (same .. " of " .. withBonus))
+        Probe("their rebuilt link's tooltip titled like the real link",
+              withBonus == 0 and "none to compare" or (same .. " of " .. withBonus))
         if first then Probe("the first rebuilt link titled differently", first) end
         Probe("C_TooltipInfo.GetHyperlink", C_TooltipInfo and C_TooltipInfo.GetHyperlink and "yes" or "no")
         Probe("DURABILITY_TEMPLATE", Answer(DURABILITY_TEMPLATE))
