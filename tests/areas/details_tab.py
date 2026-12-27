@@ -297,6 +297,11 @@ gl = lambda t: w47.clients[LEAD].eval("PR.GearLink(%s)" % t)
 check(gl("{ itemID = 6473, enchant = 15, suffix = -1203 }") == "item:6473:15:0:0:0:0:-1203"
       and gl("{ itemID = 6473 }") == "item:6473:0:0:0:0:0:0" and gl("{ itemID = false }") is None,
       "details: the slot tooltip's link: item ID, enchant and random suffix")
+# 27 Dec 2026: the bonus IDs (a random suffix on WoW Forever) follow in the link's own fields: the count is field 13
+check(gl("{ itemID = 2632, bonus = { 12920 } }") == "item:2632:0:0:0:0:0:0::::::1:12920"
+      and gl("{ itemID = 2632, enchant = 15, bonus = { 1, 2 } }") == "item:2632:15:0:0:0:0:0::::::2:1:2"
+      and gl("{ itemID = 2632, bonus = {} }") == "item:2632:0:0:0:0:0:0",
+      "details: the slot tooltip's link carries the item's bonus IDs after the empty fields up to the count")
 
 
 def stay(path, idx):

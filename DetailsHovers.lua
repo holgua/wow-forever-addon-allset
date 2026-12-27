@@ -808,10 +808,14 @@ end
 -- whether it shows the item level. The patterns come from the game's own strings (DURABILITY_TEMPLATE "Durability %d /
 -- %d", ITEM_LEVEL "Item Level %d"), made once. Without the API: the game's own tooltip, its Durability line too.
 -- The link the game's item tooltip is shown for (the paper doll's slots, PR.Gear's slot): the item with the enchant
--- and random suffix its wearer has, "item:6473:15:0:0:0:0:-1203"; nil without an item ID
+-- and random suffix its wearer has, "item:6473:15:0:0:0:0:-1203", and its bonus IDs (27 Dec 2026: on WoW Forever
+-- "of Healing" is one): "item:2632:0:0:0:0:0:0::::::1:12920", the fields after the suffix empty up to the count of
+-- bonus IDs (field 13); nil without an item ID
 function PR.GearLink(s)
     if not (s and s.itemID) then return nil end
-    return ("item:%d:%d:0:0:0:0:%d"):format(s.itemID, s.enchant or 0, s.suffix or 0)
+    local link = ("item:%d:%d:0:0:0:0:%d"):format(s.itemID, s.enchant or 0, s.suffix or 0)
+    if s.bonus and #s.bonus > 0 then link = link .. "::::::" .. #s.bonus .. ":" .. table.concat(s.bonus, ":") end
+    return link
 end
 local DUR_PATTERN, LEVEL_PATTERN
 local function TemplatePattern(template, fallback)

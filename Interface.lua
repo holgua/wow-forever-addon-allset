@@ -34,7 +34,7 @@ local groups = {
     Session = Group({ "myGUID", "hasChecked", "check", "inCombat", "lockdownAt", "StartCheck", "RefreshSelf",
                       "Roster", "GroupChannel", "Setting", "SetSetting" }),
     -- Every player's values as the cache holds them; the fingerprint of a row's text
-    Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear",
+    Players = Group({ "EachPlayer", "HasPlayer", "Get", "Row", "RowStatus", "Peek", "EachEntry", "Uncounted", "Gear", "GearLink",
                       "SlotName", "Fingerprint", "HearthMinutes", "cacheReads", "cacheWrites", "lastWriteAt",
                       "lastWriteGUID", "lastWriteKey" }),
     -- The checks and readiness as the panel shows them, and the colours of the grades

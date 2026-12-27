@@ -13,13 +13,35 @@ local PR = ns.PR
 -- link). Slots 1 (head) to 19 (tabard), the game's INVSLOT numbers. Since 11 Dec 2026 (key G; q until then), for the
 -- game's item tooltip on the slots: ":e<enchant ID>" after an enchanted item and ":s<suffix ID>" after one with a random
 -- suffix ("of the Monkey"), both read from its link: "5:6473:21:e15:s-1203", so the tooltip shows what the player wears.
+-- Since 27 Dec 2026 ":b<bonus ID>[.<bonus ID>...]" after those, the link's bonus IDs: on WoW Forever a random suffix
+-- ("of Healing") is a bonus ID, and the link's suffix field is empty ("item:2632::::::::13:1484:::1:12920" is a Curved
+-- Dagger of Healing): "16:2632:12:b12920". An AllSet before that reads only ":e" and ":s", so it skips the token.
 local FIRST_SLOT, LAST_SLOT = 1, 19
--- An item link's enchant and random suffix IDs (fields 2 and 7 of "item:..."), nil for none (0 or missing)
+-- The bonus IDs an item link lists: field 13 of "item:..." is how many, the IDs follow. At most MAX_BONUS (an item
+-- has one or two; the row stays short)
+local MAX_BONUS = 6
+local BONUS_COUNT_FIELD = 13
+local function LinkBonus(link)
+    local fields, n = {}, 0
+    for field in (link:match("item:([^|]*)") or ""):gmatch("([^:]*):?") do
+        n = n + 1
+        fields[n] = field
+        if n >= BONUS_COUNT_FIELD + MAX_BONUS then break end
+    end
+    local count, ids = tonumber(fields[BONUS_COUNT_FIELD]) or 0, {}
+    for i = 1, math.min(count, MAX_BONUS) do
+        local id = tonumber(fields[BONUS_COUNT_FIELD + i])
+        if id and id > 0 then ids[#ids + 1] = id end
+    end
+    return #ids > 0 and ids or nil
+end
+-- An item link's enchant and random suffix IDs (fields 2 and 7 of "item:..."), nil for none (0 or missing), and its
+-- bonus IDs (a list, or nil for none)
 local function LinkExtras(link)
-    if type(link) ~= "string" or PR.Secret(link) then return nil, nil end
+    if type(link) ~= "string" or PR.Secret(link) then return nil, nil, nil end
     local enchant, suffix = link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
     enchant, suffix = tonumber(enchant), tonumber(suffix)
-    return enchant ~= 0 and enchant or nil, suffix ~= 0 and suffix or nil
+    return enchant ~= 0 and enchant or nil, suffix ~= 0 and suffix or nil, LinkBonus(link)
 end
 function PR.ReadEquipment()
     if not (GetInventoryItemLink and GetInventoryItemID) then return "unknown-api" end
@@ -35,9 +57,10 @@ function PR.ReadEquipment()
                 level = "?"
                 if itemID and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
             end
-            local enchant, suffix = LinkExtras(link)
+            local enchant, suffix, bonus = LinkExtras(link)
             parts[#parts + 1] = ("%d:%s:%s"):format(slot, tostring(itemID or "?"), tostring(level))
                 .. (enchant and (":e" .. enchant) or "") .. (suffix and (":s" .. suffix) or "")
+                .. (bonus and (":b" .. table.concat(bonus, ".")) or "")
         end
     end
     return table.concat(parts, ",")
@@ -163,8 +186,9 @@ end
 PR.EQUIPMENT_SLOTS = {}
 for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] = slot end
 
--- { known, slots = { [slot] = { slot, name, itemID, itemLevel, enchant, suffix } } }. A slot not in slots is empty.
--- itemID and itemLevel are numbers, or false when the game didn't give them; enchant and suffix numbers or nil. Names
+-- { known, slots = { [slot] = { slot, name, itemID, itemLevel, enchant, suffix, bonus } } }. A slot not in slots is empty.
+-- itemID and itemLevel are numbers, or false when the game didn't give them; enchant and suffix numbers or nil; bonus
+-- a list of bonus IDs or nil. Names
 -- are looked up here, once per row. Durability is the durability row's (PR.Gear).
 function PR.DecodeEquipment(value)
     if value == "unknown" or value == nil then return { known = false, slots = {} } end
@@ -178,6 +202,13 @@ function PR.DecodeEquipment(value)
             for kind, n in rest:gmatch(":([es])(%-?%d+)") do
                 if kind == "e" then s.enchant = tonumber(n) else s.suffix = tonumber(n) end
             end
+            local ids = rest:match(":b([%d.]+)")
+            if ids then
+                for n in ids:gmatch("%d+") do
+                    s.bonus = s.bonus or {}
+                    if #s.bonus < MAX_BONUS then s.bonus[#s.bonus + 1] = tonumber(n) end
+                end
+            end
             out.slots[slot] = s
         end
     end
@@ -186,7 +217,7 @@ end
 
 -- A player's gear as the panel, the wear model and the rules use it: the equipment row with each item's durability
 -- from the durability row (this player's own: the same steps from the cache's game.durability), or nil without the equipment
--- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability, enchant, suffix } } }: durability is
+-- row. { known, slots = { [slot] = { slot, name, itemID, itemLevel, durability, enchant, suffix, bonus } } }: durability is
 -- { percent, 100, about, step }, the 5% step (DecodeDurability above), this player's own with points = { current, max },
 -- which only an item's own hover shows; false when the game didn't give it, nil for an item without
 -- durability or while the durability row isn't here. Made again only when one of its rows changed (the cache puts
@@ -210,7 +241,7 @@ function PR.Gear(guid)
             local d = values and values[slot]
             if unknown then d = false end
             out.slots[slot] = { slot = s.slot, name = s.name, itemID = s.itemID, itemLevel = s.itemLevel, durability = d,
-                                enchant = s.enchant, suffix = s.suffix }
+                                enchant = s.enchant, suffix = s.suffix, bonus = s.bonus }
         end
     end
     gearOf[row] = { dur = dur, exact = exact, out = out }

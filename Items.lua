@@ -43,8 +43,9 @@ PR.ITEMS = {
       inline = true, read = PR.ReadUnspentTalentPoints, decode = function(value) return tonumber(value) end },
     -- Free and total slots of the normal bags, and of each type of special bag
     { name = "space", key = "s", frequent = true, read = PR.ReadBags, decode = PR.DecodeBags },
-    -- Every equipped item: slot, item ID, item level, enchant and random suffix (key e, with durability too, until 6 Dec
-    -- 2026; key q, without enchant and suffix, until 11 Dec 2026)
+    -- Every equipped item: slot, item ID, item level, enchant, random suffix and bonus IDs (key e, with durability too,
+    -- until 6 Dec 2026; key q, without enchant and suffix, until 11 Dec 2026; the bonus IDs from 27 Dec 2026, a token
+    -- the earlier readers skip)
     { name = "equipment", key = "G", frequent = true, read = PR.ReadEquipment, decode = PR.DecodeEquipment },
     -- Each slot's durability in 5% steps (Holger, 6 Dec 2026): changes at most 20 times between two repairs
     { name = "durability", key = "u",
