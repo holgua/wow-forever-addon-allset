@@ -447,6 +447,8 @@ check(len(_items) > 20 and set(_items) == set(SHARES), "what it shares: every it
       sorted(set(_items) ^ set(SHARES)))
 check(all(words in _shares for words in SHARES.values()), "what it shares: README names every item players send",
       sorted(k for k, words in SHARES.items() if words not in _shares))
+check("which players its windows show" in _shares and "which quest it shows" in _shares,
+      "what it shares: README names what a W message tells about the player's own windows")
 
 # The Release workflow tests the changelog the tag will hold (7 Dec 2026: 204-beta was tagged, then its release run's
 # tests failed on its own changelog, so it was tagged but never shipped): its version job writes the release notes,

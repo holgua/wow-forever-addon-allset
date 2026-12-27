@@ -21,7 +21,7 @@ You don't need a group for AllSet. Click the AllSet button on your minimap, or t
 
 When your next leader uses AllSet, you already have it: they see you're set without asking. Asked to install it by your leader? Install it and you're done; there's nothing to set up.
 
-**What it shares:** only what the panel shows, only with your own group, as hidden add-on messages. AllSet never posts in chat: the whisper to install it goes only when you press Enter.
+**What it shares:** only what AllSet's windows show and need, only with your own group, as hidden add-on messages. AllSet never posts in chat: the whisper to install it goes only when you press Enter.
 
 ## The whole party at once
 
