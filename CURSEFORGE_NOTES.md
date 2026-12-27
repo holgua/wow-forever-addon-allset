@@ -1,7 +1,8 @@
-# AllSet 396-alpha
+# AllSet 397-alpha
 
 ## Every change since 380
 
+- **Random suffixes on equipment.** A slot's hover on the Details tab shows an item with its full name and stats, such as "Barbaric Battle Axe of Healing", not only the base item.
 - **Quests your filter hides say so.** Where the quest filter hides all of a player's quests, the list now reads "6 hidden" with a small funnel instead of "None". Point at it to see which quests and why, click it to open the filter.
 - **You and your group see the same Durability.** Your own gear's Durability is now judged in the 5% steps the others get, so its color and your readiness are the same on your screen and on theirs. Before, one player could be red on their own screen and orange on the leader's. An item's own hover still shows your exact percent.
 - **Dungeon levels that follow the enemies.** A dungeon's suggested range now ends at the last level where at least 90% of its enemies still give your party experience. Seven moved: Hall of Thanes up to 20, The Deadmines 23, Shadowfang Keep 24 (front) and 26 (back), The Drowned City and Scarlet Monastery (Cathedral) 46, Sunken Temple 57.
