@@ -147,17 +147,19 @@ function PR.TopTree()
 end
 -- { known, trees = { { name (the owner's), treeID, groupID, points, icon (a file ID or nil), talents = { { tier, col,
 -- rank, max, spellID (nil for none), arrows = { { tier, col } } } } } } }
+-- At most MAX_TREES trees of MAX_TALENTS talents, more than a class has: the talent window makes a frame for each
+local MAX_TREES, MAX_TALENTS = 4, 100
 function PR.DecodeTalents(value)
     if type(value) ~= "string" or value:match("^unknown") then return { known = false, trees = {} } end
     local out = { known = true, trees = {} }
     for part in value:gmatch("[^/]+") do
         local points, icon, treeID, groupID, name, list = part:match("^(%d+):(%d*):(%d+)%.(%d+):([^=]*)=(.*)$")
-        if points then
+        if points and #out.trees < MAX_TREES then
             local tree = { name = name, treeID = tonumber(treeID), groupID = tonumber(groupID), points = tonumber(points),
                            icon = tonumber(icon), talents = {} }
             for t in list:gmatch("[^,]+") do
                 local tier, col, rank, max, spell, rest = t:match("^(%w)(%w)(%w)(%w)(%w+)(.*)$")
-                if tier then
+                if tier and #tree.talents < MAX_TALENTS then
                     local talent = { tier = tonumber(tier, 36), col = tonumber(col, 36), rank = tonumber(rank, 36),
                                      max = tonumber(max, 36), spellID = tonumber(spell, 36), arrows = {} }
                     if talent.spellID == 0 then talent.spellID = nil end

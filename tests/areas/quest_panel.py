@@ -386,3 +386,20 @@ check(g.PR.QuestPanelShows() == 135 and g.PR.QuestPanelShows(g.AllSetPartyPanel)
       "quest panel: opened from the party panel, not the Dungeons tab")
 g.PR.CloseQuestPanel(g.AllSetDungeonPanel)
 check_eq(g.PR.QuestPanelShows(), 135, "quest panel: the Dungeons tab closes only its own")
+
+# ---------------------------------------------------------------------------------------------------------------------
+# A W message that asks for the page of a quest ID the game doesn't have: its functions raise an error on a number above
+# 2147483647, as the mock's does here, and this player's own rows are read all the same
+# ---------------------------------------------------------------------------------------------------------------------
+w = world()
+borin = w.clients[BORIN]
+borin.execute("""local get = C_QuestLog.GetLogIndexForQuestID
+C_QuestLog.GetLogIndexForQuestID = function(id)
+    if id > 2147483647 then error("integer overflow attempting to store " .. id) end
+    return get(id)
+end""")
+_a, _b = w.guid(LEAD)[-8:], w.guid(BORIN)[-8:]
+for _id in ("2147483648", "9" * 200):
+    ok = borin.eval("function(t) return (pcall(PR.OnAddonMessage, t, 'PARTY')) and (pcall(PR.RefreshOwnRows)) end")(
+        "W;3;%s;%s;CP;%s:%s" % (_a, _b, _id, _b))
+    check(ok, "watch: a quest ID of %d digits that the game doesn't have raises no error" % len(_id))
