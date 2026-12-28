@@ -52,7 +52,7 @@ ns.PR.SPEC = {
         mainToOff = 2,
         emptyFromLevel = 10,
         slotFromLevel = { head = 25, neck = 25, shoulders = 15, ring = 15, trinket = 40, back = 3 },
-        itemCurve = { { 0, 0 }, { 30, 0 }, { 50, 8 }, { 70, 22 }, { 85, 48 }, { 100, 100 } },
+        itemCurve = { { 30, 0 }, { 50, 8 }, { 70, 22 }, { 85, 48 }, { 100, 100 } },
         slotWeights = {
             head = 1,
             chest = 1,

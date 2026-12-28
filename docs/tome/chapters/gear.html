@@ -28,14 +28,14 @@ const path=(f,a,b)=>{let d='';for(let k=0;k<=80;k++){const v=a+(b-a)*k/80;d+=(k?
 const names=Object.keys(M.itemAge.rarityLife).map(n=>n[0].toUpperCase()+n.slice(1));
 const draw=()=>{const v=V[FI],l=v[0],r=v[1],w=slotWear(v),b=broken(V[DU]),fit=T.READ.Fit(v),g=gear(r);fill();$('ft').replaceChildren(...S[FI][7](v).map(t=>{const e=document.createElement('li');e.textContent=t;return e}));$('gl').value=l;$('gn').textContent=l;
 $('pn').innerHTML=`<div>Fit over all slots<b>${Math.round(fit)}%</b>costs ${f1(cost(FI))}% of Power</div><div>Broken items<b>${b.filter((q,i)=>q&&w[i]!=null).length}</b>cost ${f1(brk())}% of the Power that is left</div><div class="z">Most worn item<b>${V[DU].slice(1).some(q=>q)?0:V[DU][0]}%</b>stops the party ${f1(cost(DU))} min</div>`;
-$('sp').textContent=`All gear together is ${g}% of a ${ROLE[r].toLowerCase()}’s Power. Gray: a slot’s part of it. Red: what it has lost, to age, or all of it when it is broken or empty.`;
+$('sp').textContent=`Gray: a slot’s part of the ${g}% that all gear is worth. Red: what it has lost, to age, or all of it when it is broken or empty.`;
 // a slot's part: the whole character's loss with only this slot lost
 $('sl').innerHTML=SL.map((s,i)=>{const one=w.map((q,j)=>q==null?null:+(j==i)),p=w[i]==null?0:g*(avg(r,one)||0),c=w[i]==null?0:b[i]?1:line(M.gear.itemCurve,w[i])/100;return`<div${w[i]==null?' class="no"':''}><span>${s[0][0].toUpperCase()+s[0].slice(1)}</span><i style="--w:${100*p/(g/2)};--c:${c}"><u></u></i><span>${w[i]==null?`from level ${slotFrom(s[2])}`:`${f1(p)}%${c?`, lost ${f1(p*c)}%`:''}`}</span></div>`}).join('');
 const most=Math.ceil(limit(l)*Math.max(...Object.values(M.itemAge.rarityLife))),RL=Object.values(M.itemAge.rarityLife);
-$('c1p').textContent=`At level ${l} the age limit is ${f1(limit(l))} levels for an Uncommon item. Rarer items last longer.`;
+$('c1p').textContent='One line for each rarity, at the level picked above. Rarer items last longer.';
 $('c1').innerHTML=svg(axes(0,most,'','Levels behind')+RL.map((q,k)=>path(a=>100-itemWear({behind:a,rarity:k},l),0,most)).join('')+[0,RL.length-1].map(k=>{const a=most*(k?.62:.3),f=100-itemWear({behind:a,rarity:k},l);return`<text class="nm" x="${x(a,0,most)+(k?6:-6)}" y="${y(f)+(k?-6:14)}"${k?'':' text-anchor="end"'}>${names[k]}</text>`}).join(''),'Fit against levels behind, a line per rarity');
 $('c2').innerHTML=svg(axes(0,100,'%','Worn')+path(a=>line(M.gear.itemCurve,a),0,100)+w.map((q,i)=>q==null?'':`<circle cx="${x(q,0,100)}" cy="${y(line(M.gear.itemCurve,q))}" r="5" fill="var(--red)"/>`).join(''),'Lost worth against worn');
-$('c3p').textContent=`The chance that the most worn item breaks during the run. A trip to repair takes ${M.durability.tripMinutes} minutes.`;
+$('c3p').textContent='The chance that the most worn item breaks during the run.';
 $('c3').innerHTML=svg(axes(0,100,'%','Durability')+path(a=>line(M.durability.breaks,a),0,100)+(q=>`<circle cx="${x(q,0,100)}" cy="${y(line(M.durability.breaks,q))}" r="6" fill="var(--red)"/>`)(V[DU].slice(1).some(q=>q)?0:V[DU][0]),'Chance of breaking against durability');B.save()};
 $('d').innerHTML=signalBox(DU);const box=()=>fillBox($,DU);
 $('gl').oninput=e=>{T.setReading(FI,0,+e.target.value);draw();box()};

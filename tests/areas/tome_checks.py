@@ -168,7 +168,6 @@ NO_MATH = {"party.gray.steps.0.to": "both steps of the gray rule give the same a
            "player.rebirthSeeds.fromLevel": "said in a sentence: the game tells whether Rebirth is learned",
            "player.split.power": "the rest of split.pace, which the formula reads: together they are 100, checked below",
            "player.gear.slotFromLevel.back": "no slot counts before emptyFromLevel, which is later",
-           "player.gear.itemCurve.0.0": "the curve is flat there",
            "player.measured.experience.steps.5": "no level takes enough for this step",
            "player.measured.experience.steps.6": "no level takes enough for this step",
            "player.scales.Bags.redBelow": "stands for no free slot at all, so anything below one slot is the same"}
@@ -237,7 +236,6 @@ SAME = {
         ("['Soul Shards',[0", "a signal with minutes is weighed by them, this number isn't read"),
         ("['Durability',[0", "the same"), ("['Drinks',[0", "the same"), ("['Bags',[0", "the same"), ("['AddOns',[0", "the same"), ("['Ankh',[0", "the same"),
         ("M.drinks.mageMinutes:[99", "stands for no limit"),
-        ("return a[>0?", "the gear never loses all of Power, this only guards the division"), ("return a>[0?", "the same"), ("(1-z/a):[0}", "the same"),
         ("part=i=>Math.min([1", "a signal never costs more than its most (the law most), this only guards the bar"),
         ("return n==100&&(x[<100-1e-9", "a billionth, against rounding"),
         ("c.redFrom!=null&&x+e[>=", "a billionth, against rounding"), ("c.redBelow!=null&&x+e[<", "a billionth, against rounding"),
