@@ -143,15 +143,16 @@ PR.IndexItems()
 PR.UNKNOWN_WHY = { [""] = "the game didn't say", api = "the game has no API for it", secret = "secret value",
                    locale = "game not in English or German" }
 -- A number the game has none of (an ID or a count above 2147483647) makes the game's functions raise an error, so every
--- number of a decoded row is held at that; an entry under such a number is left out.
+-- number of a decoded row, and the quest a W message asks for (Watch.lua), is held at that; an entry under such a
+-- number is left out.
 local MOST = 2147483647
-local function Held(v)
+function PR.Held(v)
     if type(v) == "number" then return v > MOST and MOST or v < -MOST and -MOST or v end
     if type(v) == "table" then
         for k, x in pairs(v) do
             if type(k) == "number" and k > MOST then v[k] = nil
-            elseif type(x) == "table" then Held(x)
-            elseif type(x) == "number" and (x > MOST or x < -MOST) then v[k] = Held(x) end
+            elseif type(x) == "table" then PR.Held(x)
+            elseif type(x) == "number" and (x > MOST or x < -MOST) then v[k] = PR.Held(x) end
         end
     end
     return v
@@ -162,7 +163,7 @@ function PR.DecodeRow(item, raw)
     if type(raw) == "string" then raw = PR.SafeText(raw) end
     local why = type(raw) == "string" and raw:match("^unknown%-?([%w]*)$")
     if why then return item.decode("unknown"), why end
-    return Held(item.decode(raw)), nil
+    return PR.Held(item.decode(raw)), nil
 end
 
 -- A 6-character fingerprint of a value: the same value always gives the same fingerprint, on every

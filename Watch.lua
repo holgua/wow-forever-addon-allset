@@ -116,7 +116,7 @@ function PR.OnWatch(guid, ids, keys, page)
         if item and item.onDemand then items[item.name] = true end
     end
     local qid, sender = (page or ""):match("^(%d+):(%w+)$")
-    local pageID = sender == me and tonumber(qid) or nil
+    local pageID = sender == me and PR.Held(tonumber(qid)) or nil
     watchers[guid] = { till = GetTime() + LEASE, items = items, page = pageID, at = GetTime() }
     -- what this watcher asks for anew: its rows go out even when the fingerprint is one sent before
     local fresh = {}

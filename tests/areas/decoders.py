@@ -152,3 +152,15 @@ return tried, table.concat(bad, "\n")
 tried, wrong = lua_.execute(NUMBERS)
 check(tried > 1000, "decoders: rows with numbers the game doesn't have tried", "%d tried" % tried)
 check(wrong == "", "decoders: no number the game doesn't have comes out of another player's row", wrong)
+
+# As many entries as a row can carry: the windows make a line or a frame for each, so a list ends where the game's does
+_pr = wd.g(LEAD).PR
+_list = _pr.DecodeQuestList(",".join("o%d.10" % i for i in range(1, 1001)))
+check_eq((len(_list.open), _list.open[1].id, _list.open[100].id), (100, 1, 100), "decoders: a quest list ends at 100 quests")
+_trees = _pr.DecodeTalents("/".join("1::1.1:Arms=" + ",".join(["00115k"] * 300) for _ in range(9))).trees
+check_eq((len(_trees), len(_trees[1].talents)), (4, 100), "decoders: at most 4 talent trees of 100 talents")
+_page = _pr.DecodeQuestPage("^".join(["7", "", "", "*".join(["1.x"] * 300), "*".join(["5.1"] * 300), "*".join(["6.1"] * 300), "0", "0"]))
+check_eq((len(_page.objectives), len(_page.choices), len(_page.rewards)), (40, 40, 40),
+         "decoders: a quest page ends at 40 objectives and 40 rewards")
+_objs = _pr.DecodeQuestCounts("7:2000000000/1.3/10").quests[7]
+check_eq([(o.have, o.need) for o in _objs.values()], [(1, 1), (3, 10)], "decoders: a quest's count is never above what it needs")

@@ -203,6 +203,8 @@ end
 -- open = { ... }, turnedIn = { { id, level, at } } }, each list in the row's order (a level nil when unknown; map the
 -- header's map ID, class its class file, prof its skill line, 0 when not known: at most one of the three, none for a
 -- quest under no header AllSet places, or a place a newer AllSet writes)
+-- At most MAX_QUESTS in a list, more than a quest log holds: the panel makes a line for each
+local MAX_QUESTS = 100
 function PR.DecodeQuestList(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, ready = {}, open = {}, turnedIn = {} }
@@ -212,14 +214,14 @@ function PR.DecodeQuestList(value)
             local q = { id = id + 0, level = tonumber(level) }
             if kind == "t" then
                 q.at = tonumber(rest:match("^%.(%d+)$"))
-                if q.at then out.turnedIn[#out.turnedIn + 1] = q end
+                if q.at and #out.turnedIn < MAX_QUESTS then out.turnedIn[#out.turnedIn + 1] = q end
             else
                 local map, class, prof = rest:match("^@(%d+)$"), rest:match("^:c(%d+)$"), rest:match("^:p(%d*)$")
                 q.map = tonumber(map)
                 q.class = class and PR.CLASS_BY_ID[class + 0] or nil
                 q.prof = prof and (tonumber(prof) or 0) or nil
                 local list = kind == "r" and out.ready or out.open
-                list[#list + 1] = q
+                if #list < MAX_QUESTS then list[#list + 1] = q end
             end
         end
     end
@@ -340,13 +342,16 @@ function PR.ReadQuestCounts()
     end
     return table.concat(out, ",")
 end
--- { known = false } when the game didn't say, else { known = true, quests = { [quest ID] = { { have, need } } } }
+-- { known = false } when the game didn't say, else { known = true, quests = { [quest ID] = { { have, need } } } }, have
+-- never above need (a bar is as long as its share)
 function PR.DecodeQuestCounts(value)
     if type(value) ~= "string" or value == "unknown" then return { known = false } end
     local out = { known = true, quests = {} }
     for id, list in value:gmatch("(%d+):([%d/%.]*)") do
         local objs = {}
-        for have, need in list:gmatch("(%d+)/(%d+)") do objs[#objs + 1] = { have = have + 0, need = need + 0 } end
+        for have, need in list:gmatch("(%d+)/(%d+)") do
+            objs[#objs + 1] = { have = math.min(have + 0, need + 0), need = need + 0 }
+        end
         out.quests[id + 0] = objs
     end
     return out
@@ -424,9 +429,14 @@ function PR.ReadQuestPage(id)
 end
 -- { known = false } when the game didn't say, else { known = true, id, summary, text (the description), objectives =
 -- { { need, name } }, choices = { { id, count } }, rewards = { { id, count } }, xp, money }
+-- At most MAX_ENTRIES objectives, choices and rewards each, more than a quest has: the quest panel makes a line or a box for
+-- each
+local MAX_ENTRIES = 40
 local function Items(list)
     local out = {}
-    for item, count in (list or ""):gmatch("(%d+)%.(%d+)") do out[#out + 1] = { id = item + 0, count = count + 0 } end
+    for item, count in (list or ""):gmatch("(%d+)%.(%d+)") do
+        if #out < MAX_ENTRIES then out[#out + 1] = { id = item + 0, count = count + 0 } end
+    end
     return out
 end
 -- own: this player's own page, straight from its game (Game.lua), whose texts keep the game's codes
@@ -440,7 +450,7 @@ function PR.DecodeQuestPage(value, own)
     if f[4] ~= "" then
         for _, o in ipairs(PR.Split(f[4], "*")) do
             local need, name = o:match("^(%d+)%.(.*)$")
-            if need then objectives[#objectives + 1] = { need = need + 0, name = Words(name) } end
+            if need and #objectives < MAX_ENTRIES then objectives[#objectives + 1] = { need = need + 0, name = Words(name) } end
         end
     end
     return { known = true, id = id, summary = Words(f[2]), text = Words(f[3]), objectives = objectives,
