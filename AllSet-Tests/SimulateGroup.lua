@@ -477,6 +477,22 @@ function Tests.SimulationHold(on)
     sim.held, sim.paused = on and true or nil, on and true or nil
     sim.tickAt = Now()
 end
+-- The party's levels held at or under `level` (the self test's Dungeons steps, 28 Dec 2026: Brakka, a Hunter at the
+-- maximum level, beside three players of about 20 leaves no dungeon an enemy that gives anybody experience, so the
+-- screenshot said "ready for 0 of 36 dungeons" with every tile dim); with no level, each one back at its own. AllSet
+-- sees it as a roster change. Returns whether the party is there.
+function Tests.SimulationLevelCap(level)
+    if not sim then return false end
+    for _, p in ipairs(sim.players) do
+        if level and p.level > level then
+            p.fullLevel, p.level = p.fullLevel or p.level, level
+        elseif not level and p.fullLevel then
+            p.level, p.fullLevel = p.fullLevel, nil
+        end
+    end
+    Game.GameEvent("GROUP_ROSTER_UPDATE")
+    return true
+end
 -- The recording one change forward (the self test's motion step), announced at once as a watched player's would be.
 -- Returns the names of the players it changed, or nil without the party.
 function Tests.SimulationStep()

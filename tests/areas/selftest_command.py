@@ -144,3 +144,48 @@ w.run(300)
 # (a typo's title holds what the player typed)
 long_ = [l for l in w.prints(LEAD) if (l.startswith("|cffffcc00AllSet-Tests|r") and "no command" not in l) or l.startswith("  ")]
 check_eq([l for l in chat_plain(long_) if len(l) > WIDTH], [], "/allset-tests answers: every line at most %d characters" % WIDTH)
+
+# 8. The talent window's screenshot waits for the talents' icons (Holger's run of 28 Dec 2026: it was taken before the game
+# had loaded them, a window of question marks). Your own talents' icons come late: the step waits and takes the picture once
+# they are drawn; icons that never come fail the step (and the picture is taken anyway)
+TABS = [(11750, "Arms", 132355), (11757, "Fury", 132347), (11770, "Protection", 134952)]
+NODES = [(1, 0, 0, 5, 5, 12282), (1, 0, 1, 5, 0, 16462, [4]), (1, 1, 0, 2, 0, 12285), (1, 2, 1, 1, 0, 12292),
+         (1, 2, 2, 3, 0, 12700), (2, 0, 1, 5, 3, 12321), (2, 1, 3, 5, 0, 12320, [8]), (2, 1, 2, 2, 0, 12323),
+         (3, 0, 0, 5, 0, 12298)]
+
+
+def talent_run(release):
+    """The self test on a client whose own talents' icons the game hasn't loaded; release: whether the game loads them
+    3 s after the talent window opens. Returns the run's lines and whether the Talent window's screenshot was taken"""
+    p = party()
+    p[0].update(talent_tabs=TABS, talent_nodes=NODES, talent_tree=791)
+    wt = World(p)
+    wt.run(5)
+    gt, ct = wt.g(LEAD), wt.clients[LEAD]
+    for n in NODES:
+        gt.SPELL_ICONS[n[5]] = False
+    wt.selftest(LEAD)
+    up = ct.eval("function() return AllSetTalentWindow and AllSetTalentWindow:IsShown() end")
+    waited = 0
+    while not up() and waited < 300:
+        wt.run(0.5)
+        waited += 0.5
+    wt.run(3)
+    named = ct.eval("function() for _, s in ipairs(AllSetTests.screens or {}) do if s.name == 'Talent window' then return true end end return false end")
+    early = named()
+    if release:
+        for n in NODES:
+            gt.SPELL_ICONS[n[5]] = None
+        wt.fire(LEAD, "SPELL_DATA_LOAD_RESULT", NODES[0][5], True)
+    wt.run(300)
+    lines = gt.LOAD_TESTS().SelfTestText(gt.LOAD_TESTS().selfTest).split("\n")
+    return lines, early, named()
+
+
+lines, early, taken = talent_run(True)
+check(not early and taken and not any("Talent window: " in l and "without their icon" in l for l in lines),
+      "/allset-tests: the Talent window waits for the icons, then takes its screenshot", (early, taken))
+lines, early, taken = talent_run(False)
+check(not early and taken and "Fail Talent window: 9 talents still without their icon after 10 s" in lines,
+      "/allset-tests: icons that never come fail the Talent window step, its screenshot taken anyway",
+      (early, taken, [l for l in lines if "Talent window" in l][:3]))

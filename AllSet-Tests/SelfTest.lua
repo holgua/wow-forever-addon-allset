@@ -923,54 +923,74 @@ end })
 
 -- The talent window, as a click on your Unspent talent points opens it; then, for each other class in the group
 -- whose trees are here, whether this client's game has their talents' icons
-Step({ name = "Talent window",
+-- The talents drawn without their icon: the window is up before the game has the icons (in Holger's run of 28 Dec 2026 the
+-- screenshot showed question marks). A talent counts as drawn once its button holds the icon the cache has for its spell.
+-- Talents with no spell of the game's, or a window with none (a player below the talent level), have nothing to wait for.
+local function TalentsWithoutIcon()
+    local f = Windows.talentWindow
+    local icons = f and f.guid and Players.Get(f.guid, "game.spellIcons")
+    local missing = 0
+    for _, s in ipairs(f and f.talents or {}) do
+        if Visible(s) and s.spellID and not (icons and icons[s.spellID] and s.icon:GetTexture() == icons[s.spellID]) then
+            missing = missing + 1
+        end
+    end
+    return missing
+end
+local TalentWindowCheck
+Step({ name = "Talent window", limit = 10,
     prepare = function() ClickOwn("unspent") end,
-    ready = function() return Visible(Windows.talentWindow) end,
-    timeout = function() Report(false, "Talent window: didn't open") end,
-    check = function()
-        CheckSideWindow("Talent window", Windows.talentWindow)
-        local me = Session.myGUID
-        local myClass = me and Players.Get(me, "game.classFile")
-        local done, any = {}, false
-        for guid in Players.EachPlayer() do
-            local class = Players.Get(guid, "game.classFile")
-            local row = guid ~= me and Players.Row(guid, "talents")
-            if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
-                done[class], any = true, true
-                Windows.RefreshSpellIcons(guid)
-                local icons, have, total = Players.Get(guid, "game.spellIcons"), 0, 0
-                for _, tree in ipairs(row.trees) do
-                    for _, t in ipairs(tree.talents) do
-                        total = total + 1
-                        if t.spellID and icons and icons[t.spellID] then have = have + 1 end
-                    end
-                end
-                Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
-                -- 8 Dec 2026: each tab named in this client's language from its IDs; the owner's word where it can't
-                Windows.RefreshTalentNames(guid)
-                local names, named = Players.Get(guid, "game.talentNames"), 0
-                for _, tree in ipairs(row.trees) do
-                    if names and tree.groupID and names[tree.groupID] then named = named + 1 end
-                end
-                -- the simulated party's trees are the tests' (scripts/simulated_party.py): a tree ID this game has no
-                -- tabs for can't be named, which says nothing about AllSet (in game, 15 Dec 2026: the druid's 798)
-                local get, foreign = C_Traits and C_Traits.GetGroupDisplayInfoByTreeID, nil
-                if named == 0 and Tests.Simulating() and get then
-                    local got, groups = pcall(get, row.trees[1].treeID)
-                    if not (got and type(groups) == "table" and groups[1]) then foreign = row.trees[1].treeID end
-                end
-                if foreign then
-                    Skip(("Talent tabs of another class (%s): the simulated tree %s isn't one this game knows")
-                        :format(class, tostring(foreign)))
-                else
-                    Report(named == #row.trees, ("Talent tabs of another class (%s) in this client's language: %d of %d")
-                        :format(class, named, #row.trees))
+    ready = function() return Visible(Windows.talentWindow) and TalentsWithoutIcon() == 0 end,
+    timeout = function()
+        if not Visible(Windows.talentWindow) then return Report(false, "Talent window: didn't open") end
+        Report(false, ("Talent window: %d talents still without their icon after 10 s"):format(TalentsWithoutIcon()))
+        TalentWindowCheck()                 -- the rest, and the screenshot of what the player would have seen
+    end,
+    check = function() TalentWindowCheck() end,
+    after = function() CloseSideWindow(Windows.talentWindow) end })
+function TalentWindowCheck()
+    CheckSideWindow("Talent window", Windows.talentWindow)
+    local me = Session.myGUID
+    local myClass = me and Players.Get(me, "game.classFile")
+    local done, any = {}, false
+    for guid in Players.EachPlayer() do
+        local class = Players.Get(guid, "game.classFile")
+        local row = guid ~= me and Players.Row(guid, "talents")
+        if class and class ~= myClass and not done[class] and row and row.known and #row.trees > 0 then
+            done[class], any = true, true
+            Windows.RefreshSpellIcons(guid)
+            local icons, have, total = Players.Get(guid, "game.spellIcons"), 0, 0
+            for _, tree in ipairs(row.trees) do
+                for _, t in ipairs(tree.talents) do
+                    total = total + 1
+                    if t.spellID and icons and icons[t.spellID] then have = have + 1 end
                 end
             end
+            Report(have == total, ("Talent icons of another class (%s): %d of %d"):format(class, have, total))
+            -- 8 Dec 2026: each tab named in this client's language from its IDs; the owner's word where it can't
+            Windows.RefreshTalentNames(guid)
+            local names, named = Players.Get(guid, "game.talentNames"), 0
+            for _, tree in ipairs(row.trees) do
+                if names and tree.groupID and names[tree.groupID] then named = named + 1 end
+            end
+            -- the simulated party's trees are the tests' (scripts/simulated_party.py): a tree ID this game has no
+            -- tabs for can't be named, which says nothing about AllSet (in game, 15 Dec 2026: the druid's 798)
+            local get, foreign = C_Traits and C_Traits.GetGroupDisplayInfoByTreeID, nil
+            if named == 0 and Tests.Simulating() and get then
+                local got, groups = pcall(get, row.trees[1].treeID)
+                if not (got and type(groups) == "table" and groups[1]) then foreign = row.trees[1].treeID end
+            end
+            if foreign then
+                Skip(("Talent tabs of another class (%s): the simulated tree %s isn't one this game knows")
+                    :format(class, tostring(foreign)))
+            else
+                Report(named == #row.trees, ("Talent tabs of another class (%s) in this client's language: %d of %d")
+                    :format(class, named, #row.trees))
+            end
         end
-        if not any then Skip("Talent icons of another class: no other class's trees here") end
-    end,
-    after = function() CloseSideWindow(Windows.talentWindow) end })
+    end
+    if not any then Skip("Talent icons of another class: no other class's trees here") end
+end
 
 -- The repair hammer (Holger, 9 Dec 2026, refine/condition-and-fit): a worn item's hammer on the paper doll, yours or the
 -- first party member's with one (you first), orange below 50% durability, red below the leader's minimum; then that
@@ -2649,6 +2669,31 @@ Step({ name = "Simulated party's quest", limit = 5,
 -- panel with its details (agreed with its tile, TooltipChecks.lua, Tests.DungeonSideFaults); then a boss open in the
 -- boss window, a quest open in the quest panel, a band folded (its lamps), and
 -- the Party side tab, which opens the party panel in the window's place; closed again once its screenshots are taken
+-- The simulated party's Hunter is at the maximum level (the Details tab's maximum-level experience bar), and with a player
+-- at 60 beside the others at about 20 no dungeon has an enemy that gives anybody experience: in Holger's run of 28 Dec 2026
+-- the tab said "ready for 0 of 36 dungeons" with every tile dim, no picture for the CurseForge page. So the Dungeons steps run
+-- with the simulated party held at the others' level (SIMULATED_LEVEL), and the step after them puts every level back.
+-- A real group is shown as it is.
+local SIMULATED_LEVEL = 20
+local function SimulatedLevelsAbove()
+    local out = {}
+    for _, guid in ipairs(Others()) do
+        local level = tonumber(Players.Get(guid, "game.level"))
+        if level and level > SIMULATED_LEVEL then out[#out + 1] = guid end
+    end
+    return out
+end
+Step({ name = "Dungeons party",
+    prepare = function()
+        if Tests.Simulating() then Tests.SimulationLevelCap(SIMULATED_LEVEL) end
+    end,
+    ready = function() return not Tests.Simulating() or #SimulatedLevelsAbove() == 0 end,
+    timeout = function() Report(false, "Dungeons party: the simulated players' levels didn't come down to " .. SIMULATED_LEVEL) end,
+    check = function()
+        if not Tests.Simulating() then return Skip("Dungeons party: a real group, shown as it is") end
+        Report(true, ("Dungeons party: the simulated party held at level %d or lower for the Dungeons tab"):format(SIMULATED_LEVEL))
+    end })
+
 Step({ name = "Dungeons tab",
     prepare = function()
         Windows.HideWindow()
@@ -2663,6 +2708,10 @@ Step({ name = "Dungeons tab",
         Report(count:find("^You're ready for %d+ of %d+ dungeons$") ~= nil
                or count:find("^Your party is ready for %d+ of %d+ dungeons$") ~= nil,
                ('Dungeons tab: the header says "%s"'):format(count))
+        if Tests.Simulating() then
+            local ready = tonumber(count:match("ready for (%d+) of"))
+            Report(ready ~= nil and ready > 0, ('Dungeons tab: the simulated party is ready for at least one dungeon, "%s"'):format(count))
+        end
         local tabs = Windows.WindowTabButtons(f)
         Report(tabs and Visible(tabs.party) and Visible(tabs.dungeons) and tabs.dungeons:GetChecked() and true or false,
                "Dungeons tab: the tabs Party and Dungeons beside the window, Dungeons lit")
@@ -3045,6 +3094,15 @@ Step({ name = "Dungeons tab View menu",
             run.bandsWas = nil
         end
         Windows.dungeonPanel.viewMenu:Hide()
+    end })
+
+-- The simulated party's own levels again, after the last Dungeons step (Dungeons party, above)
+Step({ name = "Dungeons party back",
+    prepare = function() if Tests.Simulating() then Tests.SimulationLevelCap(nil) end end,
+    ready = function() return not Tests.Simulating() or #SimulatedLevelsAbove() > 0 end,
+    timeout = function() Report(false, "Dungeons party: the simulated players' own levels didn't come back") end,
+    check = function()
+        if Tests.Simulating() then Report(true, "Dungeons party: the simulated players at their own levels again") end
     end })
 
 -- The Party side tab: the party panel opens in the window's place (its top left kept); its Dungeons tab opens the
@@ -3648,7 +3706,7 @@ local function Finish(stopped)
     if not run then return end
     if run.settingsSet then Tests.RestoreSettings() end
     -- the simulated party lives on after the run, and leaves 10 s after the last AllSet window closes
-    if run.simulated then Tests.SimulationHold(false) end
+    if run.simulated then Tests.SimulationLevelCap(nil); Tests.SimulationHold(false) end
     for _, e in ipairs(WATCHED) do watch:UnregisterEvent(e) end
     local mine, others = {}, 0
     for _, b in ipairs(run.blocked) do

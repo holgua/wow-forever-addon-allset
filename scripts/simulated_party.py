@@ -107,6 +107,12 @@ GEAR = {
     12939: ("INVTYPE_WEAPON", 58), 18713: ("INVTYPE_RANGED", 60),
     12587: ("INVTYPE_HEAD", 58),                      # Eye of Rend, in Brakka's bags: a Pawn upgrade for the head
 }
+# The armour subclass of the gear the game would give each of them (the Item class 4 subclasses: 2 leather, 3 mail), for
+# who a dungeon's boss drop is for (28 Dec 2026: the fake client answered "miscellaneous" for all of it, so a drop of the
+# same kind named nobody)
+ARMOUR = {**{i: 3 for i in (2264, 10399, 10403, 10400, 10402, 1182, 10401)},         # Aldric, a warrior
+          **{i: 2 for i in (6473, 6460, 10410, 6461, 10413)},                        # Maelwyn, a druid
+          **{i: 3 for i in (16677, 16679, 16674, 16680, 16678, 16675, 16681, 16676, 12587)}}   # Brakka, a hunter
 FOOD = {
     3220: (0, 5, 15, "Use: Restores 552 health over 24 sec. Must remain seated while eating. If you spend at least 10 "
                      "seconds eating you will become well fed and gain 6 Stamina and Spirit for 15 min."),
@@ -141,7 +147,7 @@ def items_lua(keep=False):
         for i, title in sorted(QUEST_TITLES.items()):
             out.append(put("QUEST_TITLES", i, '"%s"' % title.replace('"', '\\"')))
     for i, (loc, req) in sorted(GEAR.items()):
-        out.append(put("GEAR_DB", i, '{ "%s", %d }' % (loc, req)))
+        out.append(put("GEAR_DB", i, '{ "%s", %d%s }' % (loc, req, (", %d" % ARMOUR[i]) if i in ARMOUR else "")))
     for i, (c, s, req, use) in sorted(FOOD.items()):
         diet = PET_DIET.get(i)
         extra = (', diet = "%s", ilvl = %d' % diet) if diet else ""

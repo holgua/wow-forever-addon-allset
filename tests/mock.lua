@@ -1681,7 +1681,7 @@ UnitPowerMax = function(u, power)
     if power == 0 and (c == "WARRIOR" or c == "ROGUE") then return 0 end
     return 1000
 end
--- Gear in the bags: GEAR_DB[itemID] = { equip location, required level } (Python or a test sets it)
+-- Gear in the bags: GEAR_DB[itemID] = { equip location, required level, armour subclass (default 0) } (Python or a test sets it)
 GEAR_DB = GEAR_DB or {}
 local WEAPON_LOC = { INVTYPE_WEAPON = true, INVTYPE_2HWEAPON = true, INVTYPE_WEAPONMAINHAND = true,
                      INVTYPE_WEAPONOFFHAND = true, INVTYPE_SLOT17 = true }
@@ -1700,7 +1700,7 @@ C_Item = {
         local gear = GEAR_DB[id]
         if gear then
             if WEAPON_LOC[gear[1]] then return id, "Weapon", "", gear[1], 0, 2, 0 end
-            return id, "Armor", "", gear[1], 0, 4, 0
+            return id, "Armor", "", gear[1], 0, 4, gear[3] or 0
         end
         local it = ITEM_DB[id]
         if it then return id, "", "", "", 0, it[1], it[2] end
