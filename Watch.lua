@@ -148,11 +148,14 @@ end
 ---------------------------------------------------------------------------
 -- The watcher's side: the players this client's windows show
 ---------------------------------------------------------------------------
-local sent = { ids = "", items = "", page = "", at = -1000, set = {} }  -- the last W sent; set: [guid] = true for each
-                                                                       -- player in it
+-- What a W says: the players' short ids run together, the keys of the onDemand rows the windows show, the quest page
+-- asked for ("<quest ID>:<short id>"); at, when, and set, [guid] = true for each player in it
+local NOBODY = { ids = "", items = "", page = "", at = -1000, set = {} }
+local sent = NOBODY                                            -- the last W sent
 local mouseAt = -1000                                          -- when the mouse was last on a window
 
--- What each window says it shows (PR.Showing): [window] = { guids = { guid, ... }, keys = "" }
+-- What each window says it shows (PR.Showing): [window] = { guids = { guid, ... }, guidText = the same in one text,
+-- keys = its onDemand rows' keys run together, quest }
 local shown = {}
 local WINDOWS = { "party", "dungeons" }     -- the order their players go into the W
 
@@ -187,18 +190,23 @@ end
 -- Whether a quest is in this player's own log: its page comes from this client's game, nobody sends it
 function PR.QuestInOwnLog(id) return PR.myGUID ~= nil and InLog(PR.myGUID, id) end
 
--- The players to say this client watches, run together as short ids, the keys of the onDemand rows the windows show,
--- the set of those players, and the quest page asked for ("<quest ID>:<short id>"); "" when nobody
-local target = { set = {} }
+-- The keys of these items ({ [item name] = true }), run together in the order of PR.ITEMS
+local function KeysOf(names)
+    local keys = ""
+    for _, item in ipairs(PR.ITEMS) do
+        if names[item.name] then keys = keys .. item.key end
+    end
+    return keys
+end
+
+-- The W to send now, as NOBODY above has it
 local function Target()
-    local set = target.set
-    for g in pairs(set) do set[g] = nil end
-    local ids, keys, page = "", "", ""
+    local set, want = {}, {}
+    local ids, page = "", ""
     -- away is secret inside a dungeon: the mouse alone says idle there
     local away = PR.GameAPI.UnitIsAFK and PR.GameAPI.UnitIsAFK("player")
     local idle = GetTime() - mouseAt >= IDLE or not PR.Secret(away) and away
     if not idle then
-        local want = {}
         for _, name in ipairs(WINDOWS) do
             local s = shown[name]
             if s then
@@ -209,38 +217,29 @@ local function Target()
                         ids = ids .. PR.ShortId(guid)
                     end
                 end
-                for k in s.keys:gmatch("%w") do want[k] = true end
+                for key in s.keys:gmatch("%w") do want[PR.ITEM_BY_KEY[key].name] = true end
                 -- the quest panel beside it: the page of a quest not in this player's own log, from one player
                 local sender = s.quest and not PR.QuestInOwnLog(s.quest) and PR.QuestPageSender(s.quest, s.guids)
                 if sender and set[sender] then
                     page = s.quest .. ":" .. PR.ShortId(sender)
-                    want[PR.ITEM_BY_NAME.questPage.key] = true
+                    want.questPage = true
                 end
             end
         end
-        if ids ~= "" then
-            for _, item in ipairs(PR.ITEMS) do
-                if want[item.key] then keys = keys .. item.key end
-            end
-        end
     end
-    if ids == "" then page = "" end
-    return ids, keys, set, page
+    if ids == "" then return NOBODY end
+    return { ids = ids, items = KeysOf(want), page = page, at = GetTime(), set = set }
 end
 
 local looping = false
 local Loop
 local function Check()
-    local ids, keys, set, page = Target()
-    local now = GetTime()
+    local w = Target()
     if not PR.GroupChannel() then
-        sent.ids, sent.items, sent.page = "", "", ""
-        for g in pairs(sent.set) do sent.set[g] = nil end
-    elseif ids ~= sent.ids or keys ~= sent.items or page ~= sent.page or (ids ~= "" and now - sent.at >= RENEW) then
-        PR.SendWatch(ids, keys, page)
-        sent.ids, sent.items, sent.page, sent.at = ids, keys, page, now
-        for g in pairs(sent.set) do sent.set[g] = nil end
-        for g in pairs(set) do sent.set[g] = true end
+        sent = NOBODY
+    elseif w.ids ~= sent.ids or w.items ~= sent.items or w.page ~= sent.page or w.at - sent.at >= RENEW then
+        PR.SendWatch(w.ids, w.items, w.page)
+        sent = w
     end
     -- while it watches somebody, look every TICK seconds: a window may close without a redraw (Esc)
     if sent.ids ~= "" and not looping then
@@ -263,26 +262,12 @@ end
 function PR.Showing(window, guids, items, mouse, now, quest)
     if mouse or now then mouseAt = GetTime() end
     local s = shown[window]
-    if not s then s = { guids = {}, keys = "" }; shown[window] = s end
-    local questChanged = s.quest ~= quest
-    s.quest = quest
-    local list = s.guids
-    local before = #list
-    local n = guids and #guids or 0
-    local changed = n ~= before
-    for i = 1, n do
-        if list[i] ~= guids[i] then changed = true; list[i] = guids[i] end
-    end
-    for i = before, n + 1, -1 do list[i] = nil end
-    local keys = ""
-    if items then
-        for _, item in ipairs(PR.ITEMS) do
-            if items[item.name] then keys = keys .. item.key end
-        end
-    end
-    changed = changed or keys ~= s.keys or questChanged
-    s.keys = keys
-    if list[1] or sent.ids ~= "" or changed then PR.Later("watch", SETTLE, Check) end
+    if not s then s = { guids = {}, guidText = "", keys = "" }; shown[window] = s end
+    local guidText, keys = guids and table.concat(guids, ",") or "", items and KeysOf(items) or ""
+    local changed = guidText ~= s.guidText or keys ~= s.keys or quest ~= s.quest
+    if guidText ~= s.guidText then s.guids = { unpack(guids or {}) } end     -- a copy: the window reuses its list
+    s.guidText, s.keys, s.quest = guidText, keys, quest
+    if guidText ~= "" or sent.ids ~= "" or changed then PR.Later("watch", SETTLE, Check) end
 end
 
 -- Whether a window of this client shows this player's own rows: Performance.lua then works out its values every 2 s

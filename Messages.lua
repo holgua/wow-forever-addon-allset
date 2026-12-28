@@ -144,3 +144,6 @@ end
 
 -- A player's id in an ask: the last 8 characters of their GUID
 function PR.ShortId(guid) return (guid or ""):sub(-8) end
+
+-- Whether an id is in a comma-separated list of them
+function PR.HasId(ids, id) return ("," .. ids .. ","):find("," .. id .. ",", 1, true) ~= nil end
