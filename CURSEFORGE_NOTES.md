@@ -1,7 +1,8 @@
-# AllSet 400-alpha
+# AllSet 401-alpha
 
 ## Every change since 380
 
+- **Empty slots count step by step.** An empty equipment slot starts to count at its level with a fifth of its weight and a fifth more with each level after, not all at once. A character who turns 10 no longer drops many points of readiness overnight.
 - **Random suffixes on equipment.** A slot's hover on the Details tab shows an item with its full name and stats, such as "Barbaric Battle Axe of Healing", not only the base item.
 - **Quests your filter hides say so.** Where the quest filter hides all of a player's quests, the list now reads "6 hidden" with a small funnel instead of "None". Point at it to see which quests and why, click it to open the filter.
 - **You and your group see the same Durability.** Your own gear's Durability is now judged in the 5% steps the others get, so its color and your readiness are the same on your screen and on theirs. Before, one player could be red on their own screen and orange on the leader's. An item's own hover still shows your exact percent.
