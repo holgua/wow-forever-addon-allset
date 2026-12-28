@@ -439,7 +439,7 @@ check("Who &lt;isn&#x27;t&gt; ready?" in _h and "A &amp; B" in _h and 'src="/tmp
 with tempfile.TemporaryDirectory() as _d:
     _shot = os.path.join(_d, "s.png")
     open(_shot, "wb").close()
-    _todo, _missing = cc.plan(GALLERY, {"Party panel hover": _shot}, {})
+    _todo, _missing = cc.plan(GALLERY, {"Party panel hover | Durability | bad": _shot}, {})
     check([g["file"] for g, _ in _todo] == ["images/03-why.png"]
           and [m[0] for m in _missing] == [g["file"] for g in GALLERY if g.get("card") and g["file"] != "images/03-why.png"]
           and "in a group" in _missing[0][1],
@@ -470,6 +470,25 @@ if _Im:
               and len(_marks["Wide"]["names"]) == 4,
               "curseforge: the names in the part move with it, one across its edge stays covered, those outside go: %s"
               % _mk["Wide"]["names"])
+
+# --- A card of one hover (28 Dec 2026: the Details tab's hovers replaced the old details panel's cards) ---------------
+_hover = {"name": "Party panel hover", "kind": " Durability", "state": "the party's, bad"}
+check(cc.place_key(_hover) == "Party panel hover | Durability | bad"
+      and cc.place_key(_hover) == cc.shot_key({"shot": "Party panel hover", "of": "Durability", "in": "bad"})
+      and cc.place_key({"name": "Party panel"}) is None and cc.shot_key({"shot": "Party panel"}) == "Party panel",
+      "curseforge: a card names the hover it shows by its place and grade; a screen without places keeps its name")
+_sim = {"who": "Tobin Ashgrove", "guid": cc.SIMULATED + "4"}
+check(cc.behind({"behind": ["Tobin Ashgrove"]}, _sim) and not cc.behind({}, _sim)
+      and not cc.behind({"behind": ["Tobin Ashgrove"]}, {"who": "Tobin Ashgrove", "guid": "Player-6937-01F0ADB8"}),
+      "curseforge: only a simulated player's name behind the hover goes without a stripe, never a real player's")
+with open(os.path.join(REPO, "AllSet-Tests", "SimulatedParty.lua"), encoding="utf-8") as _f:
+    check(cc.SIMULATED in _f.read(), "curseforge: the simulated players' GUIDs are still the ones the cards know")
+_job = cc.card_jobs([({"file": "images/a.png", "card": {"shot": "S", "behind": ["Tobin Ashgrove"]}}, "s.png")],
+                    {"S": {"names": [dict(_sim, role=None, kind="whole", box=(0, 0, 90, 12), size=12),
+                                     {"who": "Real One", "guid": "Player-1-9", "role": None, "kind": "whole",
+                                      "box": (0, 20, 90, 32), "size": 12}]}},
+                    {c: 50.0 for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ ."}, sizes={"s.png": (200, 100)})
+check([s["key"] for s in _job[0][3]] == ["Player-1-9"], "curseforge: the card's stripes leave out the name behind its hover")
 
 # --- Player names on the cards (Holger, 8 Dec 2026: marker stripes, invented fun names picked to fit) --------------
 _adv = {c: 60.0 for c in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"}
