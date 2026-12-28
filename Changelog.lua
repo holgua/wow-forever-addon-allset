@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "399-alpha", {
+        { "", "No change for players." },
+    } },
     { "398-alpha", {
         { "", "No change for players." },
     } },
