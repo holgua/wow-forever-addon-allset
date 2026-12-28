@@ -144,26 +144,32 @@ end
 -- its slots in order, comma-separated: "" an empty slot, "<item ID>", "x<count>" after a stack of more than one, and
 -- "s<suffix ID>" after an item with a random suffix ("of the Monkey", from its link), "?" what the game didn't give.
 -- Empty slots at a bag's end are left out: "0:0:16=4542x8,,2589x20,15210s1203/5:22250:6:1.11=765x4".
-local function SlotText(item)
+-- Since 28 Dec 2026 a last part, only when an item has bonus IDs: "/+" and "<bag>.<slot>:<bonus ID>[.<bonus ID>...]" for
+-- each, comma-separated. On WoW Forever a random suffix ("of Healing") is one, and the link's suffix field is empty
+-- (Equipment.lua): "0:0:16=4542x8,2632/+0.2:12920". An AllSet before that skips the part, since it isn't a bag's; behind
+-- the item in its slot it would read the whole slot as unknown.
+local BONUS_PART = "+"
+local function SlotText(item)       -- and the item's bonus IDs, or nil
     if not item then return "" end
     local id, count, link = item.id, item.count, item.link
     if not id then return "?" end
     local text = tostring(id)
     if count and count > 1 then text = text .. "x" .. count end
-    local suffix = link and link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)")
-    if suffix and suffix ~= "0" then text = text .. "s" .. suffix end
-    return text
+    local _, suffix, bonus = PR.LinkExtras(link)
+    if suffix then text = text .. "s" .. suffix end
+    return text, bonus
 end
 function PR.ReadBagContents()
     local snap = PR.BagSnapshot()
     if not (snap and C_Container.GetContainerItemInfo) then return "unknown-api" end
-    local bags = {}
+    local bags, extras = {}, {}
     for _, b in ipairs(snap.bags) do
         if b.free then
             local n, items, slots, last = b.n, PR.BagItems(b), {}, 0
             for i = 1, n do
-                local text = SlotText(items[i])
+                local text, bonus = SlotText(items[i])
                 slots[i] = text
+                if bonus then extras[#extras + 1] = ("%d.%d:%s"):format(b.bag, i, table.concat(bonus, ".")) end
                 if text ~= "" then last = i end
             end
             for i = n, last + 1, -1 do slots[i] = nil end
@@ -171,6 +177,7 @@ function PR.ReadBagContents()
                                                        b.kind and (":" .. b.kind) or "", table.concat(slots, ","))
         end
     end
+    if #extras > 0 then bags[#bags + 1] = BONUS_PART .. table.concat(extras, ",") end
     return table.concat(bags, "/")
 end
 
@@ -206,7 +213,7 @@ function PR.DecodeBagList(value)
 end
 
 -- { known, bags = { { bag, label, itemID (0 the backpack, nil unknown), total, free, kind (nil for a normal bag),
---   slots = { [slot] = { itemID, count, suffix } or { unknown = true } } } } }
+--   slots = { [slot] = { itemID, count, suffix, bonus (a list of bonus IDs, or nil) } or { unknown = true } } } } }
 -- A bag number or size the game doesn't have, or a bag twice, is left out: the bag window makes a slot for each one
 local MAX_BAG, MAX_SLOTS = 20, 100
 function PR.DecodeBagContents(value)
@@ -216,9 +223,9 @@ function PR.DecodeBagContents(value)
         local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
         bag, total = tonumber(bag), tonumber(total)
         if bag and bag <= MAX_BAG and total <= MAX_SLOTS and not seen[bag] then
-            seen[bag] = true
             local b = { bag = bag, label = LABEL[bag] or ("Bag " .. bag), itemID = tonumber(id), total = total,
                         free = total, kind = kind ~= "" and kind or nil, slots = {} }
+            seen[bag] = b
             local i = 0
             for text in (list .. ","):gmatch("([^,]*),") do
                 i = i + 1
@@ -237,6 +244,12 @@ function PR.DecodeBagContents(value)
             end
             out.bags[#out.bags + 1] = b
         end
+    end
+    for entry in (value:match("/%" .. BONUS_PART .. "([^/]*)") or ""):gmatch("[^,]+") do
+        local bag, slot, ids = entry:match("^(%d+)%.(%d+):([%d.]+)$")
+        local b = seen[tonumber(bag)]
+        local it = b and b.slots[tonumber(slot)]
+        if it and it.itemID then it.bonus = PR.BonusIDs(ids) end
     end
     return out
 end

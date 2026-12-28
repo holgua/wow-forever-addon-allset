@@ -1590,6 +1590,78 @@ check(v.known and v.bags[1].free == 0 and v.bags[1].slots[3] is None, "bag windo
 check(not dec("unknown-api").known and not dec(None).known and len(list(dec("garbage").bags.values())) == 0,
       "bag window: an unknown row and one that doesn't parse")
 
+# 28 Dec 2026: on WoW Forever a random suffix ("of Healing") is a bonus ID in the item's link, the suffix field is empty.
+# The bonus IDs travel in a last part of the row, by bag and slot. Links as the game gives them (bags_equipment.py): a
+# Curved Dagger of Healing, a plain item with a modifier, one with three bonus IDs, one with a suffix in its own field
+HEALING = "::::::::13:1484:::1:12920::::::"
+w47g = logged_in(World([dict(name=LEAD, cls="PALADIN", addon=True, role="TANK", level=21, map="Westfall"),
+                        dict(name="Borin Stonehand", cls="WARRIOR", addon=True, role="DAMAGER", level=20, map="Westfall",
+                             bags={0: dict(total=6, free=1), 1: dict(total=4, free=3)},
+                             contents={0: {1: [2632, 1, HEALING], 2: [4542, 8], 3: [2059, 1, "::::::::22:1486::1::1:28:5237:::::"],
+                                           4: [2632, 1], 6: [15210, 1, 1203]},
+                                       1: {2: [2632, 1, "::::::::22:1486::1:3:111:222:333:1:28:5237:::::"]}})]),
+                 LEAD, "Borin Stonehand")
+own47g = w47g.g("Borin Stonehand").PR.OwnRow("bagContents").value
+check(own47g == "0:0:6=2632,4542x8,2059,2632,,15210s1203/1:?:4=,2632/+0.1:12920,1.2:111.222.333",
+      "bag window: the row's last part carries the bonus IDs of each item that has them, a modifier is none: %s" % own47g)
+g47g, B47G = w47g.g(LEAD), w47g.guid("Borin Stonehand")
+w47g.slash(LEAD, ""); w47g.run(30)
+g47g.TICK()
+g47g.PR.ShowPartyPanel()
+g47g.PR.ToggleBagWindow(g47g.AllSetPartyPanel, B47G)
+play(w47g, LEAD, 3)
+def bag_links():
+    """What the game is asked for on each of the bag window's slots with an item"""
+    out = []
+    for c in g47g.AllSetBagWindow.slots.values():
+        if c.shown and c.itemID:
+            c.sc.OnEnter(c)
+            out.append(g47g.GameTooltip.item)
+            g47g.HIDE_TIPS()
+    return out
+links47g = bag_links()
+check(links47g == ["item:2632:0:0:0:0:0:0::::::1:12920", "id:4542", "id:2059", "id:2632", "item:15210:0:0:0:0:0:1203",
+                   "item:2632:0:0:0:0:0:0::::::3:111:222:333"],
+      "bag window: a slot's tooltip is the game's for the item with its suffix, two of the same item each their own: %r" % links47g)
+# The item moves: its suffix goes with it, and the slot it left has none
+gb47g = w47g.g("Borin Stonehand")
+gb47g.CONTENTS[0][4], gb47g.CONTENTS[0][1] = gb47g.CONTENTS[0][1], gb47g.CONTENTS[0][4]
+w47g.fire("Borin Stonehand", "BAG_UPDATE_DELAYED")
+play(w47g, LEAD, 8)
+links47g = bag_links()
+check(links47g[0] == "id:2632" and links47g[3] == "item:2632:0:0:0:0:0:0::::::1:12920",
+      "bag window: a suffixed item moved to another slot takes its suffix along: %r" % links47g)
+# The decoder: a bonus ID for an empty, an unknown or no slot, no bag, a part cut short, too many, a second part
+v = dec("0:0:4=2632,?,,15210s7/+0.1:12920,0.2:5,0.3:6,0.4:7.8,0.9:1,3.1:2,0.1,x,0.1:/+0.1:99")
+s = v.bags[1].slots
+check(len(list(v.bags.values())) == 1 and v.bags[1].free == 1 and list(s[1].bonus.values()) == [12920]
+      and s[2].unknown and s[2].bonus is None and s[3] is None and s[4].suffix == 7 and list(s[4].bonus.values()) == [7, 8]
+      and len(list(dec("0:0:1=1/+0.1:1.2.3.4.5.6.7.8").bags[1].slots[1].bonus.values())) == 6
+      and dec("0:0:1=1/+").bags[1].slots[1].bonus is None,
+      "bag window: decoding bonus IDs: only on an item that is there, at most 6")
+# An AllSet from before (229 to 401-alpha: its decoder, copied) reads the new row: every bag and item as before
+OLD_BAGS = r"""(function(value)
+    local out, seen = {}, {}
+    for part in value:gmatch("[^/]+") do
+        local bag, id, total, kind, list = part:match("^(%d+):([%d?]+):(%d+):?([%d.?]*)=(.*)$")
+        bag, total = tonumber(bag), tonumber(total)
+        if bag and bag <= 20 and total <= 100 and not seen[bag] then
+            seen[bag] = true
+            local i = 0
+            for text in (list .. ","):gmatch("([^,]*),") do
+                i = i + 1
+                if i > total then break end
+                local item, count, suffix = text:match("^(%d+)x?(%d*)s?(%-?%d*)$")
+                out[#out + 1] = text == "" and "-" or item and (item .. "/" .. count .. "/" .. suffix) or "unknown"
+            end
+        end
+    end
+    return table.concat(out, " ")
+end)"""
+old47g = w47g.clients[LEAD].eval(OLD_BAGS)(own47g)
+check(old47g == "2632// 4542/8/ 2059// 2632// - 15210//1203 - 2632//",
+      "bag window: an AllSet from before the bonus IDs shows the same bags, without the suffixes: %r" % old47g)
+
 # 47h. What the bag window draws, found by breaking its code on purpose (25 Dec 2026: the tests of the old details panel
 # went and the checks above look at the model's text, not at what is drawn): the heading of each special bag type once,
 # the backpack's icon, "free" counted per bag, the quality frame of every item but the grey ones, the slots in their

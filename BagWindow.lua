@@ -24,7 +24,7 @@ local SLOT_EDGE, SLOT_FILL = { 0.23, 0.20, 0.15 }, { 0.04, 0.03, 0.03 }
 
 ---------------------------------------------------------------------------
 -- What it shows, from the cache: { title, status (a text when there are no bags to show), bags = { { name, quality,
--- icon, free (text), total, slots = { [i] = { itemID, count, suffix, icon, quality } or { unknown = true } } } } }.
+-- icon, free (text), total, slots = { [i] = the row's { itemID, count, suffix, bonus } or { unknown = true } } } } }.
 -- Reused: no tables made on a redraw.
 ---------------------------------------------------------------------------
 local model = { bags = {} }
@@ -129,9 +129,10 @@ local function Head(i)
     return h
 end
 
--- The game's item tooltip for the item in a slot: with its random suffix when it has one
+-- The game's item tooltip for the item in a slot: with its random suffix when it has one ("Curved Dagger of Healing", a
+-- bonus ID on WoW Forever), for the link the equipment slots' tooltip uses too (PR.GearLink)
 local function SlotFill(self)
-    if self.suffix then GameTooltip:SetHyperlink(("item:%d:0:0:0:0:0:%d"):format(self.itemID, self.suffix))
+    if self.extras then GameTooltip:SetHyperlink(PR.GearLink(self.extras))
     else GameTooltip:SetItemByID(self.itemID) end
 end
 local function SlotEnter(self)
@@ -214,7 +215,8 @@ local function Draw(m)
             s:ClearAllPoints()
             s:SetPoint("TOPLEFT", f, "TOPLEFT", PAD + col * (SLOT + GAP), y - line * (SLOT + GAP))
             local it = b.slots[k]
-            s.itemID, s.suffix = it and it.itemID or false, it and it.suffix or false
+            s.itemID = it and it.itemID or false
+            s.extras = it and (it.suffix or it.bonus) and it or false       -- an item with a suffix or bonus IDs
             if it then
                 local known = it.itemID and b.items and b.items[it.itemID]
                 s.icon:SetTexture(known and known.icon or UNKNOWN_ICON)

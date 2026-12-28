@@ -64,7 +64,8 @@ PR.ITEMS = {
     { name = "petFood", key = "h", frequent = true, read = PR.ReadPetFood, decode = PR.DecodePetFood },
     -- Each bag: its item ID, free and total slots, and a special bag's type
     { name = "bagList", key = "b", frequent = true, onDemand = true, read = PR.ReadBagList, decode = PR.DecodeBagList },
-    -- What is in each bag: every slot's item ID, stack count and random suffix
+    -- What is in each bag: every slot's item ID, stack count and random suffix, then the bonus IDs of the items that
+    -- have some (from 28 Dec 2026, a last part the earlier readers skip)
     { name = "bagContents", key = "c",
       frequent = true, onDemand = true, read = PR.ReadBagContents, decode = PR.DecodeBagContents },
     -- Each food, drink, potion and Healthstone in the bags: count, kind, required level and what a potion restores

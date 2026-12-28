@@ -3365,31 +3365,46 @@ Step({ name = "Probes", limit = 5,
         -- tooltip is built from a link AllSet makes from the equipment row (Players.GearLink): its first line must be the
         -- real link's, "Curved Dagger of Healing". How many equipped items carry bonus IDs, and how many of them are
         -- titled like the real link
-        local gear = Players.Gear(Session.myGUID)
-        local withBonus, same, first = 0, 0, nil
-        for slot = 1, 19 do
-            local s = gear and gear.slots and gear.slots[slot]
-            local real = GetInventoryItemLink and GetInventoryItemLink("player", slot)
-            if s and s.bonus and Players.GearLink and type(real) == "string" and not Secret(real) then
-                withBonus = withBonus + 1
-                local function Title(link)
-                    local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
-                    local line = data and data.lines and data.lines[1]
-                    local t = line and line.leftText
-                    return type(t) == "string" and not Secret(t) and t or nil
-                end
-                local a, b = Title(real), Title(Players.GearLink(s))
-                if a and a == b then
-                    same = same + 1
-                else
-                    first = first or ("slot " .. slot .. ": " .. tostring(a) .. " / " .. tostring(b))
-                end
+        local function Title(link)
+            local data = C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link)
+            local line = data and data.lines and data.lines[1]
+            local t = line and line.leftText
+            return type(t) == "string" and not Secret(t) and t or nil
+        end
+        local withBonus, same, first
+        local function Compare(where, s, real)
+            if not (s and s.bonus and type(real) == "string" and not Secret(real)) then return end
+            withBonus = withBonus + 1
+            local a, b = Title(real), Title(Players.GearLink(s))
+            if a and a == b then
+                same = same + 1
+            else
+                first = first or (where .. ": " .. tostring(a) .. " / " .. tostring(b))
             end
+        end
+        local gear = Players.Gear(Session.myGUID)
+        withBonus, same, first = 0, 0, nil
+        for slot = 1, 19 do
+            Compare("slot " .. slot, gear and gear.slots and gear.slots[slot],
+                    GetInventoryItemLink and GetInventoryItemLink("player", slot))
         end
         Probe("equipped items with bonus IDs", tostring(withBonus))
         Probe("their rebuilt link's tooltip titled like the real link",
               withBonus == 0 and "none to compare" or (same .. " of " .. withBonus))
         if first then Probe("the first rebuilt link titled differently", first) end
+        -- 28 Dec 2026: the same for the items in your bags, whose hovers in the bag window use such a link too
+        local contents = Players.Row(Session.myGUID, "bagContents")
+        withBonus, same, first = 0, 0, nil
+        for _, bag in ipairs(contents and contents.bags or {}) do
+            for i, s in pairs(bag.slots) do
+                local info = C_Container.GetContainerItemInfo(bag.bag, i)
+                Compare("bag " .. bag.bag .. " slot " .. i, s, info and info.hyperlink)
+            end
+        end
+        Probe("items in the bags with bonus IDs", tostring(withBonus))
+        Probe("their rebuilt link titled like the real link",
+              withBonus == 0 and "none to compare" or (same .. " of " .. withBonus))
+        if first then Probe("the first item in the bags titled differently", first) end
         Probe("C_TooltipInfo.GetHyperlink", C_TooltipInfo and C_TooltipInfo.GetHyperlink and "yes" or "no")
         Probe("DURABILITY_TEMPLATE", Answer(DURABILITY_TEMPLATE))
         Probe("ITEM_LEVEL", Answer(ITEM_LEVEL))
