@@ -33,7 +33,7 @@ What stays as it is.
 | One-file fix with a failing test that shows it | Sonnet, medium |
 | Small UI tweak (spacing, colour, wording on screen) | Sonnet, high (weekly token report, 21 Dec 2026: 2 of 4 Sonnet medium fixes needed follow-ups, on what only the real client shows: the game's menus, font widths) |
 | Design proposal (about 3 variants) | Opus, medium |
-| Feature build across several files, UI with Motion | Opus, high (trial from 14 Dec 2026: back to medium after 4 clean builds; 2 follow-ups in 4 and it goes back too. Week to 21 Dec: 3 builds started on medium drew 4 fixes, 2 on high 1 small one) |
+| Feature build across several files, UI with Motion | Opus, high (Holger, 28 Dec 2026: it stays; the weekly token report compares fixes per build. Week to 27 Dec: 9 builds on high, about 0.7 fixes each; week to 21 Dec: 3 on medium, about 1.3 each) |
 | Protocol, cache, sync, layer guard, performance budgets | Opus, high |
 | Code janitor, design review, cost analysis | Opus, medium |
 

@@ -230,6 +230,28 @@ check(not any(_lon[0] in x and _lon[1] in x for x in _parts[2]),
       "runner: the two longest files run in different parts", _lon)
 check(set(run_tests.COST) <= set(c[0] for c in _all), "runner: every file COST names is a test file",
       sorted(set(run_tests.COST) - set(c[0] for c in _all)))
+# A file that loads Pillow runs a second time without it, as the Release workflow has none (28 Dec 2026)
+check(run_tests.without_pillow("x", [(True, "a", ""), (False, "", "")]) ==
+      [(True, "x: passes without Pillow too, as the Release workflow runs it", "")]
+      and [r[:2] for r in run_tests.without_pillow("x", [(True, "a", ""), (False, "b", "why")])]
+      == [(False, "without Pillow, as the Release workflow runs it: b")],
+      "runner: a file's run without Pillow is one pass, or its failures under a name that says so")
+if run_tests.has_pillow():          # the Release workflow hasn't: there the first run is the one without
+    with tempfile.TemporaryDirectory() as _d:
+        _src = {"needs": "from PIL import Image\ncheck(True, 'needs: ran')\n",
+                "guards": "try:\n    from PIL import Image\nexcept ImportError:\n    Image = None\ncheck(True, 'guards: ran')\n",
+                "plain": "check(True, 'plain: ran')\n"}
+        for _n, _s in _src.items():
+            with open(os.path.join(_d, _n + ".py"), "w") as _f:
+                _f.write(_s)
+        _files = [(n, os.path.join(_d, n + ".py")) for n in _src]
+        _two = [r[:2] for r in run_tests.run_all(_files, 3, twice=True)[0]]
+        _one = [r[:2] for r in run_tests.run_all(_files, 3)[0]]
+    check([ok for ok, _ in _two] == [True, False, True, True, True] and "without Pillow" in _two[1][1]
+          and "needs: stopped by an error" in _two[1][1] and "guards: passes without Pillow" in _two[3][1],
+          "runner: a test that can't do without Pillow fails here, not first in the release; one that can passes "
+          "twice, one that doesn't use it runs once", _two)
+    check([ok for ok, _ in _one] == [True] * 3, "runner: without the second run each file runs once", _one)
 _bad = [subprocess.run([sys.executable, os.path.join(HERE, "run_tests.py"), "--shard", a], capture_output=True,
                        text=True) for a in ("3/2", "x", "0/2")]
 check(all(b.returncode == 2 and "--shard takes a part" in b.stdout for b in _bad),
