@@ -135,7 +135,7 @@ LIVE = {"name": "AllSet", "slug": "allset", "summary": PAGE["summary"], "mainCat
         "additionalCategories": ["Quests & Leveling", "Chat & Communication", "Bags & Inventory"],
         "allowComments": False, "unlisted": True, "projectPages": False, "license": "MIT License",
         "allowDistribution": True, "sourceUrl": None, "descriptionHtml": LIVE_HTML, "defaultRelations": [],
-        "gallery": [{"id": 2336752, "title": "image-attachment_3af5d829.png", "featured": True,
+        "gallery": [{"id": GALLERY[0]["liveId"], "title": "image-attachment_3af5d829.png", "featured": True,
                      "description": GALLERY[0]["description"], "url": "https://media.forgecdn.net/x.png"}],
         "files": [{"displayName": "0.5-alpha-forever", "status": 8}]}
 _d = cp.diff(PAGE, GALLERY, DESCRIPTION, LIVE)
@@ -160,7 +160,7 @@ check(any(n.startswith("title of images/01-hero.png") for n in _gal)
       "curseforge: the banner's title is matched by its live id and changed, every card is uploaded, those not "
       "made yet named so: %s" % _gal)
 _same = dict(LIVE, unlisted=PAGE["unlisted"], allowComments=PAGE["allowComments"], sourceUrl=PAGE["sourceUrl"], additionalCategories=PAGE["additionalCategories"], defaultRelations=[dict(r) for r in PAGE["defaultRelations"]],
-             gallery=[{"id": 2336752, "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
+             gallery=[{"id": GALLERY[0]["liveId"], "title": "AllSet", "description": GALLERY[0]["description"], "featured": True}])
 _same["descriptionHtml"] = LIVE_HTML.replace(
     "<tr>\n<td><code>/allset debug</code></td>\n<td>Everything AllSet knows about your target, or about you</td>\n</tr>\n", "").replace(
     "who is offline.</p>\n", "who is offline.</p>\n<p>On the game's group frames, a round badge under each player's role icon shows "
