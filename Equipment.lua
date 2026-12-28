@@ -21,23 +21,23 @@ local FIRST_SLOT, LAST_SLOT = 1, 19
 -- has one or two; the row stays short)
 local MAX_BONUS = 6
 local BONUS_COUNT_FIELD = 13
+-- One match, nothing made for an item without bonus IDs: the bag contents row reads every bag slot after every loot
+local BONUS_FIELDS = "item:" .. ("[^:|]*:"):rep(BONUS_COUNT_FIELD - 1) .. "(%d+):([%-%d:]*)"
 local function LinkBonus(link)
-    local fields, n = {}, 0
-    for field in (link:match("item:([^|]*)") or ""):gmatch("([^:]*):?") do
+    local count, list = link:match(BONUS_FIELDS)
+    if not count then return nil end
+    local ids, n = {}, 0
+    for field in list:gmatch("([^:]*):?") do
         n = n + 1
-        fields[n] = field
-        if n >= BONUS_COUNT_FIELD + MAX_BONUS then break end
-    end
-    local count, ids = tonumber(fields[BONUS_COUNT_FIELD]) or 0, {}
-    for i = 1, math.min(count, MAX_BONUS) do
-        local id = tonumber(fields[BONUS_COUNT_FIELD + i])
+        if n > math.min(tonumber(count), MAX_BONUS) then break end
+        local id = tonumber(field)
         if id and id > 0 then ids[#ids + 1] = id end
     end
     return #ids > 0 and ids or nil
 end
 -- An item link's enchant and random suffix IDs (fields 2 and 7 of "item:..."), nil for none (0 or missing), and its
--- bonus IDs (a list, or nil for none)
-local function LinkExtras(link)
+-- bonus IDs (a list, or nil for none); the bag contents row reads them too (Bags.lua)
+function PR.LinkExtras(link)
     if type(link) ~= "string" or PR.Secret(link) then return nil, nil, nil end
     local enchant, suffix = link:match("item:%-?%d+:(%-?%d*):%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)")
     enchant, suffix = tonumber(enchant), tonumber(suffix)
@@ -57,7 +57,7 @@ function PR.ReadEquipment()
                 level = "?"
                 if itemID and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(itemID) end
             end
-            local enchant, suffix, bonus = LinkExtras(link)
+            local enchant, suffix, bonus = PR.LinkExtras(link)
             parts[#parts + 1] = ("%d:%s:%s"):format(slot, tostring(itemID or "?"), tostring(level))
                 .. (enchant and (":e" .. enchant) or "") .. (suffix and (":s" .. suffix) or "")
                 .. (bonus and (":b" .. table.concat(bonus, ".")) or "")
@@ -186,6 +186,16 @@ end
 PR.EQUIPMENT_SLOTS = {}
 for slot = FIRST_SLOT, LAST_SLOT do PR.EQUIPMENT_SLOTS[#PR.EQUIPMENT_SLOTS + 1] = slot end
 
+-- The bonus IDs of a row's text, "12920.5237" (this row's and bagContents'), at most MAX_BONUS; nil for none
+function PR.BonusIDs(text)
+    local ids
+    for n in (text or ""):gmatch("%d+") do
+        ids = ids or {}
+        if #ids < MAX_BONUS then ids[#ids + 1] = tonumber(n) end
+    end
+    return ids
+end
+
 -- { known, slots = { [slot] = { slot, name, itemID, itemLevel, enchant, suffix, bonus } } }. A slot not in slots is empty.
 -- itemID and itemLevel are numbers, or false when the game didn't give them; enchant and suffix numbers or nil; bonus
 -- a list of bonus IDs or nil. Names
@@ -202,13 +212,7 @@ function PR.DecodeEquipment(value)
             for kind, n in rest:gmatch(":([es])(%-?%d+)") do
                 if kind == "e" then s.enchant = tonumber(n) else s.suffix = tonumber(n) end
             end
-            local ids = rest:match(":b([%d.]+)")
-            if ids then
-                for n in ids:gmatch("%d+") do
-                    s.bonus = s.bonus or {}
-                    if #s.bonus < MAX_BONUS then s.bonus[#s.bonus + 1] = tonumber(n) end
-                end
-            end
+            s.bonus = PR.BonusIDs(rest:match(":b([%d.]+)"))
             out.slots[slot] = s
         end
     end

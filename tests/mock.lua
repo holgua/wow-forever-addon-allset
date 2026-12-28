@@ -1340,8 +1340,8 @@ if not BAGS_MISSING then
         GetItemCooldown = function(id) return GetItemCooldown(id) end,
         GetContainerItemInfo = function(bag, slot)
             local c = CONTENTS[bag] and CONTENTS[bag][slot]
-            if c then      -- c[3]: a random suffix ID, in the link where the game puts it
-                local link = c[3] and ("|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:20:0|h[Item]|h|r"):format(c[1], c[3])
+            if c then      -- c[3]: a random suffix ID, in the link's suffix field; text: the link's fields after the item ID
+                local link = type(c[3]) == "string" and ("|cff1eff00|Hitem:%d%s|h[Item]|h|r"):format(c[1], c[3]) or c[3] and ("|cff1eff00|Hitem:%d:0:0:0:0:0:%d:0:20:0|h[Item]|h|r"):format(c[1], c[3])
                     or ("|Hitem:" .. c[1] .. "|h")
                 return { itemID = c[1], stackCount = c[2], hyperlink = link }
             end
@@ -1625,7 +1625,8 @@ if not PET_API_MISSING then
         end,
     }
 end
--- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count, suffix ID or nil } } }
+-- What is in the bags: Python sets CONTENTS = { [bag] = { [slot] = { itemID, count, suffix ID, link fields as text
+-- ("::::::::13:1484:::1:12920::::::") or nil } } }
 CONTENTS = CONTENTS or {}
 RETRIEVING_ITEM_INFO = "Retrieving item information"
 LOAD_REQUESTS = {}

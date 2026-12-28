@@ -72,10 +72,17 @@ check_eq(say("a|b")[0], 'AllSet-Tests: no command "a||b"', "/allset-tests: a typ
 w.run(5)
 check(T.selfTest is None, "/allset-tests typo: no self test started")
 
-# 5. After a run, the state block reads the saved run
+# 5. After a run, the state block reads the saved run. In the bags a Curved Dagger of Healing (its suffix a bonus ID in the
+# link, as WoW Forever has it) and a plain one, for the probe of the bag window's links
+c.execute("GEAR_DB[2632] = { 'INVTYPE_WEAPON', 8 }; CONTENTS[0] = { [1] = { 2632, 1, '::::::::13:1484:::1:12920::::::' }, [2] = { 2632, 1 } }")
+w.fire(LEAD, "BAG_UPDATE_DELAYED")
+w.run(5)
 w.selftest(LEAD)
 w.run(300)
 saved = g.AllSetTests
+probes = {p.name: p.value for p in g.AllSetTests.probes.values()} if saved.probes else {}
+check_eq([probes.get("items in the bags with bonus IDs"), probes.get("their rebuilt link titled like the real link")],
+         ["1", "1 of 1"], "/allset-tests screenshot: probes the rebuilt link of each item in the bags with bonus IDs")
 check(saved is not None and saved.header is not None and saved.counts is not None, "/allset-tests screenshot: a run is saved")
 shots = T.ShotCount(saved)
 when = c.eval("function(t) return ('%d %s'):format(tonumber(date('%d', t)), date('%b, %H:%M', t)) end")
