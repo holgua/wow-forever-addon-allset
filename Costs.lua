@@ -59,7 +59,7 @@ PR.COST = {
     -- what the broken items take from Power on top of Fit's own loss (broken: the loss with them as empty slots)
     durability = function(low, loss, broken, kind)
         local fit = 100 - WORTH[kind] * loss / 100
-        return fit > 0 and 100 * (1 - (100 - WORTH[kind] * broken / 100) / fit) or 0,
+        return 100 * (1 - (100 - WORTH[kind] * broken / 100) / fit),
                S.durability.tripMinutes * Curve(S.durability.breaks, low) / 100
     end,
     -- The class reagents, by their scale's name (PR.REAGENTS, GameData.lua)
