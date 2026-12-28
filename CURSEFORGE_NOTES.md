@@ -1,7 +1,8 @@
-# AllSet 401-alpha
+# AllSet 402-alpha
 
 ## Every change since 380
 
+- **Random suffixes in the bag window.** An item's hover in the bag window shows it with its full name and stats, such as "Curved Dagger of Healing", not only the base item.
 - **Empty slots count step by step.** An empty equipment slot starts to count at its level with a fifth of its weight and a fifth more with each level after, not all at once. A character who turns 10 no longer drops many points of readiness overnight.
 - **Random suffixes on equipment.** A slot's hover on the Details tab shows an item with its full name and stats, such as "Barbaric Battle Axe of Healing", not only the base item.
 - **Quests your filter hides say so.** Where the quest filter hides all of a player's quests, the list now reads "6 hidden" with a small funnel instead of "None". Point at it to see which quests and why, click it to open the filter.

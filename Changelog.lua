@@ -7,6 +7,9 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "402-alpha", {
+        { "Random suffixes in the bag window.", "An item's hover in the bag window shows it with its full name and stats, such as \"Curved Dagger of Healing\", not only the base item." },
+    } },
     { "401-alpha", {
         { "Empty slots count step by step.", "An empty equipment slot starts to count at its level with a fifth of its weight and a fifth more with each level after, not all at once. A character who turns 10 no longer drops many points of readiness overnight." },
     } },
