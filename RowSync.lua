@@ -161,7 +161,7 @@ function PR.StillToAsk(item, ids, queuedAt)
     local keep, seen = {}, {}
     for guid in PR.EachPlayer() do
         local id, e, r = PR.ShortId(guid), PR.Peek(guid, item), PR.SyncRecord(guid, item)
-        if not seen[id] and ("," .. ids .. ","):find("," .. id .. ",", 1, true) and e and e.heard and e.fp ~= e.heard
+        if not seen[id] and PR.HasId(ids, id) and e and e.heard and e.fp ~= e.heard
            and not (r and r.coveredAt and r.coveredAt >= queuedAt) then
             seen[id] = true
             keep[#keep + 1] = id

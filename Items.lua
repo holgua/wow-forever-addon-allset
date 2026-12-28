@@ -199,43 +199,31 @@ function PR.OwnRow(name)
     return own[name]
 end
 
--- Read rows again (only this one when a name is given); returns true if a fingerprint changed. A read that comes back
+-- Read one row again; returns true if its fingerprint changed. A read that comes back
 -- "unknown-secret" (the game hides a value in combat or an encounter) keeps the last row known: hidden for now isn't a
 -- new value, and announcing it would replace a good row on every other client with Unknown. Such a row is held
 -- (PR.OwnRowsHeld) and read again after combat and with the items still loading.
 local held = {}          -- [name] = true: the last read was secret, the row before it is kept
-local function RefreshOwnRows(only)
-    local changed = false
-    for _, item in ipairs(PR.ITEMS) do
-        if not only or only == item.name then
-            local before = own[item.name]
-            own[item.name] = nil
-            local now = PR.OwnRow(item.name)
-            held[item.name] = nil
-            if type(now.value) == "string" and now.value:match("^unknown%-secret") and before
-               and type(before.value) == "string" and not before.value:match("^unknown") then
-                own[item.name], held[item.name] = before, true
-            elseif now.fp ~= (before and before.fp) then
-                changed = true
-            end
-        end
+local function RefreshRow(name)
+    local before = own[name]
+    own[name] = nil
+    local now = PR.OwnRow(name)
+    held[name] = nil
+    if type(now.value) == "string" and now.value:match("^unknown%-secret") and before
+       and type(before.value) == "string" and not before.value:match("^unknown") then
+        own[name], held[name] = before, true
+        return false
     end
-    return changed
+    return now.fp ~= (before and before.fp)
 end
 
--- All in one bag snapshot (PR.WithBagSnapshot): the bags are read once however many rows need them.
-function PR.RefreshOwnRows(only) return PR.WithBagSnapshot(function() return RefreshOwnRows(only) end) end
-
--- True while a row is held because the game hid its values at the last read
-function PR.OwnRowsHeld() return next(held) ~= nil end
-
--- Read the frequent rows again (bags, equipment, durability, reagents, food and potions, pet food ...); returns true if
--- a fingerprint changed, and true again if one of them is a quick item's (announced at once, Core.lua)
-function PR.RefreshFrequentRows()
+-- Read these items' rows again, or only the frequent ones among them; returns what PR.RefreshFrequentRows does. All in
+-- one bag snapshot (PR.WithBagSnapshot): the bags are read once however many rows need them.
+local function RefreshRows(items, frequentOnly)
     return PR.WithBagSnapshot(function()
         local changed, quick = false, false
-        for _, item in ipairs(PR.ITEMS) do
-            if item.frequent and RefreshOwnRows(item.name) then
+        for _, item in ipairs(items) do
+            if (item.frequent or not frequentOnly) and RefreshRow(item.name) then
                 changed = true
                 if item.quick then quick = true end
             end
@@ -243,6 +231,16 @@ function PR.RefreshFrequentRows()
         return changed, quick
     end)
 end
+
+-- Read every row again, or only this one; returns true if a fingerprint changed
+function PR.RefreshOwnRows(only) return (RefreshRows(only and { PR.ITEM_BY_NAME[only] } or PR.ITEMS)) end
+
+-- True while a row is held because the game hid its values at the last read
+function PR.OwnRowsHeld() return next(held) ~= nil end
+
+-- Read the frequent rows again (bags, equipment, durability, reagents, food and potions, pet food ...); returns true if
+-- a fingerprint changed, and true again if one of them is a quick item's (announced at once, Core.lua)
+function PR.RefreshFrequentRows() return RefreshRows(PR.ITEMS, true) end
 
 -- The fingerprints field of an answer, hello or F message (Messages.lua): "addons=k7Qx2m", one entry per item
 function PR.OwnFingerprints()
