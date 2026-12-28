@@ -7,6 +7,17 @@ local _, ns = ...
 local PR = ns.PR
 
 PR.CHANGELOG = {
+    { "402", {
+        { "", "The same as 402-alpha, now as a stable version." },
+    }, summary = {
+        { "Better start levels for 20 dungeons.", "Each is worked out from its bosses' health, damage and helpers, and one level per boss shows everywhere." },
+        { "A dungeon dims only when it's too low.", "Its tile goes dim when nobody in your party gets experience from at least half of the kills." },
+        { "Hidden quests say so.", "Where your quest filter hides all of a player's quests, the list reads \"6 hidden\". Point at it to see which and why." },
+        { "Empty slots count step by step.", "A new equipment slot starts with a fifth of its weight, so leveling up no longer costs many points at once." },
+        { "The same Durability for everyone.", "You and your group see your gear's Durability and your readiness in the same color." },
+        { "Full item names.", "Hovers show an item with its random suffix and stats, such as \"Curved Dagger of Healing\"." },
+        { "One window for every player.", "The old details panel for one player is gone. The Details tab shows the whole party side by side." },
+    } },
     { "402-alpha", {
         { "Random suffixes in the bag window.", "An item's hover in the bag window shows it with its full name and stats, such as \"Curved Dagger of Healing\", not only the base item." },
     } },
