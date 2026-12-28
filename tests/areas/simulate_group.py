@@ -306,6 +306,45 @@ who = list(T8.SimulationStep().values())
 check(who == ["Brakka Ironhide"], "the moving step: skips a durability change nothing shows, takes the next one",
       repr(who))
 
+# 6b. The Dungeons tab with the party's Hunter at the maximum level (Holger's run of 28 Dec 2026): nobody gets experience
+# from any dungeon, "ready for 0 of 36"; the self test holds the party's levels at 20 for its Dungeons steps and puts them back
+w9, g9, T9 = alone()
+T9.SimulationHold(True)               # as the self test holds it: the 10 s rule waits
+w9.run(5)
+BRAKKA = sp.GUIDS[sp.BRAKKA]
+level = lambda: g9.PR.Get(BRAKKA, "game.level")
+def dungeons_count():
+    g9.NOW = w9.now
+    if not g9.AllSetDungeonPanel.IsShown(g9.AllSetDungeonPanel):
+        g9.PR.Slash("dungeons")
+    play(w9, YOU, 2)
+    c = g9.AllSetDungeonPanel.count
+    return c.GetText(c)
+check(level() == 60 and dungeons_count().endswith("ready for 0 of 36 dungeons"),
+      "the level cap: the Hunter at 60 beside players of about 20 leaves no dungeon with experience", (level(), dungeons_count()))
+check(T9.SimulationLevelCap(20) is True, "the level cap: held at level 20, the party is there")
+play(w9, YOU, 2)
+check(level() == 20 and not dungeons_count().endswith("ready for 0 of 36 dungeons"),
+      "the level cap: AllSet reads Brakka at 20 and the Dungeons tab is ready for some dungeons", (level(), dungeons_count()))
+T9.SimulationLevelCap(None)
+play(w9, YOU, 2)
+check(level() == 60, "the level cap: with no level, everyone back at their own", level())
+check(alone()[2].SimulationLevelCap(20) is True and World([dict(sp.world_members()[0])]).tests(YOU).SimulationLevelCap(20) is False,
+      "the level cap: nothing to hold without the party")
+
+# The self test alone with them: its Dungeons steps run on the held party, which comes back
+wa, ga, Ta = alone()
+ga.LOAD_TESTS().selfTest = None
+wa.selftest(YOU)
+wa.run(400)
+lines = ga.LOAD_TESTS().SelfTestText(ga.LOAD_TESTS().selfTest).split("\n")
+need = ["Pass Dungeons party: the simulated party held at level 20 or lower for the Dungeons tab",
+        "Pass Dungeons party: the simulated players at their own levels again"]
+check(all(l in lines for l in need) and any(l.startswith("Pass Dungeons tab: the simulated party is ready for at least one dungeon")
+                                          for l in lines),
+      "the self test alone: the Dungeons tab on the party held at level 20, ready for some dungeons, the levels back %r"
+      % [l for l in lines if "Dungeons party" in l or "ready for" in l])
+
 # 7. The saved party file is what the tests build now (run python scripts/simulated_party.py after changing it)
 with open(sp.OUT, encoding="utf-8") as fh:
     check(fh.read() == sp.generate(), "AllSet-Tests/SimulatedParty.lua is what scripts/simulated_party.py builds now")
