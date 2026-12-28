@@ -1590,6 +1590,22 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
     res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Clip", g.BUILT_CLIP).values()]
     ok(any(not okk and "overlapping" in t for okk, t in res),
        "screen checks: the same text with nothing clipping it is an overlap %r" % res)
+    # A text Motion flips (a Network value that changed): its target waits at alpha 0 under the glyphs that draw the move,
+    # and each glyph pair stands on one place on purpose; none of it is an overlap (Holger's run on 402-alpha: "64 ms" over
+    # " ", "8", "9").
+    c.execute("""
+        local f = CreateFrame("Frame", nil, UIParent); f:SetSize(200, 100); f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -500)
+        local t = f:CreateFontString(nil, "OVERLAY"); t:SetPoint("TOPLEFT", 0, -4); t:SetWidth(60); t:SetText("50 ms")
+        PR.Motion.Text(f, "flip check", t, "50 ms", "perf")
+        PR.Motion.Text(f, "flip check", t, "51 ms", "perf")
+        FLIP_ON, FLIP_TEXT = f, t
+    """)
+    ok(c.eval("function() return PR.Motion.Channel(FLIP_ON, 'flip check', 'text') ~= nil and FLIP_TEXT:GetAlpha() == 0 end")(),
+       "screen checks: the text under test is flipping, its target at alpha 0")
+    res = [(r.ok, r.text) for r in g.LOAD_TESTS().CheckScreen("Flip", g.FLIP_ON).values()]
+    ok(not any(not okk and "overlapping" in t for okk, t in res),
+       "screen checks: a text that flips isn't an overlap, nor are its glyphs %r" % [t for okk, t in res if not okk])
+    c.execute("PR.Motion.Forget(FLIP_ON, 'flip check')")
 
     # Hovers and clicks (Mouse.lua): every frame that takes the mouse is on AllSet's list, reached at its centre or beside what covers it, its
     # tooltip shown and readable, its click doing what it should; each way to fail, on frames built to fail it

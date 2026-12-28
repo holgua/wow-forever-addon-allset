@@ -293,7 +293,11 @@ local function CheckFrame(name, frame, report, tall)
     -- texts: each measured once, then compared only with those starting above its bottom (sorted by top)
     local tr = {}
     for _, t in ipairs(texts) do
-        local r = Rect(t)
+        -- a text Motion is drawing by glyphs holds its target at alpha 0 under them, and each glyph pair stands on one
+        -- place on purpose (Holger's run on 402-alpha: "64 ms" over " ", "8", "9": a Network value that changed): neither
+        -- is a text a player reads over another; every frame of a movement is checked in movements_party.py
+        local a = t:GetAlpha()
+        local r = not (t.motionText ~= nil or (a and not Secret(a) and a < 0.05)) and Rect(t) or nil
         -- the game's list clips what is scrolled out of it: only the part inside every clipping parent is drawn (the
         -- game asks DoesClipChildren; a GetClipsChildren it doesn't have left the changelog's scrolled-out lines
         -- unclipped, "AllSet Changelog" over "A details panel for every player.", Holger's run on 265-alpha)
@@ -1830,40 +1834,44 @@ PartyStep({ name = "Party panel hidden quests",
             ready = function() return GetTime() - run.hiddenAt >= 0.8 and Windows.MotionIdle() end,
             check = function()
                 f.Refresh()                        -- the lines that faded out are released now, not at the panel's next tick
-                local off, n, first = {}, 0, nil
-                for _, col in ipairs(f.columns) do
-                    for _, sec in ipairs(LOG_SECTIONS) do
-                        local want = col.guid and col.content and QuestsOf(col.guid, sec)
-                        if want then
-                            local w = col.status[sec]
-                            local text = w:IsVisible() and w.text:GetText() or ""
-                            if text ~= (want > 0 and want .. " hidden" or "None") or w.funnel:IsShown() ~= (want > 0) then
-                                off[#off + 1] = ("%s's %s says \"%s\" for %d"):format(col.name or "?", sec, text, want)
+                -- the redraw starts what the panel held back (a Framerate or Network change waits out its 2 s): the
+                -- check comes when that has landed, and starts nothing itself (Holger's run on 402-alpha)
+                Queue({ name = name .. " redrawn", ready = function() return Windows.MotionIdle() end, check = function()
+                    local off, n, first = {}, 0, nil
+                    for _, col in ipairs(f.columns) do
+                        for _, sec in ipairs(LOG_SECTIONS) do
+                            local want = col.guid and col.content and QuestsOf(col.guid, sec)
+                            if want then
+                                local w = col.status[sec]
+                                local text = w:IsVisible() and w.text:GetText() or ""
+                                if text ~= (want > 0 and want .. " hidden" or "None") or w.funnel:IsShown() ~= (want > 0) then
+                                    off[#off + 1] = ("%s's %s says \"%s\" for %d"):format(col.name or "?", sec, text, want)
+                                end
+                                if want > 0 then n = n + 1; first = first or w end
                             end
-                            if want > 0 then n = n + 1; first = first or w end
                         end
                     end
-                end
-                Report(#off == 0, #off == 0 and ("%s: %d sections say how many the filter hides"):format(name, n)
-                       or ("%s: %s"):format(name, List(off)))
-                CheckFrame(name, f)
-                if not first then return Skip(name .. ": no player has a quest") end
-                run.partyQuestMet = true
-                Screen("Party panel, hidden quests", f)
-                Queue({ name = "Party panel, hidden quests' hover", check = function()
-                    Places.HideTips()
-                    first:GetScript("OnEnter")(first)
-                    if not Places.TipOwnedBy(first) then return Report(false, name .. ": no tooltip") end
-                    local faults = {}
-                    Tests.TooltipAgreeFaults(Places.mouseListed[first].agree(first), name, faults)
-                    Report(#faults == 0, #faults == 0 and name .. ": the hover lists what the panel counts" or List(faults))
-                    Screen("Party panel, hidden quests' hover", f, { Places.ShownTip() }, { tip = true, place = first })
-                end, after = function()
-                    first:GetScript("OnLeave")(first)
-                    Places.HideTips()
-                    first:GetScript("OnMouseUp")(first, "LeftButton")
-                    Report(f.filterMenu:IsVisible(), name .. ": a click opens the filter's menu")
-                    f.filterMenu:Hide()
+                    Report(#off == 0, #off == 0 and ("%s: %d sections say how many the filter hides"):format(name, n)
+                           or ("%s: %s"):format(name, List(off)))
+                    CheckFrame(name, f)
+                    if not first then return Skip(name .. ": no player has a quest") end
+                    run.partyQuestMet = true
+                    Screen("Party panel, hidden quests", f)
+                    Queue({ name = "Party panel, hidden quests' hover", check = function()
+                        Places.HideTips()
+                        first:GetScript("OnEnter")(first)
+                        if not Places.TipOwnedBy(first) then return Report(false, name .. ": no tooltip") end
+                        local faults = {}
+                        Tests.TooltipAgreeFaults(Places.mouseListed[first].agree(first), name, faults)
+                        Report(#faults == 0, #faults == 0 and name .. ": the hover lists what the panel counts" or List(faults))
+                        Screen("Party panel, hidden quests' hover", f, { Places.ShownTip() }, { tip = true, place = first })
+                    end, after = function()
+                        first:GetScript("OnLeave")(first)
+                        Places.HideTips()
+                        first:GetScript("OnMouseUp")(first, "LeftButton")
+                        Report(f.filterMenu:IsVisible(), name .. ": a click opens the filter's menu")
+                        f.filterMenu:Hide()
+                    end })
                 end })
             end })
     end,
