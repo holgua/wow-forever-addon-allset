@@ -135,7 +135,7 @@
     "skip": "a tooltip inside the party panel"
   },
   "tooltip-party-quest-log": {
-    "card": "images/08-quests.png"
+    "skip": "a tooltip inside the party panel, the folded Quests' own; the party quests card shows the quests"
   },
   "tooltip-slot-chest": {
     "skip": "a tooltip of a value on the party panel, as the Why card shows one; too small for a card of its own"

@@ -239,10 +239,33 @@ def name_places(header, screen, size):
     return out
 
 
+def shot_key(card):
+    """Which screenshot a card shows: its screen, and for a hover's or click's screen, which has one screenshot per kind
+    of place and state, that place ("of": "Durability") and state ("in": "bad"); without them the last one taken"""
+    return card["shot"] + "".join(" | " + card[k] for k in ("of", "in") if card.get(k))
+
+
+SIMULATED = "Player-1-0A1D51C"      # the simulated party's GUIDs (AllSet-Tests/SimulatedParty.lua): invented names
+
+
+def behind(card, name):
+    """Whether a name stays without a stripe: a simulated player's, invented already, that the card says lies behind
+    the hover it shows ("behind": [who]), where a stripe would cover the hover's own lines"""
+    return name.get("who") in card.get("behind", ()) and str(name.get("guid")).startswith(SIMULATED)
+
+
+def place_key(screen):
+    """A saved screen's shot_key with its place and the grade it was in ("the party's, bad" is "bad"), None when it
+    is no hover or click"""
+    kind = str(screen.get("kind") or "").strip()
+    grade = str(screen.get("state") or "").split(", ", 1)[-1]
+    return "%s | %s | %s" % (screen.get("name"), kind, grade) if kind else None
+
+
 def screen_crops(where, out_dir, screens=None):
     """{screen name: cut screenshot} from the last /allset-tests run in a WoW Forever folder, and {screen name: its
     names}: {"names": name_places, "unplaced": [who], "saved": whether the run saved names at all}; with screens, only
-    those screens are cut"""
+    those screens are cut. A hover's or click's screenshots are there by place_key too, the first of each."""
     import selftest_report as sr
     path = sr.find_saved(where)
     if not path:
@@ -260,13 +283,17 @@ def screen_crops(where, out_dir, screens=None):
         for i, name in crops.items():
             screen = sub["screens"][i].get("name")
             if screen:
-                names[screen] = os.path.join(out_dir, name)   # the last one of a screen wins
+                cut = os.path.join(out_dir, name)
                 sc = sub["screens"][i]
                 from PIL import Image
                 with Image.open(matched[i]) as im:
                     places = name_places(sub.get("header", {}), sc, im.size)
-                marks[screen] = {"names": places, "saved": "names" in sc,
-                                 "unplaced": [u.get("who", "?") for u in _values(sc.get("unplaced"))]}
+                mark = {"names": places, "saved": "names" in sc,
+                        "unplaced": [u.get("who", "?") for u in _values(sc.get("unplaced"))]}
+                names[screen], marks[screen] = cut, mark    # the last one of a screen wins
+                place = place_key(sc)
+                if place and place not in names:
+                    names[place], marks[place] = cut, mark
     return names, marks
 
 
@@ -277,14 +304,14 @@ def cut_parts(gallery, crops, marks, out_dir):
     crops, marks = dict(crops), dict(marks)
     for g in gallery:
         card = g.get("card") or {}
-        shot = card.get("shot")
+        shot = shot_key(card) if card.get("shot") else None
         if not card.get("part") or shot not in crops:
             continue
         from PIL import Image
         with Image.open(crops[shot]) as im:
             w, h = im.size
             l, t, r, b = (round(v * s) for v, s in zip(card["part"], (w, h, w, h)))
-            path = os.path.join(out_dir, "part-" + os.path.basename(crops[shot]))
+            path = os.path.join(out_dir, "part-%s-%s" % (os.path.basename(g["file"]), os.path.basename(crops[shot])))
             im.crop((l, t, r, b)).save(path)
         crops[shot] = path
         if shot in marks:
@@ -304,8 +331,8 @@ def plan(gallery, crops, manual, only=None, marks=None):
         card = g.get("card")
         if not card or (only and g["file"] not in only):
             continue
-        shot = manual.get(card["shot"]) or crops.get(card["shot"])
-        mark = None if card["shot"] in manual else marks.get(card["shot"])
+        shot = manual.get(card["shot"]) or crops.get(shot_key(card))
+        mark = None if card["shot"] in manual else marks.get(shot_key(card))
         if shot and os.path.exists(shot) and mark and not mark["saved"]:
             missing.append((g["file"], "the run saved no name places (an older AllSet-Tests): run /allset-tests "
                                        "again, then /reload"))
@@ -317,7 +344,7 @@ def plan(gallery, crops, manual, only=None, marks=None):
             missing.append((g["file"], "the --shot %s file is missing" % card["shot"]))
         else:
             missing.append((g["file"], "no %s screenshot in the run (--run): run /allset-tests in a group, "
-                                       "then /reload" % card["shot"]))
+                                       "then /reload" % shot_key(card)))
     return todo, missing
 
 
@@ -384,9 +411,11 @@ def card_jobs(todo, marks, adv, hides=(), sizes=None):
             with Image.open(shot) as im:
                 px = im.size
         k, shown = shown_size(px)
-        mark = marks.get(g["card"]["shot"]) or {"names": []}
+        mark = marks.get(shot_key(g["card"])) or {"names": []}
         places = []
         for n in mark["names"]:
+            if behind(g["card"], n):
+                continue
             b = n["box"]
             places.append({"key": n["guid"] or n["who"], "role": n.get("role"), "who": n.get("who"),
                            "kind": n["kind"], "box": tuple(v * k for v in b), "size": n["size"] * k})
