@@ -24,6 +24,14 @@ local FIRST_LEVEL = PR.SLOT_FIRST_LEVEL
 -- No empty slot counts before level 10 (Holger, 7 Dec 2026): a level 6 character in its starting gear, with no gloves,
 -- belt, bracers or cloak yet, was at 17%; gear from quests comes in from about level 10.
 PR.EMPTY_SLOTS_FROM = SPEC.gear.emptyFromLevel
+-- How much of its weight an empty slot counts with (Holger, 28 Dec 2026): a part more with each level from its first one
+-- on, all of it with a Pawn upgrade for it in the bags, but never the off hand. A level 10 character lost 17 points of
+-- readiness at once until then.
+local GROWS = SPEC.gear.emptyGrows
+local function EmptyGrown(slot, level, upgrade)
+    if not level or upgrade and slot ~= 17 then return 1 end
+    return math.min(1, (level - math.max(PR.EMPTY_SLOTS_FROM, FIRST_LEVEL[slot] or 0) + 1) / GROWS)
+end
 -- The off hand of a class that fills it only with a shield or a second weapon (Holger, 7 Dec 2026): the skills that make
 -- it usable (a Rogue learns Dual Wield at 10, a Hunter at 20). The other classes hold off-hand items without a skill.
 local OFF_HAND_SKILLS = { ROGUE = { "dw" }, HUNTER = { "dw" }, WARRIOR = { "shd", "dw" }, PALADIN = { "shd" }, SHAMAN = { "shd" } }
@@ -238,7 +246,8 @@ end
 --     without durability or while unknown) };
 --     for an empty slot: { weight, fill (counts as an item at 0%), unusable (PR.UnusableSlot's list, or nil) }
 --   wear: Fit's wear, the whole character's average over the counted items and the empty slots to fill (at 100), by
---     what each slot counts for (ARMS and the slot weights, above), nil when none counts; empty: how many empty slots
+--     what each slot counts for (ARMS and the slot weights, above; an empty slot's in its first levels a part of
+--     it, EmptyGrown), nil when none counts; empty: how many empty slots
 --     count; kind: the kind of fighter (GearKind).
 --   loss: how much of all gear's worth is lost, in percent: the same average over what each item's wear loses (the
 --     spec's item curve: nothing down to Fit 70%, all of it for an empty slot); broken: the same with every broken item
@@ -265,6 +274,7 @@ local function Compute(row, class, level, items, upgrades, skills, detail, perce
     for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
         local s = row.slots[slot]
         local k = SlotWeight(slot, kind)
+        local grown = 1                     -- how much of the slot's weight counts
         local wear, isBroken
         if s then
             local age, req = ItemAge(s, level, items)
@@ -293,14 +303,22 @@ local function Compute(row, class, level, items, upgrades, skills, detail, perce
         else
             local fill = Fillable(slot, row, upgrades, class, level, items, skills)
             if detail then out.slots[slot] = { weight = k, fill = fill, unusable = Unusable(slot, skills, upgrades, class) } end
-            if fill then wear, out.empty = 100, out.empty + 1 end
+            if fill then
+                wear, out.empty = 100, out.empty + 1
+                grown = EmptyGrown(slot, level, upgrades and upgrades[slot])
+            end
         end
         if wear and k > 0 then
             local loss = PR.Curve(ITEM_LOSS, wear)
             local broken = isBroken and 100 or loss
             local part = arms[slot]
-            if part then wa, la, ba, aw = wa + part * wear, la + part * loss, ba + part * broken, aw + part
-            else wb, lb, bb, bw = wb + k * wear, lb + k * loss, bb + k * broken, bw + k end
+            if part then
+                part = part * grown
+                wa, la, ba, aw = wa + part * wear, la + part * loss, ba + part * broken, aw + part
+            else
+                k = k * grown
+                wb, lb, bb, bw = wb + k * wear, lb + k * loss, bb + k * broken, bw + k
+            end
         end
     end
     out.wear, out.loss = Average(share, wa, aw, wb, bw), Average(share, la, aw, lb, bw)
