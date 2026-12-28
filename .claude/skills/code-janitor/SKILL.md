@@ -76,7 +76,7 @@ It runs every test file twice, the slow ones included, records everything player
 
 ## 3. Read, then clean
 
-Read first, in this order: `CLAUDE.md` (the layers, the one judge, everything through the cache, the design rules); the `docs/CODEMAP.md` row of every file in the area; every "Tried and dropped" and "Too big for one night" in `docs/janitor/` (`grep -h -A30 -e "## Tried and dropped" -e "## Too big" docs/janitor/*.md`: a dropped idea stays dropped unless the reason it gives no longer holds, and then the pull request says so); the area's files in full; for the add-on, the tests that cover them (`grep -ln <file or PR. name> tests/`); for tests, the add-on code they test and their entry in `docs/TESTING.md`.
+Read first, in this order: `CLAUDE.md` (the layers, the one judge, everything through the cache, the design rules); the `docs/CODEMAP.md` row of every file in the area; every "Tried and dropped" and "Too big for one night" in `docs/janitor/` (`grep -h -A30 -e "## Tried and dropped" -e "## Too big" docs/janitor/2*.md`: a dropped idea stays dropped unless the reason it gives no longer holds, and then the pull request says so); the area's files in full; for the add-on, the tests that cover them (`grep -rln <file or PR. name> tests/`); for tests, the add-on code they test and their entry in `docs/TESTING.md`.
 
 What to look for, in no order:
 
