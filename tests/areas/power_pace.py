@@ -246,7 +246,8 @@ edges["Drinks by level"] = [best("PRIEST", lv, kit=[("health", lv, None, 3), ("m
                             for lv in (20, 40, 60) for d in (-window - 1, -window, -1, 0, 1)]
 edges["Pet food by level"] = [best("HUNTER", 60, petLevel=lv, petItems=[(max(1, lv + d), 20)]) for lv in (22, 40, 60)
                               for d in (-pets - 1, -pets, -1, 0, 5)]
-opens = sorted({n + d for n in list(SPEC["gear"]["slotFromLevel"].values()) + [SPEC["gear"]["emptyFromLevel"]] for d in (-1, 0)})
+opens = sorted({n + d for n in list(SPEC["gear"]["slotFromLevel"].values()) + [SPEC["gear"]["emptyFromLevel"]]
+                for d in range(-1, SPEC["gear"]["emptyGrows"] + 1)})
 edges["Empty slots by level"] = [best(c, lv, slots={**best()["slots"], s: None}, pawn=up) for lv in opens for s in SLOTS
                                  for c in ("ROGUE", "DRUID") for up in ({}, {s: 12})]
 edges["Every slot empty"] = [best(level=lv, slots={}) for lv in opens]

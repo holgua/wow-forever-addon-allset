@@ -51,6 +51,7 @@ ns.PR.SPEC = {
         weaponShare = { weaponUser = 0.5, tank = 0.25 },
         mainToOff = 2,
         emptyFromLevel = 10,
+        emptyGrows = 5,
         slotFromLevel = { head = 25, neck = 25, shoulders = 15, ring = 15, trinket = 40, back = 3 },
         itemCurve = { { 30, 0 }, { 50, 8 }, { 70, 22 }, { 85, 48 }, { 100, 100 } },
         slotWeights = {

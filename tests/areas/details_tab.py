@@ -705,6 +705,31 @@ t1, e1 = tw("INVTYPE_WEAPON")
 # a weapon user's two hands are half of all gear, 2 to 1 (the pyramid, 22 Dec 2026)
 check((t2, e2) == (0, 0) and (round(t1, 3), e1) == (round(100 * .5 / 3, 3), 1),
       "fill: Fit counts an empty off hand at 0%% only next to a one-hander, durability never: %r %r" % ((t2, e2), (t1, e1)))
+# An empty slot counts a fifth more of its weight with each level from its first one on (Holger, 28 Dec 2026), all of it
+# with a Pawn upgrade for it in the bags, but never the off hand. A Warrior with everything new but one slot: the slots
+# that aren't a weapon are half of all gear and weigh 10.7 together, the hands 0.75 of it, finger 1 0.55; two weapons 2 to 1
+one_empty = cp.eval("""function(level, empty, upgrade)
+    local g = "Player-0-GROW"
+    PR.Put(g, "game.classFile", "WARRIOR", "local"); PR.Put(g, "game.level", level, "local")
+    local items, row = {}, { known = true, slots = {} }
+    for _, slot in ipairs(PR.EQUIPMENT_SLOTS) do
+        if slot ~= empty then
+            row.slots[slot] = { itemID = 50000 + slot }
+            items[50000 + slot] = { quality = 7, equipLoc = slot == 16 and "INVTYPE_WEAPON" or nil }
+        end
+    end
+    PR.Put(g, "game.items", items, "local")
+    PR.PutRow(g, "equipment", "grow " .. level .. empty, row, nil, "network")
+    PR.PutRow(g, "pawn", "grow " .. level .. empty .. tostring(upgrade), { known = true, pawn = true, scales = 1,
+              slots = upgrade and { [empty] = true } or {}, agree = {}, percent = {} }, nil, "network")
+    return PR.WearTotals(g).wear end""")
+def half(part, weight, of):
+    return round(50 * part * weight / (of - weight + part * weight), 3)
+grows = [round(one_empty(*a), 3) for a in ((9, 10, False), (10, 10, False), (11, 10, False), (14, 10, False), (15, 10, False),
+                                           (14, 11, False), (15, 11, False), (19, 11, False), (9, 10, True), (11, 17, True), (14, 17, True))]
+check(grows == [0, half(.2, .75, 10.7), half(.4, .75, 10.7), half(1, .75, 10.7), half(1, .75, 10.7),
+                0, half(.2, .55, 10.7), half(1, .55, 10.7), half(1, .75, 10.7), half(.4, 1, 3), half(1, 1, 3)],
+      "fill: an empty slot counts a fifth more with each level, in full four levels later or with an upgrade: %r" % grows)
 # One wear & tear model (Wear.lua, review PR 2, 5 Dec 2026): PR.SlotWear(guid) works every slot out once from the
 # cache, and the doll, Fit and its tooltip read it. Unit checks on hand-built cache values.
 sw_set = cp.eval("""function(class, level, slots, quals, reqs, locs, pawn, skills)
