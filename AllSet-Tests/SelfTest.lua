@@ -2698,7 +2698,7 @@ Step({ name = "Dungeons party",
     ready = function() return not Tests.Simulating() or #SimulatedLevelsAbove() == 0 end,
     timeout = function() Report(false, "Dungeons party: the simulated players' levels didn't come down to " .. SIMULATED_LEVEL) end,
     check = function()
-        if not Tests.Simulating() then return Skip("Dungeons party: a real group, shown as it is") end
+        if not Tests.Simulating() then return end              -- a real group is shown as it is
         Report(true, ("Dungeons party: the simulated party held at level %d or lower for the Dungeons tab"):format(SIMULATED_LEVEL))
     end })
 
