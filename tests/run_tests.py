@@ -228,25 +228,56 @@ def run_one(name, path, out):
         harness.check(False, "%s: stopped by an error, its later checks didn't run" % name, traceback.format_exc())
     with open(out, "w") as f:
         json.dump({"results": [list(r) for r in harness.results], "sent": [list(m) for m in harness.ALL_SENT],
-                   "called": sorted(harness.CALLED)}, f)
+                   "called": sorted(harness.CALLED), "pillow": "PIL" in sys.modules}, f)
 
 
-def run_all(chosen, jobs):
+# The Release workflow installs no Pillow, the Tests workflow does: a test that needs it passed on the pull request and
+# stopped the release (PRs 437 and 562, 14 and 24 Dec 2026). So a file that loaded Pillow runs a second time with
+# Pillow hidden, in the same run (Holger, 28 Dec 2026). A script a test starts as a process of its own isn't noticed.
+NO_PILLOW = "raise ModuleNotFoundError(\"No module named 'PIL'\", name='PIL')\n"
+
+
+def has_pillow():
+    """Whether Pillow can be loaded here"""
+    try:
+        import PIL  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def without_pillow(name, results):
+    """The checks of a file's second run, with Pillow hidden: its failures under a name that says so, or one pass"""
+    failed = [(r[0], "without Pillow, as the Release workflow runs it: " + r[1]) + tuple(r[2:])
+              for r in results if not r[0] and r[1]]
+    return failed or [(True, "%s: passes without Pillow too, as the Release workflow runs it" % name, "")]
+
+
+def run_all(chosen, jobs, twice=False):
     """Run the chosen files, jobs at a time: their checks in file order, every message sent, the lines they printed,
-    and (with --coverage) every add-on function called"""
+    and (with --coverage) every add-on function called. twice: a file that loads Pillow runs again without it."""
     tmp = tempfile.mkdtemp(prefix="allset-tests-")
+    hidden = os.path.join(tmp, "no-pillow")        # first on PYTHONPATH, so it stands in front of the real Pillow
+    os.makedirs(hidden)
+    with open(os.path.join(hidden, "PIL.py"), "w") as f:
+        f.write(NO_PILLOW)
+    twice = twice and has_pillow()
 
-    def one(item):
+    def one(item, env=None):
         name, path = item
-        out = os.path.join(tmp, name + ".json")
+        out = os.path.join(tmp, name + (".no-pillow" if env else "") + ".json")
         p = subprocess.run([sys.executable, os.path.abspath(__file__), "--one", name, path, out],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, env=env)
         if p.returncode != 0 or not os.path.exists(out):
             return ([(False, "%s: the test process ended without results" % name, (p.stdout + p.stderr)[-3000:])],
                     [], "", [])
         with open(out) as f:
             d = json.load(f)
-        return [tuple(r) for r in d["results"]], [tuple(m) for m in d["sent"]], p.stdout, d.get("called", [])
+        results = [tuple(r) for r in d["results"]]
+        if twice and not env and d.get("pillow"):
+            path_ = os.pathsep.join([hidden] + [x for x in [os.environ.get("PYTHONPATH")] if x])
+            results += without_pillow(name, one(item, dict(os.environ, PYTHONPATH=path_))[0])
+        return results, [tuple(m) for m in d["sent"]], p.stdout, d.get("called", [])
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {c[0]: pool.submit(one, c) for c in longest_first(chosen)}
@@ -445,7 +476,7 @@ def main():
         chosen = [(n, p) for n, p in chosen if n not in quick]
     if parts:
         chosen = shard(chosen, part, parts)
-    results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2))
+    results, sent, printed, called = run_all(chosen, max(2, os.cpu_count() or 2), twice=not coverage)
     sys.path.insert(0, HERE)
     import harness
     if coverage:                              # a report, not a test run: the hook changes timing and garbage
