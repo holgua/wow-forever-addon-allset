@@ -16,7 +16,7 @@
  "notes": "Decided and tested: refine/impact-pyramid/brief.md in the project files (agreement with published stat values at level 60: 0.94 against 0.72). The signals keep one set of weights for everybody, the equipment slots today's age and Pawn check. The 13 values aren't verified in the game. Ask first whether a smaller step is enough; after any of it, check the typical Power of 88 again."},
 {"id": "empty-slots-at-once", "chapter": "gear", "needs": "draft", "from": "janitor", "date": "2026-12-25",
  "asks": "Should so many empty slots start to count at the same level?",
- "now": "Most of them count from level {player.gear.emptyFromLevel} on, all at once. A weapon user with nothing on back, wrists, hands and waist and in the off hand has Readiness 100 at level 9 and 83 at level 10. Until its level comes, an empty slot is even better than an old item: a level 24 tank with nothing on head, neck and as trinkets has Readiness 100, and 94 with items 20 levels behind there.",
+ "now": "Most of them count from level {player.gear.emptyFromLevel} on, all at once. A weapon user with nothing on back, wrists, hands and waist and in the off hand has Readiness 100 at level 9 and 83 at level 10.",
  "then": "Let them count slot by slot, or a little more with each level."},
 {"id": "breaking-as-formula", "chapter": "gear", "needs": "draft", "from": "janitor", "date": "2026-12-25",
  "asks": "Should the chance that an item breaks be a formula?",
