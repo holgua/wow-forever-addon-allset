@@ -30,8 +30,7 @@ end
 
 -- The durability rule's minimum, the spec's unless the leader set another: an item's durability is bad below it
 function PR.DurabilityMin()
-    local s = PR.RuleSettings and PR.RuleSettings("durability")
-    return s and s.min or SCALES.Durability.redBelow
+    return PR.RuleSettings("durability").min
 end
 
 local GRADE = {}

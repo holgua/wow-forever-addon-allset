@@ -81,8 +81,7 @@ function PR.ClassUses(use, classFile, level)
         return material == own[level >= PR.ARMOUR_FROM and 2 or 1]
     end
     if OFF_HAND[use] then return OFF_HAND[use][classFile] == true end
-    for _, code in ipairs(weapons) do if code == use then return true end end
-    return false
+    return PR.Holds(weapons, use)
 end
 -- The weapon masters of each faction and what each teaches (the same guides)
 PR.WEAPON_MASTERS = {
