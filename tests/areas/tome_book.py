@@ -120,8 +120,7 @@ TYPED = {
     "Lost to a tank or healer below Power 100": "Power at its best", "Impact of a damage player with Power 100": "the unit itself",
     "100 \u00d7 \u00a4 \u00f7 (\u00a4 + \u00a4 min stopped)": "Pace at its best",
     "They are different problems": "Power and Pace at their best", "100 \u00d7 what each signal leaves": "Power at its best",
-    "How strong the player is in a fight, 0 to 100": "Power's range", "Power is 100 \u00d7": "the formula, for an ordinary elite", "What an item lacks to Fit 100%": "Fit at its best",
-    "For one item. Worn is what its Fit lacks to 100%": "Fit at its best",
+    "How strong the player is in a fight, 0 to 100": "Power's range", "Power is 100 \u00d7": "the formula, for an ordinary elite",
     "exactly 100": "the score at its best", "It compares players with themselves": "the score at its best, two levels as examples",
     "The most \u00a4 can take off": "the score at its best", "At its worst \u00a4 stops the party": "the score at its best",
     "10% less Power": "an example", "0 ms: the game": "what the game gives before it has measured",
@@ -138,7 +137,7 @@ TYPED = {
     "1 or more, \u00a4 at most so far": "the lowest level there is", "How strong someone is for their level": "Power at its best, and the unit itself",
     "How well the run flows": "Pace at its best", "The common enemy of a dungeon": "the unit itself",
     "trinket 1": "a slot", "trinket 2": "a slot", "ring 1": "a slot", "ring 2": "a slot", "1. An item ages": "a heading",
-    "2. Worn items lose worth": "a heading", "3. Worn out items break": "a heading",
+    "2. Worn out items break": "a heading",
 }
 FILES = ["player.js", "player-view.js", "party.js", "party-view.js", "sets.js", "open.js", "formulas.js", "tester.html"] + ["chapters/%s.html" % c for c in IDS]
 seen, loose = set(), []

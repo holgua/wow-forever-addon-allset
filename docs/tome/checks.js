@@ -3,7 +3,7 @@
 // runs player.js and party.js as they are and works nothing of the math out itself. Not part of the page.
 const askTome=(N,playerText,partyText,D)=>{
 const T=new Function('M',playerText+`
-return{S,M,SL,PH,FI,DU,BA,RUN,TWO,READ,ROLE,WAITS,best,mix,cost,both,all,brk,colorOf,band,avg,lost,gear,limit,itemWear,potionCounts,foodCounts,petEats,minAvgMax,readingCounts,durabilityStep,experienceStep,experienceSent,slotCounts,emptyGrown,slotFrom,say,gr,most,wt,off,part,share,broken,
+return{S,M,SL,PH,FI,DU,BA,RUN,TWO,READ,ROLE,WAITS,best,mix,cost,both,all,brk,colorOf,band,avg,lost,gear,limit,itemLoses,potionCounts,foodCounts,petEats,minAvgMax,readingCounts,durabilityStep,experienceStep,experienceSent,slotCounts,emptyGrown,slotFrom,say,gr,most,wt,off,part,share,broken,
 get v(){return V},set v(x){V=x},get own(){return OWN},set own(x){OWN=x}}`)(N.player);
 const Q=new Function('M','PYR','D',partyText+`
 return{value,impact,fightImpact,impactIn,partyImpact,hold,ratio,score,standIns,typical,powerOf,fightOf,pullOf,bossOf,needs,grade,phrase,start,lastLevel,paying,rate,partyLevel,steps,grayTo,killXp,eachGets,runXp,restXp,countRuns,runsFor,sum,PAIR}`)(N.party,{colors:N.player.readinessColors,phrases:N.player.phrases},D);
@@ -23,11 +23,11 @@ for(const s in p.v||{}){if(!(s in at))throw Error('no signal '+s);if(p.v[s])T.v[
 if(p.low!=null)T.v[T.DU]=[p.low,0,0,0,0,0,0];
 for(const s of p.waits||[])T.WAITS.add(at[s]);
 const items=Array.isArray(p.items)?p.items:T.SL.map(s=>{const x=(p.items||{})[s[0]]??(p.items||{}).all??{};return x=='empty'?{empty:true,can:true}:{behind:0,...x,rarity:x.rarity==null?2:RARITY.indexOf(x.rarity)}});
-T.own={grown:items.map((x,i)=>x.behind==null?T.emptyGrown(T.SL[i][2],l,x.up):1),wear:items.map((x,i)=>x.behind!=null?T.itemWear(x,l):x.empty&&(x.can||x.up)&&T.slotCounts(T.SL[i][2],l,x.up)?100:null),broken:items.map(x=>!!x.broken)};
-if(T.own.wear.every(x=>x==null))T.WAITS.add(at.Fit);
+T.own={grown:items.map((x,i)=>x.behind==null?T.emptyGrown(T.SL[i][2],l,x.up):1),loses:items.map((x,i)=>x.behind!=null?T.itemLoses(x,l):x.empty&&(x.can||x.up)&&T.slotCounts(T.SL[i][2],l,x.up)?100:null),broken:items.map(x=>!!x.broken)};
+if(T.own.loses.every(x=>x==null))T.WAITS.add(at.Fit);
 const m=T.mix(),color={},known=T.S.map(q=>q[0]).filter(s=>!T.WAITS.has(at[s]));
 for(const s of known)if(!p.v||!(s in p.v)||p.v[s])color[s]=T.colorOf(at[s]);
-return{...m,phrase:Q.phrase(m.shown),grade:T.gr(m.shown),fit:100-(T.avg(k,T.own.wear,T.own.grown)??0),gearLoses:T.WAITS.has(at.Fit)?0:T.cost(T.FI),brokenLoses:T.both(T.DU),repair:T.cost(T.DU),color,counts:count||{},reads:{latency:T.READ.Network(T.v[at.Network]),'bags-share':T.READ.Bags(T.v[T.BA]),conjures:!!T.v[at.Drinks][1],waits:T.S.map(q=>q[0]).filter(s=>T.WAITS.has(at[s])).join(', ')||'none'},
+return{...m,phrase:Q.phrase(m.shown),grade:T.gr(m.shown),fit:100-(T.avg(k,T.own.loses,T.own.grown)??0),gearLoses:T.WAITS.has(at.Fit)?0:T.cost(T.FI),brokenLoses:T.both(T.DU),repair:T.cost(T.DU),color,counts:count||{},reads:{latency:T.READ.Network(T.v[at.Network]),'bags-share':T.READ.Bags(T.v[T.BA]),conjures:!!T.v[at.Drinks][1],waits:T.S.map(q=>q[0]).filter(s=>T.WAITS.has(at[s])).join(', ')||'none'},
 waits:T.S.map(q=>q[0]).filter(s=>T.WAITS.has(at[s])),power1:T.S.map((q,i)=>q[3]?T.both(i):T.cost(i)),minutes1:T.S.map((q,i)=>q[3]?T.cost(i):0),all1:T.S.map((q,i)=>T.all(i))}};
 
 // Part 4. What is measured: a list of stretches, [seconds, value or the values in turn, "loading", "afk" or "still"], read every
@@ -126,8 +126,8 @@ if(m.waits.length==0&&s.some((x,i)=>Math.abs(x-t[i])>1e-7))o(`level ${l}, ${T.RO
 'shares':(z,n,o)=>{for(;n--;){const v=[z.int(1,60),z.int(0,3),...[0,1,2,3,4].map(()=>z.int(0,21))],d=[80,...[.2,.2].map(x=>+z.is(x)),z.int(0,1),z.int(0,1),+z.is(.2),+z.is(.2)],five=f=>[0,1,2,3,4].reduce((s,k)=>s+f(k),0),a=five(k=>T.share(v[1],k));T.own=null;
 if(Math.abs(a-1)>1e-9||[0,1,2,3,4].some(k=>T.share(v[1],k)<0))o(`${T.ROLE[v[1]]}: ${a}`);for(const x of[undefined,d]){const w=T.lost(v,x),p=five(k=>T.lost(v,x,k));if(Math.abs(w-p)>1e-9)o(`${v}, broken ${x}: ${p} of ${w}`)}
 const k=z.int(0,4),one=v.map((x,i)=>i>1&&i!=k+2?0:x),w=T.lost(one),p=T.lost(one,null,k);if(Math.abs(w-p)>1e-9)o(`${one}, only group ${k+1}: ${p} of ${w}`)}},
-'items':(z,n,o)=>{for(;n--;){const l=z.int(1,60),x={behind:z.int(0,24),rarity:z.int(0,4),better:z.is(.5)?z.int(0,30):null,up:z.is(.5),relic:z.is(.2)},w=T.itemWear(x,l),older=T.itemWear({...x,behind:x.behind+1},l),rarer=T.itemWear({...x,rarity:x.rarity+1},l),pawn=T.itemWear({...x,better:(x.better||0)+1},l),up=T.itemWear(x,l+1);
-if(!(w>=0&&w<100))o(`worn ${w}: ${SAY(x)}`);if(older<w-EPS)o('older fits better: '+SAY(x));if(rarer>w+EPS)o('rarer fits worse: '+SAY(x));if(pawn<w-EPS)o('a better one in the bags, and it fits better: '+SAY(x));if(up<w-EPS)o('a higher player level, and it fits better: '+SAY(x))}},
+'items':(z,n,o)=>{for(;n--;){const l=z.int(1,60),x={behind:z.int(0,24),rarity:z.int(0,4),better:z.is(.5)?z.int(0,30):null,up:z.is(.5),relic:z.is(.2)},w=T.itemLoses(x,l),older=T.itemLoses({...x,behind:x.behind+1},l),rarer=T.itemLoses({...x,rarity:x.rarity+1},l),pawn=T.itemLoses({...x,better:(x.better||0)+1},l),up=T.itemLoses(x,l+1);
+if(!(w>=0&&w<100))o(`lost ${w}: ${SAY(x)}`);if(older<w-EPS)o('older fits better: '+SAY(x));if(rarer>w+EPS)o('rarer fits worse: '+SAY(x));if(pawn<w-EPS)o('a better one in the bags, and it fits better: '+SAY(x));if(up<w-EPS)o('a higher player level, and it fits better: '+SAY(x))}},
 'three-in-order':(z,n,o)=>{for(;n-->0;){const[l,lat]=lately(z),is=l.filter(r=>T.readingCounts(r,lat)),now=l[l.length-1].at+z.int(0,1200),m=T.minAvgMax(is,now);if(!is.length!=!m)o(`${is.length} readings count: ${SAY(m)}`);if(!m)continue;
 if(!(m.min<=m.avg&&m.avg<=m.max)||![m.min,m.avg,m.max].every(x=>is.some(r=>Math.abs(r.value-x)<=.5))||m.minutes<1||m.minutes>N.player.measured.minutes||m.readings>is.length)o(`${SAY(m)}: ${SAY(is)}`);
 const i=z.int(0,is.length-1),up=T.minAvgMax(is.map((r,k)=>k==i?{...r,value:r.value+z.int(1,50)}:r),now);if(['min','avg','max'].some(k=>up[k]<m[k]))o(`one reading higher: ${SAY(m)} to ${SAY(up)}`)}},
