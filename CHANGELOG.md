@@ -1,5 +1,9 @@
 # AllSet
 
+## 406-alpha
+
+- **Fit falls evenly as gear gets older.** An item now stays at 100% Fit for its first few levels and then loses the same amount with every level you gain, instead of losing half of it early on. The same goes for a better item Pawn finds in the bags. Fit turns orange below 80% and red below 55%, so old gear still stands out. Readiness goes up a little, by 2 points at most.
+
 ## 405-alpha
 
 - **Code janitor: rules.** No change for players. Add-on 26,440 to 26,416 lines of code (-24), tests' Lua work 13,753.8 to 13,748.4 million instructions, 4,474 checks; AllSet loads with about a quarter of the work, since PR.DungeonStart halves the levels left with each try instead of trying each one, PR.RuleSettings fills one table, PR.SaveRequired and PR.RuleDefault are gone, PR.Holds replaces the loops that looked for a value in a list, Wear.lua's `Unusable` and Checks.lua's `Dungeon` decide in one place.
