@@ -19,7 +19,7 @@
 <script>
 chapter({title:'Fit and Durability',question:'How much does old, broken or missing gear cost?',
 formula:()=>B.formula('Fit'),
-words:()=>'Fit is what the gear still gives. An item loses worth with its age, or when Pawn finds a better one in the bags. It ages with the player’s level, slower when it is rarer. An empty or broken slot gives nothing.',
+words:()=>'Fit is what the gear still gives. An item loses worth with its age, or when Pawn finds a better one in the bags. It ages with the player’s level, slower when it is rarer. An empty slot gives nothing. What a broken item loses doesn’t show in Fit, it comes on top.',
 uses:['gear','slots','empty','itemAge','loses','pawn','durability'],
 open(){const T=B.player,{V,S,M,FI,DU,SL,ROLE,f1,line,limit,itemLoses,slotLoses,slotFrom,broken,brk,cost,gear,avg,slotsGrown,signalBox,fillBox,boxInput,plotAt,slotGroups,TIP}=T;
 T.sel=DU;const fill=slotGroups($,()=>draw());
