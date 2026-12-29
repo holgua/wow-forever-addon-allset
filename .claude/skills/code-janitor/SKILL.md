@@ -169,7 +169,7 @@ The summary for Holger, every night, skipped nights included, under 80 words: th
 
 ## Scheduling
 
-Holger, 8 Dec 2026: one scheduled task a night at 02:00 his time (Europe/Berlin) on Opus, with this repository, prompt "Run the code janitor skill for the night that began yesterday (date -u -d yesterday +%F), run 1, then post the summary of the final message." There is no forced run (step 1).
+Holger, 8 Dec 2026: one scheduled task at 02:00 his time (Europe/Berlin) on Opus, every 3 days since 29 Dec 2026 (days 2, 5, 8 ... of the month; each "night" below is a run, and the rotation moves one area per 3 days, `NIGHTS_PER_RUN`), with this repository, prompt "Run the code janitor skill for the night that began yesterday (date -u -d yesterday +%F), run 1, then post the summary of the final message." There is no forced run (step 1).
 
 ## Changing this skill
 
