@@ -354,7 +354,7 @@ end
 -- somebody has a dungeon quest whose dungeon has no name here }; one table, reused: read it before the next call.
 local chains = { known = {}, quests = {}, nKnown = 0, hidden = {}, dungeons = {}, dother = false }
 local chainPool, chainUsed = {}, 0
-local CHAIN_LISTS = { { "turnedIn", "turnedIn" }, { "ready", "ready" }, { "open", "open" } }
+local CHAIN_LISTS = { "turnedIn", "ready", "open" }        -- the quest list row's lists, each a section
 local NO_QUESTS = {}
 local filterOn = {}
 -- A row of a player AllSet can read (online, has AllSet), held and known; nil else
@@ -380,19 +380,21 @@ end
 -- the list's dungeon of that map, or of that name (byName: the names of the list's dungeons in this party), else the
 -- map's own line
 local function Dungeon(c, id, byName)
-    local d = PR.DUNGEON_OF_QUEST[id]
-    if d then
-        local place = d.map and PlaceOf(c, d.map)
-        c.dungeon, c.dungeonName = "d:" .. d.key, place and place.name or d.name
-        return
+    local d, map = PR.DUNGEON_OF_QUEST[id], c.map
+    if d then map = d.map end
+    local place = map and PlaceOf(c, map)
+    if not d then
+        if not (place and place.dungeon) then return end
+        d = PR.DUNGEON_BY_MAP[map]
     end
-    local place = c.map and PlaceOf(c, c.map)
-    if not (place and place.dungeon) then return end
-    d = PR.DUNGEON_BY_MAP[c.map]
-    if d then c.dungeon, c.dungeonName = "d:" .. d.key, place.name or d.name; return end
-    local name = place.name
-    if not name then c.dungeon = "dother"; return end
-    c.dungeon, c.dungeonName = byName[name] or ("d:m" .. c.map), name
+    local name = place and place.name
+    if d then
+        c.dungeon, c.dungeonName = "d:" .. d.key, name or d.name
+    elseif name then
+        c.dungeon, c.dungeonName = byName[name] or "d:m" .. map, name
+    else
+        c.dungeon = "dother"
+    end
 end
 -- The line of quest c's kind (classrace, profession, its dungeon's or other), asked of the players guids
 local function Kind(c, guids)
@@ -456,8 +458,8 @@ function PR.PartyQuests(guids)
         if row then
             known[guid] = true
             nKnown = nKnown + 1
-            for _, l in ipairs(CHAIN_LISTS) do
-                for _, q in ipairs(row[l[1]] or NO_QUESTS) do
+            for _, section in ipairs(CHAIN_LISTS) do
+                for _, q in ipairs(row[section] or NO_QUESTS) do
                     local c = quests[q.id]
                     if not c then
                         chainUsed = chainUsed + 1
@@ -474,9 +476,9 @@ function PR.PartyQuests(guids)
                     if not (c.map or c.class or c.prof) and (q.map or q.class or q.prof) then
                         c.map, c.class, c.prof, c.owner = q.map, q.class, q.prof, guid
                     end
-                    if l[1] ~= "turnedIn" or PR.QuestRecent(q.at) then c.listed = true end
+                    if section ~= "turnedIn" or PR.QuestRecent(q.at) then c.listed = true end
                     if not c.sections[guid] then
-                        c.sections[guid] = l[2]
+                        c.sections[guid] = section
                         c.count = c.count + 1
                     end
                 end

@@ -50,6 +50,11 @@ function PR.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffffcc00AllSet|r: " .. t
 function PR.Secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 -- A number the game gave, nil when it is anything else or secret
 function PR.Number(v) return type(v) == "number" and not PR.Secret(v) and v or nil end
+-- Whether a list holds this value
+function PR.Holds(list, value)
+    for _, v in ipairs(list) do if v == value then return true end end
+    return false
+end
 
 -- The game seam (Holger, 9 Dec 2026, way B): AllSet reaches the game's group and unit functions, the add-on send, a
 -- portrait, a model's unit and the chat box through one table of its own, PR.GameAPI, filled here at load with the game's own

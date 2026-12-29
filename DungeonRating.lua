@@ -147,17 +147,25 @@ function PR.DungeonLast(d)
     return 1
 end
 
+-- The standard party's ratio on a fight at that level; it only falls as the level rises
+local function RefRatio(parts, level)
+    for _, m in ipairs(REFERENCE) do m.level = level end
+    return PR.DungeonRatio(parts, REFERENCE)
+end
+
 -- The lowest level where five players of that level (tank, healer, three damage) with typical Power score
--- green on both pulls, at most the dungeon's last level
+-- green on both pulls, at most the dungeon's last level. Every level above it is green too, so half of the levels left
+-- goes with each try
 function PR.DungeonStart(d)
-    local green = PR.READINESS_GRADES[1].min
-    for level = 1, d.last do
-        for _, m in ipairs(REFERENCE) do m.level = level end
-        local worst = math.min(PR.DungeonPullScore(PR.DungeonRatio(d.pullParts, REFERENCE)),
-                               PR.DungeonPullScore(PR.DungeonRatio(d.bossParts, REFERENCE)))
-        if worst >= green then return level end
+    local function Green(parts, level)
+        return PR.DungeonPullScore(RefRatio(parts, level)) >= PR.READINESS_GRADES[1].min
     end
-    return d.last
+    local low, high = 1, d.last
+    while low < high do
+        local level = math.floor((low + high) / 2)
+        if Green(d.pullParts, level) and Green(d.bossParts, level) then high = level else low = level + 1 end
+    end
+    return low
 end
 
 for _, d in ipairs(PR.DUNGEON_RANGES) do
@@ -260,10 +268,6 @@ local function LevelWhere(test)
         if test(mid) then hi = mid else lo = mid end
     end
     return hi
-end
-local function RefRatio(parts, level)
-    for _, m in ipairs(REFERENCE) do m.level = level end
-    return PR.DungeonRatio(parts, REFERENCE)
 end
 -- The fight's levels: the standard party's level to score green on it and orange
 local function Need(parts)
@@ -373,6 +377,5 @@ end
 -- without one is itself and nil
 function PR.DungeonNameParts(name)
     local base, part = name:match("^(.-) %(([^)]+)%)$")
-    if base then return base, part end
-    return name, nil
+    return base or name, part
 end

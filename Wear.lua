@@ -167,30 +167,24 @@ local rangedOfClass = {}        -- [classFile] = the names of the ranged weapons
 local function SkillNames(codes, classList)
     local names = {}
     for _, code in ipairs(codes) do
-        local learns = false
-        for _, c in ipairs(classList) do if c == code then learns = true end end
-        if learns then names[#names + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
+        if PR.Holds(classList, code) then names[#names + 1] = PR.WEAPON_SKILL_BY_CODE[code].name end
     end
     return names
 end
 function Unusable(slot, skills, upgrades, class)
-    if slot == 17 then
-        local need = OFF_HAND_SKILLS[class or ""]
-        if not (need and skills and skills.known and skills.skills) then return nil end
-        -- no Pawn exemption here (Holger, 8 Dec 2026): a weapon in the bags is no use in an off hand the class can't use yet
-        for _, code in ipairs(need) do
-            if skills.skills[code] then return nil end
-        end
-        offHandNames[class] = offHandNames[class] or SkillNames(need, need)
-        return offHandNames[class]
-    end
-    if slot ~= 18 then return nil end
-    if not (skills and skills.known and skills.skills) then return nil end
-    for _, code in ipairs(RANGED_SKILLS) do
+    class = class or ""
+    local codes
+    if slot == 17 then codes = OFF_HAND_SKILLS[class] elseif slot == 18 then codes = RANGED_SKILLS end
+    if not (codes and skills and skills.known and skills.skills) then return nil end
+    for _, code in ipairs(codes) do
         if skills.skills[code] then return nil end
     end
+    if slot == 17 then
+        -- no Pawn exemption here (Holger, 8 Dec 2026): a weapon in the bags is no use in an off hand the class can't use yet
+        offHandNames[class] = offHandNames[class] or SkillNames(codes, codes)
+        return offHandNames[class]
+    end
     if upgrades and upgrades[slot] then return nil end
-    class = class or ""
     rangedOfClass[class] = rangedOfClass[class] or SkillNames(RANGED_SKILLS, PR.WEAPON_CLASSES[class] or {})
     return rangedOfClass[class]
 end

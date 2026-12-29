@@ -24,15 +24,14 @@ local PR = ns.PR
 -- ready" (Holger, 22 Dec 2026; from 7 Dec until then it did): how ready a player is comes from Readiness.lua alone. A
 -- rule switched off names nothing any more; the colour and what the value costs stay.
 local function Red(guid, id) return PR.CheckGrade(guid, id) == "bad" end
-local function On(s) return s.enabled ~= false end
 local SPEC = PR.SPEC
 
 -- A rule that can be switched off and breaks while it is on and its check (grade) is red; violation(guid, settings)
--- says what the red value means. settings: the defaults, { enabled = true } unless given
+-- says what the red value means, so the value is known there. settings: the defaults, { enabled = true } unless given
 local function OnRed(name, grade, uses, violation, settings)
     return { name = name, grade = grade, uses = uses, settings = settings or { enabled = true },
       check = function(guid, s)
-          if not (On(s) and Red(guid, grade)) then return nil end
+          if not (s.enabled and Red(guid, grade)) then return nil end
           return violation(guid, s)
       end }
 end
@@ -40,8 +39,7 @@ end
 -- A count below the red edge of its kind (Grades.lua): food, drinks and potions. field: the count in PR.FoodCounts
 local function Supply(name, grade, label, field)
     return OnRed(name, grade, "food", function(guid)
-        local food = PR.FoodCounts(guid) or {}
-        return { rule = name, label = label, count = food[field], min = PR.GradeEdge(grade) }
+        return { rule = name, label = label, count = PR.FoodCounts(guid)[field], min = PR.GradeEdge(grade) }
     end)
 end
 -- What is left of the whole character from Fit's wear: whole, at least 0 (Grades.lua's margin)
@@ -76,8 +74,7 @@ PR.DEFAULT_RULES = {
         return { rule = "network", value = PR.NetworkLatency(r.avg, r.max), max = PR.GradeEdge("network") }
     end),
     OnRed("unspent-talent-points", "talents", "unspentTalentPoints", function(guid)
-        local points = PR.Row(guid, "unspentTalentPoints")
-        if points and points > 0 then return { rule = "unspent-talent-points", points = points } end
+        return { rule = "unspent-talent-points", points = PR.Row(guid, "unspentTalentPoints") }
     end),
     -- No free slot left in the normal bags
     OnRed("bags", "bags", "space", function(guid)
@@ -106,16 +103,12 @@ PR.DEFAULT_RULES = {
     -- min (30% unless the leader set another), the Durability the Details tab shows (PR.WearTotals, Wear.lua).
     -- durability: the percent left, whole, rounded down
     OnRed("durability", "durability", "equipment", function(guid, settings)
-        local t = PR.WearTotals(guid)
-        if t and t.lowDur then
-            return { rule = "durability", durability = math.floor(t.lowDur), min = settings.min }
-        end
+        return { rule = "durability", durability = math.floor(PR.WearTotals(guid).lowDur), min = settings.min }
     end, { enabled = true, min = SPEC.scales.Durability.redBelow }),
     -- Fit (Holger, 9 Dec 2026): the whole character's Fit is red (fixed, Grades.lua): gear outleveled, Pawn's clearly
     -- better items in the bags, empty slots to fill. fit: what is left, whole
     OnRed("fit", "fit", "equipment", function(guid)
-        local t = PR.WearTotals(guid)
-        if t and t.wear then return { rule = "fit", fit = FitLeft(t.wear) } end
+        return { rule = "fit", fit = FitLeft(PR.WearTotals(guid).wear) }
     end),
 }
 
@@ -167,20 +160,17 @@ end
 
 function PR.RuleSettings(name)
     local rule = BY_NAME[name]
-    if not rule or not rule.settings then return nil end
-    if rule.settings.enabled ~= nil then
-        current[name] = current[name] or {}
-        local off = PR.Setting("rulesOff")
-        current[name].enabled = not (off and off[name])
-        if rule.settings.min then current[name].min = PR.Setting("durabilityMin") end
-        return current[name]
+    if not (rule and rule.settings) then return nil end
+    local s = current[name] or {}
+    current[name] = s
+    if rule.settings.required then
+        s.required = RequiredList(rule.settings.required)
+        return s
     end
-    if name == "required-addons" then
-        current[name] = current[name] or {}
-        current[name].required = RequiredList(rule.settings.required)
-        return current[name]
-    end
-    return rule.settings
+    local off = PR.Setting("rulesOff")
+    s.enabled = not (off and off[name])
+    if rule.settings.min then s.min = PR.Setting("durabilityMin") end
+    return s
 end
 
 -- The settings that belong to the rules get their meaning from here (Settings.lua names no file above it): which rule
@@ -189,16 +179,15 @@ PR.SettingFrom("rulesOff", { known = function(name)
     local r = BY_NAME[name]
     return r ~= nil and r.settings ~= nil and r.settings.enabled ~= nil
 end })
-PR.SettingFrom("durabilityMin", { default = function() return PR.RuleDefault("durability", "min") end })
+PR.SettingFrom("durabilityMin", { default = function() return BY_NAME.durability.settings.min end })
 
--- A rule's default setting
-function PR.RuleDefault(name, setting)
-    local rule = BY_NAME[name]
-    return rule and rule.settings and rule.settings[setting]
-end
+-- The list changed: the rule judges the rows this client already holds again; nothing is sent
+PR.requiredStamp = 0       -- counts changes to the list, so the Details tab's AddOns rows know to count again
 
--- Save the required list (folder names) as changes to the defaults
-function PR.SaveRequired(names)
+-- Replace the required list (folder names), saved as changes to the defaults; for the config UI to come, and the tests.
+-- Only saves and says so: what follows from a changed rule is Core.lua's (PR.RulesChanged). Moved here from AddOns.lua
+-- (7 Dec 2026, layers review F6: the leader's list is the rules', not the add-on reader's).
+function PR.SetRequired(names)
     local defaults, want, isDefault = BY_NAME["required-addons"].settings.required, {}, {}
     for _, n in ipairs(names) do want[n] = true end
     local added, removed = {}, {}
@@ -209,16 +198,6 @@ function PR.SaveRequired(names)
     for _, n in ipairs(names) do if not isDefault[n] then added[#added + 1] = n end end
     PR.SetSetting("requiredAdded", added)
     PR.SetSetting("requiredRemoved", removed)
-end
-
--- The list changed: the rule judges the rows this client already holds again; nothing is sent
-PR.requiredStamp = 0       -- counts changes to the list, so the Details tab's AddOns rows know to count again
-
--- Replace the required list (folder names); for the config UI to come, and the tests. Only saves and says so: what
--- follows from a changed rule is Core.lua's (PR.RulesChanged). Moved here from AddOns.lua (7 Dec 2026, layers review
--- F6: the leader's list is the rules', not the add-on reader's).
-function PR.SetRequired(names)
-    PR.SaveRequired(names)
     PR.requiredStamp = PR.requiredStamp + 1
     PR.Call("RulesChanged")
 end
@@ -259,6 +238,7 @@ local function AddRequired(out, row, n, name, allset)
     local e = out[n]
     if not e then e = {}; out[n] = e end
     e.name, e.key, e.letter, e.allset, e.group = name, l, row.byName[l] or "M", allset, nil
+    if e.letter == "L" then out.have = out.have + 1 end
     return n
 end
 function PR.RequiredStatus(guid, out)
@@ -271,9 +251,7 @@ function PR.RequiredStatus(guid, out)
     local n = AddRequired(out, row, 0, "AllSet", true)
     for _, name in ipairs(PR.Required()) do n = AddRequired(out, row, n, name, nil) end
     for i = n + 1, #out do out[i] = nil end
-    local have = 0
-    for i = 1, n do if out[i].letter == "L" then have = have + 1 end end
-    out.n, out.have = n, have
+    out.n = n
     return out
 end
 
@@ -443,10 +421,8 @@ function PR.WeaponSkillCounts(classFile, row)
     if not (list and row and row.known) then return nil end
     local have, missing = 0, {}
     for _, w in ipairs(PR.WEAPON_SKILLS) do
-        for _, code in ipairs(list) do
-            if code == w.code then
-                if row.skills[code] then have = have + 1 else missing[#missing + 1] = w end
-            end
+        if PR.Holds(list, w.code) then
+            if row.skills[w.code] then have = have + 1 else missing[#missing + 1] = w end
         end
     end
     return have, #list, missing
@@ -470,9 +446,7 @@ function PR.WeaponRoute(missing, faction)
         if not best then break end
         local skills = {}
         for _, w in ipairs(missing) do
-            for _, code in ipairs(best.teaches) do
-                if code == w.code and left[code] then skills[#skills + 1] = w; left[code] = nil end
-            end
+            if left[w.code] and PR.Holds(best.teaches, w.code) then skills[#skills + 1] = w; left[w.code] = nil end
         end
         route[#route + 1] = { master = best, skills = skills }
     end
