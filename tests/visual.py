@@ -828,7 +828,7 @@ GEAR_DB = { [60001] = { "INVTYPE_FINGER", 15 }, [60006] = { "INVTYPE_WEAPON", 18
             arrows.append(slot_title(lines))
         if slot_title(lines) == "Finger 1":
             # Fit follows Pawn (Holger, 8 Dec 2026): its one scale finds the ring in the bags 10% better
-            add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Fit 30%, "
+            add("tooltip-slot-finger-pawn", "Tooltip: your Finger 1 slot, a ring 10% better in the bags: Fit 65%, "
                 "its Pawn row", tooltip(wpw, LEAD))
             ok("    Pawn  10% better in the bags" in lines and gp.PR.AGE_ONLY_TEXT in lines,
                "the slot's tooltip has Fit's Pawn row and the explanation of Fit (age and Pawn) %s" % lines)

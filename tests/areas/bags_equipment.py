@@ -791,14 +791,14 @@ idol = gl40r.PR.SlotWear(c40r).slots[18]
 red40r = 100 - gl40r.PR.SPEC.scales.Fit.redBelow
 plain = gl40r.PR.AgeLimit(40, idol.quality)
 check(idol.relic and idol.held and idol.limit == plain * gl40r.PR.RELIC_LIFE and idol.age == 24
-      and gl40r.PR.AgeWear(24, idol.limit) > red40r and idol.wear == idol.a == red40r
+      and gl40r.PR.AgeWear(24, idol.limit) > 35 and idol.wear == idol.a == 35
       and gl40r.PR.Grade("wear", idol.wear) == "warn" and [e for e in gl40r.PR.ProblemSlots(c40r).values()] == [],
-      "relic: an idol 24 levels behind at level 40 ages three times slower and stops at Worn, Fit 30%%; not red: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
+      "relic: an idol 24 levels behind at level 40 ages three times slower and stops at half its limit, Worn, Fit 65%%; not red: %r" % ((idol.relic, idol.held, idol.limit, plain, idol.age, idol.wear, idol.a),))
 gl40r.OPEN_COLUMN(c40r); w40r.run(0.6)
 tip40r = w40r.hover(LEAD, "Equipment/", -18)
-check(gl40r.PR.RELIC_TEXT in tip40r[0] and "Fit  30%" in tip40r[0] and "    Age  Worn" in tip40r[0]
+check(gl40r.PR.RELIC_TEXT in tip40r[0] and "Fit  65%" in tip40r[0] and "    Age  Worn" in tip40r[0]
       and not any(l.startswith("Durability") for l in tip40r[0]),
-      "relic: its tooltip says Fit 30%%, Age Worn, no Durability (an idol has none), and how a relic ages: %r" % (tip40r[0],))
+      "relic: its tooltip says Fit 65%%, Age Worn, no Durability (an idol has none), and how a relic ages: %r" % (tip40r[0],))
 gl40r.PR.HidePartyPanel()
 # A better relic in Cira's bags (a Pawn upgrade for the Ranged slot): the floor goes, the idol ages in full and is red
 cira = w40r.clients["Cira Moonwhisper"]

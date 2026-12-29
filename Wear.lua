@@ -37,12 +37,18 @@ end
 local OFF_HAND_SKILLS = { ROGUE = { "dw" }, HUNTER = { "dw" }, WARRIOR = { "shd", "dw" }, PALADIN = { "shd" }, SHAMAN = { "shd" } }
 local offHandNames = {}         -- [classFile] = the names of those skills: made once per class
 
--- An item's wear (Holger, 3 Dec 2026; durability taken out, 9 Dec 2026): one share, 0 to 100%, for how much an item
--- wants replacing, the higher of its age's and Pawn's; its Fit is 100% minus it. The curve is the spec's: a quarter of
--- the item's age limit is 50% (Fit 50%), half of it 70%, the limit itself 85%, as far as age goes (Holger's pick A,
--- 8 Dec 2026: anything equipped counts more than an empty slot; only an empty slot reaches 100%).
+-- An item's wear (Holger, 3 Dec 2026; durability taken out, 9 Dec 2026): one share, 0 to 85%, for how much an item
+-- wants replacing, the higher of its age's and Pawn's; its Fit is 100% minus it. One straight line (Holger, 29 Dec 2026;
+-- two curves until then): an item is new (Fit 100%) up to 15% of its limit and loses a point of Fit with every percent
+-- after that, down to 15% at the limit, as far as age and Pawn go (Holger's pick A, 8 Dec 2026: anything equipped
+-- counts more than an empty slot; only an empty slot reaches 100%).
 local AGE = SPEC.itemAge
-local WEAR_YELLOW, WEAR_RED, WEAR_MAX = AGE.wear[2][2], AGE.wear[3][2], AGE.wear[#AGE.wear][2]
+local NEW = AGE.newUntil
+local function Wear(share) return 100 * math.max(0, math.min(1, share) - NEW) end
+-- What an item with this wear loses of its worth, in percent: in step with its wear, AGE.oldestLoses for one at its
+-- limit, all of it for an empty slot.
+local MOST = 100 * (1 - NEW)
+local function ItemLoss(wear) return wear == 100 and 100 or wear * AGE.oldestLoses / MOST end
 
 -- The age limit, levels behind at 100% (Holger, 3 Dec 2026): higher up gear wants replacing sooner, better gear lasts
 -- longer. 20 levels up to wearer level 10, down to 8 at level 60 in a straight line, times the item's rarity: Poor
@@ -57,17 +63,12 @@ function PR.AgeLimit(level, quality)
     return n * f
 end
 -- Age's share of the wear, for an item so many levels behind with this age limit
-function PR.AgeWear(age, limit) return PR.Curve(AGE.wear, age / limit) end
+function PR.AgeWear(age, limit) return Wear(age / limit) end
 -- Pawn's share (Holger, 8 Dec 2026: "Pawn says to equip it, then Condition rates it worse"; Fit's since 9 Dec 2026):
 -- an item for which every scale the player has turned on in Pawn finds an upgrade in the bags wears by how much better that upgrade is (the
--- smallest of the scales' shares, in whole percent). The same heights as age's curve, on Pawn's percent: PR.PAWN_WARN
--- (5%) better is a quarter of the age limit, PR.PAWN_RED (10%) half of it, PR.PAWN_MAX (20%) and beyond the limit
--- itself. An item that is Pawn's best never gets a share; without Pawn none does.
--- At 6 levels behind (level 31, Uncommon) age's share equals Pawn's at about 8% better: a bigger upgrade makes the
--- item worn now rate lower than the older, better one would.
-PR.PAWN_WARN, PR.PAWN_RED, PR.PAWN_MAX = AGE.pawnBetter[1], AGE.pawnBetter[2], AGE.pawnBetter[3]
-local PAWN = { { 0, 0 }, { PR.PAWN_WARN, WEAR_YELLOW }, { PR.PAWN_RED, WEAR_RED }, { PR.PAWN_MAX, WEAR_MAX } }
-function PR.PawnWear(pct) return PR.Curve(PAWN, pct or 0) end
+-- smallest of the scales' shares, in whole percent). The same line as age's, with a limit of its own: 20% better is as
+-- far as it goes. An item that is Pawn's best never gets a share; without Pawn none does.
+function PR.PawnWear(pct) return Wear((pct or 0) / AGE.pawnLimit) end
 -- An item's durability left in percent (its 5% step, this player's own too), nil for an item with no
 -- durability points or none known
 function PR.DurabilityLeft(d) return d and d[2] > 0 and d[1] * 100 / d[2] or nil end
@@ -97,9 +98,10 @@ end
 PR.RELIC_LIFE = AGE.relicLife
 local function IsRelic(it) return it ~= nil and it.equipLoc == "INVTYPE_RELIC" end
 -- A relic's age share: held at half its age limit's while no upgrade is in the bags; and whether the floor held it
+local RELIC_MOST = Wear(AGE.relicMost)
 local function RelicAge(a, upgrade)
-    if not (a and a > WEAR_RED) or upgrade then return a, nil end
-    return WEAR_RED, true
+    if not (a and a > RELIC_MOST) or upgrade then return a, nil end
+    return RELIC_MOST, true
 end
 
 -- What kind of fighter a player is, for what gear is worth to them (the spec's gear block): "weapon" (their weapon does
@@ -243,15 +245,14 @@ end
 --     what each slot counts for (ARMS and the slot weights, above; an empty slot's in its first levels a part of
 --     it, EmptyGrown), nil when none counts; empty: how many empty slots
 --     count; kind: the kind of fighter (GearKind).
---   loss: how much of all gear's worth is lost, in percent: the same average over what each item's wear loses (the
---     spec's item curve: nothing down to Fit 70%, all of it for an empty slot); broken: the same with every broken item
+--   loss: how much of all gear's worth is lost, in percent: the same average over what each item's wear loses
+--     (ItemLoss); broken: the same with every broken item
 --     as an empty slot (nothing in a fight until it is repaired).
 --   lowDur, lowDurSlot: the lowest durability left of the equipped items that have durability, in percent, and its
 --     slot (the first in the slots' order on a tie); nil while none is known. durNone: the durability is known and no
 --     item equipped has any (rings only, or nothing equipped).
 -- detail: with slots (a column's one player); without, only the totals (the rule, for every player: the
 -- slots' tables are about 14 KB a player). durKnown: the durability row (or this player's own) is here and known.
-local ITEM_LOSS = SPEC.gear.itemCurve
 -- One average over the slots: the arms' sum a over their parts aw, the rest's b over their weights bw
 local function Average(share, a, aw, b, bw)
     if aw == 0 then return bw > 0 and b / bw or nil end
@@ -303,7 +304,7 @@ local function Compute(row, class, level, items, upgrades, skills, detail, perce
             end
         end
         if wear and k > 0 then
-            local loss = PR.Curve(ITEM_LOSS, wear)
+            local loss = ItemLoss(wear)
             local broken = isBroken and 100 or loss
             local part = arms[slot]
             if part then

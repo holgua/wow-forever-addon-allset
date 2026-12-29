@@ -87,8 +87,8 @@ local function SlotWear(guid, slot)
     local t = PR.SlotWear(guid)
     return t and t.slots[slot]
 end
--- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New up to a quarter of the age
--- limit (green), Worn up to half (yellow), Old beyond (red). a: age's share of Fit's wear (PR.AgeWear). nil without
+-- Age in the game world's words (Holger's pick A, 4 Dec 2026), one per band of the scale: New while Fit by age alone is
+-- green, Worn while orange, Old below. a: age's share of Fit's wear (PR.AgeWear). nil without
 -- grades.
 local AGE_WORD = { good = "New", warn = "Worn", bad = "Old" }
 function PR.AgeWord(a) return AGE_WORD[Grade("wear", a)] end

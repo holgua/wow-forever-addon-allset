@@ -9,7 +9,7 @@ ns.PR.SPEC = {
     scales = {
         Network = { orangeFrom = 180, redFrom = 260 },
         Framerate = { orangeBelow = 36, redBelow = 15 },
-        Fit = { orangeBelow = 50, redBelow = 30 },
+        Fit = { orangeBelow = 80, redBelow = 55 },
         Ammo = { orangeBelow = 750, redBelow = 650 },
         ["Unspent talent points"] = { redFrom = 1 },
         ["Weapon poison"] = { orangeBelow = 2, redBelow = 1 },
@@ -53,7 +53,6 @@ ns.PR.SPEC = {
         emptyFromLevel = 10,
         emptyGrows = 5,
         slotFromLevel = { head = 25, neck = 25, shoulders = 15, ring = 15, trinket = 40, back = 3 },
-        itemCurve = { { 30, 0 }, { 50, 8 }, { 70, 22 }, { 85, 48 }, { 100, 100 } },
         slotWeights = {
             head = 1,
             chest = 1,
@@ -76,10 +75,12 @@ ns.PR.SPEC = {
     itemAge = {
         limitAt10 = 20,
         limitAt60 = 8,
-        wear = { { 0, 0 }, { 0.25, 50 }, { 0.5, 70 }, { 1, 85 } },
-        pawnBetter = { 5, 10, 20 },
+        newUntil = 0.15,
+        oldestLoses = 48,
+        pawnLimit = 20,
         rarityLife = { poor = 0.75, common = 0.9, uncommon = 1, rare = 1.25, epic = 1.5, legendary = 1.75 },
         relicLife = 3,
+        relicMost = 0.5,
     },
     talentPoints = { each = 2, most = 45, fromLevel = 10 },
     ammo = { worth = 60, enough = 800 },

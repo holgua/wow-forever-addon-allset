@@ -44,7 +44,7 @@ for(const b of[4,8,12,20,30])add(2,`, level ${TOP}, a relic ${b} levels behind`,
 for(const b of[2,5,10,15,20])for(const r of[0,2])add(r,`, Pawn has something ${b}% better for every slot`,q=>names.map(()=>q.itemWear({behind:0,rarity:2,better:b,up:1},TOP)));
 for(const r of[0,1,2,3]){names.forEach((n,k)=>add(r,`, nothing in the slot ${n}`,q=>names.map((_,i)=>i==k?100:0)))}
 return o};
-const gearLeft=(p,c)=>100-p.gear(c.role)*(p.avg(c.role,c.w(p).map(x=>p.line(p.M.gear.itemCurve,x)))||0)/100;
+const gearLeft=(p,c)=>100-p.gear(c.role)*(p.avg(c.role,c.w(p).map(p.wornLoses))||0)/100;
 const playerEffects=lines=>{const fresh=M=>makePlayer(M),P0=fresh(NUM.player),at=(path,x)=>{const M=structuredClone({player:NUM.player}),k=path.split('.'),z=k.pop();leaf(M,k.join('.'))[z]=x;return fresh(M.player)};
 const G=gearCases(P0).map(c=>({...c,is:gearLeft(P0,c)})),CS=P0.S.map((q,i)=>signalCases(P0,i)),left=(p,i,v)=>{p.V[i]=v;return 100-p.all(i)};
 const SC=P0.S.map((q,i)=>i==P0.FI?[]:CS[i].map(v=>({i,v,is:left(P0,i,v),text:`${q[0]}: ${q[5].map((r,k)=>k&&v[k]==r.best?'':`${r.name.toLowerCase()} ${v[k].toLocaleString('en')}${r.unit}`).filter(Boolean).join(', ')}`})));

@@ -155,7 +155,8 @@ have_, all_ = dc["rows"]["System/AddOns"].split("/")
 check(TIP.reasons == "Fix these" and tc == [
           "Cira Moonwhisper  %d%%" % score(C), " ", "Fix these", "Talent points  %s" % dc["rows"]["Talents/Unspent talent points"],
           "Consumables", "    Buff food  0 left", "    Drinks  0 left", "    Healing potions  0 left",
-          "    Mana potions  0 left", " ", "Improve these", "Required AddOns  %d missing" % (int(all_) - int(have_)), " ", ABOUT],
+          "    Mana potions  0 left", " ", "Improve these", "Required AddOns  %d missing" % (int(all_) - int(have_)),
+          "Equipment Fit  Fill Finger 1, Finger 2,", "   Back, Off Hand", " ", ABOUT],
       "tooltip: Cira: her name, the score, her red rows, Consumables over its four, then the orange ones, what it is: %r" % tc)
 check(ABOUT == "How ready this player is for a dungeon run: 100% with nothing left to improve. "
                "What hurts a run more lowers it more.", "tooltip: the explanation, what Readiness is: %r" % ABOUT)
@@ -471,10 +472,11 @@ def rebuilt(fixture, name):
 
 for fixture_, name_, rows_, score_, fails_ in [
     # Level 22 Paladin: Shield is a weapon skill but not a weapon, so 4 of the class's 7 weapons (the self test's words);
-    # 7 trainer spells left at a visit at this level: white, none new; 2 mana potions and items aging: orange
+    # 7 trainer spells left at a visit at this level: white, none new; 2 mana potions: orange. Fit was 93% in the
+    # game then; one line for an item's age (29 Dec 2026) makes it 99%
     ("selftest-201-alpha-paladin.txt", "Thorlas Verringtan",
      {"Talents/Weapon skills": "4/7", "Talents/Spells to learn": "7", "Consumables/Mana potions": "2 left",
-      "Consumables/Drinks": "10 left", "Equipment/Durability": "100%", "Equipment/Fit": "93%",
+      "Consumables/Drinks": "10 left", "Equipment/Durability": "100%", "Equipment/Fit": "99%",
       "Bags/Bags": "28/54 used"},
      99, [("manaPotions", "warn")]),
     # Level 6 Rogue: no trainer visit seen (unknown), no food at all (buff food and potions count from level 10, a
