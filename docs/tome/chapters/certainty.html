@@ -37,14 +37,14 @@ const signalCases=(p,i)=>{const q=p.S[i],R=q[5],worst=r=>r.best==r.worst?[r.min,
 const grid=r=>{const[a,b]=worst(r),s=Math.max(1,(b-a)/40),o=[];for(let x=a;x<b;x+=s)o.push(Math.round(x));return[...o,b]};
 if(q[0]=='Network')return grid(R[1]).flatMap(x=>[R[0].best,R[0].worst].map(a=>[Math.min(a,x),x]));
 return grid(R[0]).flatMap(x=>R.slice(1).reduce((o,r)=>o.flatMap(v=>(r.best==r.worst&&q[0]=='Durability'?[0]:worst(r)).map(e=>[...v,e])),[[x]]))};
-const gearCases=p=>{const names=p.SL.map(s=>s[0]),o=[],TOP=NUM.party.experience.maxLevel,add=(role,text,w)=>o.push({role,text:`${p.ROLE[role]}${text}`,w}),age=(l,b,r,c)=>q=>q.itemLoses({behind:b,rarity:r,relic:c,better:null},l);
+const gearCases=p=>{const names=p.SL.map(s=>s[0]),o=[],TOP=NUM.party.experience.maxLevel,add=(role,text,w)=>o.push({role,text:`${p.ROLE[role]}${text}`,w}),age=(l,b,r,c)=>q=>q.itemWear({behind:b,rarity:r,relic:c,better:null},l);
 for(const l of[10,30,TOP]){for(const b of[1,2,3,4,5,6,7,8])for(const r of[0,1,2])add(r,`, level ${l}, all gear Uncommon and ${b} levels behind`,q=>names.map(()=>age(l,b,2)(q)))}
 ['Poor','Common','Uncommon','Rare','Epic','Legendary'].forEach((t,r)=>{for(const b of[2,4,6,8])add(0,`, level ${TOP}, all gear ${t} and ${b} levels behind`,q=>names.map(()=>age(TOP,b,r)(q)))});
 for(const b of[4,8,12,20,30])add(2,`, level ${TOP}, a relic ${b} levels behind`,q=>names.map((n,i)=>i==16?age(TOP,b,2,1)(q):0));
-for(const b of[2,5,10,15,20])for(const r of[0,2])add(r,`, Pawn has something ${b}% better for every slot`,q=>names.map(()=>q.itemLoses({behind:0,rarity:2,better:b,up:1},TOP)));
+for(const b of[2,5,10,15,20])for(const r of[0,2])add(r,`, Pawn has something ${b}% better for every slot`,q=>names.map(()=>q.itemWear({behind:0,rarity:2,better:b,up:1},TOP)));
 for(const r of[0,1,2,3]){names.forEach((n,k)=>add(r,`, nothing in the slot ${n}`,q=>names.map((_,i)=>i==k?100:0)))}
 return o};
-const gearLeft=(p,c)=>100-p.gear(c.role)*(p.avg(c.role,c.w(p))||0)/100;
+const gearLeft=(p,c)=>100-p.gear(c.role)*(p.avg(c.role,c.w(p).map(p.wornLoses))||0)/100;
 const playerEffects=lines=>{const fresh=M=>makePlayer(M),P0=fresh(NUM.player),at=(path,x)=>{const M=structuredClone({player:NUM.player}),k=path.split('.'),z=k.pop();leaf(M,k.join('.'))[z]=x;return fresh(M.player)};
 const G=gearCases(P0).map(c=>({...c,is:gearLeft(P0,c)})),CS=P0.S.map((q,i)=>signalCases(P0,i)),left=(p,i,v)=>{p.V[i]=v;return 100-p.all(i)};
 const SC=P0.S.map((q,i)=>i==P0.FI?[]:CS[i].map(v=>({i,v,is:left(P0,i,v),text:`${q[0]}: ${q[5].map((r,k)=>k&&v[k]==r.best?'':`${r.name.toLowerCase()} ${v[k].toLocaleString('en')}${r.unit}`).filter(Boolean).join(', ')}`})));
