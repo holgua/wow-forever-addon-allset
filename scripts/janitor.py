@@ -84,6 +84,7 @@ CANARIES = [("offline words", "Chat.lua", '"Offline for " .. m .. " min"', '"Off
 
 EPOCH = datetime.date(2026, 12, 7)
 RUNS_PER_NIGHT = 1          # Holger, 7 Dec 2026: one Opus run a night (three before)
+NIGHTS_PER_RUN = 3          # Holger, 29 Dec 2026: the janitors run once every 3 days: the rotation moves one area per 3 days
 
 
 class Broken(Exception):
@@ -156,9 +157,10 @@ def areas():
 
 def area_for(night, run):
     """The area of a night's run (1, or 2 for an extra run started by hand): the rotation goes on by RUNS_PER_NIGHT
-    areas each night, one, so every area comes round in order without a log to remember where it stopped"""
+    areas every NIGHTS_PER_RUN days (a stride of 3 over 9 areas would only ever reach 3 of them), so every area comes
+    round in order without a log to remember where it stopped"""
     all_ = areas()
-    i = ((night - EPOCH).days * RUNS_PER_NIGHT + (run - 1)) % len(all_)
+    i = ((night - EPOCH).days // NIGHTS_PER_RUN * RUNS_PER_NIGHT + (run - 1)) % len(all_)
     return all_[i]
 
 
