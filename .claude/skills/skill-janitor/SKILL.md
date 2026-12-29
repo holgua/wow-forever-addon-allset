@@ -182,7 +182,7 @@ The summary for Holger, every night, skips included, at most 80 words: the skill
 
 ## Scheduling
 
-One scheduled task a night at 01:00 Holger's time (Europe/Berlin), before the code janitor's 02:00, whose open pull request would make it skip (Holger, 23 Dec 2026), on Opus, with this repository, prompt "Run the skill janitor skill for the night that began yesterday, then post the summary of the final message." Step 1 decides whether the night has work.
+One scheduled task every 3 days (since 29 Dec 2026, days 2, 5, 8 ... of the month; each "night" above is a run) at 01:00 Holger's time (Europe/Berlin), before the code janitor's 02:00, whose open pull request would make it skip (Holger, 23 Dec 2026), on Opus, with this repository, prompt "Run the skill janitor skill for the night that began yesterday, then post the summary of the final message." Step 1 decides whether the night has work.
 
 ## Changing this skill
 

@@ -81,7 +81,7 @@ A quiet night (every fake found, every place read, nothing new that is real, not
 
 ## Scheduling
 
-One scheduled task a night on Opus, with this repository: "Run the security janitor skill." Its time is in the tasks list.
+One scheduled task every 3 days (since 29 Dec 2026, days 2, 5, 8 ... of the month; each "night" above is a run) on Opus, with this repository: "Run the security janitor skill." Its time is in the tasks list.
 
 ## Changing this skill
 

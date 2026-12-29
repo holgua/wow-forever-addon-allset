@@ -89,7 +89,7 @@ Nothing changed and nothing asked: only the log's entry, and "Quiet." as the run
 
 ## Scheduling
 
-One scheduled task a night at 04:00 Holger's time (Europe/Berlin), after the code janitor, with this repository: "Run the tome janitor skill."
+One scheduled task every 3 days (since 29 Dec 2026, days 2, 5, 8 ... of the month; each "night" above is a run) at 04:00 Holger's time (Europe/Berlin), after the code janitor, with this repository: "Run the tome janitor skill."
 
 ## Changing this skill
 
