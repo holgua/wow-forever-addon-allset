@@ -46,27 +46,27 @@ dg = lambda x: g.PR.Grade("durability", x, 100)
 check([dg(x) for x in (29, 29.99, 30, 49, 49.99, 50)] == ["bad", "bad", "warn", "warn", "warn", "good"],
       "grades: Durability red below the minimum (30), orange below 50, green from 50: %r"
       % [dg(x) for x in (29, 29.99, 30, 49, 49.99, 50)])
-# Fit exactly at its red edge (the audit's bug, 8 Dec 2026): four items at exactly 30% Fit (age at half its limit:
-# wear 70) average to a hair above 70 in floating point; the grade allows the margin the words round with
-# (PR.WEAR_EPSILON), so 30% is orange and says 30%
+# Fit exactly at an edge (the audit's bug, 8 Dec 2026, at the red edge of then): four items at exactly 80% Fit, the orange
+# edge (age at 35% of its limit: wear 20), average to a hair above 20 in floating point; the grade allows the margin the
+# words round with (PR.WEAR_EPSILON), so 80% is green and says 80%
 avg = w.clients[LEAD].eval("""function()
-    local a, sum, n = PR.AgeWear(10, 20), 0, 0
+    local a, sum, n = PR.AgeWear(7, 20), 0, 0
     for _, slot in ipairs({ 1, 3, 9, 17 }) do sum, n = sum + a * PR.SlotWeight(slot), n + PR.SlotWeight(slot) end
     return a, sum / n, PR.Grade("wear", sum / n) end""")()
-check(avg[0] == 70 and 70 < avg[1] < 70 + 1e-9 and avg[2] == "warn",
-      "fit edge: four items at 30%% average to a hair above 70 in floating point, still orange: %r" % (avg,))
+check(avg[0] == 20 and 20 < avg[1] < 20 + 1e-9 and avg[2] == "good",
+      "fit edge: four items at 80%% average to a hair above 20 in floating point, still green: %r" % (avg,))
 wg = lambda x: g.PR.Grade("wear", x)
-check([wg(x) for x in (50, 50 + 1e-12, 50.001, 70, 70 + 1e-12, 70.001)] == ["good", "good", "warn", "warn", "warn", "bad"],
+check([wg(x) for x in (20, 20 + 1e-12, 20.001, 45, 45 + 1e-12, 45.001)] == ["good", "good", "warn", "warn", "warn", "bad"],
       "grades: Fit's wear on an edge, or a rounding error above it, is still on it; anything more is past it")
-check([wg(100 - x) for x in (29.99, 30, 49.99, 50)] == ["bad", "warn", "warn", "good"],
-      "grades: Fit red below 30%%, orange below 50%%, green from 50%%: %r" % [wg(100 - x) for x in (29.99, 30, 49.99, 50)])
+check([wg(100 - x) for x in (54.99, 55, 79.99, 80)] == ["bad", "warn", "warn", "good"],
+      "grades: Fit red below 55%%, orange below 80%%, green from 80%%: %r" % [wg(100 - x) for x in (54.99, 55, 79.99, 80)])
 
 # 2. The durability minimum moves Durability only, never Fit (Holger's pick B, 9 Dec 2026: Fit's edges are fixed). A
 # minimum above 50 closes Durability's yellow band rather than turning it around.
 g.PR.SetDurabilityMin(60)
 check([dg(x) for x in (59, 60)] == ["bad", "good"] and list(g.PR.GradeScale("durability").at.values()) == [0, 60, 60, 100]
-      and list(g.PR.GradeScale("wear").at.values()) == [0, 50, 70, 100] and [wg(x) for x in (50.001, 70.001)] == ["warn", "bad"],
-      "durability minimum 60%%: Durability red below 60, no yellow band; Fit's edges stay at 50 and 30: %r"
+      and list(g.PR.GradeScale("wear").at.values()) == [0, 20, 45, 100] and [wg(x) for x in (20.001, 45.001)] == ["warn", "bad"],
+      "durability minimum 60%%: Durability red below 60, no yellow band; Fit's edges stay at 80 and 55: %r"
       % list(g.PR.GradeScale("durability").at.values()))
 g.PR.SetDurabilityMin(30)
 check(list(g.PR.GradeScale("durability").at.values()) == [0, 30, 50, 100],

@@ -124,6 +124,7 @@
  {"name": "From age to worn and to lost worth",
   "numbers": ["player.itemAge.newUntil", "player.itemAge.oldestLoses"],
   "mark": "estimate",
+  "decided": "29 Dec 2026",
   "why": "One line through what the two curves before it cost, which were set by feel. Its lowest Fit is theirs. The database has the stats of old and new items, so this could be worked out.",
   "is": "31247f"},
  {"name": "When Pawn finds a better item",

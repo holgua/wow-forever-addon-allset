@@ -251,7 +251,8 @@ opens = sorted({n + d for n in list(SPEC["gear"]["slotFromLevel"].values()) + [S
 edges["Empty slots by level"] = [best(c, lv, slots={**best()["slots"], s: None}, pawn=up) for lv in opens for s in SLOTS
                                  for c in ("ROGUE", "DRUID") for up in ({}, {s: 12})]
 edges["Every slot empty"] = [best(level=lv, slots={}) for lv in opens]
-steps = SPEC["itemAge"]["pawnBetter"]
+# where Pawn's line begins and ends, and halfway
+steps = [round(SPEC["itemAge"]["pawnLimit"] * x) for x in (SPEC["itemAge"]["newUntil"], 0.5, 1)]
 edges["Pawn"] = [best(slots={**best()["slots"], 16: (behind, q, 100)}, pawn={16: n}) for behind in (0, 2, 5, 12) for q in (0, 2, 5)
                  for n in sorted({1, 999, *steps, *(x - 1 for x in steps), *(x + 1 for x in steps)}) + [None]]
 edges["Relics"] = [best(c, lv, tree=1, relic=True, slots={**best()["slots"], 18: (behind, q, None)}, pawn=up) for c in RELIC_CLASSES

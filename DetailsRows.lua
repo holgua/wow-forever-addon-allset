@@ -492,7 +492,7 @@ end
 PR.QUALITY_RGB = QUALITY_RGB          -- the hovers' and the bag window's too
 
 local NO_WEAR = {}               -- a slot the model has nothing on (no equipment row)
--- An item's grade by its Fit: green down to 50%, orange down to 30%, red below (the "wear" grade), and red only while
+-- An item's grade by its Fit: green, orange or red by Fit's edges (the "wear" grade), and red only while
 -- the player's Fit is red and the item weighs anything for them (Holger, 22 Dec 2026: the items are part of Fit). One
 -- grade for its bar on the paper doll, its hover and the Fit hover's lines.
 function PR.FitRed(guid) return PR.CheckGrade and PR.CheckGrade(guid, "fit") == "bad" or false end

@@ -25,7 +25,7 @@ Every player's readiness is one of eleven phrases, from "Born ready" down to "Te
 
 The score weighs what hurts a run: what makes a player weaker in a fight, and what makes the group wait for them. A weapon counts more than a ring, and more for a Rogue than for a Mage. A value goes yellow before it hurts much, and red when it needs fixing:
 
-- their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 30%: outleveled, Pawn finds clearly better items in the bags, or slots they could fill are empty (from level 10)
+- their gear's Durability is below 30% (Repair All Items fixes it), or its Fit is below 55%: outleveled, Pawn finds clearly better items in the bags, or slots they could fill are empty (from level 10)
 - they have unspent talent points
 - a Hunter has fewer than 650 Ammo, a Rogue from level 20 has no poison on any weapon, a Warlock from level 18 is out of Soul Shards, a Shaman from level 30 has no Ankh or a Druid from level 20 no Rebirth seeds
 - they carry no buff food, healing potion or mana potion (from level 10), fewer than 5 drinks, or a Hunter's pet has fewer than 5 food
