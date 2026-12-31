@@ -1,0 +1,61 @@
+name: Code scanning
+
+# CodeQL, GitHub's own security scan, for the workflows and the Python and JavaScript files (Holger, 31 Dec 2026). A
+# repository setting ran it until then ("default setup"), which also scanned drafts and changes of only text and can't be
+# told not to. This does the same scan (the same languages, queries and categories, so the alerts go on), when test.yml
+# runs: on main, on a finished pull request, not for a draft or only text; and all of main once a week, for new queries.
+# The setting has to stay off: while default setup is on, GitHub refuses this workflow's results.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**"
+      - "!**.md"
+      - "changes/**"
+      - "summaries/**"
+      - "curseforge/**"
+      - "CHANGELOG.md"
+      - "CURSEFORGE_NOTES.md"
+      - "README.md"
+      - "docs/PROTOCOL.md"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "**"
+      - "!**.md"
+      - "changes/**"
+      - "summaries/**"
+      - "curseforge/**"
+      - "CHANGELOG.md"
+      - "CURSEFORGE_NOTES.md"
+      - "README.md"
+      - "docs/PROTOCOL.md"
+  schedule:
+    - cron: "43 4 * * 1"   # Mondays, 04:43 UTC
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # to hand in the results
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:${{ matrix.language }}"

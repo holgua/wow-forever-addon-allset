@@ -197,20 +197,22 @@ def _started(path, patterns):
     return out
 
 
-_paths = [re.findall(r'^      - "(.+)"$', block, re.M) for name in ("test", "tests-changed")
+_paths = [re.findall(r'^      - "(.+)"$', block, re.M) for name in ("test", "tests-changed", "codeql")
           for block in re.findall(r'^    paths:\n((?:      - .+\n)+)', _workflow(name), re.M)]
 _repo_files = [f for f in subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True, text=True).stdout.split("\n") if f]
-check(len(_paths) == 3 and all(p == _paths[0] for p in _paths), "workflows: Tests (main and pull requests) and Tests "
-      "changed start for the same files", _paths)
+check(len(_paths) == 5 and all(p == _paths[0] for p in _paths), "workflows: Tests and Code scanning (main and pull "
+      "requests) and Tests changed start for the same files", _paths)
 check_eq([f for f in _repo_files + ["changes/1-x.md"] if _started(f, _paths[0]) == _only([f])], [],
          "workflows: a file starts the tests on GitHub exactly when it isn't only text (NOT_ONLY_TEXT in run_tests.py)")
 _on_pr = [n for n in sorted(f[:-4] for f in os.listdir(os.path.join(REPO, ".github", "workflows")))
           if re.search(r"^  pull_request:", _workflow(n), re.M)]
-check(_on_pr == ["install-scripts", "pages", "test", "tests-changed"]
+check(_on_pr == ["codeql", "install-scripts", "pages", "test", "tests-changed"]
       and all("ready_for_review" in _workflow(n) for n in _on_pr),
       "workflows: marking a draft ready for review starts every workflow that looks at pull requests", _on_pr)
 check(_workflow("test").count("run_tests.py .release/AllSet --shard ${{ matrix.part }}/2") == 1 and "part: [1, 2]" in _workflow("test"),
       "workflows: a finished pull request runs every test, in two parts")
+check(re.search(r"^  schedule:\n    - cron:", _workflow("codeql"), re.M) and "language: [actions, javascript-typescript, python]" in _workflow("codeql"),
+      "workflows: code scanning reads the workflows, JavaScript and Python, and all of main once a week")
 # Each job but those that never run on a pull request says it skips a draft
 _jobs = {(n, j): body for n in _on_pr for j, body in
          re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", _workflow(n).split("\njobs:\n")[1], re.M)}
