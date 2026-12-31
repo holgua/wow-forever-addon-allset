@@ -136,7 +136,7 @@ Labels: every janitor pull request gets `janitor`; an add-on run's change, with 
 - **Tests**: tick "Pure refactor" for an add-on run; for a test run, under Deleted, every deleted check with the check that still covers it; the summary line is the after-snapshot's `N passed, 0 failed`.
 - **Release**: the fragment, its name and "Notes: reread".
 
-Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -F draft=true -f body=...`, add the labels (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor' -f 'labels[]=no-tests-needed'`), and follow your session's own rules for the pull request's attribution, assignee and reviewer. Then mark it ready for review (`gh api -X PUT repos/holgua/wow-forever-addon-allset/pulls/<n>/ccr/ready_for_review`): a draft starts no tests, this starts them once.
+Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -F draft=true -f body=...`, add the labels (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor' -f 'labels[]=no-tests-needed'`), and follow your session's own rules for the pull request's attribution, assignee and reviewer. Then mark it ready for review (`gh api -X POST repos/holgua/wow-forever-addon-allset/pulls/<n>/ccr/ready_for_review`): a draft starts no tests, this starts them once.
 
 ## 6. Nothing kept
 
