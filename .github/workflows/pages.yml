@@ -15,6 +15,7 @@ name: Website
 #
 # Independent of the Release workflow and the merge queue: the site has no version. A pull request that touches the
 # site builds it and looks at it in a browser, so a green pull request means a site that publishes; only main publishes.
+# A draft starts no job (Holger, 31 Dec 2026).
 # Pages has to be on once, by hand: Settings, Pages, Source: GitHub Actions (docs/RELEASING.md).
 on:
   push:
@@ -29,10 +30,13 @@ on:
       - "Core.lua"
       - ".github/workflows/pages.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "docs/site/**"
+      - "!docs/site/**/*.md"
       - "docs/tome/numbers.json"
       - "curseforge/**"
+      - "!curseforge/README.md"
       - "scripts/site.py"
       - "scripts/curseforge_page.py"
       - "Readiness.lua"
@@ -50,6 +54,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

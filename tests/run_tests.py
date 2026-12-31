@@ -160,10 +160,19 @@ DUNGEONS = "docs/dungeons/"
 CLIMB = "docs/climb/"
 SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
 # What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
+# Only text (Holger, 31 Dec 2026: "Drafts and text-only changes don't start GitHub runs"): Markdown nobody reads but people
+# and Claude. Not the Markdown a release, the CurseForge page or a test reads for what it says (NOT_ONLY_TEXT). The
+# workflows' paths say the same (test.yml, tests-changed.yml; repo_checks holds them together)
+NOT_ONLY_TEXT = ("changes/", "summaries/", "curseforge/", "CHANGELOG.md", "CURSEFORGE_NOTES.md", "README.md", "docs/PROTOCOL.md")
 # A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as
 # long getting ready (checkout, Python, the release notes, the zip) as splitting them would save
 SPLIT_ABOVE = 15.0
 LINTED = (".luacheckrc", "CHANGELOG.md", "scripts/release_notes.py", "changes/")
+
+
+def only_text(changed):
+    """Whether a change touches only text, so GitHub starts no run for it (NOT_ONLY_TEXT above)"""
+    return bool(changed) and all(f.endswith(".md") and not f.startswith(NOT_ONLY_TEXT) for f in changed)
 
 
 def fitting_files(changed):
@@ -493,6 +502,8 @@ def main():
     if docs:
         print("Only the tests that fit this change: %s (no add-on file or shared test code changed; --all runs "
               "everything)" % ", ".join(docs))
+        if only_text(changed_files()):
+            print("Only text changed: GitHub starts no Tests run for it, this run is its check")
     if parts:
         print("Part %d of %d: %s" % (part, parts, ", ".join(n for n, _ in chosen)))
     if quick:

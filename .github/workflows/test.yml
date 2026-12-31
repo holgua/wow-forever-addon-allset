@@ -1,12 +1,35 @@
 name: Tests
 
-# A pull request runs once per push: the push trigger is only for main (a branch with a pull request would
-# otherwise run every test twice).
+# A pull request runs when it is finished (Holger, 31 Dec 2026): a draft starts no job, marking it ready for review
+# does, and from then on every push. The push trigger is only for main (a branch with a pull request would otherwise
+# run every test twice). A change of only text starts no run: its check is python tests/run_tests.py on the machine
+# that made it. What only text is: NOT_ONLY_TEXT in tests/run_tests.py; the last pattern that fits a file wins, and
+# one file left is enough for a run. No check is required on main, so a pull request without a run can merge.
 on:
   push:
     branches: [main]
+    paths:
+      - "**"
+      - "!**.md"
+      - "changes/**"
+      - "summaries/**"
+      - "curseforge/**"
+      - "CHANGELOG.md"
+      - "CURSEFORGE_NOTES.md"
+      - "README.md"
+      - "docs/PROTOCOL.md"
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]   # labeled: the no-tests-needed label is read again
+    types: [opened, synchronize, reopened, ready_for_review]   # a label starts only tests-changed.yml
+    paths:
+      - "**"
+      - "!**.md"
+      - "changes/**"
+      - "summaries/**"
+      - "curseforge/**"
+      - "CHANGELOG.md"
+      - "CURSEFORGE_NOTES.md"
+      - "README.md"
+      - "docs/PROTOCOL.md"
 
 permissions:
   contents: read    # the tests only read the repository
@@ -31,6 +54,7 @@ jobs:
   # every file, and the Release workflow tests every file again before it tags and before it uploads.
   test:
     name: test (part ${{ matrix.part }} of 2)
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false    # both parts report every failed check
@@ -116,6 +140,7 @@ jobs:
           if-no-files-found: ignore
 
   lint:
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,19 +166,3 @@ jobs:
       - name: luacheck (settings in .luacheckrc)
         if: steps.plan.outputs.lint == 'yes'
         run: luacheck . --codes
-
-  # A change to code comes with a change under tests/, or the label no-tests-needed for a pure refactor
-  # (scripts/tests_changed.py; "Which tests a change needs" in CLAUDE.md)
-  tests-changed:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Code changes come with test changes
-        env:
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          BASE: ${{ github.base_ref }}
-        run: python scripts/tests_changed.py "origin/$BASE"
