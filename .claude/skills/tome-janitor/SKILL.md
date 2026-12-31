@@ -73,7 +73,7 @@ What fails is taken back and noted as `dropped` with the check that dropped it. 
 
 Only when step 3, a yes or a question (step 2) left a change; otherwise no branch, no pull request. For questions alone `python tests/run_tests.py tome_book` is the whole test, and `same` isn't needed.
 
-- `python tests/run_tests.py` once. Title "Tome janitor, <chapter>: <what is simpler>", opened as a draft, label `janitor`, and `no-tests-needed` when no test changed, then marked ready for review (as the code janitor's step 5). The body, in the template's headings: what `same` printed, before and after; what was tried and dropped.
+- Step 3's tests are the run here; every test runs on GitHub once the pull request is ready. Title "Tome janitor, <chapter>: <what is simpler>", opened as a draft, label `janitor`, and `no-tests-needed` when no test changed, then marked ready for review (as the code janitor's step 5). The body, in the template's headings: what `same` printed, before and after; what was tried and dropped.
 - Did a file of the add-on change, add `changes/<pull request>-tome-janitor.md`: `- **Code janitor: the math.** No change for players. <what is simpler>.` and `Notes: reread` (the heading keeps it out of the game's changelog). A yes of his that players notice gets a line in their words.
 - CI and the merge as the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`). New commits on `main` that touch `docs/tome/`, `docs/dungeons/` or the add-on's math: `same` again after merging them in.
 - After the merge the published pages whose checksum changed, at once (the tome skill's step 6).

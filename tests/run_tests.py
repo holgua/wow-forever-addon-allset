@@ -9,8 +9,6 @@ Run:  pip install lupa  &&  python tests/run_tests.py
                                                            file, AllSet's and AllSet-Tests' (about 15 minutes)
       python tests/run_tests.py --all                      every file, the slow ones included (see SLOW)
       python tests/run_tests.py --shard 1/2                part 1 of 2 of the files chosen (GitHub's test jobs, see COST)
-      python tests/run_tests.py --plan --shard 1/2         no tests: the files part 1 of this change needs, and lint
-                                                           (GitHub's pull requests, see fitting_files)
 Prints only the failed checks, each with its detail, and the summary line; -v (--verbose) prints every check.
 """
 import json
@@ -127,12 +125,13 @@ def run_movements(slow, changed):
 
 
 # Only the tests that fit the change (Holger, 8 Dec 2026: "We must only run tests that fit the change"). A run with no
-# file names on a developer's machine, and every pull request on GitHub (--plan), runs only the files a change needs:
+# file names on Claude's or a developer's machine runs only the files a change needs (GitHub runs every test of a finished
+# pull request, once, since 31 Dec 2026):
 # the doc checks always (repo_checks reads every tracked file, curseforge_tests and changelog the pages and the notes,
 # under a second together), a changed test file itself, screens for the visual tests' files and golden pictures, a
 # script's unit tests. Every test loads the whole add-on, so a change to the add-on (Lua, .toc, .pkgmeta, Media), to the
 # shared test code (harness, mock, the runner, tests/data) or to a workflow, an unknown script, no change or no git
-# runs every file: a green pull request still means a green release. main and the Release workflow always run them all.
+# runs every file. On GitHub every run is of every file.
 DOC_CHECKS = ["repo_checks", "curseforge_tests", "changelog"]
 SCRIPT_TESTS = {"release_notes.py": "release_notes_tests", "version.py": "version_tests",
                 "curseforge_cards.py": "curseforge_tests", "curseforge_page.py": "curseforge_tests",
@@ -159,15 +158,10 @@ DUNGEONS = "docs/dungeons/"
 # The Dungeon Climb page's own files, against the central dungeon file
 CLIMB = "docs/climb/"
 SCREENS = ("tests/visual.py", "tests/visual.lua", "tests/visual_report.py", "tests/visual/")
-# What luacheck reads: every Lua file, its settings, and what the release notes write into Changelog.lua
-# Only text (Holger, 31 Dec 2026: "Drafts and text-only changes don't start GitHub runs"): Markdown nobody reads but people
+# Only text, which starts no GitHub run (Holger, 31 Dec 2026): Markdown nobody reads but people
 # and Claude. Not the Markdown a release, the CurseForge page or a test reads for what it says (NOT_ONLY_TEXT). The
 # workflows' paths say the same (test.yml, tests-changed.yml; repo_checks holds them together)
 NOT_ONLY_TEXT = ("changes/", "summaries/", "curseforge/", "CHANGELOG.md", "CURSEFORGE_NOTES.md", "README.md", "docs/PROTOCOL.md")
-# A change whose files take this many seconds or fewer (COST) runs them in the last part alone: a part spends about as
-# long getting ready (checkout, Python, the release notes, the zip) as splitting them would save
-SPLIT_ABOVE = 15.0
-LINTED = (".luacheckrc", "CHANGELOG.md", "scripts/release_notes.py", "changes/")
 
 
 def only_text(changed):
@@ -204,26 +198,6 @@ def fitting_files(changed):
             names = SCRIPT_TESTS[os.path.basename(f)]
             need.update((names,) if isinstance(names, str) else names)
     return [n for n, _ in files() if n in need]       # a deleted test file has nothing left to run
-
-
-def needs_lint(changed):
-    """Whether luacheck has anything new to read: a Lua file, its settings, the release notes, or every file's tests"""
-    return fitting_files(changed) is None or any(f.endswith(".lua") or f.startswith(LINTED) for f in changed)
-
-
-def plan(changed, part=None, parts=None):
-    """The --plan lines for GitHub's outputs: tests=all, tests=none or this part's file names; lint=yes or no"""
-    fit = fitting_files(changed)
-    if fit is None:
-        tests = "all"
-    else:
-        chosen = [(n, None) for n in fit]
-        if parts and sum(COST.get(n, 1.0) for n in fit) <= SPLIT_ABOVE:   # a few files: all in the last part
-            chosen = chosen if part == parts else []
-        elif parts:
-            chosen = shard(chosen, part, parts)
-        tests = " ".join(n for n, _ in chosen) or "none"
-    return ["tests=" + tests, "lint=" + ("yes" if needs_lint(changed) else "no")]
 
 
 def run_one(name, path, out):
@@ -444,7 +418,6 @@ def main():
     lines_flag = "--lines" in args
     coverage = "--coverage" in args or lines_flag
     all_flag = "--all" in args
-    plan_flag = "--plan" in args
     part = parts = None
     if "--shard" in args:
         i = args.index("--shard")
@@ -454,9 +427,6 @@ def main():
             sys.exit(2)
         part, parts = int(m.group(1)), int(m.group(2))
         del args[i:i + 2]
-    if plan_flag:                             # GitHub's pull requests: which files this part runs, whether to lint
-        print("\n".join(plan(changed_files(), part, parts)))
-        return
     args = [a for a in args if a not in ("-v", "--verbose", "--coverage", "--lines", "--all")]
     folders = [a for a in args if os.path.isdir(a)]
     if folders:

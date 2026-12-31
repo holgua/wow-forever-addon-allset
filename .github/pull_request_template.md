@@ -14,7 +14,7 @@
 - [ ] **In game only**: the probe or check in `/allset-tests`, and the line on "Not covered by the tests" in docs/TESTING.md (nobody is asked to test in the game):
 - [ ] Pure refactor, no change in behaviour: labelled `no-tests-needed`
 
-`python tests/run_tests.py`: <!-- paste the summary line, "N passed, 0 failed" -->
+The affected tests, `python tests/run_tests.py <files>`: <!-- paste the summary line, "N passed, 0 failed"; every test runs on GitHub once this is ready for review -->
 
 ## Release
 

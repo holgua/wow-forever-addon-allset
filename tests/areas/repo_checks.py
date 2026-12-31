@@ -147,7 +147,7 @@ import run_tests  # noqa: E402
 
 _every = [n for n, _ in run_tests.files()]
 check(all(n in _every for n in run_tests.SLOW), "runner: every SLOW file exists")
-# Only the tests that fit the change (8 Dec 2026): a run with no file names and every pull request's --plan
+# Only the tests that fit the change (8 Dec 2026): a run with no file names
 _fit = run_tests.fitting_files
 _docs = ["curseforge_tests", "repo_checks", "changelog"]          # in run order
 check_eq(_fit(["docs/AFTER_STABLE.md"]), _docs,
@@ -171,12 +171,6 @@ check(all(_fit(["docs/TESTING.md", f]) is None for f in
            "tests/data/x.lua", "tests/load_character.lua", ".github/workflows/test.yml", "scripts/new.py"])
       and _fit([]) is None and _fit(None) is None,
       "runner: the add-on, the shared test code, a workflow, an unknown script, no change or no git run every file")
-check_eq([run_tests.needs_lint(["docs/AFTER_STABLE.md", "tests/areas/badges.py", "curseforge/page.json"]),
-          run_tests.needs_lint(["tests/visual.lua"]), run_tests.needs_lint(["changes/1-x.md"]),
-          run_tests.needs_lint([".luacheckrc"]), run_tests.needs_lint(["Core.lua"]),
-          run_tests.needs_lint([".github/workflows/test.yml"]), run_tests.needs_lint(None)],
-         [False, True, True, True, True, True, True],
-         "runner: luacheck runs for a Lua file, its settings, the release notes, or whenever every test runs")
 # Drafts and only text start no GitHub run (Holger, 31 Dec 2026)
 _only = run_tests.only_text
 check([_only([f]) for f in ["CLAUDE.md", "docs/TESTING.md", ".claude/skills/tome/SKILL.md", "docs/janitor/README.md"]] == [True] * 4
@@ -215,6 +209,8 @@ _on_pr = [n for n in sorted(f[:-4] for f in os.listdir(os.path.join(REPO, ".gith
 check(_on_pr == ["install-scripts", "pages", "test", "tests-changed"]
       and all("ready_for_review" in _workflow(n) for n in _on_pr),
       "workflows: marking a draft ready for review starts every workflow that looks at pull requests", _on_pr)
+check(_workflow("test").count("run_tests.py .release/AllSet --shard ${{ matrix.part }}/2") == 1 and "part: [1, 2]" in _workflow("test"),
+      "workflows: a finished pull request runs every test, in two parts")
 # Each job but those that never run on a pull request says it skips a draft
 _jobs = {(n, j): body for n in _on_pr for j, body in
          re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", _workflow(n).split("\njobs:\n")[1], re.M)}
@@ -223,16 +219,6 @@ check_eq(sorted(k for k, body in _jobs.items() if "!github.event.pull_request.dr
          "workflows: every job a pull request can start skips a draft")
 check("labeled" not in _workflow("test") and "labeled, unlabeled" in _workflow("tests-changed"),
       "workflows: a label starts only the check that reads it, not all the tests again")
-_plan = run_tests.plan
-check_eq([_plan(["docs/AFTER_STABLE.md"], 1, 2), _plan(["docs/AFTER_STABLE.md"], 2, 2), _plan(["Core.lua"], 1, 2),
-          _plan(["docs/AFTER_STABLE.md"])],
-         [["tests=none", "lint=no"], ["tests=curseforge_tests repo_checks changelog", "lint=no"],
-          ["tests=all", "lint=yes"], ["tests=curseforge_tests repo_checks changelog", "lint=no"]],
-         "runner: --plan gives GitHub all or this part's files and whether to lint; a few quick files all go into the "
-         "last part, the other part runs nothing")
-_parts = [_plan(["tests/areas/memory.py", "tests/visual/golden/party.png"], p, 2)[0] for p in (1, 2)]
-check_eq(_parts, ["tests=memory", "tests=curseforge_tests repo_checks screens changelog"],
-         "runner: files that take longer are split between the parts as every file is, screens in the last part")
 _areas = sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "areas")) if f.endswith(".py"))
 check(sorted(set(_every)) == sorted(_areas + run_tests.UNIT_FILES) and len(_every) == len(set(_every)),
       "runner: every area file and every unit test file runs, once", _every)
