@@ -15,7 +15,7 @@ Only the newest version is fixed; there are no fixes for older versions.
 ## What the repository checks
 
 - GitHub secret scanning with push protection, Dependabot alerts and updates for the workflows' actions, and CodeQL
-  for the workflows and the Python scripts.
+  (`.github/workflows/codeql.yml`) for the workflows and the Python and JavaScript files.
 - Every action in `.github/workflows` is pinned to a commit SHA.
 - `tests/areas/repo_checks.py` fails on personal data in committed files: email addresses, local user folders,
   saved variables, tokens, real player IDs, and character names in the tests and their data that aren't on its list
