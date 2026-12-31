@@ -130,13 +130,13 @@ The numbers are `compare`'s table; `Notes: reread` is true because nothing chang
 
 Then, with no whole test run (the proof was it): `python tests/run_tests.py repo_checks release_notes_tests changelog`, `python scripts/release_notes.py check`, `LABELS=<the labels below, comma-separated> python scripts/tests_changed.py origin/main`, `python scripts/janitor.py scope`.
 
-Labels: every janitor pull request gets `janitor`; an add-on run's change, with no change under `tests/` or only renamed references, is a pure refactor proven by `compare` and also gets `no-tests-needed` (without it the Tests workflow's `tests-changed` job fails). Commit with the message `Code janitor, <area>: <what was cleaned, in the code's own names>; no change for players`, push, and open the pull request on `main` with the template's headings:
+Labels: every janitor pull request gets `janitor`; an add-on run's change, with no change under `tests/` or only renamed references, is a pure refactor proven by `compare` and also gets `no-tests-needed` (without it the `tests-changed` check fails). Commit with the message `Code janitor, <area>: <what was cleaned, in the code's own names>; no change for players`, push, and open the pull request on `main` with the template's headings:
 
 - **What changes for the player**: "Nothing: a code janitor run on <area>." Then `compare`'s verdict and table; for an add-on run "Messages (with their times and targets), chat lines, saved variables, screens and golden pictures identical in every test file; no work counter, Lua work, memory, coverage or luacheck worse"; for a test run "No add-on file changed; no check lost or changed without the check that still tests it; no add-on function lost its last test; every planted fault still caught". Then what was cleaned, idea by idea, and what was tried and dropped, each with why.
 - **Tests**: tick "Pure refactor" for an add-on run; for a test run, under Deleted, every deleted check with the check that still covers it; the summary line is the after-snapshot's `N passed, 0 failed`.
 - **Release**: the fragment, its name and "Notes: reread".
 
-Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -f body=...`, add the labels at once (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor' -f 'labels[]=no-tests-needed'`; the workflow runs `tests-changed` again on the label), and follow your session's own rules for the pull request's attribution, assignee and reviewer.
+Open it with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -F draft=true -f body=...`, add the labels (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor' -f 'labels[]=no-tests-needed'`), and follow your session's own rules for the pull request's attribution, assignee and reviewer. Then mark it ready for review (`gh api -X POST repos/holgua/wow-forever-addon-allset/pulls/<n>/ccr/ready_for_review`): a draft starts no tests, this starts them once.
 
 ## 6. Nothing kept
 
@@ -144,13 +144,13 @@ Put the branch back (`git reset --hard origin/main`). A night with nothing kept 
 
 ## 7. CI and the merge
 
-Wait for the **Tests** workflow on the pull request's head commit, looking every minute in the same turn, for up to 30 minutes:
+A pull request of only text (`python tests/run_tests.py` says "Only text changed"; step 6's log alone is one) starts no run on GitHub: that run here, green, is its check, now and after merging `main` in. Any other: wait for the **Tests** workflow on the pull request's head commit, looking every minute in the same turn, for up to 30 minutes:
 
 ```
 gh api 'repos/holgua/wow-forever-addon-allset/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] | [.name, .status, .conclusion] | @tsv'
 ```
 
-A check that ran more than once (`tests-changed` runs again when a label is added) counts by its newest run. Red: read the failed job's log. A failure the run didn't cause (a runner lost, a network error): re-run the failed jobs once. A failure in this run's change: CI ran something the proof didn't, so the proof missed it. Close the pull request with a comment saying what failed, open the pull request of step 6 with the idea under "Tried and dropped", and stop.
+`skipped` on the tests is a draft's, not green. No job started after one minute: `python tests/run_tests.py --all`, `python tests/visual_report.py` and `luacheck .` here take their place, for this pull request to the end. A check that ran more than once counts by its newest run. Red: read the failed job's log. A failure the run didn't cause (a runner lost, a network error): re-run the failed jobs once. A failure in this run's change: CI ran something the proof didn't, so the proof missed it. Close the pull request with a comment saying what failed, open the pull request of step 6 with the idea under "Tried and dropped", and stop.
 
 Green: the merge queue. In a project thread (you have `message_coordinator`), ask the coordinator for the go and keep the turn running until it comes, looking at CI meanwhile. With no coordinator (a scheduled task): wait until the last merge's version is tagged, the merge queue's own rule (`docs/RELEASING.md`, "The merge queue"): `git fetch -q --tags origin && python scripts/version.py tagged origin/main` prints a version or "no version needed". No go within 60 minutes: leave the pull request open with the label `janitor`, say so in the final message, and stop; a later run or Holger merges it.
 

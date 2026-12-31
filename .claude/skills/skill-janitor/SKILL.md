@@ -147,7 +147,7 @@ Nothing kept: reset the edit's commits (`git reset --hard <the scenario commit, 
 
 ## 8. The pull request
 
-Write the log `docs/skill-janitor/<date>-<skill>.md` in the shape of `docs/skill-janitor/README.md`. No changelog fragment and no version: nothing in the add-on changes. Then `python tests/run_tests.py` (it picks the doc checks for `.claude/`, `docs/` and `CLAUDE.md`). Keep the scenario commit and the edit as separate commits, push, and open the pull request on `main` with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -f body=...`:
+Write the log `docs/skill-janitor/<date>-<skill>.md` in the shape of `docs/skill-janitor/README.md`. No changelog fragment and no version: nothing in the add-on changes. Then `python tests/run_tests.py` (it picks the doc checks for `.claude/`, `docs/` and `CLAUDE.md`). Keep the scenario commit and the edit as separate commits, push, and open the pull request on `main` with `gh api repos/holgua/wow-forever-addon-allset/pulls -f title=... -f head=<branch> -f base=main -F draft=true -f body=...`, marked ready for review once its label is on (as the code janitor's step 5):
 
 - Title: "Skill janitor, <skill>: <what changed>"; label `janitor` (`gh api -X POST repos/holgua/wow-forever-addon-allset/issues/<n>/labels -f 'labels[]=janitor'`).
 - Body, in the template's headings (`.github/pull_request_template.md`): words before and after; the ledger result (entries, every one kept; the planted entry and that the judge named it); each scenario's old and new score; scenario changes and why; `CLAUDE.md` cuts made, each with both judges' "low", and proposed; tried and dropped. Tests: documentation only, no test change.
@@ -155,7 +155,7 @@ Write the log `docs/skill-janitor/<date>-<skill>.md` in the shape of `docs/skill
 
 ## 9. CI and the merge
 
-As the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`): wait for the Tests workflow on the head commit, every minute in the same turn, up to 30 minutes; red from this change: close the pull request with a comment saying what failed, and stop. Green: the merge queue (in a project thread the coordinator's go; with no coordinator, `git fetch -q --tags origin && python scripts/version.py tagged origin/main` prints a version or "no version needed"; no go within 60 minutes: leave it open and say so). Merge `main` in, push when it brought anything but releases and wait for CI again, then squash-merge exactly the commit CI passed:
+As the code janitor's step 7 (`.claude/skills/code-janitor/SKILL.md`): a pull request of only text starts no run on GitHub, so step 8's green run here is its check; one that changes any other file waits for the Tests workflow on the head commit, every minute in the same turn, up to 30 minutes. Red from this change: close the pull request with a comment saying what failed, and stop. Green: the merge queue (in a project thread the coordinator's go; with no coordinator, `git fetch -q --tags origin && python scripts/version.py tagged origin/main` prints a version or "no version needed"; no go within 60 minutes: leave it open and say so). Merge `main` in, push when it brought anything but releases and check again the same way, then squash-merge exactly the commit that passed:
 
 ```
 gh api -X PUT repos/holgua/wow-forever-addon-allset/pulls/<n>/merge -f merge_method=squash -f sha=<head sha> \

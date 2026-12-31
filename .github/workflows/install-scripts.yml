@@ -13,8 +13,16 @@ name: Install scripts
 
 on:
   push:
+    branches: [main]
     paths:
       - "scripts/install/**"
+      - "!scripts/install/**/*.md"
+      - ".github/workflows/install-scripts.yml"
+  pull_request:   # once it is finished: a draft starts no job (Holger, 31 Dec 2026; a push to any branch did before)
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "scripts/install/**"
+      - "!scripts/install/**/*.md"
       - ".github/workflows/install-scripts.yml"
   # Also check them against every new release. The Release run that publishes is started with GITHUB_TOKEN,
   # which starts no other workflows ("release: published" and its own end never fire). The run before it,
@@ -69,7 +77,7 @@ jobs:
 
   macos-script-on-linux:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,7 +87,7 @@ jobs:
 
   windows-script-on-linux:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -100,7 +108,7 @@ jobs:
 
   linux:
     needs: release
-    if: always() && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
+    if: always() && !github.event.pull_request.draft && (github.event_name != 'workflow_run' || (needs.release.result == 'success' && needs.release.outputs.tag != ''))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

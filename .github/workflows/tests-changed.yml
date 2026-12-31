@@ -1,0 +1,37 @@
+name: Tests changed
+
+# Apart from the Tests workflow since 31 Dec 2026: this check reads the labels, so a label starts it again, and in
+# test.yml every label started all the tests again. When it runs: as test.yml says, not for a draft or only text.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    paths:
+      - "**"
+      - "!**.md"
+      - "changes/**"
+      - "summaries/**"
+      - "curseforge/**"
+      - "CHANGELOG.md"
+      - "CURSEFORGE_NOTES.md"
+      - "README.md"
+      - "docs/PROTOCOL.md"
+
+permissions:
+  contents: read    # it only reads the repository
+
+jobs:
+  # A change to code comes with a change under tests/, or the label no-tests-needed for a pure refactor
+  # (scripts/tests_changed.py; "Which tests a change needs" in CLAUDE.md)
+  tests-changed:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Code changes come with test changes
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE: ${{ github.base_ref }}
+        run: python scripts/tests_changed.py "origin/$BASE"

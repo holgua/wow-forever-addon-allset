@@ -177,6 +177,52 @@ check_eq([run_tests.needs_lint(["docs/AFTER_STABLE.md", "tests/areas/badges.py",
           run_tests.needs_lint([".github/workflows/test.yml"]), run_tests.needs_lint(None)],
          [False, True, True, True, True, True, True],
          "runner: luacheck runs for a Lua file, its settings, the release notes, or whenever every test runs")
+# Drafts and only text start no GitHub run (Holger, 31 Dec 2026)
+_only = run_tests.only_text
+check([_only([f]) for f in ["CLAUDE.md", "docs/TESTING.md", ".claude/skills/tome/SKILL.md", "docs/janitor/README.md"]] == [True] * 4
+      and not any(_only(["CLAUDE.md", f]) for f in ["changes/1-x.md", "CHANGELOG.md", "summaries/229.md", "README.md",
+                                                    "curseforge/description.md", "docs/PROTOCOL.md", "docs/tome/numbers.json",
+                                                    "tests/data/x.txt", "Core.lua", ".github/workflows/test.yml"])
+      and not _only([]) and not _only(None),
+      "runner: only text is Markdown for people and Claude; what a release, a page or a test reads isn't, nor one "
+      "other file beside it, no change or no git")
+
+
+def _workflow(name):
+    return open(os.path.join(REPO, ".github", "workflows", name + ".yml"), encoding="utf-8").read()
+
+
+def _started(path, patterns):
+    """Whether GitHub's paths filter lets this file start a run: the last pattern that fits wins; ** is any text, * any
+    text without a slash"""
+    out = False
+    for p in patterns:
+        rx = "".join({"**": ".*", "*": "[^/]*"}.get(x, re.escape(x)) for x in re.split(r"(\*\*|\*)", p.lstrip("!")))
+        if re.fullmatch(rx, path):
+            out = not p.startswith("!")
+    return out
+
+
+_paths = [re.findall(r'^      - "(.+)"$', block, re.M) for name in ("test", "tests-changed")
+          for block in re.findall(r'^    paths:\n((?:      - .+\n)+)', _workflow(name), re.M)]
+_repo_files = [f for f in subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True, text=True).stdout.split("\n") if f]
+check(len(_paths) == 3 and all(p == _paths[0] for p in _paths), "workflows: Tests (main and pull requests) and Tests "
+      "changed start for the same files", _paths)
+check_eq([f for f in _repo_files + ["changes/1-x.md"] if _started(f, _paths[0]) == _only([f])], [],
+         "workflows: a file starts the tests on GitHub exactly when it isn't only text (NOT_ONLY_TEXT in run_tests.py)")
+_on_pr = [n for n in sorted(f[:-4] for f in os.listdir(os.path.join(REPO, ".github", "workflows")))
+          if re.search(r"^  pull_request:", _workflow(n), re.M)]
+check(_on_pr == ["install-scripts", "pages", "test", "tests-changed"]
+      and all("ready_for_review" in _workflow(n) for n in _on_pr),
+      "workflows: marking a draft ready for review starts every workflow that looks at pull requests", _on_pr)
+# Each job but those that never run on a pull request says it skips a draft
+_jobs = {(n, j): body for n in _on_pr for j, body in
+         re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", _workflow(n).split("\njobs:\n")[1], re.M)}
+check_eq(sorted(k for k, body in _jobs.items() if "!github.event.pull_request.draft" not in body),
+         [("install-scripts", "macos"), ("install-scripts", "release"), ("install-scripts", "windows"), ("pages", "forward")],
+         "workflows: every job a pull request can start skips a draft")
+check("labeled" not in _workflow("test") and "labeled, unlabeled" in _workflow("tests-changed"),
+      "workflows: a label starts only the check that reads it, not all the tests again")
 _plan = run_tests.plan
 check_eq([_plan(["docs/AFTER_STABLE.md"], 1, 2), _plan(["docs/AFTER_STABLE.md"], 2, 2), _plan(["Core.lua"], 1, 2),
           _plan(["docs/AFTER_STABLE.md"])],

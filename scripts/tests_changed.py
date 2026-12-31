@@ -1,6 +1,6 @@
 """Fails a pull request that changes AllSet's code without touching a test, or its UI without touching a picture.
 
-Run by the Tests workflow on every pull request (git diff of the PR against its base); also by hand:
+Run by the Tests changed workflow on every finished pull request (git diff of the PR against its base); also by hand:
     python scripts/tests_changed.py origin/main
 A pure refactor (no change in behaviour) opts out with the pull request label "no-tests-needed"
 (the workflow passes the PR's labels in LABELS). See "Which tests a change needs" in CLAUDE.md.

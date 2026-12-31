@@ -9,7 +9,7 @@ name: Retry when no runner
 
 on:
   workflow_run:
-    workflows: [Install scripts, Tests]
+    workflows: [Install scripts, Tests, Tests changed]
     types: [completed]
 
 permissions:
