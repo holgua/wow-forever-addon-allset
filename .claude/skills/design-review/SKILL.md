@@ -9,9 +9,9 @@ Decided with Holger on 8 Dec 2026 (task `refine/visual-regression-stable/task.md
 
 **Only when Holger asks.** Never at a merge, a deploy or an alpha on your own.
 
-**No reference pictures**: no template, no golden picture, no earlier run to compare with. Each screen is its own reference: its grid, its rhythm, and the game's own frames around it. The test client's pictures (`tests/visual/`) are never the reference: only the in-game screenshots count.
+**No reference pictures**: no template, no golden picture, no earlier run to compare with. Each screen is its own reference: its grid, its rhythm, and the game's own frames around it. Only the in-game screenshots count, never the test client's pictures (`tests/visual/`).
 
-This skill carries the method only: no examples of findings, no list of past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4).
+This skill is the method only: no examples of findings, no past bugs, no rules of its own, so the review isn't steered toward what was found before. `CLAUDE.md`'s design rules are applied after the review (step 4).
 
 ## 1. Get the run
 
@@ -19,8 +19,8 @@ Holger runs `/allset-tests screenshot` alone and then in a party (each about 2 t
 
 - `list_devices`; his `_forever_` folder, approved once, is used again (`device_request_folder_access` only when none is approved). Nothing else on his computer is read.
 - Stage `WTF/Account/<account>/SavedVariables/AllSet-Tests.lua`. List `Screenshots/` (and `Screenshots/AllSet-Tests/*/`, where earlier reviews moved runs) with `device_list_dir`, write the names to a file, run `python scripts/selftest_report.py <staged AllSet-Tests.lua> --names <names file>` and stage only the names it prints. Staging keeps the folders, so the staged `_forever_` copy has `WTF/` and `Screenshots/` side by side.
-- Run `python scripts/selftest_report.py <staged _forever_> --out /tmp/review`. It writes `/tmp/review/screens/`, every screenshot cut at full size to its screen and named by screen, kind, state and phase (a hover's or click's place outlined on a `-outline` copy: the game's screenshots carry no pointer and no outline), and `/tmp/review/measurements.txt`, each screen's shared edges, pieces a few units off one, and the steps between its rows, from the boxes the self test saved (UI units; the crops are in screen pixels, the header's UI size and screen size give the scale).
-- The run's results (`report.txt`) end with the screens not taken and why, and the states no screenshot met: step 5's message names them. Screenshots listed under "Taken at the wrong moment" or "nothing drawn" are a self test problem, reported apart, never a design finding.
+- Run `python scripts/selftest_report.py <staged _forever_> --out /tmp/review`. It writes `/tmp/review/screens/`, every screenshot cut at full size to its screen and named by screen, kind, state and phase (a `-outline` copy outlines a hover's or click's place, since the game's screenshots carry no pointer or outline), and `/tmp/review/measurements.txt`, each screen's shared edges, pieces a few units off one, and the steps between its rows, from the boxes the self test saved (UI units; the crops are in screen pixels, the header's UI size and screen size give the scale).
+- The run's results (`report.txt`) end with the screens not taken and why, and the states no screenshot met: step 5's message names them. Screenshots under "Taken at the wrong moment" or "nothing drawn" are a self test problem, reported apart, never a design finding.
 
 ## 2. Review in a fresh agent
 
@@ -45,7 +45,7 @@ Each finding: the screen (file name), what the player sees, why it matters to th
 
 For each finding:
 
-- **A picture**: its crop, with the spot marked (a box or the grid lines that show it, drawn with Pillow on a copy), at full size. One composed picture of all findings, ranked, each with its number, is what Holger sees first.
+- **A picture**: its crop, with the spot marked (a box or the grid lines that show it, drawn with Pillow on a copy), at full size. Holger first sees one composed picture of all findings, ranked and numbered.
 - **In words**: the screen, what the player sees, why it matters to them, the rank. No fixing advice in the finding; an obvious fix goes in a separate line.
 
 ## 4. Before reporting
@@ -61,4 +61,4 @@ One message to Holger: how many screens were reviewed and what the runs could no
 
 ## 6. Tidy his Screenshots folder
 
-An add-on can't delete files, so every run's 80 to 120 screenshots stay in `Screenshots/` until a review tidies them (Holger, 8 Dec 2026: keep the last two runs). Ask once in the review's message whether you may delete old runs on his computer; with his yes, move this review's runs into `Screenshots/AllSet-Tests/<date of the run>/` (the folder names `selftest_report.py --tidy` uses) and delete the run folders older than the last two. Never touch a screenshot no run took (his own). Without his yes, or without folder tools that can move and delete, list the folders he can delete himself.
+An add-on can't delete files, so every run's 80 to 120 screenshots stay in `Screenshots/` until a review tidies them (Holger, 8 Dec 2026: keep the last two runs). Ask once, in the review's message, whether you may delete old runs on his computer. With his yes, move this review's runs into `Screenshots/AllSet-Tests/<date of the run>/` (the folder names `selftest_report.py --tidy` uses) and delete the run folders older than the last two. Never touch a screenshot no run took (his own). Without his yes, or without folder tools that can move and delete, list the folders he can delete himself.
