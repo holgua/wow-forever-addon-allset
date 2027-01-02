@@ -126,7 +126,7 @@ TYPED = {
     "10% less Power": "an example", "0 ms: the game": "what the game gives before it has measured",
     "The game measures latency about every": "the game's own", "Every loss of a point": "a broken item",
     "One lasts 15 minutes": "the game's own, and an expectation",
-    "The chance that it breaks in the run": "an expectation", "The length of the run Pace is worked out for": "measured, what the number was chosen from",
+    "The length of the run Pace is worked out for": "measured, what the number was chosen from",
     "The middle of its two numbers": "a potion's own words", "An older AllSet that doesn\u2019t send it": "the score below its best",
     "It stays at 99": "the score below its best", "Costs nothing, Readiness stays at 99": "the score below its best",
     "One player further above an enemy": "the date of the game's rule", "Blizzard gave the first in": "a date",

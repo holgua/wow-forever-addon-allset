@@ -28,7 +28,7 @@ return[
 ['petFood','Pet food',[['player.petFood.worth','None costs',0,30,1,'%']],''],
 ['rebirthSeeds','Rebirth seeds',[['player.rebirthSeeds.worth','None costs',0,30,1,'%'],['player.rebirthSeeds.enough','Seeds that are enough',1,10,1],['player.rebirthSeeds.fromLevel','Counts from'+LV,1,60,1]],''],
 ['soulShards','Soul Shards',[['player.soulShards.healthstone','No Healthstone costs',0,30,1,'%'],['player.soulShards.demon','No shard for a demon costs',0,30,1,'%'],['player.soulShards.soulstoneMinutes','No Soulstone costs',0,15,.5,' min'],['player.soulShards.fromLevel','Counts from'+LV,1,60,1]],''],
-['durability','Durability',[['player.durability.tripMinutes','A trip to repair takes',1,40,1,' min'],...curve('durability.breaks','At','breaks in',1,'%','%',100)],'How likely the most worn item breaks during the run.',1],
+['durability','Durability',[['player.durability.tripMinutes','A trip to repair takes',1,40,1,' min'],['player.durability.deaths','Deaths in a run, on average',0,6,.5],['player.durability.deathTakes','A death takes of an item’s durability',1,50,1,'%']],'How likely the most worn item breaks during the run follows from the deaths.'],
 ['drinks','Drinks',[['player.drinks.enough','Drinks that are enough',1,30,1],['player.drinks.minutesEachPerHour','Each missing one costs, per hour',0,5,.25,' min'],['player.drinks.mageMinutes','Making water costs a Mage',0,5,.5,' min'],['player.drinks.mageFromLevel','A Mage makes water from'+LV,1,60,1]],''],
 ['bags','Bags',[['player.bags.enough','Free slots that are enough',1,40,1],['player.bags.percentOfLevel','And more by the level',0,100,5,'%'],['player.bags.minutesIfFull','Full bags cost',0,30,.5,' min']],''],
 ['addOns','AddOns',[['player.addOns.minutes','A required one missing costs',0,15,.5,' min']],''],

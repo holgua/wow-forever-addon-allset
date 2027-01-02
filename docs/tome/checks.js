@@ -237,7 +237,7 @@ const pick=(l,env)=>{for(const[a,w]of l)if(!w||read(w,env))return read(a,env)};
 // through the points two by two with the written formula of a curve or a row; outside of them the nearest one
 const along=(what,x,l)=>{const [[a,w]]=ALL[what].cases;for(let i=0;i+1<l.length;i++){const e=inner({x,'x₁':l[i][0],'y₁':l[i][1],'x₂':l[i+1][0],'y₂':l[i+1][1]});if(read(w,e))return read(a,e)}return(x<l[0][0]?l[0]:l[l.length-1])[1]};
 const read=(t,env)=>{const[k,a,b,c]=t,r=x=>read(x,env);switch(k){
-case'typed':return a;case'word':return a;case'group':return r(a);case'not':return!r(a);case'is':return r(a)?1:0;case'down':return Math.floor(r(a));case'up':return Math.ceil(r(a));case'root':return Math.sqrt(r(a));case'nobody':return[];
+case'typed':return a;case'word':return a;case'group':return r(a);case'not':return!r(a);case'is':return r(a)?1:0;case'down':return Math.floor(r(a));case'up':return Math.ceil(r(a));case'exp':return Math.exp(r(a));case'root':return Math.sqrt(r(a));case'nobody':return[];
 case'op':return a=='and'?r(b)&&r(c):a=='or'?r(b)||r(c):OPS[a](r(b),r(c));
 case'number':{const v=get(a,env);if(v==null&&b==null)throw Error('no number '+a);return v??b}
 case'max':return Math.max(...t.slice(1).map(r));case'min':return Math.min(...t.slice(1).map(r));

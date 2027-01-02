@@ -34,11 +34,11 @@ const d=t=>{const[k,a,b,c]=t;
 if(k=='op')return a=='÷'&&!small?b[0]=='op'&&b[1]=='÷'?fraction(b[2],['op','×',b[3],c]):fraction(b,c):a=='^'?d(b)+sup(c):op(d(b),a,d(c));
 if(k=='name')return b?around('(',b.map(d).join(', '),')',o.name(a,b)):o.name(a);
 if(k=='number'){const m=/^(.*)\.\[(.*)\](?:\.|$)/.exec(a);if(!m)return o.number(a);const all=o.get(m[1]);table([o.name(m[2]),''],[...Object.keys(all).filter(x=>!o.said?.includes(`"${m[1]}.${x}"`)).map(x=>[plainWord(x),o.number(m[1]+'.'+x)]),...(b==null?[]:[['any other',b]])]);return`<span class="by">number of the ${o.name(m[2])}</span>`}
-if(k=='nobody')return k;if(k=='typed')return String(a);if(k=='word')return`<em>${plainWord(a)}</em>`;if(k=='group')return around('(',d(a),')');if(k=='down')return around('⌊',d(a),'⌋');if(k=='up')return around('⌈',d(a),'⌉');if(k=='root')return`√<span class="rt">${hid('(')}${d(a)}${hid(')')}</span>`;if(k=='not')return'not '+d(a);if(k=='is')return`[${d(a)}]`;
+if(k=='nobody')return k;if(k=='typed')return String(a);if(k=='word')return`<em>${plainWord(a)}</em>`;if(k=='group')return around('(',d(a),')');if(k=='exp')return'e'+sup(a);if(k=='down')return around('⌊',d(a),'⌋');if(k=='up')return around('⌈',d(a),'⌉');if(k=='root')return`√<span class="rt">${hid('(')}${d(a)}${hid(')')}</span>`;if(k=='not')return'not '+d(a);if(k=='is')return`[${d(a)}]`;
 if(k=='curve'||k=='row'){table(['x','y'],pointsOf(t.slice(2),o.get).map(p=>p.map(d)));return around('(',d(a),')',o.name(k=='row'?'Row':'Curve'))}
 if(k=='nth'){table(['x','y'],o.get(a[1]).map((_,i)=>[i+1,o.number(a[1]+'.'+i)]));return`${o.name('Row')}(${d(b)})`}
 if(k=='fill'){const who=`(${c.map(d).join(', ')})`;return`${d(a)}, filled up to ${d(b)}, one after the other, with ${who}`}
-if(k=='list'){const s=LISTS[a.op],w=a.what?d(a.what):'';return a.op=='place'?`${under(s,through(a))}${w} at ${d(a.which)}`:a.from&&a.op!='sum'?`${under(s,through(a))}with ${w}`:under(s,through(a))+w}
+if(k=='list'){const s=LISTS[a.op],w=a.what?d(a.what):'';return a.op=='place'?`${under(s,through(a))}${w} at ${d(a.which)}`:a.from&&a.op!='sum'&&a.op!='product'?`${under(s,through(a))}with ${w}`:under(s,through(a))+w}
 return around('(',t.slice(1).map(d).join(', '),')',k)};return d};
 // cases as they stand beside each other
 const drawCases=(o,l,tables)=>{const d=drawTree({...o,said:JSON.stringify(l)},tables);if(l.length==1&&!l[0][1])return`<span class="ex">${d(l[0][0])}</span>`;return`<span class="cs">${l.map(([a,w])=>`<span class="ex">${d(a)}</span><span class="if">${w?'if '+d(w):'else'}</span>`).join('')}</span>`};

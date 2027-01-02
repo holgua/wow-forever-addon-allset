@@ -49,7 +49,9 @@
  {"name": "The same with what is broken", "is": "[All gear is worth] × sum([Slots] if [A slot counts]: [Part of a slot] × max([An item loses], 100 × is([Broken]))) ÷ 100"},
  {"name": "What broken items cost", "is": "100 × (1 − (100 − [The same with what is broken]) ÷ (100 − [What worn and empty slots cost]))", "value": "broken-loses"},
  {"name": "Durability", "is": "lowest([Slots] if [Can break] and not [Empty]: [Durability of an item])"},
- {"name": "The trip to repair", "is": "{player.durability.tripMinutes} × curve([Durability], {player.durability.breaks}) ÷ 100", "value": "repair"}
+ {"name": "Chance of so many deaths", "of": ["n"], "is": "exp(0 − {player.durability.deaths}) × product([k] from 1 to [n]: {player.durability.deaths} ÷ [k])"},
+ {"name": "Chance that it breaks", "is": "[Round](100 × (1 − sum([Deaths] from 0 to ⌊[Durability] ÷ {player.durability.deathTakes}⌋: [Chance of so many deaths]([Deaths]) × min(1, [Durability] ÷ {player.durability.deathTakes} − [Deaths]))))"},
+ {"name": "The trip to repair", "is": "{player.durability.tripMinutes} × [Chance that it breaks] ÷ 100", "value": "repair"}
 ]},
 {"chapter": "power", "formulas": [
  {"name": "Counts from level", "by": "Signal", "rows": {"Unspent talent points": "{player.talentPoints.fromLevel}", "Weapon poison": "{player.weaponPoison.fromLevel}", "Healing potions": "{player.food.fromLevel}", "Mana potions": "{player.food.fromLevel}", "Buff food": "{player.food.fromLevel}", "Rebirth seeds": "{player.rebirthSeeds.fromLevel}", "Soul Shards": "{player.soulShards.fromLevel}", "Ankh": "{player.ankh.fromLevel}"}},

@@ -38,7 +38,7 @@
  "petFood": {"worth": 5, "levelsBelow": 20},
  "rebirthSeeds": {"worth": 5, "enough": 2, "fromLevel": 20},
  "soulShards": {"healthstone": 5, "demon": 3, "soulstoneMinutes": 2, "fromLevel": 18},
- "durability": {"tripMinutes": 15, "breaks": [[0, 100], [10, 78], [20, 44], [30, 20], [40, 7], [50, 0]]},
+ "durability": {"tripMinutes": 15, "deaths": 1.5, "deathTakes": 10},
  "drinks": {"enough": 10, "minutesEachPerHour": 1.5, "mageMinutes": 1, "mageFromLevel": 4},
  "bags": {"enough": 8, "percentOfLevel": 20, "minutesIfFull": 8},
  "addOns": {"minutes": 2},
