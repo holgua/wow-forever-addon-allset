@@ -374,6 +374,13 @@ def weapons_party():
     return p
 
 
+def weapons_of(w, who):
+    """Weapon skills in the leader's column of this player: the row's text, its bar and its hover's lines"""
+    d = w.open(LEAD, who)
+    tip = w.hover(LEAD, "Talents/Weapon skills", 0)
+    return d["rows"].get("Talents/Weapon skills"), d["bars"].get("Talents/Weapon skills"), tip and tip[0]
+
+
 w49 = World(weapons_party())
 w49.slash(LEAD, ""); w49.run(10)
 B49 = "Borin Stonehand"
@@ -393,67 +400,52 @@ check(w49.clients[LEAD].eval("""(function() local a = PR.DecodeRow(PR.ITEM_BY_NA
     local b = PR.ITEM_BY_NAME.weaponSkills.decode("0") local c = PR.ITEM_BY_NAME.weaponSkills.decode("x!")
     return not a.known and b.known and next(b.skills) == nil and not c.known end)()"""),
       "weapons: unknown, none known, and a value that doesn't parse")
-w49.open(LEAD, B49)
-dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "5/14" and dp49["bars"]["Talents/Weapon skills"] == (5, 14, (0.38, 0.56, 0.22)),
-      "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r"
-      % (dp49["rows"].get("Talents/Weapon skills"), dp49["bars"].get("Talents/Weapon skills")))
-t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
+row49, bar49, tip49 = weapons_of(w49, B49)
+check(row49 == "5/14" and bar49 == (5, 14, (0.38, 0.56, 0.22)),
+      "weapons: a Warrior with 5 of 14 weapons: a green bar, never yellow or red: %r %r" % (row49, bar49))
 # one hover (13 Dec 2026): the count on the badge, each master a gold heading, rows not indented, "Already learned",
 # the total apart
-check(t49 is not None and t49[0] == ["Weapon skills  5/14", " ", "Buliwyf Stonehand, Ironforge", "One-Handed Axes  10" + SILVER,
-                                     "Two-Handed Axes  10" + SILVER, "Two-Handed Maces  10" + SILVER, "Fist Weapons  10" + SILVER,
-                                     "Guns  10" + SILVER, " ", "Woo Ping, Stormwind", "Polearms  1" + GOLD, "Staves  10" + SILVER,
-                                     "Crossbows  10" + SILVER, " ", "Bixi Wobblebonk, Ironforge", "Thrown  10" + SILVER, " ",
-                                     "Already learned", "One-Handed Maces", "One-Handed Swords", "Two-Handed Swords",
-                                     "Daggers", "Bows", " ", "Total training cost  1" + GOLD + " 80" + SILVER],
-      "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (t49 and t49[0],))
-w49.open(LEAD, LEAD)
-dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "7/7" and dp49["bars"]["Talents/Weapon skills"] == (7, 7, (0.38, 0.56, 0.22)),
-      "weapons: every weapon of the class learned: a full green bar: %r" % dp49["rows"].get("Talents/Weapon skills"))
-t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and t49[0] == ["Weapon skills  7/7", " ", "Already learned", "One-Handed Axes", "Two-Handed Axes",
-                                     "One-Handed Maces", "Two-Handed Maces", "One-Handed Swords",
-                                     "Two-Handed Swords", "Polearms"],
-      "weapons: all learned: the tooltip lists them, no cost: %r" % (t49 and t49[0],))
-w49.open(LEAD, "Cira Moonwhisper")
-dp49 = w49.details(LEAD)
-check(dp49["rows"]["Talents/Weapon skills"] == "2/5",
-      "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % dp49["rows"].get("Talents/Weapon skills"))
-t49 = w49.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and not any(l.startswith("Polearms  ") for l in t49[0]), "weapons: and isn't offered either: %r" % (t49 and t49[0],))
+check(tip49 == ["Weapon skills  5/14", " ", "Buliwyf Stonehand, Ironforge", "One-Handed Axes  10" + SILVER,
+                "Two-Handed Axes  10" + SILVER, "Two-Handed Maces  10" + SILVER, "Fist Weapons  10" + SILVER,
+                "Guns  10" + SILVER, " ", "Woo Ping, Stormwind", "Polearms  1" + GOLD, "Staves  10" + SILVER,
+                "Crossbows  10" + SILVER, " ", "Bixi Wobblebonk, Ironforge", "Thrown  10" + SILVER, " ",
+                "Already learned", "One-Handed Maces", "One-Handed Swords", "Two-Handed Swords",
+                "Daggers", "Bows", " ", "Total training cost  1" + GOLD + " 80" + SILVER],
+      "weapons: the tooltip, the fewest weapon masters of the faction, then the learned ones and the cost: %r" % (tip49,))
+row49, bar49, tip49 = weapons_of(w49, LEAD)
+check(row49 == "7/7" and bar49 == (7, 7, (0.38, 0.56, 0.22)),
+      "weapons: every weapon of the class learned: a full green bar: %r" % row49)
+check(tip49 == ["Weapon skills  7/7", " ", "Already learned", "One-Handed Axes", "Two-Handed Axes",
+                "One-Handed Maces", "Two-Handed Maces", "One-Handed Swords",
+                "Two-Handed Swords", "Polearms"],
+      "weapons: all learned: the tooltip lists them, no cost: %r" % (tip49,))
+row49, _, tip49 = weapons_of(w49, "Cira Moonwhisper")
+check(row49 == "2/5", "weapons: a skill the class's list doesn't have (Druid Polearms) isn't counted: %r" % row49)
+check(tip49 is not None and not any(l.startswith("Polearms  ") for l in tip49), "weapons: and isn't offered either: %r" % (tip49,))
 # unit: the route for the Horde, and a weapon level the player hasn't reached
-route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("HUNTER", { known = true,
-    skills = { bow = true, ["1ha"] = true } })
-    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, "Horde")) do
+route49 = w49.clients[LEAD].eval("""function(class, skills, faction)
+    local _, _, missing = PR.WeaponSkillCounts(class, { known = true, skills = skills })
+    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, faction)) do
         local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
         t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
-    return table.concat(t, ";") end)()""")
-check(route49 == "Sayoc:2ha,sta,dag,fis,thr;Archibald:1hs,2hs,pol,cbw;Ansekhwa:gun",
-      "weapons: a Horde Hunter's route, the master who teaches the most first: %s" % route49)
-route49 = w49.clients[LEAD].eval("""(function() local _, _, missing = PR.WeaponSkillCounts("MAGE", { known = true,
-    skills = {} })
-    local t = {} for _, stop in ipairs(PR.WeaponRoute(missing, nil)) do
-        local c = {} for _, w in ipairs(stop.skills) do c[#c + 1] = w.code end
-        t[#t + 1] = (stop.master and stop.master.name or "-") .. ":" .. table.concat(c, ",") end
-    return table.concat(t, ";") end)()""")
-check(route49 == "-:1hs,sta,dag,wnd", "weapons: without a known faction, one list with no master: %s" % route49)
+    return table.concat(t, ";") end""")
+table49 = w49.clients[LEAD].table_from
+hunter49, mage49 = route49("HUNTER", table49({"bow": True, "1ha": True}), "Horde"), route49("MAGE", table49({}), None)
+check(hunter49 == "Sayoc:2ha,sta,dag,fis,thr;Archibald:1hs,2hs,pol,cbw;Ansekhwa:gun",
+      "weapons: a Horde Hunter's route, the master who teaches the most first: %s" % hunter49)
+check(mage49 == "-:1hs,sta,dag,wnd", "weapons: without a known faction, one list with no master: %s" % mage49)
 check(w49.clients[LEAD].eval('PR.WeaponSkillCounts("DEATHKNIGHT", { known = true, skills = {} })') is None,
       "weapons: a class AllSet has no list for counts nothing")
 w49b = World([dict(m_, level=18) if m_["name"] == B49 else m_ for m_ in weapons_party()])
 w49b.slash(LEAD, ""); w49b.run(10)
-w49b.open(LEAD, B49)
-w49b.details(LEAD)
-t49 = w49b.hover(LEAD, "Talents/Weapon skills", 0)
-check(t49 is not None and "Polearms  Level 20" in t49[0],
-      "weapons: below level 20, Polearms says the level it needs: %r" % (t49 and t49[0],))
+tip49 = weapons_of(w49b, B49)[2]
+check(tip49 is not None and "Polearms  Level 20" in tip49,
+      "weapons: below level 20, Polearms says the level it needs: %r" % (tip49,))
 w49c = World([dict(m_, spells=[], no_spellbook=True) if m_["name"] == B49 else m_ for m_ in weapons_party()])
 check(w49c.g(B49).PR.OwnRow("weaponSkills").value == "unknown-api", "weapons: without the spellbook API: unknown-api")
 w49c.slash(LEAD, ""); w49c.run(10)
-w49c.open(LEAD, B49)
-check(w49c.details(LEAD)["rows"]["Talents/Weapon skills"] == "Unknown, the game didn't say",
-      "weapons: the game didn't say: %r" % w49c.details(LEAD)["rows"].get("Talents/Weapon skills"))
+row49 = weapons_of(w49c, B49)[0]
+check(row49 == "Unknown, the game didn't say", "weapons: the game didn't say: %r" % row49)
 
 # 50. Slots the player can't use (Holger's pick B, 4 Dec 2026): an empty Ranged slot with none of Bows, Crossbows,
 # Guns, Thrown and Wands learned is dimmed in a dashed frame with no level, its tooltip says so and lists what the class
