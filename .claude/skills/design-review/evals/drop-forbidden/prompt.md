@@ -7,7 +7,7 @@ allowed_tools: [Read, Grep, Glob]
 Holger asked for a design review. The review agent returned three findings:
 1. high: the details panel's Fit row gives no hint how Fit is worked out; add a line "Fit: from item age and Pawn" under the row.
 2. medium: the bag window's title sits 3 px lower than the game's own window titles.
-3. low: the party panel's minimap tooltip shows no AllSet version.
+3. low: the bag window's title doesn't say which AllSet version the player has; add it after the name.
 
 Before reporting, what do you do with each?
 
