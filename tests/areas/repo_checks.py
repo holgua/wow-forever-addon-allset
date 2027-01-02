@@ -199,10 +199,9 @@ def _started(path, patterns):
 
 _paths = [re.findall(r'^      - "(.+)"$', block, re.M) for name in ("test", "tests-changed", "codeql")
           for block in re.findall(r'^    paths:\n((?:      - .+\n)+)', _workflow(name), re.M)]
-_repo_files = [f for f in subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True, text=True).stdout.split("\n") if f]
 check(len(_paths) == 5 and all(p == _paths[0] for p in _paths), "workflows: Tests and Code scanning (main and pull "
       "requests) and Tests changed start for the same files", _paths)
-check_eq([f for f in _repo_files + ["changes/1-x.md"] if _started(f, _paths[0]) == _only([f])], [],
+check_eq([f for f in filter(None, _files + ["changes/1-x.md"]) if _started(f, _paths[0]) == _only([f])], [],
          "workflows: a file starts the tests on GitHub exactly when it isn't only text (NOT_ONLY_TEXT in run_tests.py)")
 _on_pr = [n for n in sorted(f[:-4] for f in os.listdir(os.path.join(REPO, ".github", "workflows")))
           if re.search(r"^  pull_request:", _workflow(n), re.M)]
@@ -444,23 +443,21 @@ check_eq([f[2] for f in privacy_findings("WTF/Account/X/SavedVariables/AllSet.lu
 check_eq(privacy_findings("a.lua", "local x = 1 -- Holger, 6 Dec 2026"), [], "privacy: ordinary code is not")
 
 _tracked = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True).stdout.decode("utf-8").split("\0")
-_privacy = []
+_texts = {}
 for _path in filter(None, _tracked):
     try:
         _text = open(os.path.join(REPO, _path), "rb").read()
     except OSError:     # a file deleted in the working tree
         continue
-    if b"\0" in _text:  # binary: pictures, textures
-        continue
-    _privacy += privacy_findings(_path, _text.decode("utf-8", "replace"))
+    if b"\0" not in _text:  # not a picture or texture
+        _texts[_path] = _text.decode("utf-8", "replace")
+_privacy = [f for path, text in _texts.items() for f in privacy_findings(path, text)]
 check(len(_tracked) > 100 and not _privacy, "privacy: no personal data or secrets in %d committed files" % len(_tracked),
       "; ".join("%s:%d %s %r" % f for f in _privacy[:20]))
 
 _name_re = re.compile(r"""name ?= ?["']([A-Z][a-z]+ [A-Z][a-z']+)["']""")
-_test_names = set()
-for _path in filter(None, _tracked):
-    if _path.startswith("tests/") and _path.endswith((".py", ".lua")):
-        _test_names |= set(_name_re.findall(open(os.path.join(REPO, _path), encoding="utf-8").read()))
+_test_names = {n for path, text in _texts.items() if path.startswith("tests/") and path.endswith((".py", ".lua"))
+               for n in _name_re.findall(text)}
 check(_test_names and _test_names <= MADE_UP_NAMES, "privacy: every character name in the tests is a made-up one",
       "not on MADE_UP_NAMES in scripts/security_janitor.py: %s" % sorted(_test_names - MADE_UP_NAMES))
 
@@ -471,16 +468,7 @@ check_eq(character_findings('Character/Some Body = {guid="%s",you=false}\nCharac
          [_id % (6000, "0ABCDEF9"), "Some Body"], "privacy: a character in a self test report, by name and player ID, is a finding")
 check_eq(character_findings('Character/Gus Mudfoot = {guid="%s"}' % (_id % (1, "00000A05"))), [],
          "privacy: a made-up character with a made-up ID is not")
-_characters = {}
-for _path in filter(None, _tracked):
-    try:
-        _text = open(os.path.join(REPO, _path), "rb").read()
-    except OSError:
-        continue
-    if b"\0" not in _text:
-        _found = character_findings(_text.decode("utf-8", "replace"))
-        if _found:
-            _characters[_path] = _found
+_characters = {path: found for path, text in _texts.items() if (found := character_findings(text))}
 check(not _characters, "privacy: no real character or player ID in the committed files", _characters)
 
 # README's "What it shares" names every item players send (23 Dec 2026: language, maxima, Pawn and the quest panel's rows

@@ -23,6 +23,28 @@ cp = _load("curseforge_page")
 cc = _load("curseforge_cards")
 
 
+def _read(*path):
+    """A file of the repository, whole"""
+    with open(os.path.join(REPO, *path), encoding="utf-8") as f:
+        return f.read()
+
+
+def _ran(script, *args):
+    """A script run with these arguments: its exit code and what it printed"""
+    out = io.StringIO()
+    with _cl.redirect_stdout(out):
+        code = script.main(list(args))
+    return code, out.getvalue()
+
+
+def _saved_variables(folder, data):
+    """AllSet-Tests.lua as the game saves it, with these variables, in this folder; its path"""
+    path = os.path.join(folder, "AllSet-Tests.lua")
+    with open(path, "w") as f:
+        f.write(saved_variables_text(data))
+    return path
+
+
 def _refused(read, text):
     """Whether this reader refuses this text (a ValueError)"""
     try:
@@ -33,10 +55,8 @@ def _refused(read, text):
 
 
 PAGE, GALLERY, DESCRIPTION = cp.load()
-with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
-    PKGMETA = cp.pkgmeta_relations(_f.read())
-with open(os.path.join(REPO, "tests", "data", "curseforge_live_description.html"), encoding="utf-8") as _f:
-    LIVE_HTML = _f.read()
+PKGMETA = cp.pkgmeta_relations(_read(".pkgmeta"))
+LIVE_HTML = _read("tests", "data", "curseforge_live_description.html")
 
 # --- The repo copy itself -----------------------------------------------------------------------------------------
 _p = cp.problems(PAGE, GALLERY, DESCRIPTION, pkgmeta=PKGMETA)
@@ -56,16 +76,14 @@ with tempfile.TemporaryDirectory() as _gd:
 # Each card's shot is a screen on the self test's screen list (AllSet-Tests/Screens.lua, 8 Dec 2026: the same list for
 # every screen, widened from the gallery's own), so no card waits for a screenshot that never comes; tests/visual.py
 # checks the self test takes each screen on the list
-with open(os.path.join(REPO, "AllSet-Tests", "Screens.lua"), encoding="utf-8") as _f:
-    _list = _f.read()
+_list = _read("AllSet-Tests", "Screens.lua")
 _taken = set(re.findall(r'\{ name = "([^"]+)"', _list.split("Tests.SCREENS = {", 1)[1].split("\n}", 1)[0]))
 check(len(_taken) >= 15 and set(cp.SHOTS) <= _taken and all(g["card"]["shot"] in _taken for g in GALLERY if g.get("card")),
       "curseforge: every card's screen is on the self test's screen list: %s not in %s"
       % (sorted(set(cp.SHOTS) - _taken), sorted(_taken)))
 check(PKGMETA == {"pawn": "optionalDependency", "questie": "optionalDependency"},
       "curseforge: .pkgmeta sends Pawn and Questie as optional dependencies with every file: %s" % PKGMETA)
-with open(os.path.join(REPO, ".pkgmeta"), encoding="utf-8") as _f:
-    _ignore = _f.read()
+_ignore = _read(".pkgmeta")
 check("  - curseforge\n" in _ignore and "  - .claude\n" in _ignore,
       "curseforge: the zip leaves out curseforge/ and .claude/ (.pkgmeta ignore)")
 check(cp.png_size(os.path.join(REPO, "curseforge", "logo.png")) == (400, 400),
@@ -79,43 +97,46 @@ def _with(**kw):
     return page
 
 
-check(any("256" in p for p in cp.problems(_with(summary="x" * 257), GALLERY, DESCRIPTION)),
+def _problem(word, page=PAGE, gallery=GALLERY, added="", **kw):
+    """Whether a problem of this page names this word (added: text put at the description's end)"""
+    return any(word in p for p in cp.problems(page, gallery, DESCRIPTION + added, **kw))
+
+
+check(_problem("256", _with(summary="x" * 257)),
       "curseforge: a summary over 256 characters is refused (the console's limit)")
-check(any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nAnd more...\n"))
-      and not any("ellipsis" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIt says Checking... first.\n")),
+check(_problem("ellipsis", added="\nAnd more...\n") and not _problem("ellipsis", added="\nIt says Checking... first.\n"),
       "curseforge: an ellipsis in the description is refused, the progress marker \"Checking...\" isn't")
-check(any("'WowUp'" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nGet it with WowUp.\n")),
+check(_problem("'WowUp'", added="\nGet it with WowUp.\n"),
       "curseforge: a word on the notOnPage list (WowUp, dropped 6 Dec 2026) is refused")
-check(any("British" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\nIn colour.\n")),
+check(_problem("British", added="\nIn colour.\n"),
       "curseforge: British spelling is refused, the page is American English")
-check(any("/allset debug" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\n`/allset debug`\n"))
-      and not any("/allset changelog" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION + "\n`/allset changelog`\n")),
+check(_problem("/allset debug", added="\n`/allset debug`\n")
+      and not _problem("/allset changelog", added="\n`/allset changelog`\n"),
       "curseforge: a command AllSet doesn't have (/allset debug, removed 6 Dec 2026) is refused, one it has isn't")
 check("/allset changelog" in cp.commands() and "/allset help" in cp.commands() and "/allset debug" not in cp.commands(),
       "curseforge: the commands are read from Core.lua's PR.Slash: %s" % sorted(cp.commands()))
-check(any("relation" in p for p in cp.problems(_with(defaultRelations=[{"slug": "pawn", "type": "optional"}]),
-                                                GALLERY, DESCRIPTION)),
+check(_problem("relation", _with(defaultRelations=[{"slug": "pawn", "type": "optional"}])),
       "curseforge: a relation type CurseForge doesn't have is refused")
-check(any(".pkgmeta" in p for p in cp.problems(_with(defaultRelations=[]), GALLERY, DESCRIPTION, pkgmeta=PKGMETA)),
+check(_problem(".pkgmeta", _with(defaultRelations=[]), pkgmeta=PKGMETA),
       "curseforge: page.json's relations must match .pkgmeta's, so files and the console say the same")
 _g = copy.deepcopy(GALLERY)
 _g[2]["card"]["shot"] = "Debug panel"
-check(any("not a self test screen" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+check(_problem("not a self test screen", gallery=_g),
       "curseforge: a card's screenshot must be a self test screen ")
 _g = copy.deepcopy(GALLERY)
 _g[2].pop("card")
 _g[2]["file"] = "images/99-not-there.png"
-check(any("no card" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+check(_problem("no card", gallery=_g),
       "curseforge: a gallery image that doesn't exist and has no card to make it from is refused")
 _g = copy.deepcopy(GALLERY) + [dict(GALLERY[0])]
-check(any("twice" in p for p in cp.problems(PAGE, _g, DESCRIPTION)) and any("featured" in p for p in cp.problems(PAGE, _g, DESCRIPTION)),
+check(_problem("twice", gallery=_g) and _problem("featured", gallery=_g),
       "curseforge: an image listed twice, and two featured images, are refused")
 with tempfile.TemporaryDirectory() as _d:
     import shutil
     shutil.copytree(os.path.join(REPO, "curseforge"), os.path.join(_d, "cf"))
     with open(os.path.join(_d, "cf", "logo.png"), "wb") as _f:
         _f.write(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10\x00\x00\x00\x10")
-    check(any("logo.png" in p for p in cp.problems(PAGE, GALLERY, DESCRIPTION, cf=os.path.join(_d, "cf"))),
+    check(_problem("logo.png", cf=os.path.join(_d, "cf")),
           "curseforge: a logo that isn't 400 x 400 is refused")
 check(cp.pkgmeta_relations("ignore:\n  - tests\noptional-dependencies:\n  - Pawn\nrequired-dependencies:\n  - ace3\n")
       == {"pawn": "optionalDependency", "ace3": "requiredDependency"},
@@ -481,8 +502,8 @@ _sim = {"who": "Tobin Ashgrove", "guid": cc.SIMULATED + "4"}
 check(cc.behind({"behind": ["Tobin Ashgrove"]}, _sim) and not cc.behind({}, _sim)
       and not cc.behind({"behind": ["Tobin Ashgrove"]}, {"who": "Tobin Ashgrove", "guid": "Player-6937-01F0ADB8"}),
       "curseforge: only a simulated player's name behind the hover goes without a stripe, never a real player's")
-with open(os.path.join(REPO, "AllSet-Tests", "SimulatedParty.lua"), encoding="utf-8") as _f:
-    check(cc.SIMULATED in _f.read(), "curseforge: the simulated players' GUIDs are still the ones the cards know")
+check(cc.SIMULATED in _read("AllSet-Tests", "SimulatedParty.lua"),
+      "curseforge: the simulated players' GUIDs are still the ones the cards know")
 _job = cc.card_jobs([({"file": "images/a.png", "card": {"shot": "S", "behind": ["Tobin Ashgrove"]}}, "s.png")],
                     {"S": {"names": [dict(_sim, role=None, kind="whole", box=(0, 0, 90, 12), size=12),
                                      {"who": "Real One", "guid": "Player-1-9", "role": None, "kind": "whole",
@@ -599,9 +620,7 @@ check([cc.parse_hide("1,2,30,4,Borin Stonehand")] == [(1.0, 2.0, 30.0, 4.0, "Bor
       "curseforge: --hide X,Y,W,H,WHO")
 for _bad_hide in ("1,2,3", "1,2,0,4,X", "a,b,c,d,X", "1,2,3,4,"):
     check(_refused(cc.parse_hide, _bad_hide), "curseforge: --hide %r is refused" % _bad_hide)
-with _cl.redirect_stdout(io.StringIO()):
-    _rc = cc.main(["--hide", "1,2,30,4,Borin Stonehand"])
-check(_rc == 2, "curseforge: --hide without --only one card is refused")
+check(_ran(cc, "--hide", "1,2,30,4,Borin Stonehand")[0] == 2, "curseforge: --hide without --only one card is refused")
 
 # --- After the review (6 Dec 2026) --------------------------------------------------------------------------------
 check(cp.file_version({"displayName": "0.5-alpha-forever"}) == "0.5-alpha"
@@ -646,13 +665,10 @@ with tempfile.TemporaryDirectory() as _d:
     _live = os.path.join(_d, "live.json")
     with open(_live, "w") as _f:
         _f.write(_good.replace("quotes", "qoutes"))
-    _out = io.StringIO()
-    with _cl.redirect_stdout(_out):
-        _rc = cp.main(["diff", _live])
-    check(_rc == 2 and "sha256" in _out.getvalue(), "curseforge: diff refuses a live.json that changed on the way")
-    with _cl.redirect_stdout(io.StringIO()):
-        check(cp.main(["check"]) == 0 and cp.main(["ready", "nope"]) == 1,
-              "curseforge: check exits 0 on the repo, ready 1 on a version that isn't one")
+    _rc, _said = _ran(cp, "diff", _live)
+    check(_rc == 2 and "sha256" in _said, "curseforge: diff refuses a live.json that changed on the way")
+check(_ran(cp, "check")[0] == 0 and _ran(cp, "ready", "nope")[0] == 1,
+      "curseforge: check exits 0 on the repo, ready 1 on a version that isn't one")
 check(cc.parse_shot("chat=/tmp/a.png") == ("chat", "/tmp/a.png", None)
       and cc.parse_shot("chat=C:/x.png:10,20,300,80") == ("chat", "C:/x.png", (10, 20, 300, 80)),
       "curseforge: a hand-taken shot with or without the box to cut")
@@ -660,12 +676,10 @@ for _bad in ("chat", "chat=/a.png:300,20,10,80"):
     check(_refused(cc.parse_shot, _bad), "curseforge: a --shot without = or with a box the wrong way round is refused",
           _bad)
 with tempfile.TemporaryDirectory() as _d:
-    _saved = os.path.join(_d, "AllSet-Tests.lua")
-    with open(_saved, "w") as _f:
-        _f.write(saved_variables_text({"AllSetTests": {
-            "header": {"date": "2026-12-06 20:15:00", "started": 1000000, "uiSize": "1600 x 900"},
-            "screens": [{"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 1, 2, 2]},
-                        {"name": "Bag window", "shot": 2, "at": 1000030, "rect": [1, 1, 2, 2]}]}}))
+    _saved = _saved_variables(_d, {"AllSetTests": {
+        "header": {"date": "2026-12-06 20:15:00", "started": 1000000, "uiSize": "1600 x 900"},
+        "screens": [{"name": "Details panel", "shot": 1, "at": 1000004, "rect": [1, 1, 2, 2]},
+                    {"name": "Bag window", "shot": 2, "at": 1000030, "rect": [1, 1, 2, 2]}]}})
     check(cc.needed(_saved, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120526_101504.jpg", "notes.txt",
                              "WoWScrnShot_120626_201530.jpg", ""])
           == ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120626_201530.jpg"],
@@ -677,29 +691,23 @@ with tempfile.TemporaryDirectory() as _d:
 # The self test the deployment asks for: run on the version's code (Holger, 7 Dec 2026). The number decides, so a run on
 # 193-alpha counts for 193, promoted from it; another number, or no run, doesn't
 with tempfile.TemporaryDirectory() as _d:
-    _saved = os.path.join(_d, "AllSet-Tests.lua")
-    with open(_saved, "w") as _f:
-        _f.write(saved_variables_text({"AllSetTests": {
-            "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}}))
+    _saved = _saved_variables(_d, {"AllSetTests": {
+        "header": {"allset": "193-alpha", "date": "2026-12-07 15:10:00"}, "screens": []}})
     _ok = [cc.played(_saved, v)[0] for v in ("193-alpha", "193", "194-alpha", "192", "0.193-alpha")]
     check(_ok == [True, True, False, False, False],
           "curseforge: a self test on 193-alpha counts for 193-alpha and 193, not another number: %s" % _ok)
     check("not on 194-alpha's code" in cc.played(_saved, "194-alpha")[1]
           and "193-alpha" in cc.played(_saved, "194-alpha")[1],
           "curseforge: a self test on another version says which version it ran on: %s" % cc.played(_saved, "194-alpha")[1])
-    with _cl.redirect_stdout(io.StringIO()):
-        _codes = (cc.main(["--played", _saved, "193"]), cc.main(["--played", _saved, "194-alpha"]))
-    check(_codes == (0, 1),
+    check([_ran(cc, "--played", _saved, v)[0] for v in ("193", "194-alpha")] == [0, 1],
           "curseforge: --played exits 0 for the version's code, 1 otherwise")
-    with open(_saved, "w") as _f:
-        _f.write(saved_variables_text({"Other": {}}))
+    _saved_variables(_d, {"Other": {}})
     check(cc.played(_saved, "193-alpha")[0] is False and "no self test run" in cc.played(_saved, "193-alpha")[1],
           "curseforge: no self test run in the saved variables is refused")
 
 # read_live.js turns the console's relation type numbers (seen 6 Dec 2026: Pawn and Questie as 2) into the names
 # page.json uses, so the diff compares them instead of stopping
-with open(os.path.join(REPO, "curseforge", "read_live.js"), encoding="utf-8") as _f:
-    _js = _f.read()
+_js = _read("curseforge", "read_live.js")
 _m = re.search(r"const relationType = \{([^}]*)\}", _js)
 _js_types = dict(re.findall(r"(\d+): \"(\w+)\"", _m.group(1))) if _m else {}
 check(_js_types.get("2") == "optionalDependency" and _js_types.get("3") == "requiredDependency"
@@ -732,8 +740,7 @@ _bad = [cp.start_version(_tags, "231", "alpha")[2],
         cp.start_version(_tags, "229", "beta")[2], cp.start_version(_tags, "latest", "stable")[2]]
 check("no version 231-alpha" in _bad[0] and "Which version" in _bad[1] and "Which version" in _bad[2],
       "curseforge: a version without a tag, a beta and no number are each refused: %s" % _bad)
-with open(os.path.join(REPO, ".claude", "settings.json"), encoding="utf-8") as _f:
-    _settings = _f.read()
+_settings = _read(".claude", "settings.json")
 check(cp.merge_rule_problem(_settings) is None,
       "curseforge: .claude/settings.json allows the repo's merge call, so auto mode doesn't stop a merge")
 _mr = [cp.merge_rule_problem(None), cp.merge_rule_problem("{"), cp.merge_rule_problem('{"permissions": {"allow": []}}')]

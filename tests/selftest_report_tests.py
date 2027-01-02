@@ -11,6 +11,24 @@ _spec = _ilu.spec_from_file_location("selftest_report", os.path.join(REPO, "scri
 sr = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(sr)
 
+
+def ran(*args):
+    """The script run with these arguments: its exit code and what it printed"""
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = sr.main(list(args))
+    return code, out.getvalue()
+
+
+def write(folder, name, text=""):
+    """This file with this text, in this folder (made when missing); its path"""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name)
+    with open(path, "w") as f:
+        f.write(text)
+    return path
+
+
 RUN = {
     "format": 1,
     "header": {"allset": "152-alpha", "client": "1.60.1 (71139), interface 16001", "locale": "enUS",
@@ -157,27 +175,18 @@ check("<h1>AllSet self test: 2 passed, 1 failed, 1 skipped</h1>" in page and pag
 # The whole script on a WoW Forever folder, and its zip to upload
 with tempfile.TemporaryDirectory() as tmp:
     sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
-    os.makedirs(sv)
-    os.makedirs(os.path.join(tmp, "Screenshots"))
-    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
-        f.write(text)
-    with open(os.path.join(tmp, "Screenshots", "WoWScrnShot_120626_201504.jpg"), "wb") as f:
-        f.write(b"jpg")
-    with open(os.path.join(tmp, "Screenshots", "WoWScrnShot_010126_101010.jpg"), "wb") as f:
-        f.write(b"old")
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        rc = sr.main([tmp, "--zip", "--out", os.path.join(tmp, "out")])
-    zpath = out.getvalue().strip()
+    write(sv, "AllSet-Tests.lua", text)
+    write(os.path.join(tmp, "Screenshots"), "WoWScrnShot_120626_201504.jpg", "jpg")
+    write(os.path.join(tmp, "Screenshots"), "WoWScrnShot_010126_101010.jpg", "old")
+    rc, said = ran(tmp, "--zip", "--out", os.path.join(tmp, "out"))
+    zpath = said.strip()
     names = sorted(zipfile.ZipFile(zpath).namelist()) if rc == 0 and os.path.exists(zpath) else []
     check(names == ["AllSet-Tests.lua", "Screenshots/WoWScrnShot_120626_201504.jpg"]
           and zpath.endswith("AllSet-selftest-20261206201500.zip"),
           "selftest report: --zip packs AllSet-Tests.lua and the run's own screenshots, not older ones %r" % names)
-    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
-        f.write(saved_variables_text({"AllSetDB": {"format": 3}}))
-    with contextlib.redirect_stdout(io.StringIO()):
-        check(sr.main([tmp, "--out", os.path.join(tmp, "out")]) == 1 and sr.main([os.path.join(tmp, "none")]) == 1,
-              "selftest report: no run saved, or no AllSet-Tests.lua, is said and stops")
+    write(sv, "AllSet-Tests.lua", saved_variables_text({"AllSetDB": {"format": 3}}))
+    check(ran(tmp, "--out", os.path.join(tmp, "out"))[0] == 1 and ran(os.path.join(tmp, "none"))[0] == 1,
+          "selftest report: no run saved, or no AllSet-Tests.lua, is said and stops")
 
 # For a design review (Holger, 8 Dec 2026): every screenshot cut at full size and named by its screen, a hover's place
 # outlined on a copy (the game's screenshot stays clean), the grid and rhythm measured from the saved boxes, the
@@ -256,7 +265,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for d in ("2026-1201_100000", "2026-1202_100000", "2026-1203_100000"):
         os.makedirs(os.path.join(shots_dir, sr.TIDY, d))
     for n in ("WoWScrnShot_120626_201504.jpg", "WoWScrnShot_010126_101010.jpg"):
-        open(os.path.join(shots_dir, n), "w").close()
+        write(shots_dir, n)
     home, old = sr.tidy(RUN, shots_dir)
     check(os.path.basename(home) == "2026-1206_201500"
           and os.listdir(home) == ["WoWScrnShot_120626_201504.jpg"]
@@ -277,16 +286,10 @@ check(sr.run_names(RUN, ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_010126_10
       == ["WoWScrnShot_120626_201504.jpg"],
       "selftest report: --names picks the run's own screenshots out of a folder listing")
 with tempfile.TemporaryDirectory() as tmp:
-    _sv = os.path.join(tmp, "AllSet-Tests.lua")
-    with open(_sv, "w") as f:
-        f.write(text)
-    with open(os.path.join(tmp, "names.txt"), "w") as f:
-        f.write("WoWScrnShot_120626_201504.jpg\nWoWScrnShot_010126_101010.jpg\n")
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        rc = sr.main([_sv, "--names", os.path.join(tmp, "names.txt")])
-    check(rc == 0 and out.getvalue() == "WoWScrnShot_120626_201504.jpg\n",
-          "selftest report: --names prints the run's screenshots, one per line %r" % out.getvalue())
+    listing = write(tmp, "names.txt", "WoWScrnShot_120626_201504.jpg\nWoWScrnShot_010126_101010.jpg\n")
+    rc, said = ran(write(tmp, "AllSet-Tests.lua", text), "--names", listing)
+    check(rc == 0 and said == "WoWScrnShot_120626_201504.jpg\n",
+          "selftest report: --names prints the run's screenshots, one per line %r" % said)
 
 # --purge (Holger, 12 Dec 2026, `/allset-tests purge`): every screenshot the self test runs took is deleted: the tidied
 # folders whole, the loose ones of the saved run and of the runs purged in game (their times, shotTimes); the player's
@@ -294,33 +297,22 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     sv = os.path.join(tmp, "WTF", "Account", "ACC", "SavedVariables")
     shots_dir = os.path.join(tmp, "Screenshots")
-    os.makedirs(sv)
-    os.makedirs(os.path.join(shots_dir, sr.TIDY, "2026-1201_100000"))
-    tidied = os.path.join(shots_dir, sr.TIDY, "2026-1201_100000", "WoWScrnShot_120126_100005.jpg")
-    names = ["WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120726_090012.jpg", "WoWScrnShot_010126_101010.jpg"]
-    for p in [tidied] + [os.path.join(shots_dir, n) for n in names]:
-        open(p, "w").close()
+    write(os.path.join(shots_dir, sr.TIDY, "2026-1201_100000"), "WoWScrnShot_120126_100005.jpg")
+    for n in ("WoWScrnShot_120626_201504.jpg", "WoWScrnShot_120726_090012.jpg", "WoWScrnShot_010126_101010.jpg"):
+        write(shots_dir, n)
     purged = {"shotTimes": [{"date": "2026-12-07 09:00:00", "started": 2000000, "at": [2000012]}]}
-    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
-        f.write(saved_variables_text({"AllSetTests": purged}))
-    out = io.StringIO()
-    with contextlib.redirect_stdout(out):
-        rc = sr.main([tmp, "--purge"])
+    write(sv, "AllSet-Tests.lua", saved_variables_text({"AllSetTests": purged}))
+    rc, said = ran(tmp, "--purge")
     check(rc == 0 and sorted(os.listdir(shots_dir)) == ["WoWScrnShot_010126_101010.jpg", "WoWScrnShot_120626_201504.jpg"]
-          and out.getvalue().startswith("Deleted 2 screenshots"),
+          and said.startswith("Deleted 2 screenshots"),
           "selftest report: --purge with only the purged runs' times deletes theirs and the tidied folders %r"
-          % [os.listdir(shots_dir), out.getvalue()])
-    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
-        f.write(saved_variables_text({"AllSetTests": dict(RUN)}))
-    with contextlib.redirect_stdout(io.StringIO()):
-        rc = sr.main([tmp, "--purge"])
-    check(rc == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
+          % [os.listdir(shots_dir), said])
+    write(sv, "AllSet-Tests.lua", saved_variables_text({"AllSetTests": dict(RUN)}))
+    check(ran(tmp, "--purge")[0] == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
           "selftest report: --purge deletes the saved run's screenshots, not the player's own %r" % os.listdir(shots_dir))
-    with open(os.path.join(sv, "AllSet-Tests.lua"), "w") as f:
-        f.write(saved_variables_text({"AllSetDB": {"format": 3}}))
-    with contextlib.redirect_stdout(io.StringIO()):
-        check(sr.main([tmp, "--purge"]) == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
-              "selftest report: --purge with nothing saved deletes nothing of the player's")
+    write(sv, "AllSet-Tests.lua", saved_variables_text({"AllSetDB": {"format": 3}}))
+    check(ran(tmp, "--purge")[0] == 0 and os.listdir(shots_dir) == ["WoWScrnShot_010126_101010.jpg"],
+          "selftest report: --purge with nothing saved deletes nothing of the player's")
 check(sr.purged_runs({"shotTimes": [{"date": "d", "started": 5, "at": [7, 9]}]})
       == [{"header": {"date": "d", "started": 5}, "screens": [{"shot": 1, "at": 7}, {"shot": 2, "at": 9}]}],
       "selftest report: the purged runs' times read as runs")

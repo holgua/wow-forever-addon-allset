@@ -5,12 +5,27 @@
 import contextlib as _cl
 import importlib.util as _ilu
 import io as _io
-import json as _json
 import tempfile as _tf
 
 _spec = _ilu.spec_from_file_location("security_janitor", os.path.join(REPO, "scripts", "security_janitor.py"))
 sj = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(sj)
+
+
+def _night(folder):
+    """The state's folder and the night's folder, made in this one"""
+    paths = [os.path.join(folder, n) for n in ("state", "night")]
+    for p in paths:
+        os.makedirs(p)
+    return paths
+
+
+def _mark(state, out, *args):
+    """mark run on them; the state and the accepted findings it leaves"""
+    with _cl.redirect_stdout(_io.StringIO()):
+        sj.main(["mark", state, out] + list(args))
+    return [sj.load(state, n, None) for n in ("state.json", "accepted.json")]
+
 
 # The planted fakes, without the two scanners others write
 sj.gitleaks = lambda found, area, args, strip="": found.add(area, "x:1", "secret (github-pat)", "x") if area == "releases" else None
@@ -65,15 +80,11 @@ check(sj.picture_data(_png) == ["eXIf"] and sj.picture_data(_jpg) == ["Exif"] an
 
 # A stranger's file name can't leave the folder; the state can't lie in the repository
 with _tf.TemporaryDirectory() as _d:
-    _state, _out = os.path.join(_d, "s"), os.path.join(_d, "o")
-    os.makedirs(_state)
-    os.makedirs(_out)
+    _state, _out = _night(_d)
     sj.store(_out, "collected.json", {"cursor": {}, "failed": {}})
     sj.store(_out, "findings.json", _now)
-    with _cl.redirect_stdout(_io.StringIO()):
-        sj.main(["mark", _state, _out, "--fixed", _ids["github"]])
-    check(_json.load(open(os.path.join(_state, "accepted.json"))) == {}
-          and set(_json.load(open(os.path.join(_state, "state.json")))["findings"]) == {_ids["website"]},
+    _s, _a = _mark(_state, _out, "--fixed", _ids["github"])
+    check(_a == {} and set(_s["findings"]) == {_ids["website"]},
           "security janitor: a fixed finding leaves the open ones and isn't accepted, so it is new when it comes back")
 with _tf.TemporaryDirectory() as _d:
     sj.save(os.path.join(_d, "out"), "logs/../../../evil/..\\x.txt", "x")
@@ -85,15 +96,11 @@ with _tf.TemporaryDirectory() as _d:
     except SystemExit as e:
         check("outside the repository" in str(e), "security janitor: a state folder in the repository is refused", str(e))
     # mark: the cursors move only for what was read, an accepted finding leaves the open ones
-    _state, _out = os.path.join(_d, "state"), os.path.join(_d, "night")
-    os.makedirs(_state)
-    os.makedirs(_out)
+    _state, _out = _night(_d)
     sj.store(_state, "state.json", {"since": "before", "run": 5, "named_until": 352})
     sj.store(_out, "collected.json", {"cursor": {"run": 9}, "failed": {"issues and pull requests": "no answer"}})
     sj.store(_out, "findings.json", _now)
-    with _cl.redirect_stdout(_io.StringIO()):
-        sj.main(["mark", _state, _out, "--accept", _ids["website"], "his own page", "--subject", "pictures"])
-    _s, _a = _json.load(open(os.path.join(_state, "state.json"))), _json.load(open(os.path.join(_state, "accepted.json")))
+    _s, _a = _mark(_state, _out, "--accept", _ids["website"], "his own page", "--subject", "pictures")
     check(_s["since"] == "before" and _s["run"] == 9 and _s["named_until"] == 352 and set(_s["findings"]) == {_ids["github"]}
           and _a == {_ids["website"]: "his own page"} and _s["subject"] == "pictures" and len(_s["subjects"]["pictures"]) == 40,
           "security janitor: mark remembers what was read and found; a place that wasn't read is read again", _s)

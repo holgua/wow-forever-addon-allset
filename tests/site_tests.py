@@ -23,6 +23,11 @@ else:
     site = _ilu.module_from_spec(_spec)
     _spec.loader.exec_module(site)
 
+    def _read(folder, *path):
+        """A file of this folder, whole"""
+        with open(os.path.join(folder, *path), encoding="utf-8") as f:
+            return f.read()
+
     _tmp = tempfile.mkdtemp(prefix="allset-site-")
     OUT = os.path.join(_tmp, "site")
 
@@ -92,8 +97,7 @@ else:
     # --- The build ----------------------------------------------------------------------------------------------------
     _found = site.build(OUT)
     check(_found == [], "site: the site builds and its page passes every check", _found)
-    with open(os.path.join(OUT, "index.html"), encoding="utf-8") as _f:
-        PAGE = _f.read()
+    PAGE = _read(OUT, "index.html")
     _text, _links, _pictures, _codes = site.read_page(PAGE)
     check(all(os.path.exists(os.path.join(OUT, p)) for p in _pictures) and len(set(_pictures)) >= len(site.SHOTS) + 2,
           "site: every picture the page names is in the site (the screenshots, the hover, the logo)", sorted(set(_pictures)))
@@ -160,8 +164,7 @@ else:
     _site_files = [os.path.join(r, f)[len(REPO) + 1:] for r, _, fs in os.walk(site.SRC) for f in fs]
     check(_site_files and not any(f.endswith((".lua", ".toc")) for f in _site_files),
           "site: no file of the site is an add-on file, so a change to it makes no version (scripts/version.py)")
-    with open(os.path.join(REPO, ".github", "workflows", "pages.yml"), encoding="utf-8") as _f:
-        _wf = _f.read()
+    _wf = _read(REPO, ".github", "workflows", "pages.yml")
     check("python scripts/site.py build" in _wf and "python scripts/site.py browse" in _wf
           and _wf.index("site.py browse") < _wf.index("pages deploy _site") < _wf.index("site.py live")
           < _wf.index("upload-pages-artifact") < _wf.index("deploy-pages")
@@ -199,13 +202,8 @@ else:
           site.headers(OUT))
     check(os.path.exists(os.path.join(OUT, "404.html")) and not os.path.exists(os.path.join(OUT, "README.md")),
           "site: the 404 page is built in, the folder's README isn't")
-    with open(os.path.join(REPO, "AllSet.toc"), encoding="utf-8") as _f:
-        _toc = _f.read()
-    with open(os.path.join(REPO, "curseforge", "description.md"), encoding="utf-8") as _f:
-        _desc = _f.read()
-    with open(os.path.join(REPO, "README.md"), encoding="utf-8") as _f:
-        _readme = _f.read()
-    check(all(site.SITE in t and site.OLD not in t for t in (_toc, _desc, _readme, PAGE)),
+    _told = [_read(REPO, p) for p in ("AllSet.toc", "curseforge/description.md", "README.md")]
+    check(all(site.SITE in t and site.OLD not in t for t in _told + [PAGE]),
           "site: AllSet.toc, the CurseForge description, the README and the page name the new address, not the old one")
     _hdr = os.path.join(_tmp, "hdr")
     os.makedirs(_hdr, exist_ok=True)
@@ -228,10 +226,7 @@ else:
 
     _fw = os.path.join(_tmp, "forward")
     site.forward(_fw)
-    with open(os.path.join(_fw, "index.html"), encoding="utf-8") as _f:
-        _fpage = _f.read()
-    with open(os.path.join(_fw, "404.html"), encoding="utf-8") as _f:
-        _f404 = _f.read()
+    _fpage, _f404 = _read(_fw, "index.html"), _read(_fw, "404.html")
     check(_fpage == _f404 and sorted(os.listdir(_fw)) == ["404.html", "index.html"]
           and 'content="0; url=%s"' % site.SITE in _fpage and '<link rel="canonical" href="%s">' % site.SITE in _fpage
           and "location.hash" in _fpage and 'href="%s"' % site.SITE in _fpage,
